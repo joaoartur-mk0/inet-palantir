@@ -1,0 +1,70 @@
+# Roadmap de versões
+
+Cada versão fecha um conjunto de tarefas da seção 9 de [desenvolvimento.md](desenvolvimento.md) que entrega algo utilizável. As tarefas são os passos de cada versão: cada uma é um commit (ou PR) registrado em `[Não lançado]` no [CHANGELOG](../CHANGELOG.md).
+
+Uma versão é lançada quando todas as tarefas dela estão prontas, `make check` e `make docker-test` passam e o CHANGELOG foi atualizado; então `VERSION` recebe `X.Y.0` e a tag `vX.Y.0` é criada. Correções em versão já instalada geram patch.
+
+| Versão | Nome | Tarefas | Status |
+| --- | --- | --- | --- |
+| 0.1 | Fundação | M0.1–M0.4, M0.6 | em andamento |
+| 0.2 | Visão observada | M1.1–M1.5 | planejada |
+| 0.3 | Importação inicial | M2.1–M2.4, M0.5 | planejada |
+| 0.4 | Provisionamento | M3.1–M3.5 | planejada |
+| 0.5 | Reconciliação e portal | M4.1–M4.5 | planejada |
+| 0.6 | Coleta direta e caminhos de VLAN | M5.1–M5.5, M6.1–M6.4 | planejada |
+| 1.0 | Produção | M6.5, homologação, `1.0.0-rc.N` | planejada |
+
+## 0.1 · Fundação
+
+Esqueleto executável e ambiente local onde todas as versões seguintes são testadas.
+
+- Tarefas: M0.1 esqueleto, CI e lint; M0.2 configuração e segredos; M0.3 migrações e sqlc; M0.4 `serve`, `/healthz`, `/readyz`, River e logs; M0.6 ambiente Docker local.
+- Regras cobertas: R10, R13 (padrão desligado na configuração).
+- Uso: apenas desenvolvimento; `make docker-up && make docker-seed` sobe tudo do zero.
+
+## 0.2 · Visão observada
+
+Leitura das três fontes e normalização; nada é gravado fora do Palantir.
+
+- Tarefas: M1.1 cliente NetBox e `IntendedStore`; M1.2 observador Netdisco; M1.3 observador LibreNMS; M1.4 `normalize` e desempate; M1.5 `collect --source`.
+- Regras cobertas: R2, R9.
+- Pré-requisito: contratos em `docs/apis/` baixados das instâncias de laboratório.
+- Uso: `palantir collect --source netdisco|librenms` como ferramenta de diagnóstico.
+
+## 0.3 · Importação inicial
+
+Primeiro valor real: popular o NetBox com o que já existe. Entra também o deploy no LXC, pois é a primeira versão que vale instalar.
+
+- Tarefas: M2.1 mapeamento para objetos NetBox; M2.2 `import --dry-run` com relatório; M2.3 `import --apply`; M2.4 `id_map` e custom fields; M0.5 `package`, `deploy` e `rollback`.
+- Regras cobertas: R3, R4.
+- Uso: no LXC, relatório de importação para revisão do NOC; gravação apenas no NetBox de laboratório.
+
+## 0.4 · Provisionamento
+
+O NetBox passa a comandar o LibreNMS e o Netdisco.
+
+- Tarefas: M3.1 webhook; M3.2 `netbox_event`; M3.3 `MonitorRegistry` LibreNMS; M3.4 `TopologyRegistry` Netdisco; M3.5 `post_provision_check` e Telegram.
+- Regras cobertas: R6, R7, R8.
+- Uso: cadastro no NetBox de laboratório dispara o monitoramento.
+
+## 0.5 · Reconciliação e portal
+
+Fecha o ciclo observado x pretendido, com o portal onde as pendências são decididas.
+
+- Tarefas: M4.1 `reconcile`; M4.2 portal e autenticação; M4.3 aprovação e exceção; M4.4 mapa físico; M4.5 resumo diário.
+- Regras cobertas: R5.
+- Uso: pendências, aprovação com auditoria, mapa físico e resumo no Telegram.
+
+## 0.6 · Coleta direta e caminhos de VLAN
+
+Os caminhos de VLAN dependem dos dados dos coletores (bridge VLAN, PPPoE, service-ports); com só SNMP a maioria sai `partial`, então são entregues e validados juntos.
+
+- Tarefas: M5.1–M5.5 coletores, `sshexec`, concorrência e cobertura; M6.1–M6.4 `vlanpath`, findings, páginas e mapas de VLAN, histórico em Git.
+- Regras cobertas: R1, R11, R12, R13 (dupla habilitação).
+- Pré-requisito: fixtures anonimizados em `testdata/` (seção 8.2).
+- Divisão possível: se ficar grande, separar em 0.6 (coletores) e 0.7 (VLAN).
+
+## 1.0 · Produção
+
+- Tarefas: M6.5 retenção, backup e runbook; homologação completa no laboratório; `1.0.0-rc.N` em piloto de 1 a 2 POPs; `1.0.0`.
+- Critério: R1–R13 com teste `TestR<n>_...`; restauração de backup testada; runbook revisado pelo NOC.

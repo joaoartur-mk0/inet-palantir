@@ -1,0 +1,33 @@
+# Build
+/bin/
+/dist/
+*.test
+*.out
+coverage.*
+
+# Segredos e configuração local (R10)
+secrets*.yaml
+!deploy/secrets.example.yaml
+.env*
+config.lab.yaml
+config.local.yaml
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# Dumps de banco
+*.dump
+*.sql.gz
+
+# Ferramentas locais de contexto
+graphify-out/
+mempalace.yaml
+.mempalace/
+entities.json
+
+# Editor e sistema
+.idea/
+.vscode/
+*.swp
+.DS_Store

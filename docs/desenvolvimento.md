@@ -1,0 +1,695 @@
+# INET Palantir — Documento de desenvolvimento
+
+Nov 6, 2026 · @Jota
+
+> Concepção: docs/concepcao.md (pendente de exportação). Roadmap de versões: docs/roadmap.md.
+
+## 1. Como usar este documento
+
+Este documento transforma o [documento de concepção do INET Palantir](concepcao.md) em especificação para código. A concepção diz **o que** o sistema faz e por quê; este diz **como** construir, em marcos pequenos, cada um com critério de aceite claro para revisão.
+
+### 1.1 Preparação do repositório
+
+1. Criar o repositório `inet-palantir` (Git interno ou GitHub privado).
+2. Copiar o guia do repositório da seção 10 para `CONTRIBUTING.md` na raiz: é onde ficam as regras que nenhuma mudança pode quebrar.
+3. Exportar este documento e o de concepção em Markdown para `docs/` (`docs/concepcao.md` e `docs/desenvolvimento.md`).
+4. Baixar os contratos de API das instâncias de laboratório para `docs/apis/`: o schema OpenAPI do NetBox (`/api/schema/`), o Swagger do Netdisco e a documentação de API do LibreNMS da versão instalada. O código é escrito contra a API real, não contra suposições.
+5. Coletar saídas reais dos equipamentos de teste (seção 8.2) para `testdata/`, anonimizando senhas e comunidades.
+
+### 1.2 Fluxo de trabalho por tarefa
+
+1. **Uma tarefa por branch e por PR.** Cada tarefa da seção 9 tem escopo e critério de aceite; a branch leva o ID (`m2.3-import-apply`).
+2. **Plano antes do código.** Toda tarefa começa por um plano curto e pela lista de testes. Em parsers e regras de reconciliação, os testes vêm antes do código.
+3. **Teste local antes do laboratório.** `make check` precisa passar, e o fluxo é exercitado no ambiente Docker local (seção 3.6) antes de ir para o laboratório.
+4. **Nunca contra produção durante o desenvolvimento.** Configurações de laboratório, local e produção são separadas; só as credenciais de laboratório ficam disponíveis no ambiente de desenvolvimento.
+5. **Documentação no mesmo PR.** Mudou um comportamento, muda o `docs/` junto.
+
+Checklist de todo PR:
+
+- [ ] Tarefa e critério de aceite citados na descrição
+- [ ] Testes novos ou ajustados, incluindo regras R afetadas
+- [ ] `make check` verde
+- [ ] Exercitado no ambiente Docker local
+- [ ] `docs/` atualizado quando o comportamento mudou
+
+## 2. Stack e decisões técnicas
+
+| Camada | Escolha | Motivo |
+| --- | --- | --- |
+| Linguagem | Go (última versão estável) | Binário único, concorrência simples para coletar muitos equipamentos, boa base de bibliotecas de rede |
+| HTTP | Gin | Já definido no projeto; webhook, API interna e portal |
+| Fila e agendamento | River | Usa o próprio PostgreSQL como fila; jobs periódicos, retentativas e unicidade sem Redis |
+| Banco | PostgreSQL 16 com `pgx/v5` | Mesmo motor do NetBox e do Netdisco, que a equipe já opera |
+| Consultas | `sqlc` | SQL escrito à mão, código Go gerado e tipado; fácil de revisar |
+| Migrações | `goose` | Arquivos SQL numerados em `migrations/` |
+| Cliente NetBox | Gerado com `oapi-codegen` a partir do schema da instância | Bate exatamente com a versão instalada |
+| Cliente Netdisco | Gerado a partir do Swagger da instância; escrito à mão onde o schema não ajudar | Idem |
+| Cliente LibreNMS | Escrito à mão, só com os endpoints usados | A API não publica OpenAPI |
+| RouterOS | `go-routeros/routeros` (API-SSL) e `net/http` (REST v7) | Cobre v6 e v7 |
+| SSH (Huawei, ZTE) | `golang.org/x/crypto/ssh` com um executor de comandos em lista permitida | Controle total do que é enviado ao equipamento |
+| Portal | `html/template` + htmx; topologia com Cytoscape.js servido localmente | Sem build de frontend; funciona na rede de gerência sem internet |
+| Exportação de mapas | Graphviz (`dot`) para SVG | Mapas estáticos para documentação e draw.io |
+| Notificação | Bot API do Telegram via HTTP | Sem dependência extra |
+| Logs | `log/slog` em JSON | Padrão da biblioteca, fácil de filtrar |
+| Testes | `go test`, `testify`, `testcontainers-go` | Banco real nos testes de integração |
+| Qualidade | `golangci-lint`, `govulncheck` | Rodam no CI e no `make check` |
+| Entrega | Binário + systemd em LXC do Proxmox; imagem Docker apenas para testes locais | Simples de operar e de reverter |
+
+### 2.1 Decisões de arquitetura
+
+- **Monólito modular.** Um binário com subcomandos (`palantir serve`, `palantir import`, `palantir reconcile`, `palantir collect`), módulos internos com fronteiras claras. Migrações, templates e assets do portal ficam embutidos no binário (`embed`), então o deploy é um único arquivo.
+- **Produção em LXC, testes em Docker.** Em produção o Palantir roda direto no LXC do Proxmox, com systemd e PostgreSQL local. A imagem Docker existe só para o ambiente de testes na máquina do desenvolvedor (seção 3.6) e não é usada em produção.
+- **Coleta direta opcional e desligada por padrão.** Acesso por API RouterOS ou SSH a um equipamento só acontece se estiver habilitado na configuração global **e** no próprio device no NetBox (seção 3.7). Sem isso, o Palantir trabalha só com o que Netdisco e LibreNMS já coletam por SNMP.
+- **Somente leitura na rede, garantido pelo código.** Coletores só expõem métodos de leitura; o executor SSH recusa qualquer comando fora da lista permitida; não existe código que envie configuração a equipamento.
+- **Simulação como padrão.** Toda ação que grava no NetBox, LibreNMS ou Netdisco roda em modo simulação, a não ser que receba `--apply` (CLI) ou que o modo `apply` esteja habilitado na configuração para aquele fluxo.
+- **Idempotência em tudo.** Rodar de novo a importação, a reconciliação ou um provisionamento nunca duplica nem apaga dados.
+- **Fontes atrás de interfaces.** Cada ferramenta e cada coletor implementa uma interface Go (seção 4), o que permite testar o núcleo com fakes e trocar implementações sem mexer na lógica.
+
+## 3. Estrutura do repositório e configuração
+
+### 3.1 Estrutura
+
+```
+inet-palantir/
+├── CONTRIBUTING.md                 regras do repositório (seção 10)
+├── Makefile                        build, testes, deploy no LXC e ambiente Docker (seção 3.4)
+├── Dockerfile                      imagem só para testes locais
+├── cmd/palantir/                   main e subcomandos (serve, import, reconcile, collect, provision, fakeserver)
+├── internal/
+│   ├── config/                     leitura de config.yaml e secrets.yaml
+│   ├── model/                      tipos normalizados: Device, Interface, Link, VLAN, IP
+│   ├── sources/
+│   │   ├── netbox/                 cliente gerado + adaptador (leitura e escrita)
+│   │   ├── netdisco/               cliente + adaptador (leitura, jobs de discover)
+│   │   └── librenms/               cliente + adaptador (leitura, cadastro de device)
+│   ├── collectors/                 coleta direta, opcional (seção 3.7)
+│   │   ├── routeros/               API-SSL e REST, v6 e v7
+│   │   ├── huawei/                 SSH + parsers de display
+│   │   ├── zte/                    SSH + parsers ZXAN e TITAN
+│   │   └── sshexec/                executor SSH com lista de comandos permitidos
+│   ├── normalize/                  nomes de interface, VLANs, mescla de fontes
+│   ├── importer/                   importação inicial (simulação e gravação)
+│   ├── reconcile/                  comparação observado x NetBox e pendências
+│   ├── provision/                  NetBox -> LibreNMS e Netdisco
+│   ├── vlanpath/                   cálculo de caminhos de VLAN e inconsistências
+│   ├── portal/                     handlers, templates e assets (embutidos)
+│   ├── notify/                     Telegram e notificador de log (ambiente local)
+│   ├── fakes/                      servidor falso de Netdisco, LibreNMS e RouterOS para testes locais
+│   ├── jobs/                       definições River (args, workers, periódicos)
+│   ├── api/                        webhook NetBox e API interna
+│   └── store/                      queries sqlc e acesso ao banco
+├── migrations/                     SQL goose (embutido no binário)
+├── queries/                        SQL de entrada do sqlc
+├── testdata/                       saídas reais anonimizadas, por fabricante
+├── docs/                           concepção, desenvolvimento, APIs, ADRs
+└── deploy/
+    ├── lxc/                        unit systemd, proxy reverso, scripts de instalação e backup
+    └── docker/                     docker-compose.yml, configs locais e carga inicial do NetBox
+```
+
+### 3.2 Configuração (`/etc/inet-palantir/config.yaml`)
+
+```yaml
+env: prod                     # prod | lab | local
+listen: "127.0.0.1:8080"       # atrás de proxy reverso com TLS
+database_url: "postgres://palantir@localhost/palantir"
+
+netbox:
+  url: "https://netbox.inet.local"
+  service_username: "palantir"  # usado para ignorar webhooks gerados pelo próprio Palantir
+netdisco:
+  url: "https://netdisco.inet.local"
+librenms:
+  url: "https://librenms.inet.local"
+
+modes:                        # simulação por padrão
+  import: dry-run             # dry-run | apply
+  provision: dry-run
+  approve_pending: apply      # aprovação manual no portal grava no NetBox
+
+collectors:                   # coleta direta: tudo desligado por padrão (seção 3.7)
+  enabled: false              # chave geral; false = apenas SNMP via Netdisco e LibreNMS
+  routeros_api: false
+  ssh: false
+  allowed_sites: []           # opcional: restringe a coleta direta a POPs específicos
+
+schedules:
+  reconcile: "1h"
+  collect_routeros: "1h"
+  collect_huawei: "1h"
+  collect_zte: "6h"
+  daily_summary: "08:00"
+
+concurrency:
+  collectors: 8               # equipamentos coletados em paralelo
+  per_device_timeout: "60s"
+
+telegram:
+  mode: send                  # send | log (log só registra, usado no ambiente local)
+  chat_id: "-100xxxxxxxxxx"
+
+portal:
+  base_url: "https://palantir.inet.local"
+  output_dir: "/var/lib/inet-palantir/portal"
+```
+
+### 3.3 Segredos (`/etc/inet-palantir/secrets.yaml`, permissão 600)
+
+```yaml
+netbox_token: "..."
+netbox_webhook_secret: "..."
+netdisco_token: "..."
+librenms_token: "..."
+telegram_bot_token: "..."
+credential_profiles:          # referenciados pelo custom field credential_profile
+  padrao-rb:
+    snmp: { version: v2c, community: "..." }
+    routeros: { user: palantir, password: "...", transport: api-ssl }
+  padrao-huawei:
+    snmp: { version: v2c, community: "..." }
+    ssh: { user: palantir, password: "..." }
+  padrao-zte:
+    snmp: { version: v2c, community: "..." }
+    ssh: { user: palantir, password: "..." }
+```
+
+O arquivo de segredos nunca entra no Git; o repositório tem apenas `deploy/secrets.example.yaml` com valores fictícios. Logs nunca imprimem segredos (o tipo `Secret` do pacote `config` redige o valor ao ser formatado).
+
+### 3.4 Makefile
+
+| Alvo | O que faz |
+| --- | --- |
+| `make build` | Binário estático `linux/amd64` (`CGO_ENABLED=0`) em `bin/palantir`, com versão e commit embutidos |
+| `make generate` | Gera os clientes de API e o código `sqlc` |
+| `make test` | Testes unitários |
+| `make test-integration` | Testes contra o laboratório (exige `config.lab.yaml`) |
+| `make check` | `gofmt`, `golangci-lint`, `govulncheck` e testes |
+| `make package` | `dist/inet-palantir-<versão>.tar.gz` com binário, unit systemd e configs de exemplo |
+| `make deploy HOST=<lxc>` | Copia o pacote para o LXC, guarda o binário anterior, roda `palantir migrate`, reinicia o serviço e confere `/readyz`; se falhar, volta sozinho para a versão anterior |
+| `make rollback HOST=<lxc>` | Restaura o binário anterior e reinicia |
+| `make docker-build` | Gera a imagem local `inet-palantir:dev` |
+| `make docker-up` | Sobe o ambiente local completo (seção 3.6) |
+| `make docker-seed` | Carrega no NetBox local sites, roles, platforms, tags, custom fields e devices de exemplo |
+| `make docker-test` | Roda o roteiro de ponta a ponta no ambiente local |
+| `make docker-down` | Derruba o ambiente local e apaga os volumes |
+
+### 3.5 Deploy no LXC do Proxmox
+
+LXC não privilegiado com Debian 12, 2 vCPU, 4 GB de RAM e 20 GB de disco, na VLAN de gerência.
+
+- Pacotes: PostgreSQL (16 pelo repositório oficial PGDG, ou o 15 do Debian), Graphviz e o proxy reverso (Caddy ou Nginx) com TLS e autenticação.
+- Usuário de sistema `palantir`; configuração em `/etc/inet-palantir/` (segredos com permissão 600); dados em `/var/lib/inet-palantir/` (portal gerado e histórico Git).
+- Logs no journald (`journalctl -u inet-palantir`).
+- Primeira instalação por `deploy/lxc/install.sh` (cria usuário, diretórios, banco e unit); atualizações sempre por `make deploy`.
+
+Unit systemd (`deploy/lxc/inet-palantir.service`):
+
+```ini
+[Unit]
+Description=INET Palantir
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=palantir
+Group=palantir
+ExecStart=/usr/local/bin/palantir serve --config /etc/inet-palantir/config.yaml
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/inet-palantir
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Algumas opções de isolamento do systemd podem não funcionar em LXC não privilegiado; validar na primeira instalação e remover só a que falhar.
+
+### 3.6 Ambiente Docker para testes locais
+
+Roda o sistema inteiro na máquina do desenvolvedor, sem tocar na rede nem nas ferramentas de produção. Definido em `deploy/docker/docker-compose.yml`:
+
+| Serviço | Imagem | Papel |
+| --- | --- | --- |
+| `palantir` | `inet-palantir:dev` (Dockerfile do repositório) | O sistema, com `env: local` |
+| `palantir-db` | `postgres:16` | Banco do Palantir |
+| `netbox`, `netbox-worker`, `netbox-db`, `netbox-redis` | `netboxcommunity/netbox` na **mesma versão** do NetBox de produção, `postgres` e `redis` | NetBox local, com webhook apontando para o `palantir` |
+| `fakes` | `inet-palantir:dev` com `palantir fakeserver` | Simula as APIs do Netdisco, do LibreNMS e do RouterOS a partir de `testdata/` |
+
+No ambiente local:
+
+- O Telegram fica em `mode: log` (mensagens só aparecem no log).
+- Os coletores SSH apontam para um servidor SSH falso que responde com os fixtures de Huawei e ZTE, para testar parsers e a lista de comandos permitidos sem equipamento real.
+- `make docker-seed` cria no NetBox local o mesmo cadastro base da seção 9.1 da concepção e alguns devices de exemplo, para exercitar importação, provisionamento e reconciliação.
+- Um perfil opcional `lab` troca os fakes pelas instâncias reais de laboratório (Netdisco e LibreNMS), mantendo o NetBox local.
+
+O `Dockerfile` usa build em duas etapas (compilação Go e imagem final Debian slim com Graphviz). A imagem não é publicada nem usada em produção.
+
+### 3.7 Coleta direta opcional
+
+Nem todo equipamento terá API ou SSH liberado para o Palantir. Por isso a coleta direta é **desligada por padrão** e só acontece quando as três condições abaixo são verdadeiras:
+
+1. `collectors.enabled: true` na configuração (chave geral).
+2. O método está habilitado na configuração: `collectors.routeros_api` para RouterOS ou `collectors.ssh` para Huawei e ZTE.
+3. O device no NetBox tem o custom field `palantir_collect` com o método correspondente: `off` (padrão), `api` ou `ssh`. Se `collectors.allowed_sites` estiver preenchido, o site do device também precisa estar na lista.
+
+O que acontece quando a coleta direta está desligada para um device:
+
+| Platform | O Palantir usa | O que fica faltando |
+| --- | --- | --- |
+| `routeros-v6`, `routeros-v7` | Interfaces e LLDP via Netdisco e LibreNMS | VLANs de bridge, vizinhos MNDP/CDP e PPPoE server como origem de VLAN; origens podem ser declaradas manualmente |
+| `huawei-vrp` | Portas, VLAN por porta e LLDP via Netdisco | LLDP dos modelos que só usam MIB proprietária; ligações vêm da descrição ou de cabos manuais |
+| `zte-zxan`, `zte-titan` | Portas e sinal óptico via LibreNMS; dados básicos via Netdisco | VLANs de uplink e service-ports por PON; o caminho de VLAN termina no uplink da OLT com status `partial` |
+
+O portal mostra em cada equipamento o nível de cobertura (`snmp` ou `snmp + api`/`snmp + ssh`), e o resumo diário lista os equipamentos com coleta direta desligada, para que fique visível o que cada liberação de acesso acrescentaria.
+
+## 4. Módulos e interfaces
+
+### 4.1 Fluxo interno
+
+1. **Observar:** Netdisco, LibreNMS e coletores produzem `Observation`.
+2. **Normalizar e mesclar:** `normalize` padroniza nomes e junta as observações numa visão única, com a origem de cada dado.
+3. **Comparar:** `reconcile` compara a visão observada com o `Intended` (NetBox) e gera `Change` (automática, permitida pela tabela 3.4 da concepção) ou `PendingItem` (decisão humana).
+4. **Aplicar:** mudanças automáticas e pendências aprovadas vão para o NetBox, respeitando o modo (`dry-run` ou `apply`).
+5. **Provisionar:** `provision` leva ao LibreNMS e ao Netdisco o que o NetBox diz que deve ser monitorado.
+6. **Calcular e publicar:** `vlanpath` calcula caminhos; `portal` regenera páginas e mapas; `notify` envia o resumo.
+
+### 4.2 Modelo normalizado (`internal/model`)
+
+```go
+type Device struct {
+    Name     string // nome padronizado, ex.: RB-CENTRO-01
+    Site     string
+    Role     string // RB, SW, OLT, PTP
+    Platform string // routeros-v7, huawei-vrp, zte-titan...
+    MgmtIP   netip.Addr
+    Serial   string
+    Version  string
+    Origin   Origin // de onde veio o dado (netbox, netdisco, librenms, collector:<nome>)
+}
+
+type Interface struct {
+    Device      string
+    Name        string // nome canônico (normalize.CanonicalIfName)
+    Description string
+    AdminUp     bool
+    OperUp      *bool  // nil quando a fonte não informa
+    SpeedMbps   int64
+    Mode        PortMode // access, tagged, tagged-all, pon, uplink
+    NativeVLAN  *uint16
+    TaggedVLANs []uint16
+    Parent      string // bond/Eth-Trunk ou interface pai de VLAN
+    Origin      Origin
+}
+
+type Link struct {
+    A, B      IfRef
+    Source    LinkSource // lldp, cdp, mndp, descricao, manual
+    BothSides bool
+    LastSeen  time.Time
+}
+
+type VLANOrigin struct {
+    VLAN      uint16
+    Device    string
+    Interface string
+    Kind      OriginKind // gateway, pppoe, dhcp, declarada
+}
+
+type Observation struct {
+    Source     string
+    At         time.Time
+    Devices    []Device
+    Interfaces []Interface
+    Links      []Link
+    VLANs      []VLAN
+    Origins    []VLANOrigin
+    IPs        []IPAddr
+}
+```
+
+### 4.3 Interfaces das fontes
+
+```go
+// Netdisco, LibreNMS e cada coletor
+type Observer interface {
+    Name() string
+    Observe(ctx context.Context, scope Scope) (*model.Observation, error)
+}
+
+// Coletores diretos; escolhidos pela platform do device no NetBox e
+// usados apenas quando a coleta direta estiver habilitada (seção 3.7)
+type Collector interface {
+    Platforms() []string
+    Collect(ctx context.Context, d model.Device, p config.CredentialProfile) (*model.Observation, error)
+}
+
+// NetBox: estado pretendido
+type IntendedStore interface {
+    Snapshot(ctx context.Context) (*model.Intended, error)
+    Apply(ctx context.Context, changes []Change, mode Mode) (ApplyResult, error)
+    Journal(ctx context.Context, deviceID int, kind, msg string) error
+}
+
+// LibreNMS: monitoramento
+type MonitorRegistry interface {
+    Ensure(ctx context.Context, d model.Device, p config.CredentialProfile, mode Mode) (id int, err error)
+    Disable(ctx context.Context, id int, mode Mode) error
+    Remove(ctx context.Context, id int, mode Mode) error
+}
+
+// Netdisco: topologia
+type TopologyRegistry interface {
+    EnsureDiscovered(ctx context.Context, ip netip.Addr, mode Mode) error
+    Remove(ctx context.Context, ip netip.Addr, mode Mode) error
+    SetManualLink(ctx context.Context, l model.Link, mode Mode) error
+}
+
+type Notifier interface {
+    Send(ctx context.Context, m Message) error
+}
+```
+
+Toda função que grava fora do Palantir recebe `Mode`. Em `dry-run` ela registra o que faria e retorna sem chamar a API.
+
+### 4.4 Normalização de nomes
+
+O ponto mais sensível da mescla é casar a mesma interface vinda de fontes diferentes. `normalize.CanonicalIfName(platform, name)` resolve, por fabricante, casos como:
+
+| Fabricante | Exemplos de variação | Nome canônico |
+| --- | --- | --- |
+| Huawei | `GE0/0/1`, `GigabitEthernet0/0/1` | `GigabitEthernet0/0/1` |
+| Huawei | `Eth-Trunk1`, `Eth-Trunk 1` | `Eth-Trunk1` |
+| MikroTik | `sfp-sfpplus1`, `sfp-sfpplus1 (comentário)` | `sfp-sfpplus1` |
+| ZTE ZXAN | `gpon-olt_1/2/1`, `gpon_1/2/1` | `gpon-olt_1/2/1` |
+| ZTE TITAN | `gpon_olt-1/1/1` | `gpon_olt-1/1/1` |
+
+A tabela completa vive em `internal/normalize/ifnames.go` e cresce com casos reais dos fixtures. Nome de device é comparado em maiúsculas e sem domínio.
+
+## 5. Modelo de dados do Palantir
+
+O modelo da rede fica no NetBox. O banco do Palantir guarda observações, vínculos entre ferramentas, pendências e resultados de cálculo. As tabelas do River são criadas pelo próprio River (`river migrate-up`); as abaixo ficam em `migrations/`.
+
+```sql
+-- Fotografia de cada ciclo de observação (uma linha por fonte por ciclo)
+CREATE TABLE observed_snapshots (
+    id           bigserial PRIMARY KEY,
+    source       text        NOT NULL,          -- netdisco, librenms, collector:routeros...
+    taken_at     timestamptz NOT NULL DEFAULT now(),
+    payload      jsonb       NOT NULL,          -- model.Observation serializada
+    device_count int         NOT NULL,
+    error        text
+);
+CREATE INDEX ON observed_snapshots (source, taken_at DESC);
+
+-- Mesmo objeto nas três ferramentas
+CREATE TABLE id_map (
+    id             bigserial PRIMARY KEY,
+    kind           text   NOT NULL,             -- device, interface
+    canonical_key  text   NOT NULL,             -- ex.: RB-CENTRO-01 ou RB-CENTRO-01|sfp-sfpplus1
+    netbox_id      int,
+    librenms_id    int,
+    netdisco_key   text,
+    updated_at     timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (kind, canonical_key)
+);
+
+-- Pendências da reconciliação (decisão humana)
+CREATE TABLE pending_items (
+    id             bigserial PRIMARY KEY,
+    kind           text   NOT NULL,             -- device_not_in_netbox, cable_missing, vlan_mismatch...
+    object_key     text   NOT NULL,
+    netbox_value   jsonb,
+    observed_value jsonb,
+    suggested      jsonb,                       -- o que será gravado se aprovado
+    source         text   NOT NULL,
+    status         text   NOT NULL DEFAULT 'open', -- open, approved, applied, exception, resolved
+    first_seen     timestamptz NOT NULL DEFAULT now(),
+    last_seen      timestamptz NOT NULL DEFAULT now(),
+    decided_by     text,
+    decided_at     timestamptz,
+    UNIQUE (kind, object_key)
+);
+CREATE INDEX ON pending_items (status);
+
+-- Caminhos de VLAN calculados
+CREATE TABLE vlan_paths (
+    vlan_id      int    NOT NULL,
+    vlan_group   text   NOT NULL DEFAULT 'global',
+    status       text   NOT NULL,               -- complete, partial, broken, no_origin, multi_origin
+    hops         jsonb  NOT NULL,               -- [{device, in_if, out_if, tagged}]
+    computed_at  timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (vlan_group, vlan_id)
+);
+
+-- Cada ação de provisionamento
+CREATE TABLE provisioning_log (
+    id           bigserial PRIMARY KEY,
+    netbox_id    int    NOT NULL,
+    target       text   NOT NULL,               -- librenms, netdisco
+    action       text   NOT NULL,               -- ensure, disable, remove, manual_link
+    mode         text   NOT NULL,               -- dry-run, apply
+    result       text   NOT NULL,               -- ok, error, skipped
+    detail       jsonb,
+    created_at   timestamptz NOT NULL DEFAULT now()
+);
+
+-- Inconsistências técnicas (seção 6.4 da concepção)
+CREATE TABLE findings (
+    id           bigserial PRIMARY KEY,
+    kind         text   NOT NULL,
+    severity     text   NOT NULL,               -- info, warning, critical
+    object_key   text   NOT NULL,
+    detail       jsonb,
+    first_seen   timestamptz NOT NULL DEFAULT now(),
+    last_seen    timestamptz NOT NULL DEFAULT now(),
+    resolved_at  timestamptz,
+    UNIQUE (kind, object_key)
+);
+
+-- Webhooks recebidos (deduplicação e auditoria)
+CREATE TABLE webhook_events (
+    request_id   text PRIMARY KEY,              -- request_id do payload do NetBox
+    received_at  timestamptz NOT NULL DEFAULT now(),
+    model        text NOT NULL,
+    event        text NOT NULL,
+    object_id    int  NOT NULL,
+    username     text NOT NULL,
+    ignored      boolean NOT NULL DEFAULT false -- true quando o autor é o próprio Palantir
+);
+```
+
+Retenção: `observed_snapshots` 90 dias, `webhook_events` e `provisioning_log` 180 dias, aplicada por um job diário. Pendências e findings resolvidos ficam como histórico.
+
+## 6. Jobs, webhook e API interna
+
+### 6.1 Jobs (River)
+
+| Job | Disparo | Fila | Unicidade | Faz |
+| --- | --- | --- | --- | --- |
+| `netbox_event` | Webhook | `default` | `request_id` | Decide o que o evento exige e enfileira os jobs abaixo |
+| `provision_device` | `netbox_event` ou reconciliação | `default` | device, 5 min | Aplica a tabela 3.3 da concepção no LibreNMS e no Netdisco |
+| `post_provision_check` | Agendado 30 min após `provision_device` | `default` | device | Confere a primeira descoberta, grava no journal e avisa no Telegram |
+| `observe_netdisco` | Periódico, 1 h | `observe` | período | Lê devices, portas, VLANs e topologia |
+| `observe_librenms` | Periódico, 1 h | `observe` | período | Lê disponibilidade, inventário e estado das portas |
+| `collect_device` | Periódico por platform | `collect` | device, período | Roda o coletor da platform (RouterOS, Huawei, ZTE), só para devices com coleta direta habilitada (3.7) |
+| `reconcile` | Periódico, 1 h, e 2 min após eventos | `default` | período de 2 min | Mescla, compara, gera mudanças e pendências |
+| `compute_vlan_paths` | Ao fim de `reconcile` | `default` | período | Calcula caminhos e findings de VLAN |
+| `render_portal` | Ao fim de `compute_vlan_paths` | `default` | período | Regenera páginas e mapas |
+| `daily_summary` | Diário, 08:00 | `default` | dia | Envia o resumo ao Telegram |
+| `retention_cleanup` | Diário, 03:00 | `default` | dia | Aplica retenções |
+
+Regras gerais: no máximo 5 tentativas com backoff; a fila `collect` tem concorrência configurável (`concurrency.collectors`) para não sobrecarregar a rede; um equipamento que falha não interrompe o ciclo dos demais e vira finding `collect_failed`.
+
+### 6.2 Webhook do NetBox
+
+`POST /api/v1/webhooks/netbox`
+
+1. Valida o cabeçalho `X-Hook-Signature` (HMAC-SHA512 do corpo com `netbox_webhook_secret`); inválido → `401`.
+2. Recusa origem fora do IP do NetBox.
+3. Grava em `webhook_events`; `request_id` repetido → `200` sem reprocessar.
+4. Se `username` do evento for o usuário de serviço do Palantir → marca `ignored = true` e encerra (prevenção de laço).
+5. Enfileira `netbox_event` e responde `202` em menos de 100 ms.
+
+### 6.3 API interna e portal
+
+| Método e rota | Uso | Papel exigido |
+| --- | --- | --- |
+| `GET /healthz` | Processo de pé | — |
+| `GET /readyz` | Banco, NetBox, Netdisco e LibreNMS acessíveis | — |
+| `GET /api/v1/status` | Última execução de cada job e erros recentes | viewer |
+| `GET /api/v1/pending?status=open` | Lista de pendências | viewer |
+| `POST /api/v1/pending/{id}/approve` | Aprova e grava no NetBox | approver |
+| `POST /api/v1/pending/{id}/exception` | Marca como exceção | approver |
+| `GET /api/v1/vlans/{group}/{id}/path` | Caminho de uma VLAN | viewer |
+| `POST /api/v1/run/reconcile` | Dispara reconciliação manual | approver |
+| `POST /api/v1/run/collect/{device}` | Coleta um equipamento agora | approver |
+| `GET /` e páginas do portal | Equipamento, VLAN, POP, pendências, mudanças, mapas | viewer |
+
+Autenticação: delegada ao proxy reverso (LDAP ou OIDC da INET), que repassa usuário e grupos em cabeçalhos aceitos só a partir do próprio proxy. Grupos mapeados para os papéis `viewer` e `approver` na configuração.
+
+### 6.4 Linha de comando
+
+```
+palantir serve                         API, portal e workers
+palantir import --dry-run              relatório da importação inicial (padrão)
+palantir import --apply                grava no NetBox o que foi revisado
+palantir reconcile [--apply]           um ciclo completo sob demanda
+palantir collect --device RB-CENTRO-01 coleta e imprime a observação normalizada
+palantir provision --device OLT-POP3-01 [--apply]
+palantir migrate                       migrações do Palantir e do River
+```
+
+## 7. Regras de negócio críticas
+
+Estas regras valem para todo o código e são repetidas no guia do repositório (`CONTRIBUTING.md`). Cada uma deve ter pelo menos um teste que a comprove.
+
+| # | Regra | Como garantir |
+| --- | --- | --- |
+| R1 | Nada é escrito em equipamento de rede | Coletores só leem; executor SSH com lista permitida por platform; sem métodos de escrita na API RouterOS |
+| R2 | Toda gravação externa respeita `Mode` | `dry-run` registra a intenção e não chama a API; teste com fake que falha se for chamado em `dry-run` |
+| R3 | Idempotência | Chaves naturais (nome + IP, `kind` + `object_key`); rodar duas vezes não muda o resultado |
+| R4 | O Palantir nunca apaga objeto do NetBox | Exclusão só por decisão humana no próprio NetBox |
+| R5 | Observado só escreve no NetBox nos campos automáticos | Lista fechada: `serial`, versão de firmware, `last_seen`, `librenms_id`, `netdisco_ip`; o resto vira pendência |
+| R6 | Sem laço de sincronização | Webhook com `username` do Palantir é ignorado; teste de ponta a ponta com fake do NetBox |
+| R7 | Só provisiona device ativo, com IP primário, platform e tag `monitorar` | Validação antes de chamar LibreNMS ou Netdisco; falha vira pendência, não erro silencioso |
+| R8 | Remoção do LibreNMS e Netdisco só após carência | `decommissioning` desativa na hora e remove após 7 dias (configurável) |
+| R9 | Ordem de desempate entre observadores | Leitura direta > especialista do assunto (Netdisco: topologia e VLAN; LibreNMS: estado) > mais recente |
+| R10 | Segredos nunca em log, banco ou Git | Tipo `Secret` redigido; `credential_profile` guarda só o nome |
+| R11 | Falha parcial não derruba o ciclo | Erro por equipamento vira finding `collect_failed`; o ciclo continua |
+| R12 | Carga controlada na rede | Concorrência e timeout por equipamento configuráveis; nenhum coletor roda em laço sem intervalo |
+| R13 | Coleta direta só com dupla habilitação | Nenhuma conexão de API RouterOS ou SSH sem `collectors.*` ligado **e** `palantir_collect` no device; padrão é `off` |
+
+### 7.1 Comandos SSH permitidos (R1)
+
+| Platform | Comandos |
+| --- | --- |
+| `huawei-vrp` | `screen-length 0 temporary`, `display interface brief`, `display port vlan`, `display vlan`, `display lldp neighbor brief`, `display eth-trunk`, `display ip interface brief` |
+| `zte-zxan` | `terminal length 0`, `show running-config` |
+| `zte-titan` | `terminal length 0`, `show running-config`, `show running-config-interface <interface>` |
+
+O executor compara o comando com a lista antes de enviar; qualquer outro texto é recusado com erro e registrado. Comandos de paginação e sintaxe exata devem ser confirmados no laboratório para cada versão de firmware.
+
+## 8. Testes, laboratório e qualidade
+
+### 8.1 Níveis de teste
+
+| Nível | O que cobre | Como |
+| --- | --- | --- |
+| Parsers | Saídas de RouterOS, Huawei e ZTE viram `Observation` correta | Testes de arquivo-ouro: entrada em `testdata/<fabricante>/*.txt`, saída esperada em `*.golden.json` |
+| Normalização | Nomes de interface, mescla de fontes, desempate (R9) | Tabelas de casos em Go |
+| Reconciliação | Mudanças automáticas x pendências (R5), idempotência (R3) | Fakes de `IntendedStore`, `Observer` e registradores |
+| Caminho de VLAN | Caminho completo, quebrado, sem origem, múltiplas origens, laço | Grafos pequenos montados no teste |
+| Banco | Migrações e queries `sqlc` | `testcontainers-go` com PostgreSQL 16 |
+| Integração | Clientes NetBox, Netdisco e LibreNMS | Instâncias de laboratório, ativadas por `make test-integration` |
+| Ponta a ponta | Cadastro no NetBox de laboratório → provisionamento → reconciliação → portal | Roteiro automatizado no ambiente Docker local (make docker-test) e manual no laboratório |
+
+Metas: parsers e reconciliação com pelo menos 90% de cobertura; toda regra R1 a R13 com teste nomeado `TestR<n>_...`.
+
+### 8.2 Coleta de fixtures
+
+Rodar nos equipamentos de teste, salvar a saída bruta e anonimizar (senhas, comunidades, nomes de cliente) antes de colocar em `testdata/`:
+
+| Fabricante | Origem do fixture |
+| --- | --- |
+| MikroTik v6 e v7 | Saída JSON da API para os menus da seção 5.1 da concepção (`/interface`, `/interface/bridge/port`, `/interface/bridge/vlan`, `/interface/vlan`, `/ip/neighbor`, `/ip/address`) |
+| Huawei | Saída de cada comando da lista 7.1, de pelo menos um modelo antigo e um com YunShan ou V200R022 |
+| ZTE | `show running-config` de uma OLT de cada família em uso, com várias ONUs e service-ports, inclusive tradução `user-vlan → vlan` |
+| Netdisco e LibreNMS | Respostas JSON reais dos endpoints usados |
+
+### 8.3 Ambiente de laboratório
+
+- **NetBox de laboratório separado do de produção**, restaurado periodicamente a partir de um backup do de produção. Durante o desenvolvimento, o Palantir só escreve no NetBox de laboratório.
+- Netdisco e LibreNMS de produção podem ser lidos, mas o provisionamento em desenvolvimento aponta para devices de teste ou para instâncias de laboratório.
+- RouterOS v6 e v7 em CHR (VMs no Proxmox), mais uma RB, um switch Huawei e uma OLT ZTE reais dedicados a testes, com as credenciais de laboratório.
+
+### 8.4 Qualidade e CI
+
+- `make check` roda `gofmt`, `golangci-lint`, `govulncheck` e `go test ./...`; precisa passar antes de qualquer PR.
+- Todo PR descreve o que mudou, como foi testado e qual regra R foi afetada.
+- Atualizações de NetBox, Netdisco ou LibreNMS: baixar o novo schema para `docs/apis/`, regenerar clientes e rodar `make test-integration` no laboratório antes de atualizar produção.
+
+## 9. Marcos e tarefas
+
+&#91;embedded content: marcos de desenvolvimento · alinhados ao roadmap da concepção\]
+
+Cada tarefa abaixo é uma branch e um PR. A coluna de aceite é o que você confere antes do merge. A fase 0 da concepção (padronização de campo) corre em paralelo ao M0 e ao M1.
+
+### M0 · Fundação
+
+| ID | Tarefa | Aceite |
+| --- | --- | --- |
+| M0.1 | Esqueleto do repositório (estrutura 3.1), CI, `CONTRIBUTING.md`, lint | `make check` verde; `palantir --help` lista os subcomandos |
+| M0.2 | Configuração e segredos (3.2 e 3.3), validação na inicialização, tipo `Secret`, chaves `collectors.*` desligadas por padrão | `TestR10_...` prova que segredo não aparece em log nem em erro; config vazia resulta em coleta direta desligada |
+| M0.3 | Migrações da seção 5 (embutidas no binário), migração do River, queries `sqlc` iniciais | `palantir migrate` funciona em banco vazio; teste com `testcontainers-go` |
+| M0.4 | `palantir serve` com `/healthz`, `/readyz`, River e logs JSON | `/readyz` falha quando o banco ou uma fonte está fora |
+| M0.5 | Makefile da seção 3.4 com `build`, `package`, `deploy` e `rollback` para o LXC | `make deploy HOST=<lxc-lab>` instala, migra e reinicia; deploy com falha volta sozinho à versão anterior |
+| M0.6 | Ambiente Docker local (3.6): Dockerfile, compose, NetBox local, `fakeserver`, `docker-seed` | `make docker-up && make docker-seed` sobe tudo do zero na máquina do desenvolvedor |
+
+### M1 · Fontes
+
+| ID | Tarefa | Aceite |
+| --- | --- | --- |
+| M1.1 | Cliente NetBox gerado do schema; `IntendedStore` com `Snapshot` e `Apply` | Snapshot do NetBox de laboratório; `TestR2_...` prova que `dry-run` não chama a API |
+| M1.2 | `Observer` do Netdisco: devices, portas, VLAN por porta, topologia | Observação de 3 devices de teste confere com a tela do Netdisco |
+| M1.3 | `Observer` do LibreNMS: devices, portas, estado, inventário | Idem, conferido com a tela do LibreNMS |
+| M1.4 | `normalize`: `CanonicalIfName` e mescla com desempate R9 | Testes de tabela cobrindo todos os casos da seção 4.4 |
+| M1.5 | `palantir collect --source netdisco` (e `--source librenms`) imprime a observação normalizada | Saída legível e estável entre execuções |
+
+### M2 · Importação inicial
+
+| ID | Tarefa | Aceite |
+| --- | --- | --- |
+| M2.1 | Mapeamento observação → objetos NetBox (tabela 3.2 da concepção), Device Types da `devicetype-library` | Testes com fixtures para os três fabricantes |
+| M2.2 | `import --dry-run` gera relatório HTML e CSV do que seria criado ou atualizado | NOC consegue revisar device por device |
+| M2.3 | `import --apply` com tag `importado-v1` e `link_source` nos cabos | `TestR3_...`: segunda execução não muda nada; `TestR4_...`: nada é apagado |
+| M2.4 | `id_map` e custom fields `librenms_id` e `netdisco_ip` preenchidos | Cada device importado aponta para o mesmo equipamento nas três ferramentas |
+
+### M3 · Provisionamento
+
+| ID | Tarefa | Aceite |
+| --- | --- | --- |
+| M3.1 | Webhook (6.2): HMAC, origem, deduplicação, filtro do usuário de serviço | `TestR6_...` e testes de assinatura inválida e `request_id` repetido |
+| M3.2 | `netbox_event` aplica a tabela 3.3 da concepção | Teste de tabela, um caso por linha da 3.3; `TestR7_...` para pré-requisitos |
+| M3.3 | `MonitorRegistry` do LibreNMS: `Ensure`, `Disable`, `Remove` com carência | `TestR8_...`; em laboratório, device criado no NetBox aparece no LibreNMS |
+| M3.4 | `TopologyRegistry` do Netdisco: discover, remoção, topologia manual a partir de cabos `manual` | Em laboratório, device novo é descoberto e o enlace manual aparece no Netdisco |
+| M3.5 | `post_provision_check`, journal no NetBox e aviso no Telegram | Mensagem com contagem de interfaces e divergências |
+
+### M4 · Reconciliação e portal
+
+| ID | Tarefa | Aceite |
+| --- | --- | --- |
+| M4.1 | `reconcile`: observado x NetBox, mudanças automáticas (R5) e pendências | `TestR5_...`: só os campos da lista fechada mudam sozinhos |
+| M4.2 | Portal: autenticação via proxy, páginas de equipamento, pendências e mudanças | Viewer consulta; só approver vê os botões |
+| M4.3 | Aprovar e marcar exceção, com gravação no NetBox e auditoria | Aprovação aparece no changelog do NetBox com o usuário de serviço e o nome de quem aprovou no journal |
+| M4.4 | Mapa físico pelos cabos do NetBox com estado observado (Cytoscape.js) | NOC confere o mapa de 2 POPs |
+| M4.5 | `daily_summary` no Telegram | Resumo com pendências novas, provisionamentos e mudanças |
+
+### M5 · Coletores
+
+| ID | Tarefa | Aceite |
+| --- | --- | --- |
+| M5.1 | Seletor de coleta direta (3.7) e `sshexec` com lista permitida por platform (7.1) | `TestR13_...`: sem a dupla habilitação nenhuma conexão é aberta; `TestR1_...`: comando fora da lista é recusado antes de sair |
+| M5.2 | Coletor RouterOS v6 e v7: bridge VLAN, PVID, vizinhos, PPPoE server | Testes de arquivo-ouro com fixtures v6 e v7 |
+| M5.3 | Coletor Huawei: parsers da lista 7.1 | Arquivo-ouro de um modelo antigo e um novo |
+| M5.4 | Coletor ZTE: parsers ZXAN e TITAN, service-ports por PON e tradução de VLAN | Arquivo-ouro das famílias em uso |
+| M5.5 | Concorrência, timeout, falha parcial e indicador de cobertura no portal | `TestR11_...` e `TestR12_...` com coletor lento e coletor com erro; cada device mostra `snmp`, `snmp + api` ou `snmp + ssh` |
+
+### M6 · Caminhos de VLAN e documentação
+
+| ID | Tarefa | Aceite |
+| --- | --- | --- |
+| M6.1 | `vlanpath`: origens (gateway, PPPoE, DHCP, declarada) e percurso em largura | Grafos de teste: completo, quebrado, sem origem, múltiplas origens, laço |
+| M6.2 | Findings da seção 6.4 da concepção | Um teste por tipo de inconsistência |
+| M6.3 | Páginas de VLAN e mapa de VLAN; exportação Graphviz e draw.io | Caminho de uma VLAN conhecida conferido pelo NOC |
+| M6.4 | Histórico observado exportado em YAML para repositório Git | Diff entre dois ciclos mostra a mudança de forma legível |
+| M6.5 | Endurecimento: retenção, backup, runbook de operação | Runbook revisado; restauração de backup testada |
+
+## 10. Guia do repositório (`CONTRIBUTING.md`)
+
+O guia do repositório vive em `CONTRIBUTING.md`, na raiz. Ele é curto de propósito: regras R1–R13, fluxo de trabalho, versionamento e comandos; o detalhe fica em `docs/`. Mudanças nas regras são feitas nos dois lugares no mesmo commit.
+
+Cada marco concluído deve atualizar a seção correspondente deste documento, para que o `docs/desenvolvimento.md` do repositório e este documento continuem iguais.
