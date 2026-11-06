@@ -18,7 +18,7 @@ Uma versão é lançada quando todas as tarefas dela estão prontas, `make check
 
 Esqueleto executável e ambiente local onde todas as versões seguintes são testadas.
 
-- Tarefas: M0.1 esqueleto, CI e lint; M0.2 configuração e segredos; M0.3 migrações e sqlc; M0.4 `serve`, `/healthz`, `/readyz`, River e logs; M0.6 ambiente Docker local.
+- Tarefas: M0.1 esqueleto e lint (CI no GitHub Actions adiado para versão futura); M0.2 configuração e segredos; M0.3 migrações e sqlc; M0.4 `serve`, `/healthz`, `/readyz`, River e logs; M0.6 ambiente Docker local.
 - Regras cobertas: R10, R13 (padrão desligado na configuração).
 - Uso: apenas desenvolvimento; `make docker-up && make docker-seed` sobe tudo do zero.
 

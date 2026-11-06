@@ -1,0 +1,100 @@
+// Command palantir é o binário único do INET Palantir: API, portal, workers e
+// as operações sob demanda (importação, reconciliação, coleta, provisionamento).
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"syscall"
+	"text/tabwriter"
+)
+
+// Preenchidos pelo Makefile via -ldflags.
+var (
+	version = "dev"
+	commit  = "desconhecido"
+)
+
+// errNotImplemented indica um subcomando previsto no roadmap e ainda não entregue.
+var errNotImplemented = errors.New("não implementado")
+
+type command struct {
+	name    string
+	summary string
+	run     func(ctx context.Context, args []string, stdout io.Writer) error
+}
+
+func commands() []command {
+	return []command{
+		{name: "serve", summary: "API, portal e workers", run: notImplemented("0.1")},
+		{name: "migrate", summary: "migrações do Palantir e do River", run: notImplemented("0.1")},
+		{name: "collect", summary: "coleta e imprime a observação normalizada", run: notImplemented("0.2")},
+		{name: "import", summary: "importação inicial para o NetBox (simulação por padrão)", run: notImplemented("0.3")},
+		{name: "provision", summary: "provisiona um device no LibreNMS e no Netdisco", run: notImplemented("0.4")},
+		{name: "reconcile", summary: "um ciclo completo de reconciliação sob demanda", run: notImplemented("0.5")},
+		{name: "fakeserver", summary: "simula Netdisco, LibreNMS e RouterOS (só ambiente local)", run: notImplemented("0.1")},
+	}
+}
+
+func notImplemented(since string) func(context.Context, []string, io.Writer) error {
+	return func(context.Context, []string, io.Writer) error {
+		return fmt.Errorf("%w: previsto para a versão %s", errNotImplemented, since)
+	}
+}
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	stop()
+	os.Exit(code)
+}
+
+// run executa o subcomando pedido e devolve o código de saída do processo.
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		usage(stderr)
+		return 2
+	}
+
+	switch args[0] {
+	case "-h", "--help", "help":
+		usage(stdout)
+		return 0
+	case "-v", "--version", "version":
+		fmt.Fprintf(stdout, "palantir %s (commit %s)\n", version, commit)
+		return 0
+	}
+
+	for _, c := range commands() {
+		if c.name != args[0] {
+			continue
+		}
+		if err := c.run(ctx, args[1:], stdout); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				return 0
+			}
+			fmt.Fprintf(stderr, "palantir %s: %v\n", c.name, err)
+			return 1
+		}
+		return 0
+	}
+
+	fmt.Fprintf(stderr, "palantir: comando desconhecido %q\n\n", args[0])
+	usage(stderr)
+	return 2
+}
+
+func usage(w io.Writer) {
+	fmt.Fprintf(w, "INET Palantir %s\n\nUso:\n  palantir <comando> [opções]\n\nComandos:\n", version)
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	for _, c := range commands() {
+		fmt.Fprintf(tw, "  %s\t%s\n", c.name, c.summary)
+	}
+	_ = tw.Flush()
+	fmt.Fprint(w, "\nOpções globais:\n  -h, --help     mostra esta ajuda\n  -v, --version  mostra a versão\n")
+}
