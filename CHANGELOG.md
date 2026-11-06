@@ -21,6 +21,11 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 - Binário `palantir` com subcomandos, `--help` e `--version` com versão e
   commit embutidos no build (M0.1).
+- Leitura e validação de `config.yaml` e `secrets.yaml` com padrões seguros
+  (simulação em todos os fluxos, coleta direta desligada, Telegram no log),
+  campos desconhecidos recusados e `secrets.yaml` exigindo permissão 0600 (M0.2).
+- Tipo `config.Secret`, que nunca revela o valor em `fmt`, `slog`, JSON, YAML
+  ou mensagens de erro (M0.2, R10).
 
 ### Outros
 

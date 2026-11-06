@@ -1,0 +1,303 @@
+package config
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"go.yaml.in/yaml/v3"
+
+	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+)
+
+// sentinela é o valor de segredo procurado em toda saída dos testes de R10.
+const sentinela = "s3gr3d0-que-nao-pode-vazar"
+
+const configMinima = `
+env: local
+database_url: "postgres://palantir@localhost/palantir"
+netbox: { url: "http://netbox:8080", service_username: palantir }
+netdisco: { url: "http://fakes:9000" }
+librenms: { url: "http://fakes:9001" }
+`
+
+const segredosMinimos = `
+netbox_token: "` + sentinela + `-nb"
+netbox_webhook_secret: "` + sentinela + `-wh"
+netdisco_token: "` + sentinela + `-nd"
+librenms_token: "` + sentinela + `-lnms"
+credential_profiles:
+  padrao-rb:
+    snmp: { version: v2c, community: "` + sentinela + `-snmp" }
+    routeros: { user: palantir, password: "` + sentinela + `-ros", transport: api-ssl }
+`
+
+func escrever(t *testing.T, dir, nome, conteudo string, perm os.FileMode) string {
+	t.Helper()
+	p := filepath.Join(dir, nome)
+	require.NoError(t, os.WriteFile(p, []byte(conteudo), perm))
+	require.NoError(t, os.Chmod(p, perm))
+	return p
+}
+
+func carregar(t *testing.T, cfg, segredos string) (*Config, error) {
+	t.Helper()
+	dir := t.TempDir()
+	return Load(
+		escrever(t, dir, "config.yaml", cfg, 0o644),
+		escrever(t, dir, "secrets.yaml", segredos, 0o600),
+	)
+}
+
+func TestLoadConfigMinimaAplicaPadroes(t *testing.T) {
+	cfg, err := carregar(t, configMinima, segredosMinimos)
+	require.NoError(t, err)
+
+	assert.Equal(t, "127.0.0.1:8080", cfg.Listen)
+	assert.Equal(t, model.DryRun, cfg.Modes.Import)
+	assert.Equal(t, model.DryRun, cfg.Modes.Provision)
+	assert.Equal(t, model.DryRun, cfg.Modes.ApprovePending)
+	assert.Equal(t, time.Hour, cfg.Schedules.Reconcile)
+	assert.Equal(t, 6*time.Hour, cfg.Schedules.CollectZTE)
+	assert.Equal(t, 8, cfg.Concurrency.Collectors)
+	assert.Equal(t, 60*time.Second, cfg.Concurrency.PerDeviceTimeout)
+	assert.Equal(t, TelegramLog, cfg.Telegram.Mode)
+	assert.Equal(t, sentinela+"-nb", cfg.Secrets.NetBoxToken.Reveal())
+	assert.Equal(t, sentinela+"-ros", cfg.Secrets.CredentialProfiles["padrao-rb"].RouterOS.Password.Reveal())
+}
+
+func TestLoadExemplosDoRepositorio(t *testing.T) {
+	dir := t.TempDir()
+	cfgRaw, err := os.ReadFile("../../deploy/config.example.yaml")
+	require.NoError(t, err)
+	secRaw, err := os.ReadFile("../../deploy/secrets.example.yaml")
+	require.NoError(t, err)
+
+	cfg, err := Load(
+		escrever(t, dir, "config.yaml", string(cfgRaw), 0o644),
+		escrever(t, dir, "secrets.yaml", string(secRaw), 0o600),
+	)
+	require.NoError(t, err)
+	assert.Equal(t, model.Apply, cfg.Modes.ApprovePending)
+	assert.Len(t, cfg.Secrets.CredentialProfiles, 3)
+}
+
+func TestR13_ConfigVaziaDesligaColetaDireta(t *testing.T) {
+	cfg, err := carregar(t, configMinima, segredosMinimos)
+	require.NoError(t, err)
+
+	for _, m := range []CollectMethod{CollectAPI, CollectSSH, CollectOff} {
+		assert.False(t, cfg.Collectors.Allows(m, "POP-CENTRO"), "método %s", m)
+	}
+}
+
+func TestR13_ColetaDiretaExigeChaveGeralEMetodo(t *testing.T) {
+	casos := []struct {
+		nome   string
+		c      Collectors
+		metodo CollectMethod
+		site   string
+		quer   bool
+	}{
+		{"chave geral desligada", Collectors{RouterOSAPI: true, SSH: true}, CollectAPI, "A", false},
+		{"método api desligado", Collectors{Enabled: true, SSH: true}, CollectAPI, "A", false},
+		{"método ssh desligado", Collectors{Enabled: true, RouterOSAPI: true}, CollectSSH, "A", false},
+		{"device com off", Collectors{Enabled: true, RouterOSAPI: true, SSH: true}, CollectOff, "A", false},
+		{"método desconhecido", Collectors{Enabled: true, RouterOSAPI: true, SSH: true}, "telnet", "A", false},
+		{"site fora da lista", Collectors{Enabled: true, SSH: true, AllowedSites: []string{"B"}}, CollectSSH, "A", false},
+		{"api habilitada", Collectors{Enabled: true, RouterOSAPI: true}, CollectAPI, "A", true},
+		{"ssh com site na lista", Collectors{Enabled: true, SSH: true, AllowedSites: []string{"A"}}, CollectSSH, "A", true},
+	}
+	for _, c := range casos {
+		t.Run(c.nome, func(t *testing.T) {
+			assert.Equal(t, c.quer, c.c.Allows(c.metodo, c.site))
+		})
+	}
+}
+
+func TestR10_SegredoNaoApareceEmFormatacao(t *testing.T) {
+	cfg, err := carregar(t, configMinima, segredosMinimos)
+	require.NoError(t, err)
+
+	type comCampoPrivado struct{ s Secret }
+	alvos := []any{
+		cfg.Secrets.NetBoxToken, &cfg.Secrets.NetBoxToken, cfg.Secrets, &cfg.Secrets, *cfg, cfg,
+		comCampoPrivado{s: NewSecret(sentinela)},
+	}
+	for _, verbo := range []string{"%v", "%+v", "%#v", "%s", "%q", "%x", "%X"} {
+		for i, alvo := range alvos {
+			out := fmt.Sprintf(verbo, alvo)
+			assert.NotContains(t, out, sentinela, "verbo %s, alvo %d", verbo, i)
+		}
+	}
+	assert.Equal(t, redacted, cfg.Secrets.NetBoxToken.String())
+}
+
+func TestR10_SegredoNaoApareceEmLog(t *testing.T) {
+	cfg, err := carregar(t, configMinima, segredosMinimos)
+	require.NoError(t, err)
+
+	var buf bytes.Buffer
+	for _, h := range []slog.Handler{
+		slog.NewJSONHandler(&buf, nil),
+		slog.NewTextHandler(&buf, nil),
+	} {
+		log := slog.New(h)
+		log.Info("teste", "token", cfg.Secrets.NetBoxToken, "segredos", cfg.Secrets, "config", cfg)
+		log.Info("teste", slog.Any("perfil", cfg.Secrets.CredentialProfiles["padrao-rb"]))
+	}
+	assert.NotContains(t, buf.String(), sentinela)
+	assert.Contains(t, buf.String(), redacted)
+}
+
+func TestR10_SegredoNaoApareceEmJSON(t *testing.T) {
+	cfg, err := carregar(t, configMinima, segredosMinimos)
+	require.NoError(t, err)
+
+	out, err := json.Marshal(cfg)
+	require.NoError(t, err)
+	assert.NotContains(t, string(out), sentinela)
+}
+
+func TestR10_SegredoNaoApareceEmErro(t *testing.T) {
+	casos := map[string]string{
+		"segredo em lugar de mapa":     "credential_profiles: \"" + sentinela + "\"\n",
+		"segredo em lista":             "netbox_token: [\"" + sentinela + "\"]\n",
+		"segredo em campo inteiro":     "credential_profiles:\n  x:\n    snmp: \"" + sentinela + "\"\n",
+		"yaml quebrado perto do valor": "netbox_token: \"" + sentinela + "\n  : :\n",
+	}
+	for nome, segredos := range casos {
+		t.Run(nome, func(t *testing.T) {
+			_, err := carregar(t, configMinima, segredos)
+			require.Error(t, err)
+			assert.NotContains(t, err.Error(), sentinela)
+		})
+	}
+
+	t.Run("senha na database_url", func(t *testing.T) {
+		cfg := "env: local\ndatabase_url: \"postgres://palantir:" + sentinela + "@db/palantir\"\n" +
+			"netbox: { url: \"http://nb\", service_username: p }\nnetdisco: { url: \"http://nd\" }\nlibrenms: { url: \"http://l\" }\n"
+		_, err := carregar(t, cfg, segredosMinimos)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "database_url")
+		assert.NotContains(t, err.Error(), sentinela)
+	})
+}
+
+func TestLoadRecusaSegredosComPermissaoAberta(t *testing.T) {
+	dir := t.TempDir()
+	_, err := Load(
+		escrever(t, dir, "config.yaml", configMinima, 0o644),
+		escrever(t, dir, "secrets.yaml", segredosMinimos, 0o644),
+	)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "0600")
+}
+
+func TestLoadRecusaCampoDesconhecido(t *testing.T) {
+	_, err := carregar(t, configMinima+"colectors:\n  enabled: true\n", segredosMinimos)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "colectors")
+}
+
+func TestValidate(t *testing.T) {
+	casos := []struct {
+		nome  string
+		extra string
+		erro  string
+	}{
+		{"env inválido", "env: teste\n", "env:"},
+		{"modo inválido", "modes: { import: aplicar }\n", "modes.import"},
+		{"intervalo curto demais", "schedules: { reconcile: 10s }\n", "schedules.reconcile"},
+		{"horário do resumo inválido", "schedules: { daily_summary: \"8h\" }\n", "schedules.daily_summary"},
+		{"concorrência zero", "concurrency: { collectors: 0 }\n", "concurrency.collectors"},
+		{"timeout zero", "concurrency: { per_device_timeout: 0s }\n", "concurrency.per_device_timeout"},
+		{"telegram send sem chat", "telegram: { mode: send }\n", "telegram.chat_id"},
+		{"telegram send sem token", "telegram: { mode: send, chat_id: \"-1\" }\n", "telegram_bot_token"},
+		{"telegram modo inválido", "telegram: { mode: email }\n", "telegram.mode"},
+		{"url sem esquema", "netdisco: { url: \"netdisco.local\" }\n", "netdisco.url"},
+		{"url com usuário", "librenms: { url: \"https://u:p@librenms\" }\n", "librenms.url"},
+		{"banco sem postgres", "database_url: \"mysql://db/x\"\n", "database_url"},
+		{"sem usuário de serviço", "netbox: { url: \"http://nb\", service_username: \"\" }\n", "netbox.service_username"},
+	}
+	for _, c := range casos {
+		t.Run(c.nome, func(t *testing.T) {
+			_, err := carregar(t, mesclar(configMinima, c.extra), segredosMinimos)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), c.erro)
+		})
+	}
+}
+
+func TestValidateSegredosObrigatoriosEPerfis(t *testing.T) {
+	segredos := `
+netbox_token: "x"
+credential_profiles:
+  vazio: {}
+  snmp-v3:
+    snmp: { version: v3, community: "x" }
+  ros-sem-senha:
+    routeros: { user: palantir, transport: telnet }
+  ssh-sem-usuario:
+    ssh: { password: "x" }
+`
+	_, err := carregar(t, configMinima, segredos)
+	require.Error(t, err)
+	for _, esperado := range []string{
+		"netbox_webhook_secret: obrigatório",
+		"netdisco_token: obrigatório",
+		"librenms_token: obrigatório",
+		"credential_profiles.vazio.perfil sem nenhuma credencial",
+		"credential_profiles.snmp-v3.snmp.version",
+		"credential_profiles.ros-sem-senha.routeros: user e password",
+		"credential_profiles.ros-sem-senha.routeros.transport",
+		"credential_profiles.ssh-sem-usuario.ssh: user e password",
+	} {
+		assert.Contains(t, err.Error(), esperado)
+	}
+}
+
+func TestSecretVazio(t *testing.T) {
+	var s Secret
+	assert.True(t, s.IsZero())
+	assert.Empty(t, s.Reveal())
+	assert.True(t, NewSecret("").IsZero())
+	assert.False(t, NewSecret("x").IsZero())
+}
+
+// mesclar sobrepõe as chaves de topo de extra às de base, porque o YAML
+// estrito não aceita chave repetida.
+func mesclar(base, extra string) string {
+	var b, e map[string]any
+	mustUnmarshal(base, &b)
+	mustUnmarshal(extra, &e)
+	for k, v := range e {
+		bv, okB := b[k].(map[string]any)
+		ev, okE := v.(map[string]any)
+		if okB && okE {
+			for kk, vv := range ev {
+				bv[kk] = vv
+			}
+			continue
+		}
+		b[k] = v
+	}
+	out, err := yaml.Marshal(b)
+	if err != nil {
+		panic(err)
+	}
+	return string(out)
+}
+
+func mustUnmarshal(s string, out *map[string]any) {
+	if err := yaml.Unmarshal([]byte(s), out); err != nil {
+		panic(err)
+	}
+}

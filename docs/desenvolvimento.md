@@ -173,7 +173,7 @@ credential_profiles:          # referenciados pelo custom field credential_profi
     ssh: { user: palantir, password: "..." }
 ```
 
-O arquivo de segredos nunca entra no Git; o repositório tem apenas `deploy/secrets.example.yaml` com valores fictícios. Logs nunca imprimem segredos (o tipo `Secret` do pacote `config` redige o valor ao ser formatado).
+O arquivo de segredos nunca entra no Git; o repositório tem apenas `deploy/secrets.example.yaml` com valores fictícios. O `secrets.yaml` precisa ter permissão 0600, e a senha do banco não fica em nenhum dos dois arquivos: `database_url` é recusada se tiver senha, que vem de `PGPASSWORD`, `~/.pgpass` ou autenticação `peer` (detalhes em `docs/tecnico/configuracao.md`). Logs nunca imprimem segredos (o tipo `Secret` do pacote `config` redige o valor ao ser formatado).
 
 ### 3.4 Makefile
 

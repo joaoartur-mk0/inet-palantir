@@ -1,0 +1,444 @@
+package config
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+)
+
+// Ambientes aceitos em env.
+const (
+	EnvProd  = "prod"
+	EnvLab   = "lab"
+	EnvLocal = "local"
+)
+
+// Modos do Telegram.
+const (
+	TelegramSend = "send"
+	TelegramLog  = "log"
+)
+
+// minSchedule é o menor intervalo aceito em schedules (R12: nada de laço sem intervalo).
+const minSchedule = time.Minute
+
+// Config espelha /etc/inet-palantir/config.yaml (desenvolvimento.md, seção 3.2).
+type Config struct {
+	Env         string      `yaml:"env"`
+	Listen      string      `yaml:"listen"`
+	DatabaseURL string      `yaml:"database_url"`
+	NetBox      NetBox      `yaml:"netbox"`
+	Netdisco    Endpoint    `yaml:"netdisco"`
+	LibreNMS    Endpoint    `yaml:"librenms"`
+	Modes       Modes       `yaml:"modes"`
+	Collectors  Collectors  `yaml:"collectors"`
+	Schedules   Schedules   `yaml:"schedules"`
+	Concurrency Concurrency `yaml:"concurrency"`
+	Telegram    Telegram    `yaml:"telegram"`
+	Portal      Portal      `yaml:"portal"`
+
+	// Secrets vem de secrets.yaml, nunca de config.yaml.
+	Secrets Secrets `yaml:"-"`
+}
+
+// Endpoint é uma ferramenta integrada acessada por HTTP.
+type Endpoint struct {
+	URL string `yaml:"url"`
+}
+
+// NetBox é a fonte da verdade.
+type NetBox struct {
+	URL string `yaml:"url"`
+	// ServiceUsername é o usuário do Palantir no NetBox; webhooks gerados por
+	// ele são ignorados (R6).
+	ServiceUsername string `yaml:"service_username"`
+}
+
+// Modes define, por fluxo, se as gravações externas são simuladas (R2).
+type Modes struct {
+	Import         model.Mode `yaml:"import"`
+	Provision      model.Mode `yaml:"provision"`
+	ApprovePending model.Mode `yaml:"approve_pending"`
+}
+
+// Collectors controla a coleta direta, desligada por padrão (R13, seção 3.7).
+type Collectors struct {
+	Enabled      bool     `yaml:"enabled"`
+	RouterOSAPI  bool     `yaml:"routeros_api"`
+	SSH          bool     `yaml:"ssh"`
+	AllowedSites []string `yaml:"allowed_sites"`
+}
+
+// CollectMethod é o método de coleta direta de um device (custom field palantir_collect).
+type CollectMethod string
+
+// Métodos de coleta direta.
+const (
+	CollectOff CollectMethod = "off"
+	CollectAPI CollectMethod = "api"
+	CollectSSH CollectMethod = "ssh"
+)
+
+// Allows informa se a configuração global permite a coleta direta pelo método
+// no site. É a parte de configuração da dupla habilitação (R13); o custom
+// field palantir_collect do device é conferido pelo seletor de coleta.
+func (c Collectors) Allows(m CollectMethod, site string) bool {
+	if !c.Enabled {
+		return false
+	}
+	switch m {
+	case CollectAPI:
+		if !c.RouterOSAPI {
+			return false
+		}
+	case CollectSSH:
+		if !c.SSH {
+			return false
+		}
+	default:
+		return false
+	}
+	return len(c.AllowedSites) == 0 || slices.Contains(c.AllowedSites, site)
+}
+
+// Schedules define a periodicidade dos jobs.
+type Schedules struct {
+	Reconcile       time.Duration `yaml:"reconcile"`
+	CollectRouterOS time.Duration `yaml:"collect_routeros"`
+	CollectHuawei   time.Duration `yaml:"collect_huawei"`
+	CollectZTE      time.Duration `yaml:"collect_zte"`
+	DailySummary    string        `yaml:"daily_summary"` // HH:MM, horário local
+}
+
+// Concurrency limita a carga na rede (R12).
+type Concurrency struct {
+	Collectors       int           `yaml:"collectors"`
+	PerDeviceTimeout time.Duration `yaml:"per_device_timeout"`
+}
+
+// Telegram configura o envio de avisos e do resumo diário.
+type Telegram struct {
+	Mode   string `yaml:"mode"`
+	ChatID string `yaml:"chat_id"`
+}
+
+// Portal configura o endereço público e onde ficam as páginas geradas.
+type Portal struct {
+	BaseURL   string `yaml:"base_url"`
+	OutputDir string `yaml:"output_dir"`
+}
+
+// Secrets espelha /etc/inet-palantir/secrets.yaml (seção 3.3).
+type Secrets struct {
+	NetBoxToken         Secret                       `yaml:"netbox_token"`
+	NetBoxWebhookSecret Secret                       `yaml:"netbox_webhook_secret"`
+	NetdiscoToken       Secret                       `yaml:"netdisco_token"`
+	LibreNMSToken       Secret                       `yaml:"librenms_token"`
+	TelegramBotToken    Secret                       `yaml:"telegram_bot_token"`
+	CredentialProfiles  map[string]CredentialProfile `yaml:"credential_profiles"`
+}
+
+// CredentialProfile agrupa as credenciais referenciadas pelo custom field
+// credential_profile do device. O NetBox guarda só o nome do perfil (R10).
+type CredentialProfile struct {
+	SNMP     *SNMPCredential     `yaml:"snmp"`
+	RouterOS *RouterOSCredential `yaml:"routeros"`
+	SSH      *SSHCredential      `yaml:"ssh"`
+}
+
+// SNMPCredential é a credencial SNMP usada no cadastro do LibreNMS.
+type SNMPCredential struct {
+	Version   string `yaml:"version"`
+	Community Secret `yaml:"community"`
+}
+
+// RouterOSCredential é a credencial da API RouterOS.
+type RouterOSCredential struct {
+	User      string `yaml:"user"`
+	Password  Secret `yaml:"password"`
+	Transport string `yaml:"transport"` // api-ssl | rest
+}
+
+// SSHCredential é a credencial SSH (Huawei, ZTE).
+type SSHCredential struct {
+	User     string `yaml:"user"`
+	Password Secret `yaml:"password"`
+}
+
+// Defaults devolve a configuração padrão: simulação em todos os fluxos,
+// coleta direta desligada e Telegram só no log.
+func Defaults() Config {
+	return Config{
+		Listen: "127.0.0.1:8080",
+		Modes: Modes{
+			Import:         model.DryRun,
+			Provision:      model.DryRun,
+			ApprovePending: model.DryRun,
+		},
+		Schedules: Schedules{
+			Reconcile:       time.Hour,
+			CollectRouterOS: time.Hour,
+			CollectHuawei:   time.Hour,
+			CollectZTE:      6 * time.Hour,
+			DailySummary:    "08:00",
+		},
+		Concurrency: Concurrency{
+			Collectors:       8,
+			PerDeviceTimeout: 60 * time.Second,
+		},
+		Telegram: Telegram{Mode: TelegramLog},
+		Portal:   Portal{OutputDir: "/var/lib/inet-palantir/portal"},
+	}
+}
+
+// Load lê config.yaml e secrets.yaml, aplica os padrões e valida. Campos
+// desconhecidos são erro, para que um erro de digitação não desligue uma
+// proteção em silêncio. Mensagens de erro nunca contêm valores de segredos.
+func Load(configPath, secretsPath string) (*Config, error) {
+	cfg := Defaults()
+
+	raw, err := os.ReadFile(configPath)
+	if err != nil {
+		return nil, fmt.Errorf("ler configuração: %w", err)
+	}
+	if err := decodeStrict(raw, &cfg); err != nil {
+		return nil, fmt.Errorf("configuração %s: %w", configPath, err)
+	}
+
+	if err := checkSecretsPermission(secretsPath); err != nil {
+		return nil, err
+	}
+	raw, err = os.ReadFile(secretsPath)
+	if err != nil {
+		return nil, fmt.Errorf("ler segredos: %w", err)
+	}
+	if err := decodeStrict(raw, &cfg.Secrets); err != nil {
+		return nil, fmt.Errorf("segredos %s: %w", secretsPath, sanitizeYAMLError(err))
+	}
+
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+	return &cfg, nil
+}
+
+func decodeStrict(raw []byte, out any) error {
+	dec := yaml.NewDecoder(bytes.NewReader(raw))
+	dec.KnownFields(true)
+	if err := dec.Decode(out); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	return nil
+}
+
+// checkSecretsPermission exige que secrets.yaml não seja legível por grupo
+// nem por outros (permissão 600 ou mais restrita).
+func checkSecretsPermission(path string) error {
+	st, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("ler segredos: %w", err)
+	}
+	if perm := st.Mode().Perm(); perm&0o077 != 0 {
+		return fmt.Errorf("segredos %s: permissão %04o é aberta demais; use 0600", path, perm)
+	}
+	return nil
+}
+
+var yamlLine = regexp.MustCompile(`line (\d+)`)
+
+// sanitizeYAMLError troca o erro do decodificador, que pode citar o valor
+// lido, por uma mensagem apenas com as linhas afetadas (R10).
+func sanitizeYAMLError(err error) error {
+	var lines []string
+	for _, m := range yamlLine.FindAllStringSubmatch(err.Error(), -1) {
+		if !slices.Contains(lines, m[1]) {
+			lines = append(lines, m[1])
+		}
+	}
+	if len(lines) == 0 {
+		return errors.New("conteúdo inválido")
+	}
+	return fmt.Errorf("conteúdo inválido na linha %s", strings.Join(lines, ", "))
+}
+
+// Validate confere a configuração inteira e devolve todos os problemas de uma vez.
+func (c *Config) Validate() error {
+	var errs []error
+	add := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
+
+	switch c.Env {
+	case EnvProd, EnvLab, EnvLocal:
+	case "":
+		add("env: obrigatório (%s, %s ou %s)", EnvProd, EnvLab, EnvLocal)
+	default:
+		add("env: %q inválido (%s, %s ou %s)", c.Env, EnvProd, EnvLab, EnvLocal)
+	}
+
+	if c.Listen == "" {
+		add("listen: obrigatório")
+	}
+	if err := validateDatabaseURL(c.DatabaseURL); err != nil {
+		add("database_url: %w", err)
+	}
+	for name, u := range map[string]string{
+		"netbox.url":   c.NetBox.URL,
+		"netdisco.url": c.Netdisco.URL,
+		"librenms.url": c.LibreNMS.URL,
+	} {
+		if err := validateHTTPURL(u); err != nil {
+			add("%s: %w", name, err)
+		}
+	}
+	if c.NetBox.ServiceUsername == "" {
+		add("netbox.service_username: obrigatório (usado para ignorar os próprios webhooks, R6)")
+	}
+
+	for name, m := range map[string]model.Mode{
+		"modes.import":          c.Modes.Import,
+		"modes.provision":       c.Modes.Provision,
+		"modes.approve_pending": c.Modes.ApprovePending,
+	} {
+		if err := m.Validate(); err != nil {
+			add("%s: %w", name, err)
+		}
+	}
+
+	for name, d := range map[string]time.Duration{
+		"schedules.reconcile":        c.Schedules.Reconcile,
+		"schedules.collect_routeros": c.Schedules.CollectRouterOS,
+		"schedules.collect_huawei":   c.Schedules.CollectHuawei,
+		"schedules.collect_zte":      c.Schedules.CollectZTE,
+	} {
+		if d < minSchedule {
+			add("%s: %s é menor que o mínimo de %s (R12)", name, d, minSchedule)
+		}
+	}
+	if _, err := time.Parse("15:04", c.Schedules.DailySummary); err != nil {
+		add("schedules.daily_summary: %q inválido, use HH:MM", c.Schedules.DailySummary)
+	}
+
+	if c.Concurrency.Collectors < 1 {
+		add("concurrency.collectors: deve ser pelo menos 1 (R12)")
+	}
+	if c.Concurrency.PerDeviceTimeout <= 0 {
+		add("concurrency.per_device_timeout: deve ser maior que zero (R12)")
+	}
+
+	switch c.Telegram.Mode {
+	case TelegramLog:
+	case TelegramSend:
+		if c.Telegram.ChatID == "" {
+			add("telegram.chat_id: obrigatório com telegram.mode: send")
+		}
+		if c.Secrets.TelegramBotToken.IsZero() {
+			add("telegram_bot_token: obrigatório em secrets.yaml com telegram.mode: send")
+		}
+	default:
+		add("telegram.mode: %q inválido (%s ou %s)", c.Telegram.Mode, TelegramSend, TelegramLog)
+	}
+
+	if c.Portal.BaseURL != "" {
+		if err := validateHTTPURL(c.Portal.BaseURL); err != nil {
+			add("portal.base_url: %w", err)
+		}
+	}
+	if c.Portal.OutputDir == "" {
+		add("portal.output_dir: obrigatório")
+	}
+
+	errs = append(errs, c.Secrets.validate()...)
+	slices.SortFunc(errs, func(a, b error) int { return strings.Compare(a.Error(), b.Error()) })
+	return errors.Join(errs...)
+}
+
+func (s *Secrets) validate() []error {
+	var errs []error
+	for name, v := range map[string]Secret{
+		"netbox_token":          s.NetBoxToken,
+		"netbox_webhook_secret": s.NetBoxWebhookSecret,
+		"netdisco_token":        s.NetdiscoToken,
+		"librenms_token":        s.LibreNMSToken,
+	} {
+		if v.IsZero() {
+			errs = append(errs, fmt.Errorf("%s: obrigatório em secrets.yaml", name))
+		}
+	}
+	for name, p := range s.CredentialProfiles {
+		errs = append(errs, p.validate(name)...)
+	}
+	return errs
+}
+
+func (p CredentialProfile) validate(name string) []error {
+	var errs []error
+	add := func(format string, a ...any) {
+		errs = append(errs, fmt.Errorf("credential_profiles.%s.%s", name, fmt.Sprintf(format, a...)))
+	}
+	if p.SNMP == nil && p.RouterOS == nil && p.SSH == nil {
+		add("perfil sem nenhuma credencial (snmp, routeros ou ssh)")
+	}
+	if p.SNMP != nil {
+		if p.SNMP.Version != "v2c" {
+			add("snmp.version: %q não suportada (use v2c)", p.SNMP.Version)
+		}
+		if p.SNMP.Community.IsZero() {
+			add("snmp.community: obrigatória")
+		}
+	}
+	if p.RouterOS != nil {
+		if p.RouterOS.User == "" || p.RouterOS.Password.IsZero() {
+			add("routeros: user e password obrigatórios")
+		}
+		if p.RouterOS.Transport != "api-ssl" && p.RouterOS.Transport != "rest" {
+			add("routeros.transport: %q inválido (api-ssl ou rest)", p.RouterOS.Transport)
+		}
+	}
+	if p.SSH != nil && (p.SSH.User == "" || p.SSH.Password.IsZero()) {
+		add("ssh: user e password obrigatórios")
+	}
+	return errs
+}
+
+// validateDatabaseURL exige URL postgres sem senha. A senha do banco vem de
+// PGPASSWORD ou ~/.pgpass, nunca do config.yaml (R10).
+func validateDatabaseURL(raw string) error {
+	if raw == "" {
+		return errors.New("obrigatório")
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return errors.New("URL inválida")
+	}
+	if u.Scheme != "postgres" && u.Scheme != "postgresql" {
+		return errors.New("use o esquema postgres://")
+	}
+	if _, has := u.User.Password(); has || u.Query().Has("password") {
+		return errors.New("não coloque senha na URL; use PGPASSWORD ou ~/.pgpass")
+	}
+	return nil
+}
+
+func validateHTTPURL(raw string) error {
+	if raw == "" {
+		return errors.New("obrigatório")
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return errors.New("use uma URL http:// ou https:// completa")
+	}
+	if u.User != nil {
+		return errors.New("não coloque usuário ou senha na URL")
+	}
+	return nil
+}

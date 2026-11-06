@@ -13,7 +13,7 @@
 | R7 | Pré-requisitos para provisionar | — | — | 0.4 |
 | R8 | Remoção só após carência | — | — | 0.4 |
 | R9 | Ordem de desempate entre observadores | — | — | 0.2 |
-| R10 | Segredos nunca em log, banco ou Git | — | — | 0.1 |
+| R10 | Segredos nunca em log, banco ou Git | `config.Secret`; erros do `secrets.yaml` só com linha; `database_url` sem senha | `TestR10_SegredoNaoApareceEmFormatacao`, `TestR10_SegredoNaoApareceEmLog`, `TestR10_SegredoNaoApareceEmJSON`, `TestR10_SegredoNaoApareceEmErro` | 0.1 |
 | R11 | Falha parcial não derruba o ciclo | — | — | 0.6 |
-| R12 | Carga controlada na rede | — | — | 0.6 |
-| R13 | Coleta direta só com dupla habilitação | — | — | 0.1 (padrão), 0.6 (conexão) |
+| R12 | Carga controlada na rede | validação de `schedules` (mínimo 1m) e `concurrency` em `config.Validate` | `TestValidate` | 0.1 (configuração), 0.6 (coletores) |
+| R13 | Coleta direta só com dupla habilitação | `config.Collectors.Allows` (parte da configuração; padrão desligado) | `TestR13_ConfigVaziaDesligaColetaDireta`, `TestR13_ColetaDiretaExigeChaveGeralEMetodo` | 0.1 (configuração), 0.6 (seletor e conexão) |

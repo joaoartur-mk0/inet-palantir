@@ -1,0 +1,45 @@
+# Exemplo de /etc/inet-palantir/config.yaml (docs/tecnico/configuracao.md).
+# Campos omitidos usam o padrão: simulação em todos os fluxos, coleta direta
+# desligada e Telegram só no log.
+env: prod                      # prod | lab | local
+listen: "127.0.0.1:8080"        # atrás de proxy reverso com TLS
+# Sem senha na URL: use PGPASSWORD ou ~/.pgpass (R10).
+database_url: "postgres://palantir@localhost/palantir"
+
+netbox:
+  url: "https://netbox.inet.local"
+  service_username: "palantir"   # webhooks deste usuário são ignorados (R6)
+netdisco:
+  url: "https://netdisco.inet.local"
+librenms:
+  url: "https://librenms.inet.local"
+
+modes:                           # dry-run | apply (R2)
+  import: dry-run
+  provision: dry-run
+  approve_pending: apply         # aprovação manual no portal grava no NetBox
+
+collectors:                      # coleta direta (R13): tudo desligado por padrão
+  enabled: false
+  routeros_api: false
+  ssh: false
+  allowed_sites: []
+
+schedules:                       # mínimo de 1m (R12)
+  reconcile: 1h
+  collect_routeros: 1h
+  collect_huawei: 1h
+  collect_zte: 6h
+  daily_summary: "08:00"
+
+concurrency:                     # R12
+  collectors: 8
+  per_device_timeout: 60s
+
+telegram:
+  mode: send                     # send | log
+  chat_id: "-1000000000000"
+
+portal:
+  base_url: "https://palantir.inet.local"
+  output_dir: "/var/lib/inet-palantir/portal"
