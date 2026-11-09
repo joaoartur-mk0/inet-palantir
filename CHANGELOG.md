@@ -17,6 +17,11 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+## [0.1.0] - 2026-11-09
+
+Fundação: binário, configuração, banco, `serve` e ambiente local. Tarefas
+M0.1–M0.4 e M0.6; CI adiado para versão futura.
+
 ### Funcionalidades
 
 - Binário `palantir` com subcomandos, `--help` e `--version` com versão e
@@ -32,6 +37,9 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 - `palantir serve` com Gin, `/healthz`, `/readyz` (banco, migrações pendentes,
   NetBox, Netdisco e LibreNMS), cliente River com as filas da seção 6.1, logs
   JSON e desligamento gracioso (M0.4).
+- `/readyz` só leitura: confere migrações do Palantir e do River pelas tabelas
+  de controle, detecta lacunas e aceita banco mais novo que o binário
+  (rollback); lock de `migrate` cobre River e goose (M0.3, M0.4).
 - `palantir fakeserver`: Netdisco e LibreNMS falsos para o ambiente local (M0.6).
 
 ### Outros
@@ -44,6 +52,8 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   Palantir e fakes; credenciais locais geradas fora do Git; `make docker-up`,
   `docker-seed` (cadastro mínimo idempotente), `docker-test` e `docker-down`
   (M0.6).
-
 - Estrutura inicial do repositório: `docs/`, `VERSION`, `CHANGELOG.md`,
   `CONTRIBUTING.md` e roadmap de versões 0.1 → 1.0.
+
+[Não lançado]: https://github.com/joaoartur-mk0/inet-palantir/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/joaoartur-mk0/inet-palantir/releases/tag/v0.1.0

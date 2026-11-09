@@ -6,7 +6,7 @@ Uma versão é lançada quando todas as tarefas dela estão prontas, `make check
 
 | Versão | Nome | Tarefas | Status |
 | --- | --- | --- | --- |
-| 0.1 | Fundação | M0.1–M0.4, M0.6 | em andamento |
+| 0.1 | Fundação | M0.1–M0.4, M0.6 | lançada (v0.1.0, 2026-11-09) |
 | 0.2 | Visão observada | M1.1–M1.5 | planejada |
 | 0.3 | Importação inicial | M2.1–M2.4, M0.5 | planejada |
 | 0.4 | Provisionamento | M3.1–M3.5 | planejada |
