@@ -38,4 +38,4 @@ Registros de decisão de arquitetura, numerados e imutáveis. Uma decisão revis
 
 ## Contratos externos (`apis/`)
 
-Schemas e documentação de API das versões instaladas de NetBox, Netdisco e LibreNMS. O código é escrito contra estes contratos; nunca invente endpoint, campo ou parâmetro.
+Schemas e documentação de API das versões instaladas de NetBox (4.7.4), Netdisco (2.117000) e LibreNMS (26.10.2), com os modelos de resposta observados e as pendências de cada uma. Índice em [apis/README.md](apis/README.md). O código é escrito contra estes contratos; nunca invente endpoint, campo ou parâmetro.

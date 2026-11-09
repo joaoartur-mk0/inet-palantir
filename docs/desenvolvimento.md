@@ -42,9 +42,9 @@ Checklist de todo PR:
 | Banco | PostgreSQL 16 com `pgx/v5` | Mesmo motor do NetBox e do Netdisco, que a equipe já opera |
 | Consultas | `sqlc` | SQL escrito à mão, código Go gerado e tipado; fácil de revisar |
 | Migrações | `goose` | Arquivos SQL numerados em `migrations/` |
-| Cliente NetBox | Gerado com `oapi-codegen` a partir do schema da instância | Bate exatamente com a versão instalada |
-| Cliente Netdisco | Gerado a partir do Swagger da instância; escrito à mão onde o schema não ajudar | Idem |
-| Cliente LibreNMS | Escrito à mão, só com os endpoints usados | A API não publica OpenAPI |
+| Cliente NetBox | Gerado com `oapi-codegen` a partir do schema da instância (`docs/apis/netbox/openapi.json`), filtrado às rotas usadas | Bate exatamente com a versão instalada; o schema completo tem 322 rotas |
+| Cliente Netdisco | Escrito à mão, só com os endpoints usados, contra `docs/apis/netdisco/` | O Swagger da instância não descreve nenhuma resposta; os campos vêm de `respostas.md` |
+| Cliente LibreNMS | Escrito à mão, só com os endpoints da API v0 usados, contra `docs/apis/librenms/` | A API não publica OpenAPI; os campos vêm de `respostas.md` |
 | RouterOS | `go-routeros/routeros` (API-SSL) e `net/http` (REST v7) | Cobre v6 e v7 |
 | SSH (Huawei, ZTE) | `golang.org/x/crypto/ssh` com um executor de comandos em lista permitida | Controle total do que é enviado ao equipamento |
 | Portal | `html/template` + htmx; topologia com Cytoscape.js servido localmente | Sem build de frontend; funciona na rede de gerência sem internet |
@@ -655,7 +655,7 @@ Cada tarefa abaixo é uma branch e um PR. A coluna de aceite é o que você conf
 | M3.1 | Webhook (6.2): HMAC, origem, deduplicação, filtro do usuário de serviço | `TestR6_...` e testes de assinatura inválida e `request_id` repetido |
 | M3.2 | `netbox_event` aplica a tabela 3.3 da concepção | Teste de tabela, um caso por linha da 3.3; `TestR7_...` para pré-requisitos |
 | M3.3 | `MonitorRegistry` do LibreNMS: `Ensure`, `Disable`, `Remove` com carência | `TestR8_...`; em laboratório, device criado no NetBox aparece no LibreNMS |
-| M3.4 | `TopologyRegistry` do Netdisco: discover, remoção, topologia manual a partir de cabos `manual` | Em laboratório, device novo é descoberto e o enlace manual aparece no Netdisco |
+| M3.4 | `TopologyRegistry` do Netdisco: discover, remoção, topologia manual a partir de cabos `manual` | Em laboratório, device novo é descoberto e o enlace manual aparece no Netdisco. **Pendente:** a API do Netdisco 2.117000 não tem rota para topologia manual (`docs/apis/README.md`); decidir a via antes da 0.4 |
 | M3.5 | `post_provision_check`, journal no NetBox e aviso no Telegram | Mensagem com contagem de interfaces e divergências |
 
 ### M4 · Reconciliação e portal

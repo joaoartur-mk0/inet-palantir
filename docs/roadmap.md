@@ -28,7 +28,7 @@ Leitura das três fontes e normalização; nada é gravado fora do Palantir.
 
 - Tarefas: M1.1 cliente NetBox e `IntendedStore`; M1.2 observador Netdisco; M1.3 observador LibreNMS; M1.4 `normalize` e desempate; M1.5 `collect --source`.
 - Regras cobertas: R2, R9.
-- Pré-requisito: contratos em `docs/apis/` baixados das instâncias de laboratório.
+- Pré-requisito: contratos em `docs/apis/` (concluído em 2026-11-09: NetBox 4.7.4, Netdisco 2.117000 e LibreNMS 26.10.2, com modelos de resposta observados).
 - Uso: `palantir collect --source netdisco|librenms` como ferramenta de diagnóstico.
 
 ## 0.3 · Importação inicial

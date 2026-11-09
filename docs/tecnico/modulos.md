@@ -59,6 +59,8 @@ Simuladores do ambiente local: `NewNetdisco()` e `NewLibreNMS()`. Na 0.1 respond
 
 ## Pacotes previstos
 
+Os adaptadores de `internal/sources/` são escritos contra os contratos de [docs/apis/](../apis/README.md): rotas usadas, modelos de resposta e pendências de cada ferramenta.
+
 | Pacote | Responsabilidade | Versão |
 | --- | --- | --- |
 | `internal/sources/netbox` | `IntendedStore`: snapshot e gravação no NetBox | 0.2 |

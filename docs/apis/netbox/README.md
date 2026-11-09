@@ -1,3 +1,72 @@
-# Contrato netbox
+# Contrato da API do NetBox
 
-Pendente: baixar da instância de laboratório (versão instalada). Pré-requisito da versão 0.2.
+> Fonte: `openapi.json` desta pasta (OpenAPI 3.0.3, compactado), exportado de `GET /api/schema/?format=json` do **NetBox 4.7.4** local (`netboxcommunity/netbox:v4.7.4-5.1.1`, a mesma versão da produção) em 2026-11-09. 322 rotas e 1111 schemas, com os modelos de requisição e resposta completos. O schema é genérico: não contém dados da instância.
+
+O NetBox é a fonte da verdade (estado pretendido). O Palantir lê dele o cadastro (0.2), grava o que foi revisado na importação (0.3), escreve no journal (0.4) e grava só os campos automáticos e as pendências aprovadas (0.5). **Nunca apaga objeto** (R4).
+
+## Autenticação
+
+- **Só tokens v2** no NetBox 4.7: `Authorization: Bearer nbt_<key>.<token>`. O formato antigo (`Authorization: Token <token>`) foi descontinuado no 4.5 e removido no 4.7, embora a descrição do `tokenAuth` no schema ainda cite os dois.
+- O token pertence ao usuário de serviço `palantir` (`netbox.service_username`); webhooks cujo `username` é esse usuário são ignorados (R6).
+- Token em `secrets.yaml` (`netbox_token`, `config.Secret`, R10). O prefixo fixo `nbt_` facilita a detecção de segredos vazados.
+- Permissões: leitura para a 0.2; escrita nos objetos da importação a partir da 0.3, sem permissão de exclusão.
+
+## Convenções da API
+
+| Assunto | Como |
+| --- | --- |
+| Paginação | `limit` (padrão 50, máximo 1000) e `offset`. Resposta: `{"count", "next", "previous", "results": [...]}`; seguir `next` até `null` |
+| Resposta reduzida | `brief=true` (representação mínima) ou `fields=a,b,c` (só os campos pedidos) |
+| Dispositivos | `exclude=config_context`: recomendado pelas boas práticas da NetBox Labs porque o contexto de configuração pesa muito; **não está listado no schema**, confirmar no laboratório antes de usar |
+| Filtro por custom field | `cf_<nome>=<valor>` (ex.: `cf_palantir_collect=api`). Não aparece no schema porque os custom fields são definidos por instância |
+| Filtro por tag | `tag=<slug>` (ex.: `tag=monitorar`) |
+| Atualização parcial | `PATCH` com só os campos alterados; nunca `PUT` |
+| Lote | `POST`/`PATCH` na rota de lista com um array JSON |
+| Auditoria | Toda gravação aparece em `GET /api/core/object-changes/` com o usuário do token (filtros `user_id`, `request_id`); é onde a aprovação de pendências fica registrada com o usuário de serviço |
+
+## Rotas usadas pelo Palantir
+
+### Saúde
+
+| Uso | Rota |
+| --- | --- |
+| Checagem autenticada no `/readyz` (0.2) | `GET /api/status/` (versão do NetBox, plugins, workers) |
+
+### Leitura — `IntendedStore.Snapshot` (0.2)
+
+| Objeto | Rota | Filtros e opções |
+| --- | --- | --- |
+| Devices | `GET /api/dcim/devices/` | `limit=1000`; `tag`, `status`, `site`, `role`, `platform`, `has_primary_ip`, `cf_<nome>` |
+| Interfaces | `GET /api/dcim/interfaces/` | `device_id`, `limit=1000` |
+| Cabos | `GET /api/dcim/cables/` | `device_id`, `site_id`; custom field `link_source` |
+| IPs | `GET /api/ipam/ip-addresses/` | `device_id`, `assigned_object_id` |
+| VLANs e grupos | `GET /api/ipam/vlans/`, `GET /api/ipam/vlan-groups/` | `group_id`, `vid` |
+| Prefixos | `GET /api/ipam/prefixes/` | `site_id`, `vlan_id` |
+| Cadastro base | `GET /api/dcim/sites/`, `/api/dcim/device-roles/`, `/api/dcim/platforms/`, `/api/dcim/device-types/`, `/api/dcim/manufacturers/` | `brief=true` |
+| Custom fields e tags | `GET /api/extras/custom-fields/`, `GET /api/extras/tags/` | confere na inicialização que `palantir_collect`, `credential_profile`, `librenms_id`, `netdisco_ip`, `last_seen`, `link_source` e a tag `monitorar` existem |
+
+### Escrita (sempre com `Mode`, R2)
+
+| Versão | Uso | Rota |
+| --- | --- | --- |
+| 0.3 | Importação: criar devices, interfaces, IPs e cabos com tag `importado-v1` | `POST /api/dcim/devices/`, `/api/dcim/interfaces/`, `/api/ipam/ip-addresses/`, `/api/dcim/cables/` |
+| 0.3 | Vínculos entre ferramentas | `PATCH /api/dcim/devices/{id}/` com `custom_fields.librenms_id` e `custom_fields.netdisco_ip` |
+| 0.4 | Registro no journal do device | `POST /api/extras/journal-entries/`: obrigatórios `assigned_object_type` (`dcim.device`), `assigned_object_id` e `comments`; opcional `kind` |
+| 0.5 | Campos automáticos (R5): serial, versão de firmware, `last_seen`, `librenms_id`, `netdisco_ip` | `PATCH /api/dcim/devices/{id}/` |
+| 0.5 | Pendência aprovada | `PATCH`/`POST` na rota do objeto, só após aprovação no portal |
+
+### Webhook (0.4)
+
+Configurado no NetBox pela equipe, não pelo Palantir: um **Webhook** (`/api/extras/webhooks/`) apontando para `POST /api/v1/webhooks/netbox` do Palantir, com segredo (`netbox_webhook_secret`), e uma **Event Rule** (`/api/extras/event-rules/`) que o dispara para devices, interfaces, IPs e cabos. O NetBox assina o corpo com HMAC-SHA512 no cabeçalho `X-Hook-Signature` ([webhook.md](../../tecnico/webhook.md)).
+
+## Rotas que o Palantir nunca usa
+
+| Rota | Motivo |
+| --- | --- |
+| `DELETE` em qualquer rota | O Palantir nunca apaga objeto do NetBox (R4) |
+| `PUT` | Substitui o objeto inteiro; o Palantir só faz `PATCH` |
+| `/api/users/*`, `/api/extras/webhooks/`, `/api/extras/event-rules/` (escrita) | Administração do NetBox, feita pela equipe |
+
+## Geração do cliente (0.2)
+
+O cliente é gerado com `oapi-codegen` a partir de `openapi.json` (desenvolvimento.md, seção 2). Como o schema tem 322 rotas, a geração deve ser **filtrada** para as rotas desta página, para não gerar um pacote gigante. Ao atualizar o NetBox: exportar o schema novo, substituir este arquivo, regenerar o cliente e rodar `make test-integration` no laboratório (desenvolvimento.md, seção 8.4).
