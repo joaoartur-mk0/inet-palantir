@@ -26,11 +26,16 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   campos desconhecidos recusados e `secrets.yaml` exigindo permissão 0600 (M0.2).
 - Tipo `config.Secret`, que nunca revela o valor em `fmt`, `slog`, JSON, YAML
   ou mensagens de erro (M0.2, R10).
+- `palantir migrate`: migrações do River e do Palantir (goose, embutidas no
+  binário) com lock consultivo, idempotentes; esquema inicial da seção 5 e
+  consultas sqlc de `id_map` (M0.3, R3).
 
 ### Outros
 
 - Esqueleto dos pacotes de `internal/`, Makefile (`build`, `test`, `check`,
   `generate`), golangci-lint v2 e govulncheck fixados no repositório (M0.1).
+- Testes de banco com PostgreSQL 16 em testcontainers, compatíveis com Docker e
+  Podman rootless; sqlc fixado em `bin/tools` (M0.3).
 
 - Estrutura inicial do repositório: `docs/`, `VERSION`, `CHANGELOG.md`,
   `CONTRIBUTING.md` e roadmap de versões 0.1 → 1.0.

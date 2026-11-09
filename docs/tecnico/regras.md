@@ -6,7 +6,7 @@
 | --- | --- | --- | --- | --- |
 | R1 | Nada é escrito em equipamento de rede | — | — | 0.6 |
 | R2 | Toda gravação externa respeita `Mode` | — | — | 0.2 |
-| R3 | Idempotência | — | — | 0.3 |
+| R3 | Idempotência | `store.Migrate`; `UpsertIDMap` (`ON CONFLICT`, nulos não apagam) | `TestR3_MigrateDuasVezesNaoMudaNada`, `TestR3_UpsertIDMapIdempotente` | 0.1 (banco), 0.3 (importação) |
 | R4 | O Palantir nunca apaga objeto do NetBox | — | — | 0.3 |
 | R5 | Observado só altera campos automáticos | — | — | 0.5 |
 | R6 | Webhook do usuário de serviço é ignorado | — | — | 0.4 |

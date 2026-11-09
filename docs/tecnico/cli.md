@@ -15,7 +15,7 @@ palantir --version     # versão e commit embutidos no build
 | Comando | O que faz | Disponível em |
 | --- | --- | --- |
 | `serve` | API, portal e workers | 0.1 |
-| `migrate` | Migrações do Palantir e do River | 0.1 |
+| `migrate` | Migrações do Palantir e do River | 0.1 (disponível) |
 | `fakeserver` | Simula Netdisco, LibreNMS e RouterOS (só ambiente local) | 0.1 |
 | `collect` | Coleta e imprime a observação normalizada | 0.2 |
 | `import` | Importação inicial para o NetBox (simulação por padrão) | 0.3 |
@@ -23,6 +23,23 @@ palantir --version     # versão e commit embutidos no build
 | `reconcile` | Um ciclo completo de reconciliação sob demanda | 0.5 |
 
 Comandos previstos e ainda não entregues respondem `não implementado: previsto para a versão X` e saem com código 1.
+
+## Opções comuns
+
+Comandos que leem a configuração aceitam:
+
+| Opção | Padrão |
+| --- | --- |
+| `--config` | `/etc/inet-palantir/config.yaml` |
+| `--secrets` | `/etc/inet-palantir/secrets.yaml` |
+
+## migrate
+
+```
+palantir migrate [--config ...] [--secrets ...]
+```
+
+Aplica as migrações do River e do Palantir (ver [banco.md](banco.md)) com limite de 5 minutos e registra em log JSON as versões aplicadas. Rodar de novo num banco atualizado não muda nada. O `make deploy` roda este comando antes de reiniciar o serviço.
 
 ## Códigos de saída
 

@@ -9,6 +9,12 @@ LDFLAGS      := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT)
 TOOLS_DIR    := $(CURDIR)/bin/tools
 GOLANGCI_VER := v2.15.0
 GOLANGCI     := $(TOOLS_DIR)/golangci-lint
+SQLC_VER     := v1.31.1
+SQLC         := $(TOOLS_DIR)/sqlc
+
+# Testes de banco (testcontainers): o ryuk, que remove os contêineres ao fim,
+# precisa rodar privilegiado no Podman rootless. Inofensivo no Docker.
+export TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED ?= true
 
 .PHONY: help build test generate check fmt-check lint vuln tools clean
 
@@ -21,7 +27,8 @@ build: ## binário estático linux/amd64 em bin/palantir
 test: ## testes unitários
 	$(GO) test -race -count=1 ./...
 
-generate: ## gera código (sqlc e clientes de API)
+generate: $(SQLC) ## gera código (sqlc e clientes de API)
+	$(SQLC) generate
 	$(GO) generate ./...
 
 check: fmt-check lint vuln test ## gofmt, golangci-lint, govulncheck e testes
@@ -36,10 +43,14 @@ lint: $(GOLANGCI)
 vuln:
 	$(GO) tool govulncheck ./...
 
-tools: $(GOLANGCI) ## instala ferramentas fixadas em bin/tools
+tools: $(GOLANGCI) $(SQLC) ## instala ferramentas fixadas em bin/tools
 
 $(GOLANGCI):
 	GOBIN=$(TOOLS_DIR) $(GO) install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_VER)
+
+# sqlc usa cgo (pg_query); exige gcc na máquina de desenvolvimento.
+$(SQLC):
+	GOBIN=$(TOOLS_DIR) CGO_ENABLED=1 $(GO) install github.com/sqlc-dev/sqlc/cmd/sqlc@$(SQLC_VER)
 
 clean: ## remove binários e pacotes gerados
 	$(GO) clean
