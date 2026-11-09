@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -22,6 +23,9 @@ import (
 const (
 	// shutdownTimeout limita o desligamento gracioso (HTTP e jobs).
 	shutdownTimeout = 45 * time.Second
+	// poolCloseTimeout limita a espera pelo fechamento do pool quando uma
+	// requisição ou job preso ainda segura conexão.
+	poolCloseTimeout = 5 * time.Second
 	// readHeaderTimeout protege contra conexões lentas (slowloris).
 	readHeaderTimeout = 10 * time.Second
 )
@@ -55,21 +59,35 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Lis
 		_ = ln.Close()
 		return err
 	}
-	defer pool.Close()
+	defer func() {
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), poolCloseTimeout)
+		defer cancel()
+		closePoolWithin(cctx, log, pool)
+	}()
+
+	schema, err := store.NewSchemaChecker(pool)
+	if err != nil {
+		_ = ln.Close()
+		return err
+	}
 
 	jc, err := jobs.NewClient(pool, cfg.Concurrency, log)
 	if err != nil {
 		_ = ln.Close()
 		return err
 	}
-	if err := jc.Start(ctx); err != nil {
+	// O desligamento dos jobs é controlado só por jc.Stop (com o prazo de
+	// shutdownTimeout). Com ctx sem cancelamento, o comportamento não depende
+	// de SoftStopTimeout: sem ele, o River trataria o cancelamento do ctx de
+	// Start como parada abrupta.
+	if err := jc.Start(context.WithoutCancel(ctx)); err != nil {
 		_ = ln.Close()
 		return err
 	}
 
 	gin.SetMode(gin.ReleaseMode)
 	router := api.NewRouter(log)
-	api.RegisterHealth(router, readinessChecks(cfg, pool))
+	api.RegisterHealth(router, readinessChecks(cfg, pool, schema))
 
 	srv := &http.Server{
 		Handler:           router,
@@ -92,20 +110,41 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Lis
 	log.InfoContext(ctx, "desligando")
 	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 	defer cancel()
-	if err := srv.Shutdown(sctx); err != nil {
-		serveErr = errors.Join(serveErr, fmt.Errorf("desligar http: %w", err))
+	// HTTP e jobs desligam em paralelo, cada um com o prazo inteiro.
+	var wg sync.WaitGroup
+	var httpErr, jobsErr error
+	wg.Go(func() { httpErr = srv.Shutdown(sctx) })
+	wg.Go(func() { jobsErr = jc.Stop(sctx) })
+	wg.Wait()
+	if httpErr != nil {
+		serveErr = errors.Join(serveErr, fmt.Errorf("desligar http: %w", httpErr))
 	}
-	if err := jc.Stop(sctx); err != nil {
-		serveErr = errors.Join(serveErr, err)
+	if jobsErr != nil {
+		serveErr = errors.Join(serveErr, jobsErr)
 	}
 	return serveErr
 }
 
+// closePoolWithin fecha o pool sem esperar além do prazo de ctx por conexões
+// ainda em uso; o processo sai em seguida.
+func closePoolWithin(ctx context.Context, log *slog.Logger, pool *pgxpool.Pool) {
+	done := make(chan struct{})
+	go func() {
+		pool.Close()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-ctx.Done():
+		log.WarnContext(ctx, "pool do banco não fechou no prazo; saindo assim mesmo")
+	}
+}
+
 // readinessChecks monta as verificações do /readyz: banco e as três ferramentas.
-func readinessChecks(cfg *config.Config, pool *pgxpool.Pool) []api.Checker {
+func readinessChecks(cfg *config.Config, pool *pgxpool.Pool, schema *store.SchemaChecker) []api.Checker {
 	client := &http.Client{Timeout: api.CheckTimeout}
 	return []api.Checker{
-		api.DBChecker{Pool: pool},
+		api.DBChecker{Pool: pool, Schema: schema},
 		api.HTTPChecker{CheckName: "netbox", URL: cfg.NetBox.URL, Client: client},
 		api.HTTPChecker{CheckName: "netdisco", URL: cfg.Netdisco.URL, Client: client},
 		api.HTTPChecker{CheckName: "librenms", URL: cfg.LibreNMS.URL, Client: client},

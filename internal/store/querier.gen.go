@@ -9,7 +9,18 @@ import (
 )
 
 type Querier interface {
+	// Lock consultivo de sessão que serializa palantir migrate (River e goose).
+	// É liberado ao fechar a conexão dedicada que o obteve.
+	AcquireMigrationLock(ctx context.Context, key int64) error
 	GetIDMap(ctx context.Context, arg GetIDMapParams) (IDMap, error)
+	// Vale a linha mais recente de cada versão: o provider do goose apaga a linha
+	// ao reverter, mas a API antiga registra a reversão com is_applied = false.
+	// A versão 0 é a linha inicial que o goose cria junto com a tabela.
+	GooseAppliedVersions(ctx context.Context) ([]int64, error)
+	RiverAppliedVersions(ctx context.Context) ([]int64, error)
+	// Só leitura: o /readyz nunca cria tabela. Resolve o nome pelo search_path,
+	// como os SELECT abaixo.
+	TableExists(ctx context.Context, name string) (bool, error)
 	// Grava o vínculo de um objeto entre as ferramentas. Idempotente (R3): repetir
 	// com os mesmos valores não cria linha nova; valores nulos não apagam os já
 	// conhecidos.

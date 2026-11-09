@@ -12,9 +12,11 @@ import (
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 )
 
-// DBChecker confere que o banco responde e que não há migração pendente.
+// DBChecker confere que o banco responde e que não há migração pendente do
+// Palantir nem do River. Só lê; nunca altera o banco.
 type DBChecker struct {
-	Pool *pgxpool.Pool
+	Pool   *pgxpool.Pool
+	Schema *store.SchemaChecker
 }
 
 // Name implementa Checker.
@@ -25,12 +27,20 @@ func (d DBChecker) Check(ctx context.Context) error {
 	if err := d.Pool.Ping(ctx); err != nil {
 		return fmt.Errorf("banco inacessível: %w", err)
 	}
-	pending, err := store.HasPending(ctx, d.Pool)
+	if d.Schema == nil {
+		return errors.New("verificador de esquema não configurado")
+	}
+	st, err := d.Schema.Check(ctx)
 	if err != nil {
 		return err
 	}
-	if pending {
-		return errors.New("há migrações pendentes; rode palantir migrate")
+	if st.HasGap() {
+		return fmt.Errorf("migrações do palantir fora de ordem (faltando %v antes de versões já aplicadas); "+
+			"exige correção manual, ver docs/tecnico/banco.md", st.PalantirMissing)
+	}
+	if st.Pending() {
+		return fmt.Errorf("migrações pendentes (palantir: %v, river: %v); rode palantir migrate",
+			st.PalantirMissing, st.RiverMissing)
 	}
 	return nil
 }

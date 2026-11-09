@@ -19,6 +19,13 @@ type Finding struct {
 	ResolvedAt pgtype.Timestamptz
 }
 
+type GooseDbVersion struct {
+	ID        int32
+	VersionID int64
+	IsApplied bool
+	Tstamp    pgtype.Timestamp
+}
+
 type IDMap struct {
 	ID           int64
 	Kind         string
@@ -61,6 +68,12 @@ type ProvisioningLog struct {
 	Mode      string
 	Result    string
 	Detail    []byte
+	CreatedAt pgtype.Timestamptz
+}
+
+type RiverMigration struct {
+	Line      string
+	Version   int64
 	CreatedAt pgtype.Timestamptz
 }
 

@@ -49,6 +49,12 @@ func notImplemented(since string) func(context.Context, []string, io.Writer) err
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	// No primeiro sinal começa o desligamento gracioso e o tratamento padrão
+	// volta: um segundo Ctrl+C ou SIGTERM encerra o processo na hora.
+	go func() {
+		<-ctx.Done()
+		stop()
+	}()
 	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
 	stop()
 	os.Exit(code)

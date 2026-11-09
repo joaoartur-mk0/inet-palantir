@@ -1,7 +1,6 @@
 package config
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -64,14 +63,23 @@ func (s Secret) MarshalText() ([]byte, error) { return []byte(redacted), nil }
 // MarshalYAML implementa yaml.Marshaler.
 func (s Secret) MarshalYAML() (any, error) { return redacted, nil }
 
+// secretError é o erro de leitura de um segredo. Carrega só a linha e uma
+// mensagem fixa, nunca o valor lido (R10).
+type secretError struct {
+	line int
+	msg  string
+}
+
+func (e *secretError) Error() string { return fmt.Sprintf("linha %d: %s", e.line, e.msg) }
+
 // UnmarshalYAML aceita apenas texto. A mensagem de erro nunca inclui o valor.
 func (s *Secret) UnmarshalYAML(n *yaml.Node) error {
 	if n.Kind != yaml.ScalarNode {
-		return fmt.Errorf("linha %d: segredo deve ser texto", n.Line)
+		return &secretError{line: n.Line, msg: "segredo deve ser texto"}
 	}
 	var v string
 	if err := n.Decode(&v); err != nil {
-		return errors.New("segredo inválido")
+		return &secretError{line: n.Line, msg: "segredo inválido"}
 	}
 	*s = NewSecret(v)
 	return nil

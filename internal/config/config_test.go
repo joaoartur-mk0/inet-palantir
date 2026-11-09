@@ -215,10 +215,7 @@ func TestValidate(t *testing.T) {
 	}{
 		{"env inválido", "env: teste\n", "env:"},
 		{"modo inválido", "modes: { import: aplicar }\n", "modes.import"},
-		{"intervalo curto demais", "schedules: { reconcile: 10s }\n", "schedules.reconcile"},
 		{"horário do resumo inválido", "schedules: { daily_summary: \"8h\" }\n", "schedules.daily_summary"},
-		{"concorrência zero", "concurrency: { collectors: 0 }\n", "concurrency.collectors"},
-		{"timeout zero", "concurrency: { per_device_timeout: 0s }\n", "concurrency.per_device_timeout"},
 		{"telegram send sem chat", "telegram: { mode: send }\n", "telegram.chat_id"},
 		{"telegram send sem token", "telegram: { mode: send, chat_id: \"-1\" }\n", "telegram_bot_token"},
 		{"telegram modo inválido", "telegram: { mode: email }\n", "telegram.mode"},
@@ -234,6 +231,36 @@ func TestValidate(t *testing.T) {
 			assert.Contains(t, err.Error(), c.erro)
 		})
 	}
+}
+
+func TestR12_ConfigRecusaCargaSemLimite(t *testing.T) {
+	casos := []struct {
+		nome  string
+		extra string
+		erro  string
+	}{
+		{"intervalo curto demais", "schedules: { reconcile: 10s }\n", "schedules.reconcile"},
+		{"concorrência zero", "concurrency: { collectors: 0 }\n", "concurrency.collectors"},
+		{"timeout zero", "concurrency: { per_device_timeout: 0s }\n", "concurrency.per_device_timeout"},
+		{"coleta sem intervalo", "schedules: { collect_routeros: 0s }\n", "schedules.collect_routeros"},
+		{"concorrência negativa", "concurrency: { collectors: -1 }\n", "concurrency.collectors"},
+	}
+	for _, c := range casos {
+		t.Run(c.nome, func(t *testing.T) {
+			_, err := carregar(t, mesclar(configMinima, c.extra), segredosMinimos)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), c.erro)
+			assert.Contains(t, err.Error(), "R12")
+		})
+	}
+}
+
+func TestErroDeSegredoInformaALinha(t *testing.T) {
+	segredos := "netbox_token: \"x\"\nnetdisco_token:\n  chave: \"" + sentinela + "\"\n"
+	_, err := carregar(t, configMinima, segredos)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "linha 3")
+	assert.NotContains(t, err.Error(), sentinela)
 }
 
 func TestValidateSegredosObrigatoriosEPerfis(t *testing.T) {

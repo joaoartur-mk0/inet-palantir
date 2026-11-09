@@ -260,6 +260,9 @@ var yamlLine = regexp.MustCompile(`line (\d+)`)
 // sanitizeYAMLError troca o erro do decodificador, que pode citar o valor
 // lido, por uma mensagem apenas com as linhas afetadas (R10).
 func sanitizeYAMLError(err error) error {
+	if se, ok := errors.AsType[*secretError](err); ok {
+		return se // já é seguro: linha e mensagem fixa
+	}
 	var lines []string
 	for _, m := range yamlLine.FindAllStringSubmatch(err.Error(), -1) {
 		if !slices.Contains(lines, m[1]) {

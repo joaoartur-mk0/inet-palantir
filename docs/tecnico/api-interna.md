@@ -33,7 +33,7 @@ Executa as verificações em paralelo, cada uma com limite de 5 s. Responde `200
 
 | Verificação | O que confere |
 | --- | --- |
-| `database` | O banco responde a um ping **e** não há migração do Palantir pendente (binário novo com banco antigo não está pronto) |
+| `database` | O banco responde a um ping **e** não há migração pendente do Palantir nem do River (binário novo com banco antigo não está pronto). Só lê com `SELECT` simples: não cria tabela nem pega lock |
 | `netbox`, `netdisco`, `librenms` | A URL base da ferramenta responde com status HTTP abaixo de 500. Não envia credenciais nem usa endpoint específico; a checagem autenticada entra com os clientes de cada API (0.2) |
 
 Exemplo com o Netdisco fora:

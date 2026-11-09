@@ -1,7 +1,10 @@
 version: "2"
 sql:
   - engine: "postgresql"
-    schema: "migrations"
+    # sqlc/schema declara tabelas criadas por bibliotecas (River), só para tipar consultas.
+    schema:
+      - "migrations"
+      - "sqlc/schema"
     queries: "queries"
     gen:
       go:

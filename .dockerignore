@@ -4,3 +4,19 @@ dist
 graphify-out
 deploy/docker/.local
 *.test
+# Nunca enviar segredos ao contexto de build (R10). No .dockerignore os
+# padrões são ancorados na raiz; **/ cobre qualquer diretório.
+**/secrets*.yaml
+!deploy/secrets.example.yaml
+**/.env*
+**/config.lab.yaml
+**/config.local.yaml
+**/*.pem
+**/*.key
+**/id_rsa*
+**/id_ed25519*
+**/*.dump
+**/*.sql.gz
+mempalace.yaml
+.mempalace
+entities.json

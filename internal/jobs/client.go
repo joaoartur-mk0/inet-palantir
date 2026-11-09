@@ -77,7 +77,10 @@ func (c *Client) Start(ctx context.Context) error {
 	return nil
 }
 
-// Stop encerra o processamento, esperando os jobs em andamento até o prazo do ctx.
+// Stop encerra o processamento: para de buscar jobs, espera os em andamento
+// e, depois de SoftStopTimeout, cancela o contexto dos que restarem. Retorna
+// quando todos terminam ou quando o prazo de ctx estoura; neste caso, um job
+// que ignora o cancelamento continua rodando até o processo sair.
 func (c *Client) Stop(ctx context.Context) error {
 	if !c.working {
 		return nil

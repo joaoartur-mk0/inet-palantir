@@ -23,12 +23,20 @@ func novoPool(t *testing.T) (context.Context, *pgxpool.Pool) {
 	return ctx, pool
 }
 
+// checkSchema cria um verificador novo (sem o cache de resultado) e consulta.
+func checkSchema(ctx context.Context, t *testing.T, pool *pgxpool.Pool) (store.SchemaStatus, error) {
+	t.Helper()
+	c, err := store.NewSchemaChecker(pool)
+	require.NoError(t, err)
+	return c.Check(ctx)
+}
+
 func TestMigrateEmBancoVazioCriaTodasAsTabelas(t *testing.T) {
 	ctx, pool := novoPool(t)
 
-	pendente, err := store.HasPending(ctx, pool)
+	st, err := checkSchema(ctx, t, pool)
 	require.NoError(t, err)
-	assert.True(t, pendente, "banco vazio deve ter migração pendente")
+	assert.True(t, st.Pending(), "banco vazio deve ter migração pendente")
 
 	res, err := store.Migrate(ctx, pool)
 	require.NoError(t, err)
@@ -47,9 +55,112 @@ func TestMigrateEmBancoVazioCriaTodasAsTabelas(t *testing.T) {
 		assert.True(t, existe, "tabela %s", tabela)
 	}
 
-	pendente, err = store.HasPending(ctx, pool)
+	st, err = checkSchema(ctx, t, pool)
 	require.NoError(t, err)
-	assert.False(t, pendente)
+	assert.False(t, st.Pending(), "%+v", st)
+}
+
+func TestCheckSchemaNaoAlteraOBanco(t *testing.T) {
+	ctx, pool := novoPool(t)
+
+	_, err := checkSchema(ctx, t, pool)
+	require.NoError(t, err)
+
+	var tabelas int
+	require.NoError(t, pool.QueryRow(ctx,
+		"SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'").Scan(&tabelas))
+	assert.Zero(t, tabelas, "o /readyz não pode criar tabelas")
+}
+
+func TestCheckSchemaDetectaMigracaoPendenteDoRiver(t *testing.T) {
+	ctx, pool := novoPool(t)
+	_, err := store.Migrate(ctx, pool)
+	require.NoError(t, err)
+
+	// Simula binário com River mais novo que o banco.
+	_, err = pool.Exec(ctx, "DELETE FROM river_migration WHERE version = (SELECT max(version) FROM river_migration)")
+	require.NoError(t, err)
+
+	st, err := checkSchema(ctx, t, pool)
+	require.NoError(t, err)
+	assert.True(t, st.Pending())
+	assert.Len(t, st.RiverMissing, 1)
+}
+
+func TestCheckSchemaDetectaMigracaoDoPalantirFaltando(t *testing.T) {
+	ctx, pool := novoPool(t)
+	_, err := store.Migrate(ctx, pool)
+	require.NoError(t, err)
+
+	// Lacuna: o banco tem versões mais novas, mas não a 1.
+	_, err = pool.Exec(ctx, "DELETE FROM goose_db_version WHERE version_id = 1")
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, "INSERT INTO goose_db_version (version_id, is_applied) VALUES (9999, true)")
+	require.NoError(t, err)
+
+	st, err := checkSchema(ctx, t, pool)
+	require.NoError(t, err)
+	assert.True(t, st.Pending())
+	assert.Equal(t, []int64{1}, st.PalantirMissing)
+	assert.True(t, st.HasGap())
+}
+
+func TestCheckSchemaReversaoRegistradaComoNaoAplicada(t *testing.T) {
+	ctx, pool := novoPool(t)
+	_, err := store.Migrate(ctx, pool)
+	require.NoError(t, err)
+
+	// API antiga do goose: a reversão grava uma linha nova com is_applied = false.
+	_, err = pool.Exec(ctx, "INSERT INTO goose_db_version (version_id, is_applied) VALUES (1, false)")
+	require.NoError(t, err)
+
+	st, err := checkSchema(ctx, t, pool)
+	require.NoError(t, err)
+	assert.Equal(t, []int64{1}, st.PalantirMissing)
+	assert.False(t, st.HasGap())
+}
+
+func TestCheckSchemaBancoMaisNovoQueOBinarioNaoEPendencia(t *testing.T) {
+	ctx, pool := novoPool(t)
+	_, err := store.Migrate(ctx, pool)
+	require.NoError(t, err)
+
+	// Rollback: o banco tem migrações que este binário não conhece.
+	_, err = pool.Exec(ctx, "INSERT INTO river_migration (line, version) VALUES ('main', 9999)")
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, "INSERT INTO goose_db_version (version_id, is_applied) VALUES (9999, true)")
+	require.NoError(t, err)
+
+	st, err := checkSchema(ctx, t, pool)
+	require.NoError(t, err)
+	assert.False(t, st.Pending(), "%+v", st)
+}
+
+func TestMigrateConcorrenteComPoolMinimoNaoTrava(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	// Pool de uma conexão: quem espera o lock não pode ocupar a conexão de
+	// que o dono do lock precisa.
+	cfg, err := pgxpool.ParseConfig(storetest.NewDB(t))
+	require.NoError(t, err)
+	cfg.MaxConns = 1
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	require.NoError(t, err)
+	t.Cleanup(pool.Close)
+
+	errs := make(chan error, 3)
+	for range 3 {
+		go func() {
+			_, err := store.Migrate(ctx, pool)
+			errs <- err
+		}()
+	}
+	for range 3 {
+		require.NoError(t, <-errs)
+	}
+	st, err := checkSchema(ctx, t, pool)
+	require.NoError(t, err)
+	assert.False(t, st.Pending())
 }
 
 func TestR3_MigrateDuasVezesNaoMudaNada(t *testing.T) {

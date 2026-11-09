@@ -9,10 +9,16 @@ O modelo da rede fica no NetBox. O banco do Palantir (PostgreSQL 16) guarda obse
 | Origem | Onde | Como |
 | --- | --- | --- |
 | River | biblioteca `rivermigrate`, na versão fixada no `go.mod` | aplicadas primeiro |
-| Palantir | `migrations/*.sql` (goose), embutidas no binário (`migrations.FS`) | aplicadas depois, com lock consultivo do PostgreSQL para impedir duas migrações simultâneas |
+| Palantir | `migrations/*.sql` (goose), embutidas no binário (`migrations.FS`) | aplicadas depois |
+
+Um lock consultivo do PostgreSQL cobre as duas etapas: execuções simultâneas de `palantir migrate` são serializadas. O lock fica numa conexão dedicada, fora do pool (quem espera não ocupa conexões do pool), e é liberado ao fechá-la. A espera é limitada pelo prazo do comando (5 minutos).
 
 - `palantir migrate` aplica as duas e informa as versões aplicadas; num banco atualizado não faz nada (idempotente).
-- `store.HasPending` informa se o binário tem migração do Palantir ainda não aplicada (usado pelo `/readyz`).
+- `store.SchemaChecker` (criado uma vez pelo `serve`) confere, **só lendo**, se o banco tem todas as migrações que o binário espera. Usado pelo `/readyz`; um resultado "nada pendente" é reaproveitado por 30 s.
+  - As versões esperadas vêm do próprio binário (fontes do goose e versões conhecidas pelo River), calculadas uma vez.
+  - As aplicadas são lidas com `SELECT` simples nas tabelas de controle `goose_db_version` e `river_migration` (tabela ausente = nada aplicado). Sem lock, sem DDL e sem passar pelo goose ou pelo River em tempo de consulta.
+  - Pendente = alguma versão esperada não aplicada (vale a linha mais recente de cada versão no goose). Versões aplicadas que o binário não conhece (banco mais novo, caso de rollback) não contam.
+  - Lacuna = falta uma versão mais antiga que outra já aplicada. O goose recusa aplicar fora de ordem, então o `/readyz` informa que é preciso correção manual: aplicar a migração que falta com cuidado (por exemplo, `goose -allow-missing up` no LXC, depois de revisar o SQL) ou restaurar o backup.
 - **Nunca edite uma migração já aplicada**; crie uma nova com o próximo número (`00002_...sql`).
 - Cada migração tem `-- +goose Up` e `-- +goose Down`.
 
@@ -38,6 +44,11 @@ O SQL é escrito à mão em `queries/` e o código Go é gerado em `internal/sto
 | --- | --- | --- |
 | `UpsertIDMap` | `queries/id_map.sql` | Grava o vínculo entre ferramentas. Idempotente (R3): repetir não cria linha nem altera `updated_at`; valores nulos não apagam os já conhecidos |
 | `GetIDMap` | `queries/id_map.sql` | Busca o vínculo por `(kind, canonical_key)` |
+| `TableExists` | `queries/schema_status.sql` | Confere se uma tabela existe no schema corrente (mesmo critério do goose), sem criá-la |
+| `GooseAppliedVersions`, `RiverAppliedVersions` | `queries/schema_status.sql` | Versões aplicadas do Palantir e do River (linha `main`) |
+| `AcquireMigrationLock` | `queries/schema_status.sql` | Lock consultivo de `palantir migrate` |
+
+`sqlc/schema/` declara as tabelas de controle criadas pelas bibliotecas (`goose_db_version` e `river_migration`) só para o sqlc tipar as consultas. Se uma atualização do goose ou do River mudar esse layout, os testes de `internal/store` falham.
 
 ## Conexão
 

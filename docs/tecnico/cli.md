@@ -16,7 +16,7 @@ palantir --version     # versão e commit embutidos no build
 | --- | --- | --- |
 | `serve` | API, portal e workers | 0.1 (disponível) |
 | `migrate` | Migrações do Palantir e do River | 0.1 (disponível) |
-| `fakeserver` | Simula Netdisco, LibreNMS e RouterOS (só ambiente local) | 0.1 |
+| `fakeserver` | Simula Netdisco e LibreNMS (só ambiente local); RouterOS falso entra na 0.6 | 0.1 (disponível) |
 | `collect` | Coleta e imprime a observação normalizada | 0.2 |
 | `import` | Importação inicial para o NetBox (simulação por padrão) | 0.3 |
 | `provision` | Provisiona um device no LibreNMS e no Netdisco | 0.4 |
