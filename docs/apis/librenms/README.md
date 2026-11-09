@@ -1,13 +1,16 @@
 # Contrato da API do LibreNMS
 
-> Fonte: os arquivos desta pasta, cópia da documentação oficial da API do LibreNMS (2026-11-09). [`index.md`](index.md) é a página de entrada; cada arquivo é uma categoria de rotas. **Versão instalada em produção: a confirmar** pelo `GET /api/v0/system` (campo `local_ver`); se divergir da documentação, a da versão instalada vale.
+> Fonte: os arquivos desta pasta, cópia da documentação oficial da API do LibreNMS (2026-11-09). [`index.md`](index.md) é a página de entrada; cada arquivo é uma categoria de rotas. **Versão instalada em produção: 26.10.2** (confirmada por `GET /api/v0/system` em 2026-11-09). O modelo de resposta de cada rota GET, observado nessa instância, está em **[respostas.md](respostas.md)** (campos aninhados, tipos e nulabilidade; nenhum valor real).
 
 O LibreNMS é o especialista em estado e monitoramento (R9). O Palantir lê dele devices, portas, estado, VLANs, enlaces e inventário (0.2) e cadastra, desativa e remove devices conforme o NetBox (0.4, R7 e R8).
 
 ## Particularidades do contrato
 
 - **API usada: v0** (`/api/v0`), a estável e documentada. A v1 ([`v1.md`](v1.md)) está em beta, vem desligada por padrão e só tem `health` e `system`; não é usada.
-- **Respostas incompletas na documentação.** Os exemplos de device trazem `...` no lugar da maioria dos campos. Os campos reais precisam vir de **respostas reais anonimizadas** em `testdata/librenms/` antes do cliente ser escrito.
+- **Respostas incompletas na documentação.** Os exemplos de device trazem `...` no lugar da maioria dos campos. Os campos reais estão em [respostas.md](respostas.md); os fixtures anonimizados para testes ficam em `testdata/librenms/`.
+- **404 como "nada encontrado".** Listas vazias e recursos sem dado respondem `404 {"status": "error", "message": "..."}` (ex.: device sem IPs, sem enlaces, sem grupos). O cliente trata como "sem dado".
+- **401** responde `{"message": "..."}`, sem o campo `status`.
+- **Na instância da INET** (2026-11-09): 8 devices (Huawei VRP, Datacom DM4370, OLTs ZTE), nenhum MikroTik; grupos, VRFs, MPLS e NAC não são usados (404); `list_ospfv3` responde 500 ("Error retrieving ospfv3_nbrs"); `get_links` e `get_device_ip_addresses` dão 404 em parte dos devices.
 - **Tipos inconsistentes.** O mesmo campo aparece como texto (`"device_id": "1"`, `"ignore": "0"`) ou número (`"ignore": 0`) conforme a rota. O cliente aceita os dois.
 - **Device identificado por `:hostname`**, que aceita o hostname ou o `device_id`. O Palantir usa o `device_id` (guardado no custom field `librenms_id` e no `id_map`), que não muda se o hostname mudar.
 - Sem OpenAPI: o cliente é escrito à mão, só com as rotas abaixo (desenvolvimento.md, seção 2).
