@@ -6,7 +6,7 @@ O Netdisco é o especialista em topologia L2 e VLAN por porta (R9). O Palantir l
 
 ## Particularidades do contrato
 
-- **Respostas sem schema.** Todas as rotas declaram `"responses": {"default": {}}`. Os campos reais, observados na instância de produção em 2026-11-09, estão em **[respostas.md](respostas.md)** (só nomes e tipos). Os fixtures anonimizados para testes ficam em `testdata/netdisco/`.
+- **Respostas sem schema.** Todas as rotas declaram `"responses": {"default": {}}`. O modelo de resposta de cada uma das 72 rotas GET, observado na instância de produção em 2026-11-09, está em **[respostas.md](respostas.md)** (campos aninhados, tipos e nulabilidade; nenhum valor real). Os fixtures anonimizados para testes ficam em `testdata/netdisco/`.
 - **404 como "sem dado".** As rotas de entrada relacionada a uma porta (`.../port/{port}/neighbor`, `agg_master`, `last_node`, `power`, `wireless`) respondem `404 {"error": "Bad Device or Port"}` quando a porta não tem aquela entrada, mesmo com device e porta válidos.
 - **`search/device` sempre devolve campos de data** (`first_seen_stamp`, `last_discover_stamp`, `since_last_discover`, `uptime_age` e semelhantes) além dos pedidos em `fields`; `name` e `dns` só voltam se pedidos.
 - **Esquema declarado só `http`.** A instância pode estar atrás de proxy com HTTPS; vale a URL de `netdisco.url` da configuração.
