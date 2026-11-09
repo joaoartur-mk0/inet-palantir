@@ -1,0 +1,6 @@
+.git
+bin
+dist
+graphify-out
+deploy/docker/.local
+*.test

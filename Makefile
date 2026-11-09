@@ -52,6 +52,30 @@ $(GOLANGCI):
 $(SQLC):
 	GOBIN=$(TOOLS_DIR) CGO_ENABLED=1 $(GO) install github.com/sqlc-dev/sqlc/cmd/sqlc@$(SQLC_VER)
 
+# --- Ambiente Docker local (docs/operacao/ambiente-local.md) ---------------
+
+COMPOSE := docker compose -f deploy/docker/docker-compose.yml
+NBSHELL := $(COMPOSE) exec -T netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py nbshell
+
+.PHONY: docker-build docker-up docker-seed docker-test docker-down
+
+docker-build: ## imagem local inet-palantir:dev
+	docker build -t inet-palantir:dev --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) .
+
+docker-up: docker-build ## sobe o ambiente local completo e espera ficar pronto
+	./deploy/docker/init-local.sh
+	$(COMPOSE) up -d
+	./deploy/docker/wait-ready.sh 600
+
+docker-seed: ## cadastro base e devices de exemplo no NetBox local
+	$(NBSHELL) -c "$$(cat deploy/docker/seed/seed.py)"
+
+docker-test: ## roteiro de ponta a ponta no ambiente local
+	./deploy/docker/smoke.sh
+
+docker-down: ## derruba o ambiente local e apaga os volumes
+	$(COMPOSE) down -v
+
 clean: ## remove binários e pacotes gerados
 	$(GO) clean
 	rm -f bin/palantir

@@ -31,3 +31,6 @@ entities.json
 .vscode/
 *.swp
 .DS_Store
+
+# Credenciais geradas do ambiente Docker local
+deploy/docker/.local/

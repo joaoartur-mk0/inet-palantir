@@ -32,6 +32,7 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 - `palantir serve` com Gin, `/healthz`, `/readyz` (banco, migrações pendentes,
   NetBox, Netdisco e LibreNMS), cliente River com as filas da seção 6.1, logs
   JSON e desligamento gracioso (M0.4).
+- `palantir fakeserver`: Netdisco e LibreNMS falsos para o ambiente local (M0.6).
 
 ### Outros
 
@@ -39,6 +40,10 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   `generate`), golangci-lint v2 e govulncheck fixados no repositório (M0.1).
 - Testes de banco com PostgreSQL 16 em testcontainers, compatíveis com Docker e
   Podman rootless; sqlc fixado em `bin/tools` (M0.3).
+- Ambiente Docker local: Dockerfile, compose com NetBox v4.7.4, banco do
+  Palantir e fakes; credenciais locais geradas fora do Git; `make docker-up`,
+  `docker-seed` (cadastro mínimo idempotente), `docker-test` e `docker-down`
+  (M0.6).
 
 - Estrutura inicial do repositório: `docs/`, `VERSION`, `CHANGELOG.md`,
   `CONTRIBUTING.md` e roadmap de versões 0.1 → 1.0.

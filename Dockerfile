@@ -1,0 +1,25 @@
+# Imagem só para testes locais (docs/operacao/ambiente-local.md).
+# Não é publicada nem usada em produção, que roda em LXC (ADR 0002).
+
+FROM docker.io/library/golang:1.26-bookworm AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+ARG VERSION=dev
+ARG COMMIT=desconhecido
+RUN CGO_ENABLED=0 go build -trimpath \
+    -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${COMMIT}" \
+    -o /out/palantir ./cmd/palantir
+
+# Debian 12, o mesmo do LXC de produção.
+FROM docker.io/library/debian:bookworm-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates graphviz \
+    && rm -rf /var/lib/apt/lists/*
+RUN useradd --system --uid 10001 --home-dir /var/lib/inet-palantir --create-home palantir
+COPY --from=build /out/palantir /usr/local/bin/palantir
+USER palantir
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/palantir"]
+CMD ["serve", "--config", "/etc/inet-palantir/config.yaml", "--secrets", "/etc/inet-palantir/secrets.yaml"]

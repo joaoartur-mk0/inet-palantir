@@ -1,0 +1,120 @@
+# Ambiente local completo (docs/operacao/ambiente-local.md). Só para testes na
+# máquina do desenvolvedor; nunca aponta para equipamentos ou ferramentas de
+# produção. Suba com make docker-up.
+name: inet-palantir
+
+x-netbox: &netbox
+  image: docker.io/netboxcommunity/netbox:v4.7.4-5.1.1 # mesma versão da produção
+  env_file: .local/netbox.env
+  user: "netbox:root"
+  depends_on:
+    netbox-db:
+      condition: service_healthy
+    netbox-redis:
+      condition: service_healthy
+    netbox-redis-cache:
+      condition: service_healthy
+  volumes:
+    - netbox-media:/opt/netbox/netbox/media:rw
+
+services:
+  palantir-db:
+    image: docker.io/library/postgres:16-alpine
+    environment:
+      POSTGRES_USER: palantir
+      POSTGRES_DB: palantir
+      # Só no ambiente local: conexão sem senha, nenhum segredo no Git.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    healthcheck:
+      test: pg_isready -q -h 127.0.0.1 -U palantir -d palantir
+      start_period: 10s
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - palantir-db:/var/lib/postgresql/data
+
+  palantir-migrate:
+    image: inet-palantir:dev
+    # root dentro do contêiner lê o secrets.yaml 0600 do host (Docker e Podman rootless).
+    user: "0:0"
+    command: ["migrate", "--config", "/etc/inet-palantir/config.yaml", "--secrets", "/etc/inet-palantir/secrets.yaml"]
+    depends_on:
+      palantir-db:
+        condition: service_healthy
+    volumes: &palantir-config
+      - ./palantir/config.yaml:/etc/inet-palantir/config.yaml:ro,z
+      - ./.local/secrets.yaml:/etc/inet-palantir/secrets.yaml:ro,z
+
+  palantir:
+    image: inet-palantir:dev
+    user: "0:0"
+    depends_on:
+      palantir-migrate:
+        condition: service_completed_successfully
+      fakes:
+        condition: service_started
+    volumes: *palantir-config
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  fakes:
+    image: inet-palantir:dev
+    command: ["fakeserver", "--netdisco", ":9000", "--librenms", ":9001"]
+
+  netbox:
+    <<: *netbox
+    healthcheck:
+      test: /opt/netbox/health.sh
+      start_period: 120s
+      interval: 10s
+      timeout: 3s
+      retries: 30
+    ports:
+      - "127.0.0.1:8000:8080"
+
+  netbox-worker:
+    <<: *netbox
+    depends_on:
+      netbox:
+        condition: service_healthy
+    command: ["/opt/netbox/venv/bin/python", "/opt/netbox/netbox/manage.py", "rqworker"]
+    healthcheck:
+      disable: true
+
+  netbox-db:
+    image: docker.io/library/postgres:18-alpine
+    env_file: .local/netbox-db.env
+    healthcheck:
+      test: pg_isready -q -t 2 -h 127.0.0.1 -d $$POSTGRES_DB -U $$POSTGRES_USER
+      start_period: 20s
+      interval: 5s
+      timeout: 30s
+      retries: 10
+    volumes:
+      - netbox-db:/var/lib/postgresql
+
+  netbox-redis:
+    image: docker.io/valkey/valkey:9.1-alpine
+    env_file: .local/netbox-redis.env
+    command: ["sh", "-c", "valkey-server --appendonly yes --requirepass $$REDIS_PASSWORD"]
+    healthcheck: &redis-health
+      test: '[ $$(valkey-cli --pass "$${REDIS_PASSWORD}" ping) = ''PONG'' ]'
+      start_period: 5s
+      interval: 2s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - netbox-redis:/data
+
+  netbox-redis-cache:
+    image: docker.io/valkey/valkey:9.1-alpine
+    env_file: .local/netbox-redis-cache.env
+    command: ["sh", "-c", "valkey-server --requirepass $$REDIS_PASSWORD"]
+    healthcheck: *redis-health
+
+volumes:
+  palantir-db:
+  netbox-db:
+  netbox-redis:
+  netbox-media:

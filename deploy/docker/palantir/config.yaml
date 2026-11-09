@@ -1,0 +1,19 @@
+# Configuração do Palantir no ambiente Docker local (docs/operacao/ambiente-local.md).
+# Os segredos vêm de deploy/docker/.local/secrets.yaml, gerado por make docker-up.
+env: local
+listen: "0.0.0.0:8080"
+# O banco local aceita conexões sem senha (POSTGRES_HOST_AUTH_METHOD=trust).
+database_url: "postgres://palantir@palantir-db:5432/palantir?sslmode=disable"
+
+netbox:
+  url: "http://netbox:8080"
+  service_username: "palantir"
+netdisco:
+  url: "http://fakes:9000"
+librenms:
+  url: "http://fakes:9001"
+
+telegram:
+  mode: log
+portal:
+  output_dir: "/var/lib/inet-palantir/portal"

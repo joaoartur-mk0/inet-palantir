@@ -37,7 +37,7 @@ func commands() []command {
 		{name: "import", summary: "importação inicial para o NetBox (simulação por padrão)", run: notImplemented("0.3")},
 		{name: "provision", summary: "provisiona um device no LibreNMS e no Netdisco", run: notImplemented("0.4")},
 		{name: "reconcile", summary: "um ciclo completo de reconciliação sob demanda", run: notImplemented("0.5")},
-		{name: "fakeserver", summary: "simula Netdisco, LibreNMS e RouterOS (só ambiente local)", run: notImplemented("0.1")},
+		{name: "fakeserver", summary: "simula Netdisco e LibreNMS (só ambiente local)", run: runFakeserver},
 	}
 }
 
