@@ -121,6 +121,7 @@ Se uma tarefa parecer exigir quebrar qualquer regra, pare e pergunte.
 
 3. Ambiente e segurança
 Desenvolvimento nunca acessa equipamentos reais, NetBox de produção ou credenciais de produção. Use testdata/, o ambiente Docker local e a configuração de laboratório.
+Exceção (decisão de 2026-11-09): o ambiente local pode LER o Netdisco e o LibreNMS de produção, com tokens somente leitura guardados só em deploy/docker/.local/ (fora do Git). Escrita nessas instâncias a partir do desenvolvimento, nunca: provisionamento local roda em dry-run ou contra laboratório.
 Não leia, imprima, copie nem indexe: secrets*.yaml (exceto deploy/secrets.example.yaml), .env*, chaves SSH, dumps de banco e qualquer arquivo em /etc/inet-palantir/.
 Não execute make deploy nem make rollback sem pedido explícito, e nunca contra produção.
 Não instale dependências novas sem estar no plano aprovado; dependência nova exige justificativa e consulta ao context7.

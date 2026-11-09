@@ -603,7 +603,7 @@ Rodar nos equipamentos de teste, salvar a saída bruta e anonimizar (senhas, com
 ### 8.3 Ambiente de laboratório
 
 - **NetBox de laboratório separado do de produção**, restaurado periodicamente a partir de um backup do de produção. Durante o desenvolvimento, o Palantir só escreve no NetBox de laboratório.
-- Netdisco e LibreNMS de produção podem ser lidos, mas o provisionamento em desenvolvimento aponta para devices de teste ou para instâncias de laboratório.
+- Netdisco e LibreNMS de produção podem ser lidos, inclusive pelo ambiente Docker local, com tokens somente leitura fora do Git (decisão de 2026-11-09). O provisionamento em desenvolvimento roda em `dry-run` ou aponta para devices de teste ou para instâncias de laboratório.
 - RouterOS v6 e v7 em CHR (VMs no Proxmox), mais uma RB, um switch Huawei e uma OLT ZTE reais dedicados a testes, com as credenciais de laboratório.
 
 ### 8.4 Qualidade e CI
