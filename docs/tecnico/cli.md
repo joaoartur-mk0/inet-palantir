@@ -14,7 +14,7 @@ palantir --version     # versão e commit embutidos no build
 
 | Comando | O que faz | Disponível em |
 | --- | --- | --- |
-| `serve` | API, portal e workers | 0.1 |
+| `serve` | API, portal e workers | 0.1 (disponível) |
 | `migrate` | Migrações do Palantir e do River | 0.1 (disponível) |
 | `fakeserver` | Simula Netdisco, LibreNMS e RouterOS (só ambiente local) | 0.1 |
 | `collect` | Coleta e imprime a observação normalizada | 0.2 |
@@ -32,6 +32,14 @@ Comandos que leem a configuração aceitam:
 | --- | --- |
 | `--config` | `/etc/inet-palantir/config.yaml` |
 | `--secrets` | `/etc/inet-palantir/secrets.yaml` |
+
+## serve
+
+```
+palantir serve [--config ...] [--secrets ...]
+```
+
+Sobe a API HTTP em `listen` e o cliente River, com logs JSON no stdout (journald em produção). Em SIGINT ou SIGTERM, desliga de forma graciosa: para de aceitar requisições e espera os jobs em andamento, com limite total de 45 s. Endpoints em [api-interna.md](api-interna.md).
 
 ## migrate
 

@@ -1,7 +1,32 @@
 # Jobs
 
-> Estado: planejado (versão 0.1 em diante). Especificação: desenvolvimento.md, seção 6.1.
+> Especificação: desenvolvimento.md, seção 6.1. Código: `internal/jobs/`.
 
-Jobs River: disparo, fila, unicidade, retentativas, concorrência e o que cada um faz.
+Os jobs rodam no River, com a fila guardada no próprio PostgreSQL do Palantir ([ADR 0003](../adr/0003-river-postgres.md)). O cliente é criado pelo `palantir serve`.
 
-Este arquivo é preenchido na mesma tarefa que implementa o que ele descreve.
+## Filas
+
+| Fila | Concorrência | Uso |
+| --- | --- | --- |
+| `default` | 10 | eventos do NetBox, provisionamento, reconciliação, cálculo, portal, resumo, retenção |
+| `observe` | 2 | leitura do Netdisco e do LibreNMS |
+| `collect` | `concurrency.collectors` (padrão 8) | coleta direta por equipamento (R12) |
+
+## Ciclo de vida
+
+- `jobs.NewClient` registra os workers. **Na 0.1 ainda não há job registrado**: o cliente é criado só para inserir jobs e não processa filas, porque o River exige pelo menos um worker para trabalhar. O primeiro job (`observe_netdisco`) entra na 0.2, e a partir daí as filas acima passam a ser processadas.
+- No desligamento (SIGINT/SIGTERM), o `serve` para de aceitar requisições e chama `Stop`, que espera os jobs em andamento; depois de 30 s (`SoftStopTimeout`) os jobs restantes são cancelados.
+- O River registra seus logs no mesmo logger JSON, com `component=river`.
+
+## Jobs previstos
+
+| Job | Disparo | Fila | Versão |
+| --- | --- | --- | --- |
+| `observe_netdisco`, `observe_librenms` | Periódico, 1 h | `observe` | 0.2 |
+| `netbox_event`, `provision_device`, `post_provision_check` | Webhook | `default` | 0.4 |
+| `reconcile`, `render_portal`, `daily_summary` | Periódico e após eventos | `default` | 0.5 |
+| `collect_device` | Periódico por platform | `collect` | 0.6 |
+| `compute_vlan_paths` | Ao fim de `reconcile` | `default` | 0.6 |
+| `retention_cleanup` | Diário, 03:00 | `default` | 1.0 |
+
+Regras gerais: no máximo 5 tentativas com backoff; falha num equipamento vira finding `collect_failed` sem interromper o ciclo (R11).

@@ -22,6 +22,17 @@ type MigrateResult struct {
 	Palantir []int64
 }
 
+// Open cria o pool de conexões sem exigir que o banco esteja de pé: as
+// conexões são abertas sob demanda. Usado pelo serve, que precisa subir mesmo
+// com o banco fora para que o /readyz informe o problema.
+func Open(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
+	pool, err := pgxpool.New(ctx, databaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("configurar conexão com o banco: %w", err)
+	}
+	return pool, nil
+}
+
 // Connect abre o pool de conexões e confere que o banco responde. A senha,
 // quando existe, vem de PGPASSWORD ou ~/.pgpass (R10).
 func Connect(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {

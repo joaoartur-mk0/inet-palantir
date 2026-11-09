@@ -29,6 +29,9 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 - `palantir migrate`: migrações do River e do Palantir (goose, embutidas no
   binário) com lock consultivo, idempotentes; esquema inicial da seção 5 e
   consultas sqlc de `id_map` (M0.3, R3).
+- `palantir serve` com Gin, `/healthz`, `/readyz` (banco, migrações pendentes,
+  NetBox, Netdisco e LibreNMS), cliente River com as filas da seção 6.1, logs
+  JSON e desligamento gracioso (M0.4).
 
 ### Outros
 
