@@ -6,7 +6,9 @@ O Netdisco é o especialista em topologia L2 e VLAN por porta (R9). O Palantir l
 
 ## Particularidades do contrato
 
-- **Respostas sem schema.** Todas as rotas declaram `"responses": {"default": {}}`. Os campos de cada resposta não estão no contrato e precisam vir de **respostas reais anonimizadas** em `testdata/netdisco/` antes do cliente ser escrito.
+- **Respostas sem schema.** Todas as rotas declaram `"responses": {"default": {}}`. Os campos reais, observados na instância de produção em 2026-11-09, estão em **[respostas.md](respostas.md)** (só nomes e tipos). Os fixtures anonimizados para testes ficam em `testdata/netdisco/`.
+- **404 como "sem dado".** As rotas de entrada relacionada a uma porta (`.../port/{port}/neighbor`, `agg_master`, `last_node`, `power`, `wireless`) respondem `404 {"error": "Bad Device or Port"}` quando a porta não tem aquela entrada, mesmo com device e porta válidos.
+- **`search/device` sempre devolve campos de data** (`first_seen_stamp`, `last_discover_stamp`, `since_last_discover`, `uptime_age` e semelhantes) além dos pedidos em `fields`; `name` e `dns` só voltam se pedidos.
 - **Esquema declarado só `http`.** A instância pode estar atrás de proxy com HTTPS; vale a URL de `netdisco.url` da configuração.
 - **`required` como inteiro** (`1`/`0`) em vez de booleano, e defaults como texto (`"true"`, `"50"`). O swagger não serve para gerar cliente com `oapi-codegen`: o cliente do Netdisco é escrito à mão, só com as rotas abaixo.
 - **Exemplos de `api_key`** nas respostas de `/login` e `/api/v1/user` foram trocados por `<api_key>` ao salvar o arquivo (R10).
@@ -23,7 +25,7 @@ O Netdisco é o especialista em topologia L2 e VLAN por porta (R9). O Palantir l
 
 Para o Palantir: **conta de serviço `palantir` com token permanente**, criada uma vez pelo administrador do Netdisco (não pelo Palantir). O token vai em `secrets.yaml` (`netdisco_token`).
 
-> **A confirmar:** quais rotas um usuário sem papel de administrador pode chamar. A leitura deve funcionar com usuário comum; `POST /api/v1/queue/jobs` (0.4) pode exigir papel de administrador ou de controle de porta.
+> **A confirmar:** quais rotas um usuário sem papel de administrador pode chamar. Os testes de 2026-11-09 usaram uma chave temporária de usuário **administrador**; a conta de serviço `palantir` deve ser criada sem `admin` e a leitura conferida com ela. `POST /api/v1/queue/jobs` (0.4) pode exigir `admin` ou `port_control` (campos de `GET /api/v1/users`).
 
 ## Rotas usadas pelo Palantir
 
@@ -38,8 +40,8 @@ Para o Palantir: **conta de serviço `palantir` com token permanente**, criada u
 | Detalhe de uma porta | `GET /api/v1/object/device/{ip}/port/{port}` | — |
 | VLAN por porta (todas as portas) | `GET /api/v1/object/device/{ip}/port_vlans` | — |
 | VLANs do device | `GET /api/v1/object/device/{ip}/vlans` | — |
-| Vizinhos L2 (topologia) | `GET /api/v1/object/device/{ip}/neighbors` | `scope` (`all`, `cloud`, `depth`; padrão `depth`), `hops` (padrão `1`), `vlan` |
-| Vizinho de uma porta | `GET /api/v1/object/device/{ip}/port/{port}/neighbor` | — |
+| Vizinhos L2 (topologia) | `GET /api/v1/object/device/{ip}/neighbors` | `scope` (`all`, `cloud`, `depth`; padrão `depth`), `hops` (padrão `1`), `vlan`. Resposta em formato de grafo: `{"centernode", "data": {"nodes", "links"}, "newnodes", "numsizes"}` |
+| Vizinho de cada porta | campos `remote_ip`, `remote_id`, `remote_port`, `remote_type` de `.../ports` | A rota `.../port/{port}/neighbor` só responde quando o vizinho é um device conhecido pelo Netdisco; o Palantir usa os campos `remote_*` |
 | Agregação (Eth-Trunk, bond) | `GET /api/v1/object/device/{ip}/port/{port}/agg_master` | — |
 | Módulos (inventário, seriais) | `GET /api/v1/object/device/{ip}/modules` | — |
 | Busca por VLAN | `GET /api/v1/search/vlan` | `q` (nome ou número) |
@@ -57,7 +59,7 @@ Para checagem de saúde autenticada no `/readyz` (0.2): `GET /api/v1/statistics`
 
 > **A confirmar antes da 0.4:**
 > - **Nomes das ações de job.** O contrato não lista as ações aceitas e avisa que "ações desconhecidas são aceitas, mas falham em silêncio no backend". Os nomes `discover` (descoberta) e `delete` (remoção, `Remove`) vêm do `netdisco-do`; precisam ser confirmados na documentação desta versão e no laboratório.
-> - **Topologia manual (`SetManualLink`).** **Não há rota para enlaces manuais** neste contrato. A tabela 3.3 da concepção e a tarefa M3.4 preveem cadastrar no Netdisco os cabos `manual` do NetBox. Sem rota na API, a tarefa depende de decisão: usar outra via (interface web ou banco do Netdisco), mudar o escopo da M3.4, ou deixar os enlaces manuais só no NetBox.
+> - **Topologia manual (`SetManualLink`).** **Não há rota para enlaces manuais** neste contrato. A lista de portas expõe `manual_topo` (inteiro), o que confirma que o Netdisco guarda topologia manual, mas não há rota para gravá-la. A tabela 3.3 da concepção e a tarefa M3.4 preveem cadastrar no Netdisco os cabos `manual` do NetBox. Sem rota na API, a tarefa depende de decisão: usar outra via (interface web ou banco do Netdisco), mudar o escopo da M3.4, ou deixar os enlaces manuais só no NetBox.
 
 ## Rotas que o Palantir nunca usa
 
