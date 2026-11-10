@@ -244,6 +244,10 @@ func TestR12_ConfigRecusaCargaSemLimite(t *testing.T) {
 		{"timeout zero", "concurrency: { per_device_timeout: 0s }\n", "concurrency.per_device_timeout"},
 		{"coleta sem intervalo", "schedules: { collect_routeros: 0s }\n", "schedules.collect_routeros"},
 		{"concorrência negativa", "concurrency: { collectors: -1 }\n", "concurrency.collectors"},
+		{"api sem concorrência", "netdisco: { url: \"http://nd:5000\", concurrency: 0 }\n", "netdisco.concurrency"},
+		{"api concorrência demais", "librenms: { url: \"http://lnms\", concurrency: 100 }\n", "librenms.concurrency"},
+		{"api sem timeout", "netbox: { url: \"http://nb\", service_username: palantir, timeout: 0s }\n", "netbox.timeout"},
+		{"api timeout longo", "netdisco: { url: \"http://nd:5000\", timeout: 1h }\n", "netdisco.timeout"},
 	}
 	for _, c := range casos {
 		t.Run(c.nome, func(t *testing.T) {
@@ -327,4 +331,16 @@ func mustUnmarshal(s string, out *map[string]any) {
 	if err := yaml.Unmarshal([]byte(s), out); err != nil {
 		panic(err)
 	}
+}
+
+func TestR12_LimitesDeAPIComPadrao(t *testing.T) {
+	cfg, err := carregar(t, configMinima, segredosMinimos)
+	require.NoError(t, err)
+	assert.Equal(t, API{Concurrency: 4, Timeout: 30 * time.Second}, cfg.NetBox.API)
+	assert.Equal(t, API{Concurrency: 2, Timeout: 30 * time.Second}, cfg.Netdisco.API)
+	assert.Equal(t, API{Concurrency: 2, Timeout: 30 * time.Second}, cfg.LibreNMS.API)
+
+	cfg, err = carregar(t, mesclar(configMinima, "netdisco: { concurrency: 1, timeout: 10s }\n"), segredosMinimos)
+	require.NoError(t, err)
+	assert.Equal(t, API{Concurrency: 1, Timeout: 10 * time.Second}, cfg.Netdisco.API)
 }

@@ -1,0 +1,18 @@
+# Cliente gerado do schema do NetBox (docs/apis/netbox/openapi.json, 4.7.4),
+# filtrado para as rotas de docs/apis/netbox/README.md. Regenerar com
+# make generate depois de trocar o schema. Nunca editar client.gen.go.
+package: nbapi
+output: client.gen.go
+generate:
+  models: true
+  client: true
+output-options:
+  include-operation-ids:
+    - status_retrieve
+    - dcim_devices_list
+    - dcim_devices_partial_update
+    - dcim_interfaces_list
+    - dcim_cables_list
+    - ipam_ip_addresses_list
+    - ipam_vlans_list
+    - extras_custom_fields_list

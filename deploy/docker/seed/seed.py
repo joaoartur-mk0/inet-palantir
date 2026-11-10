@@ -5,15 +5,15 @@
 # fictícios (IPs da faixa de documentação 192.0.2.0/24).
 #
 # Seed mínimo até o cadastro base da concepção (seção 9.1) estar no
-# repositório: site, roles, platforms, tags, custom fields, quatro devices e a
-# permissão de leitura do usuário de serviço.
+# repositório: site, roles, platforms, tags, custom fields, quatro devices,
+# duas VLANs, um cabo e a permissão de leitura do usuário de serviço.
 
 from django.contrib.auth import get_user_model
 
 from core.models import ObjectType
 from dcim.models import Cable, Device, DeviceRole, DeviceType, Interface, Manufacturer, Platform, Site
 from extras.models import CustomField, CustomFieldChoiceSet, Tag
-from ipam.models import IPAddress
+from ipam.models import VLAN, IPAddress
 from users.models import ObjectPermission
 
 
@@ -125,5 +125,22 @@ for name, role, dtype, platform, mgmt_if, address, profile in devices:
     if device.primary_ip4_id != ip.pk:
         device.primary_ip4 = ip
         device.save()
+
+# VLANs e um enlace físico entre o switch e a RB, para o snapshot ter
+# cabo, porta tagged e VLAN nativa (testes da 0.2).
+vlan_gerencia = upsert(VLAN, {"vid": 100, "group": None, "site": None}, name="gerencia", status="active")
+vlan_clientes = upsert(VLAN, {"vid": 200, "group": None, "site": None}, name="clientes", status="active")
+
+sw = Device.objects.get(name="SW-CENTRO-01", site=site)
+rb = Device.objects.get(name="RB-CENTRO-01", site=site)
+sw_uplink = upsert(Interface, {"device": sw, "name": "GigabitEthernet0/0/1"}, type="1000base-t",
+                   description="uplink RB-CENTRO-01", mode="tagged", untagged_vlan=vlan_gerencia)
+sw_uplink.tagged_vlans.set([vlan_clientes])
+rb_sfp = upsert(Interface, {"device": rb, "name": "sfp-sfpplus1"}, type="10gbase-x-sfpp",
+                description="uplink SW-CENTRO-01")
+if sw_uplink.cable is None and rb_sfp.cable is None:
+    cable = Cable(a_terminations=[sw_uplink], b_terminations=[rb_sfp], status="connected")
+    cable.custom_field_data["link_source"] = "lldp"
+    cable.save()
 
 print(f"seed concluído: {Device.objects.filter(site=site).count()} devices em {site.name}")

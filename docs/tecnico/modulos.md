@@ -55,7 +55,21 @@ Cliente River ([jobs.md](jobs.md)).
 
 ### `internal/fakes`
 
-Simuladores do ambiente local: `NewNetdisco()` e `NewLibreNMS()`. Na 0.1 respondem só na URL base.
+Simuladores do Netdisco e do LibreNMS para os testes e o ambiente local: `NewNetdisco(fixtures fs.FS)` e `NewLibreNMS(fixtures fs.FS)` servem os fixtures anonimizados de `testdata/` nas rotas reais (docs/apis/), exigem o cabeçalho `Authorization` como as APIs reais, devolvem 404 com o corpo de erro de cada ferramenta e recusam qualquer método além de GET (405). No contêiner `fakes`, os fixtures ficam em `/usr/share/inet-palantir/fixtures` (`palantir fakeserver --fixtures`).
+
+### `internal/sources`
+
+Interfaces das fontes (desenvolvimento.md, 4.3): `Observer` e `Scope` (devices por nome ou IP; vazio = todos).
+
+- `httpapi`: cliente HTTP comum. Autenticação por cabeçalho, sem o valor em erro ou log (R10); requisições simultâneas e timeout por requisição vindos de `<ferramenta>.concurrency` e `<ferramenta>.timeout` (R12); corpo de até 64 MiB; `StatusError` e `IsNotFound` (404 é "sem dado" no Netdisco e no LibreNMS). Tipos `Int`, `Bool` e `Str` aceitam número ou texto, como as duas APIs devolvem.
+- `netdisco`: `Client` (só GET: `search/device` paginado, detalhe, portas, VLAN por porta, VLANs, IPs, módulos, `statistics` para o `/readyz`) e `Observer`. Vizinhos vêm dos campos `remote_*` das portas; o Netdisco não informa o protocolo, então `Link.Source` fica vazio. Portas das OLTs ZTE chegam com o `ifIndex` no nome.
+- `librenms`: `Client` (só GET: `list_devices`, portas com `columns` e `with=vlans`, VLANs, enlaces, IPs, `port_stack`, inventário, `ping` para o `/readyz`) e `Observer`. O serial vem do chassi no inventário quando o device não informa; o pai da porta vem do `port_stack`.
+
+Os dois observadores leem até `<ferramenta>.concurrency` devices ao mesmo tempo, com `concurrency.per_device_timeout` para todas as leituras de cada device (R12). Falha num device vira `Failure` e o ciclo continua (R11); falha ao listar devices é erro da fonte. Endereços de loopback ficam de fora. Testes de arquivo-ouro em `testdata/<fonte>/observation.golden.json` (`go test ./internal/sources/<fonte> -update`).
+
+### `internal/normalize`
+
+`CanonicalIfName`, `DeviceKey`, `Platform` e `Merge` (mescla com desempate R9 e divergências; desenvolvimento.md, 4.4 e 4.5).
 
 ## Pacotes previstos
 
@@ -64,9 +78,8 @@ Os adaptadores de `internal/sources/` são escritos contra os contratos de [docs
 | Pacote | Responsabilidade | Versão |
 | --- | --- | --- |
 | `internal/sources/netbox` | `IntendedStore`: snapshot e gravação no NetBox | 0.2 |
-| `internal/sources/netdisco` | `Observer` e `TopologyRegistry` | 0.2 / 0.4 |
-| `internal/sources/librenms` | `Observer` e `MonitorRegistry` | 0.2 / 0.4 |
-| `internal/normalize` | `CanonicalIfName`, `DeviceKey`, `Platform` e `Merge` (mescla com desempate R9 e divergências; desenvolvimento.md, 4.4 e 4.5) | 0.2 |
+| `internal/sources/netdisco` | `TopologyRegistry` (o `Observer` já existe) | 0.4 |
+| `internal/sources/librenms` | `MonitorRegistry` (o `Observer` já existe) | 0.4 |
 | `internal/importer` | Importação inicial | 0.3 |
 | `internal/provision` | NetBox → LibreNMS e Netdisco (R7, R8) | 0.4 |
 | `internal/notify` | Telegram e notificador de log | 0.4 |

@@ -1,0 +1,397 @@
+package netbox
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/netip"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/joaoartur-mk0/inet-palantir/internal/config"
+	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+	"github.com/joaoartur-mk0/inet-palantir/internal/normalize"
+	"github.com/joaoartur-mk0/inet-palantir/internal/sources"
+	"github.com/joaoartur-mk0/inet-palantir/internal/sources/httpapi"
+	"github.com/joaoartur-mk0/inet-palantir/internal/sources/netbox/nbapi"
+)
+
+// Rotas: docs/apis/netbox/README.md (NetBox 4.7.4). Paginação por
+// limit/offset, até 1000 por página; maxPages evita laço sem fim (R12).
+const (
+	pageSize = 1000
+	maxPages = 1000
+)
+
+// Store lê o estado pretendido do NetBox e grava só os campos automáticos.
+type Store struct {
+	api *nbapi.ClientWithResponses
+	log *slog.Logger
+	now func() time.Time
+}
+
+var _ sources.IntendedStore = (*Store)(nil)
+
+// NewStore cria o store com o token v2 (Authorization: Bearer nbt_...).
+func NewStore(baseURL string, api config.API, token config.Secret, log *slog.Logger) (*Store, error) {
+	hc, err := httpapi.New("netbox", baseURL, api, func(h http.Header) {
+		h.Set("Authorization", "Bearer "+token.Reveal())
+	})
+	if err != nil {
+		return nil, err
+	}
+	c, err := nbapi.NewClientWithResponses(strings.TrimRight(baseURL, "/"), nbapi.WithHTTPClient(hc))
+	if err != nil {
+		return nil, fmt.Errorf("netbox: %w", err)
+	}
+	return &Store{api: c, log: log, now: time.Now}, nil
+}
+
+// statusError descreve uma resposta fora de 200 sem incluir o corpo inteiro.
+func statusError(op string, code int, body []byte) error {
+	var m struct {
+		Detail string `json:"detail"`
+	}
+	msg := fmt.Sprintf("netbox: %s: HTTP %d", op, code)
+	if json.Unmarshal(body, &m) == nil && m.Detail != "" {
+		msg += ": " + truncate(m.Detail, 200)
+	}
+	return errors.New(msg)
+}
+
+func truncate(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}
+
+// Ping faz uma leitura autenticada leve (GET /api/status/), para o /readyz.
+func (s *Store) Ping(ctx context.Context) error {
+	r, err := s.api.StatusRetrieveWithResponse(ctx, nil)
+	if err != nil {
+		return err
+	}
+	if r.StatusCode() != http.StatusOK {
+		return statusError("GET /api/status/", r.StatusCode(), r.Body)
+	}
+	return nil
+}
+
+// pages lê todas as páginas de uma lista.
+func pages[T any](ctx context.Context, op string, get func(ctx context.Context, limit, offset int) (int, []T, []byte, int, error)) ([]T, error) {
+	var all []T
+	for page := range maxPages {
+		code, items, body, count, err := get(ctx, pageSize, page*pageSize)
+		if err != nil {
+			return nil, err
+		}
+		if code != http.StatusOK {
+			return nil, statusError("GET "+op, code, body)
+		}
+		all = append(all, items...)
+		if len(items) < pageSize || len(all) >= count {
+			return all, nil
+		}
+	}
+	return nil, fmt.Errorf("netbox: GET %s passou de %d páginas", op, maxPages)
+}
+
+// Snapshot lê devices, interfaces, cabos, IPs e VLANs do NetBox.
+func (s *Store) Snapshot(ctx context.Context) (*model.Intended, error) {
+	out := &model.Intended{At: s.now().UTC()}
+
+	devs, err := pages(ctx, "/api/dcim/devices/", func(ctx context.Context, limit, offset int) (int, []nbapi.Device, []byte, int, error) {
+		r, err := s.api.DcimDevicesListWithResponse(ctx, &nbapi.DcimDevicesListParams{Limit: &limit, Offset: &offset})
+		if err != nil {
+			return 0, nil, nil, 0, err
+		}
+		if r.JSON200 == nil {
+			return r.StatusCode(), nil, r.Body, 0, nil
+		}
+		return r.StatusCode(), r.JSON200.Results, r.Body, r.JSON200.Count, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	platform := map[string]string{}
+	for _, d := range devs {
+		md, ok := device(d)
+		if !ok {
+			s.log.WarnContext(ctx, "device sem nome no netbox ignorado", "id", deref(d.Id))
+			continue
+		}
+		platform[md.Name] = md.Platform
+		out.Devices = append(out.Devices, md)
+	}
+
+	ifs, err := pages(ctx, "/api/dcim/interfaces/", func(ctx context.Context, limit, offset int) (int, []nbapi.Interface, []byte, int, error) {
+		r, err := s.api.DcimInterfacesListWithResponse(ctx, &nbapi.DcimInterfacesListParams{Limit: &limit, Offset: &offset})
+		if err != nil {
+			return 0, nil, nil, 0, err
+		}
+		if r.JSON200 == nil {
+			return r.StatusCode(), nil, r.Body, 0, nil
+		}
+		return r.StatusCode(), r.JSON200.Results, r.Body, r.JSON200.Count, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, i := range ifs {
+		if mi, ok := iface(i, platform); ok {
+			out.Interfaces = append(out.Interfaces, mi)
+		}
+	}
+
+	cables, err := pages(ctx, "/api/dcim/cables/", func(ctx context.Context, limit, offset int) (int, []nbapi.Cable, []byte, int, error) {
+		r, err := s.api.DcimCablesListWithResponse(ctx, &nbapi.DcimCablesListParams{Limit: &limit, Offset: &offset})
+		if err != nil {
+			return 0, nil, nil, 0, err
+		}
+		if r.JSON200 == nil {
+			return r.StatusCode(), nil, r.Body, 0, nil
+		}
+		return r.StatusCode(), r.JSON200.Results, r.Body, r.JSON200.Count, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range cables {
+		out.Links = append(out.Links, cableLinks(c, platform)...)
+	}
+
+	ips, err := pages(ctx, "/api/ipam/ip-addresses/", func(ctx context.Context, limit, offset int) (int, []nbapi.IPAddress, []byte, int, error) {
+		r, err := s.api.IpamIpAddressesListWithResponse(ctx, &nbapi.IpamIpAddressesListParams{Limit: &limit, Offset: &offset})
+		if err != nil {
+			return 0, nil, nil, 0, err
+		}
+		if r.JSON200 == nil {
+			return r.StatusCode(), nil, r.Body, 0, nil
+		}
+		return r.StatusCode(), r.JSON200.Results, r.Body, r.JSON200.Count, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, ip := range ips {
+		if mi, ok := ipAddr(ip, platform); ok {
+			out.IPs = append(out.IPs, mi)
+		}
+	}
+
+	vlans, err := pages(ctx, "/api/ipam/vlans/", func(ctx context.Context, limit, offset int) (int, []nbapi.VLAN, []byte, int, error) {
+		r, err := s.api.IpamVlansListWithResponse(ctx, &nbapi.IpamVlansListParams{Limit: &limit, Offset: &offset})
+		if err != nil {
+			return 0, nil, nil, 0, err
+		}
+		if r.JSON200 == nil {
+			return r.StatusCode(), nil, r.Body, 0, nil
+		}
+		return r.StatusCode(), r.JSON200.Results, r.Body, r.JSON200.Count, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, v := range vlans {
+		if v.Vid >= 1 && v.Vid <= 4094 {
+			out.VLANs = append(out.VLANs, model.VLAN{ID: uint16(v.Vid), Name: v.Name, Origin: model.OriginNetBox})
+		}
+	}
+
+	sortIntended(out)
+	return out, nil
+}
+
+func deref[T any](p *T) T {
+	var zero T
+	if p == nil {
+		return zero
+	}
+	return *p
+}
+
+func device(d nbapi.Device) (model.Device, bool) {
+	name := strings.TrimSpace(deref(d.Name))
+	if name == "" {
+		return model.Device{}, false
+	}
+	md := model.Device{
+		Name:   name,
+		Site:   d.Site.Name,
+		Role:   d.Role.Name,
+		Serial: deref(d.Serial),
+		Model:  d.DeviceType.Model,
+		Origin: model.OriginNetBox,
+		IDs:    model.ExternalIDs{NetBox: int(deref(d.Id))},
+	}
+	md.Vendor = d.DeviceType.Manufacturer.Name
+	if d.Platform != nil {
+		md.Platform = d.Platform.Slug
+	}
+	if d.PrimaryIp4 != nil {
+		if p, err := netip.ParsePrefix(d.PrimaryIp4.Address); err == nil {
+			md.MgmtIP = p.Addr()
+		}
+	}
+	if d.Status != nil && d.Status.Value != nil {
+		md.Status = string(*d.Status.Value)
+	}
+	if d.Tags != nil {
+		for _, t := range *d.Tags {
+			md.Tags = append(md.Tags, t.Slug)
+		}
+		slices.Sort(md.Tags)
+	}
+	cf := deref(d.CustomFields)
+	md.CredentialProfile = cfString(cf["credential_profile"])
+	md.Collect = cfString(cf["palantir_collect"])
+	md.IDs.LibreNMS = cfInt(cf["librenms_id"])
+	if a, err := netip.ParseAddr(cfString(cf["netdisco_ip"])); err == nil {
+		md.IDs.NetdiscoIP = a
+	}
+	return md, true
+}
+
+// cfString lê um custom field de texto, número ou seleção (o NetBox devolve
+// seleção como {"value": ..., "label": ...}).
+func cfString(v any) string {
+	switch x := v.(type) {
+	case map[string]any:
+		return cfString(x["value"])
+	case string:
+		return strings.TrimSpace(x)
+	case float64:
+		return strconv.FormatFloat(x, 'f', -1, 64)
+	}
+	return ""
+}
+
+func cfInt(v any) int {
+	switch x := v.(type) {
+	case float64:
+		return int(x)
+	case string:
+		n, _ := strconv.Atoi(x)
+		return n
+	}
+	return 0
+}
+
+var netboxMode = map[string]model.PortMode{
+	"access":     model.ModeAccess,
+	"tagged":     model.ModeTagged,
+	"tagged-all": model.ModeTaggedAll,
+}
+
+func iface(i nbapi.Interface, platform map[string]string) (model.Interface, bool) {
+	dev := strings.TrimSpace(deref(i.Device.Name))
+	if dev == "" || i.Name == "" {
+		return model.Interface{}, false
+	}
+	p := platform[dev]
+	mi := model.Interface{
+		Device:      dev,
+		Name:        normalize.CanonicalIfName(p, i.Name),
+		Type:        string(deref(i.Type.Value)),
+		Description: deref(i.Description),
+		AdminUp:     i.Enabled,
+		SpeedMbps:   deref(i.Speed) / 1000, // NetBox guarda em kbps
+		MTU:         deref(i.Mtu),
+		Origin:      model.OriginNetBox,
+	}
+	if i.PrimaryMacAddress != nil {
+		mi.MAC = strings.ToLower(i.PrimaryMacAddress.MacAddress)
+	}
+	if i.Mode != nil && i.Mode.Value != nil {
+		mi.Mode = netboxMode[string(*i.Mode.Value)]
+	}
+	if i.UntaggedVlan != nil && i.UntaggedVlan.Vid >= 1 && i.UntaggedVlan.Vid <= 4094 {
+		mi.NativeVLAN = new(uint16(i.UntaggedVlan.Vid))
+	}
+	if i.TaggedVlans != nil {
+		for _, v := range *i.TaggedVlans {
+			if v.Vid >= 1 && v.Vid <= 4094 {
+				mi.TaggedVLANs = append(mi.TaggedVLANs, uint16(v.Vid))
+			}
+		}
+		slices.Sort(mi.TaggedVLANs)
+	}
+	if i.Lag != nil {
+		mi.Parent = normalize.CanonicalIfName(p, i.Lag.Name)
+	} else if i.Parent != nil {
+		mi.Parent = normalize.CanonicalIfName(p, i.Parent.Name)
+	}
+	return mi, true
+}
+
+// termination extrai device e interface de uma terminação de cabo.
+func termination(t nbapi.GenericObject, platform map[string]string) (model.IfRef, bool) {
+	if t.ObjectType != "dcim.interface" {
+		return model.IfRef{}, false
+	}
+	obj, _ := t.Object.(map[string]any)
+	name, _ := obj["name"].(string)
+	devObj, _ := obj["device"].(map[string]any)
+	dev, _ := devObj["name"].(string)
+	if dev == "" || name == "" {
+		return model.IfRef{}, false
+	}
+	return model.IfRef{Device: dev, Interface: normalize.CanonicalIfName(platform[dev], name)}, true
+}
+
+// cableLinks converte um cabo em enlaces entre interfaces. Cabos com várias
+// terminações de cada lado são pareados pela posição.
+func cableLinks(c nbapi.Cable, platform map[string]string) []model.Link {
+	as, bs := deref(c.ATerminations), deref(c.BTerminations)
+	source := model.LinkSource(cfString(deref(c.CustomFields)["link_source"]))
+	var out []model.Link
+	for k := range min(len(as), len(bs)) {
+		a, okA := termination(as[k], platform)
+		b, okB := termination(bs[k], platform)
+		if okA && okB {
+			out = append(out, model.Link{A: a, B: b, Source: source, BothSides: true, Origins: []model.Origin{model.OriginNetBox}})
+		}
+	}
+	return out
+}
+
+func ipAddr(ip nbapi.IPAddress, platform map[string]string) (model.IPAddr, bool) {
+	p, err := netip.ParsePrefix(ip.Address)
+	if err != nil {
+		return model.IPAddr{}, false
+	}
+	out := model.IPAddr{Address: p, Origin: model.OriginNetBox}
+	if deref(ip.AssignedObjectType) == "dcim.interface" {
+		obj, _ := ip.AssignedObject.(map[string]any)
+		name, _ := obj["name"].(string)
+		devObj, _ := obj["device"].(map[string]any)
+		dev, _ := devObj["name"].(string)
+		out.Device, out.Interface = dev, normalize.CanonicalIfName(platform[dev], name)
+	}
+	if out.Device == "" {
+		return model.IPAddr{}, false // IP sem device (de VM ou livre): fora da reconciliação de rede
+	}
+	return out, true
+}
+
+func sortIntended(o *model.Intended) {
+	slices.SortFunc(o.Devices, func(a, b model.Device) int { return cmp.Compare(a.Name, b.Name) })
+	slices.SortFunc(o.Interfaces, func(a, b model.Interface) int {
+		return cmp.Or(cmp.Compare(a.Device, b.Device), cmp.Compare(a.Name, b.Name))
+	})
+	slices.SortFunc(o.Links, func(a, b model.Link) int {
+		return cmp.Or(cmp.Compare(a.A.Device, b.A.Device), cmp.Compare(a.A.Interface, b.A.Interface),
+			cmp.Compare(a.B.Device, b.B.Device), cmp.Compare(a.B.Interface, b.B.Interface))
+	})
+	slices.SortFunc(o.VLANs, func(a, b model.VLAN) int { return cmp.Or(cmp.Compare(a.ID, b.ID), cmp.Compare(a.Name, b.Name)) })
+	slices.SortFunc(o.IPs, func(a, b model.IPAddr) int {
+		return cmp.Or(cmp.Compare(a.Device, b.Device), cmp.Compare(a.Address.String(), b.Address.String()))
+	})
+}

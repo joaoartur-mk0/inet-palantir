@@ -1,0 +1,93 @@
+{
+  "count": 1,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 1,
+      "url": "http://127.0.0.1:8000/api/dcim/cables/1/",
+      "display_url": "http://127.0.0.1:8000/dcim/cables/1/",
+      "display": "#1",
+      "type": null,
+      "a_terminations": [
+        {
+          "object_type": "dcim.interface",
+          "object_id": 5,
+          "object": {
+            "id": 5,
+            "url": "http://127.0.0.1:8000/api/dcim/interfaces/5/",
+            "display": "GigabitEthernet0/0/1",
+            "device": {
+              "id": 2,
+              "url": "http://127.0.0.1:8000/api/dcim/devices/2/",
+              "display": "SW-CENTRO-01",
+              "name": "SW-CENTRO-01",
+              "description": ""
+            },
+            "name": "GigabitEthernet0/0/1",
+            "description": "uplink RB-CENTRO-01",
+            "cable": {
+              "id": 1,
+              "url": "http://127.0.0.1:8000/api/dcim/cables/1/",
+              "display": "#1",
+              "label": "",
+              "description": ""
+            },
+            "_occupied": true
+          }
+        }
+      ],
+      "b_terminations": [
+        {
+          "object_type": "dcim.interface",
+          "object_id": 6,
+          "object": {
+            "id": 6,
+            "url": "http://127.0.0.1:8000/api/dcim/interfaces/6/",
+            "display": "sfp-sfpplus1",
+            "device": {
+              "id": 1,
+              "url": "http://127.0.0.1:8000/api/dcim/devices/1/",
+              "display": "RB-CENTRO-01",
+              "name": "RB-CENTRO-01",
+              "description": ""
+            },
+            "name": "sfp-sfpplus1",
+            "description": "uplink SW-CENTRO-01",
+            "cable": {
+              "id": 1,
+              "url": "http://127.0.0.1:8000/api/dcim/cables/1/",
+              "display": "#1",
+              "label": "",
+              "description": ""
+            },
+            "_occupied": true
+          }
+        }
+      ],
+      "status": {
+        "value": "connected",
+        "label": "Connected"
+      },
+      "profile": null,
+      "tenant": null,
+      "bundle": null,
+      "label": "",
+      "color": "",
+      "length": null,
+      "length_unit": null,
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "custom_fields": {
+        "link_source": {
+          "value": "lldp",
+          "label": "lldp"
+        }
+      },
+      "created": "2026-11-10T14:04:05.213970Z",
+      "last_updated": "2026-11-10T14:04:06.058090Z"
+    }
+  ]
+}

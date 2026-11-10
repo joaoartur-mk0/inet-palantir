@@ -19,6 +19,8 @@ O Palantir lê dois arquivos na inicialização:
 | `listen` | `127.0.0.1:8080` | obrigatório |
 | `database_url` | — (obrigatório) | `postgres://`; **sem senha** (ver abaixo) |
 | `netbox.url`, `netdisco.url`, `librenms.url` | — (obrigatórios) | URL `http(s)://` completa, sem usuário ou senha |
+| `netbox.concurrency`, `netdisco.concurrency`, `librenms.concurrency` | `4`, `2`, `2` | Requisições simultâneas a cada ferramenta; de 1 a 32 (R12) |
+| `netbox.timeout`, `netdisco.timeout`, `librenms.timeout` | `30s` | Por requisição, da conexão ao fim da resposta; > 0 e até `5m` (R12) |
 | `netbox.service_username` | — (obrigatório) | usuário do Palantir no NetBox; webhooks dele são ignorados (R6) |
 | `modes.import`, `modes.provision`, `modes.approve_pending` | `dry-run` | `dry-run` ou `apply` (R2) |
 | `collectors.enabled`, `collectors.routeros_api`, `collectors.ssh` | `false` | coleta direta (R13) |
@@ -27,7 +29,7 @@ O Palantir lê dois arquivos na inicialização:
 | `schedules.collect_zte` | `6h` | idem |
 | `schedules.daily_summary` | `08:00` | `HH:MM` |
 | `concurrency.collectors` | `8` | ≥ 1 (R12) |
-| `concurrency.per_device_timeout` | `60s` | > 0 (R12) |
+| `concurrency.per_device_timeout` | `60s` | > 0 (R12); também limita o total das leituras de um device num observador |
 | `telegram.mode` | `log` | `send` ou `log`; `send` exige `chat_id` e `telegram_bot_token` |
 | `telegram.chat_id` | — | |
 | `portal.base_url` | — | se preenchido, URL `http(s)://` |

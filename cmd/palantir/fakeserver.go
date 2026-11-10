@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 
 	"github.com/gin-gonic/gin"
 
@@ -19,9 +20,14 @@ func runFakeserver(ctx context.Context, args []string, stdout io.Writer) error {
 	fs := newFlagSet("fakeserver", stdout)
 	netdisco := fs.String("netdisco", ":9000", "endereço do Netdisco falso")
 	librenms := fs.String("librenms", ":9001", "endereço do LibreNMS falso")
+	fixtures := fs.String("fixtures", "testdata", "diretório com os fixtures netdisco/ e librenms/")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if _, err := os.Stat(*fixtures); err != nil {
+		return fmt.Errorf("fixtures: %w", err)
+	}
+	fixturesFS := os.DirFS(*fixtures)
 	log := newLogger(stdout, "local").With("component", "fakeserver")
 	gin.SetMode(gin.ReleaseMode)
 
@@ -29,8 +35,8 @@ func runFakeserver(ctx context.Context, args []string, stdout io.Writer) error {
 		name, addr string
 		handler    http.Handler
 	}{
-		{"netdisco", *netdisco, fakes.NewNetdisco()},
-		{"librenms", *librenms, fakes.NewLibreNMS()},
+		{"netdisco", *netdisco, fakes.NewNetdisco(fixturesFS)},
+		{"librenms", *librenms, fakes.NewLibreNMS(fixturesFS)},
 	}
 
 	errCh := make(chan error, len(servers))

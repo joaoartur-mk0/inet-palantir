@@ -66,7 +66,8 @@ func (s *servidor) readyz(t *testing.T) (int, api.ReadyResponse) {
 func fonteFalsa(t *testing.T) *httptest.Server {
 	t.Helper()
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{}`))
 	}))
 	t.Cleanup(s.Close)
 	return s

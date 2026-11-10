@@ -70,6 +70,11 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Lis
 		_ = ln.Close()
 		return err
 	}
+	clients, err := newSourceClients(cfg, log)
+	if err != nil {
+		_ = ln.Close()
+		return err
+	}
 
 	jc, err := jobs.NewClient(pool, cfg.Concurrency, log)
 	if err != nil {
@@ -87,7 +92,7 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Lis
 
 	gin.SetMode(gin.ReleaseMode)
 	router := api.NewRouter(log)
-	api.RegisterHealth(router, readinessChecks(cfg, pool, schema))
+	api.RegisterHealth(router, readinessChecks(pool, schema, clients))
 
 	srv := &http.Server{
 		Handler:           router,
@@ -140,13 +145,14 @@ func closePoolWithin(ctx context.Context, log *slog.Logger, pool *pgxpool.Pool) 
 	}
 }
 
-// readinessChecks monta as verificações do /readyz: banco e as três ferramentas.
-func readinessChecks(cfg *config.Config, pool *pgxpool.Pool, schema *store.SchemaChecker) []api.Checker {
-	client := &http.Client{Timeout: api.CheckTimeout}
+// readinessChecks monta as verificações do /readyz: banco e as três
+// ferramentas. As ferramentas com cliente usam uma leitura autenticada
+// (docs/apis/*/README.md, "Saúde").
+func readinessChecks(pool *pgxpool.Pool, schema *store.SchemaChecker, c *sourceClients) []api.Checker {
 	return []api.Checker{
 		api.DBChecker{Pool: pool, Schema: schema},
-		api.HTTPChecker{CheckName: "netbox", URL: cfg.NetBox.URL, Client: client},
-		api.HTTPChecker{CheckName: "netdisco", URL: cfg.Netdisco.URL, Client: client},
-		api.HTTPChecker{CheckName: "librenms", URL: cfg.LibreNMS.URL, Client: client},
+		api.FuncChecker{CheckName: "netbox", Fn: c.netbox.Ping},
+		api.FuncChecker{CheckName: "netdisco", Fn: c.netdisco.Ping},
+		api.FuncChecker{CheckName: "librenms", Fn: c.librenms.Ping},
 	}
 }

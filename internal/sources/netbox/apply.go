@@ -1,0 +1,138 @@
+package netbox
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/netip"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+	"github.com/joaoartur-mk0/inet-palantir/internal/sources/netbox/nbapi"
+)
+
+// ErrFieldNotAutomatic é a mudança num campo fora da lista da R5.
+var ErrFieldNotAutomatic = errors.New("campo fora da lista de campos automáticos (R5)")
+
+// Apply grava no NetBox as mudanças automáticas (R5), um PATCH por device.
+// Em dry-run nada é enviado: registra a intenção e devolve o plano (R2).
+// Toda a lista é validada antes de qualquer gravação; um PATCH com os
+// mesmos valores não muda nada (R3). O Palantir nunca apaga (R4).
+func (s *Store) Apply(ctx context.Context, changes []model.Change, mode model.Mode) (model.ApplyResult, error) {
+	res := model.ApplyResult{Mode: mode}
+	if err := mode.Validate(); err != nil {
+		return res, err
+	}
+	bodies, order, err := patchBodies(changes)
+	if err != nil {
+		return res, err
+	}
+
+	if mode == model.DryRun {
+		for _, c := range changes {
+			s.log.InfoContext(ctx, "netbox (dry-run): mudança não enviada", "device", c.Object,
+				"id", c.ObjectID, "campo", c.Field, "de", c.From, "para", c.To)
+		}
+		res.Planned = slices.Clone(changes)
+		return res, nil
+	}
+
+	byDevice := map[int][]model.Change{}
+	for _, c := range changes {
+		byDevice[c.ObjectID] = append(byDevice[c.ObjectID], c)
+	}
+	var errs []error
+	for _, id := range order {
+		r, err := s.api.DcimDevicesPartialUpdateWithResponse(ctx, int64(id), bodies[id])
+		if err == nil && r.StatusCode() != http.StatusOK {
+			err = statusError(fmt.Sprintf("PATCH /api/dcim/devices/%d/", id), r.StatusCode(), r.Body)
+		}
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		for _, c := range byDevice[id] {
+			s.log.InfoContext(ctx, "netbox: mudança aplicada", "device", c.Object, "id", c.ObjectID,
+				"campo", c.Field, "de", c.From, "para", c.To)
+		}
+		res.Applied = append(res.Applied, byDevice[id]...)
+	}
+	return res, errors.Join(errs...)
+}
+
+// patchBodies valida as mudanças e monta o corpo de cada PATCH, na ordem
+// dos ids.
+func patchBodies(changes []model.Change) (map[int]nbapi.PatchedWritableDeviceRequest, []int, error) {
+	bodies := map[int]nbapi.PatchedWritableDeviceRequest{}
+	var errs []error
+	for _, c := range changes {
+		if c.Kind != "device" || c.ObjectID <= 0 {
+			errs = append(errs, fmt.Errorf("mudança em %s %q (id %d): só devices com id são aceitos", c.Kind, c.Object, c.ObjectID))
+			continue
+		}
+		if !model.IsAutomatic(c.Field) {
+			errs = append(errs, fmt.Errorf("%s: %s: %w", c.Object, c.Field, ErrFieldNotAutomatic))
+			continue
+		}
+		b := bodies[c.ObjectID]
+		if err := setField(&b, c); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %s: %w", c.Object, c.Field, err))
+			continue
+		}
+		bodies[c.ObjectID] = b
+	}
+	if len(errs) > 0 {
+		return nil, nil, errors.Join(errs...)
+	}
+	order := make([]int, 0, len(bodies))
+	for id := range bodies {
+		order = append(order, id)
+	}
+	slices.SortFunc(order, cmp.Compare)
+	return bodies, order, nil
+}
+
+func setField(b *nbapi.PatchedWritableDeviceRequest, c model.Change) error {
+	cf := func(name string, v any) {
+		if b.CustomFields == nil {
+			b.CustomFields = &map[string]any{}
+		}
+		(*b.CustomFields)[name] = v
+	}
+	switch c.Field {
+	case model.FieldSerial:
+		b.Serial = new(c.To)
+	case model.FieldLibreNMSID:
+		if c.To == "" {
+			cf("librenms_id", nil)
+			return nil
+		}
+		n, err := strconv.Atoi(c.To)
+		if err != nil || n <= 0 {
+			return fmt.Errorf("id do LibreNMS inválido %q", c.To)
+		}
+		cf("librenms_id", n)
+	case model.FieldNetdiscoIP:
+		if c.To != "" {
+			if _, err := netip.ParseAddr(c.To); err != nil {
+				return fmt.Errorf("IP do Netdisco inválido %q", c.To)
+			}
+		}
+		cf("netdisco_ip", c.To)
+	case model.FieldLastSeen:
+		t, err := time.Parse(time.RFC3339, c.To)
+		if err != nil {
+			return fmt.Errorf("data inválida %q (use RFC 3339)", c.To)
+		}
+		cf("last_seen", t.UTC().Format(time.RFC3339))
+	case model.FieldFirmware:
+		// O NetBox não tem campo nativo de firmware e o cadastro base ainda
+		// não define um custom field para ele (decisão pendente).
+		return errors.New("sem campo de destino no NetBox para a versão de firmware")
+	}
+	return nil
+}

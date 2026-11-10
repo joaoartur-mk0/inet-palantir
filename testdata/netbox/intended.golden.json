@@ -1,0 +1,187 @@
+{
+  "at": "2026-11-10T12:00:00Z",
+  "devices": [
+    {
+      "name": "OLT-CENTRO-01",
+      "site": "POP-CENTRO",
+      "role": "OLT",
+      "platform": "zte-titan",
+      "mgmt_ip": "192.0.2.3",
+      "model": "OLT Exemplo",
+      "vendor": "ZTE",
+      "status": "active",
+      "tags": [
+        "monitorar"
+      ],
+      "credential_profile": "padrao-zte",
+      "collect": "off",
+      "ids": {
+        "netbox": 3
+      },
+      "origin": "netbox"
+    },
+    {
+      "name": "RB-CENTRO-01",
+      "site": "POP-CENTRO",
+      "role": "RB",
+      "platform": "routeros-v7",
+      "mgmt_ip": "192.0.2.1",
+      "model": "RB Exemplo",
+      "vendor": "MikroTik",
+      "status": "active",
+      "tags": [
+        "monitorar"
+      ],
+      "credential_profile": "padrao-rb",
+      "collect": "off",
+      "ids": {
+        "netbox": 1
+      },
+      "origin": "netbox"
+    },
+    {
+      "name": "SW-CENTRO-01",
+      "site": "POP-CENTRO",
+      "role": "SW",
+      "platform": "huawei-vrp",
+      "mgmt_ip": "192.0.2.2",
+      "model": "SW Exemplo",
+      "vendor": "Huawei",
+      "status": "active",
+      "tags": [
+        "monitorar"
+      ],
+      "credential_profile": "padrao-huawei",
+      "collect": "off",
+      "ids": {
+        "netbox": 2
+      },
+      "origin": "netbox"
+    },
+    {
+      "name": "SW-CENTRO-02",
+      "site": "POP-CENTRO",
+      "role": "SW",
+      "platform": "datacom-dmos",
+      "mgmt_ip": "192.0.2.4",
+      "model": "DM Exemplo",
+      "vendor": "Datacom",
+      "status": "active",
+      "tags": [
+        "monitorar"
+      ],
+      "credential_profile": "padrao-datacom",
+      "collect": "off",
+      "ids": {
+        "netbox": 4
+      },
+      "origin": "netbox"
+    }
+  ],
+  "interfaces": [
+    {
+      "device": "OLT-CENTRO-01",
+      "name": "mng1",
+      "type": "virtual",
+      "admin_up": true,
+      "origin": "netbox"
+    },
+    {
+      "device": "RB-CENTRO-01",
+      "name": "ether1",
+      "type": "virtual",
+      "admin_up": true,
+      "origin": "netbox"
+    },
+    {
+      "device": "RB-CENTRO-01",
+      "name": "sfp-sfpplus1",
+      "type": "10gbase-x-sfpp",
+      "description": "uplink SW-CENTRO-01",
+      "admin_up": true,
+      "origin": "netbox"
+    },
+    {
+      "device": "SW-CENTRO-01",
+      "name": "GigabitEthernet0/0/1",
+      "type": "1000base-t",
+      "description": "uplink RB-CENTRO-01",
+      "admin_up": true,
+      "mode": "tagged",
+      "native_vlan": 100,
+      "tagged_vlans": [
+        200
+      ],
+      "origin": "netbox"
+    },
+    {
+      "device": "SW-CENTRO-01",
+      "name": "Vlanif100",
+      "type": "virtual",
+      "admin_up": true,
+      "origin": "netbox"
+    },
+    {
+      "device": "SW-CENTRO-02",
+      "name": "mgmt1",
+      "type": "virtual",
+      "admin_up": true,
+      "origin": "netbox"
+    }
+  ],
+  "links": [
+    {
+      "a": {
+        "device": "SW-CENTRO-01",
+        "interface": "GigabitEthernet0/0/1"
+      },
+      "b": {
+        "device": "RB-CENTRO-01",
+        "interface": "sfp-sfpplus1"
+      },
+      "source": "lldp",
+      "both_sides": true,
+      "origins": [
+        "netbox"
+      ]
+    }
+  ],
+  "vlans": [
+    {
+      "id": 100,
+      "name": "gerencia",
+      "origin": "netbox"
+    },
+    {
+      "id": 200,
+      "name": "clientes",
+      "origin": "netbox"
+    }
+  ],
+  "ips": [
+    {
+      "device": "OLT-CENTRO-01",
+      "interface": "mng1",
+      "address": "192.0.2.3/24",
+      "origin": "netbox"
+    },
+    {
+      "device": "RB-CENTRO-01",
+      "interface": "ether1",
+      "address": "192.0.2.1/24",
+      "origin": "netbox"
+    },
+    {
+      "device": "SW-CENTRO-01",
+      "interface": "Vlanif100",
+      "address": "192.0.2.2/24",
+      "origin": "netbox"
+    },
+    {
+      "device": "SW-CENTRO-02",
+      "interface": "mgmt1",
+      "address": "192.0.2.4/24",
+      "origin": "netbox"
+    }
+  ]
+}

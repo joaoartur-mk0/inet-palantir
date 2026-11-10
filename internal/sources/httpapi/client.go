@@ -1,0 +1,196 @@
+// Package httpapi é o cliente HTTP comum às fontes (NetBox, Netdisco e
+// LibreNMS): autenticação por cabeçalho, limite de requisições simultâneas
+// e timeout por requisição (R12), corpo limitado e erros sem segredo (R10).
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"github.com/joaoartur-mk0/inet-palantir/internal/config"
+)
+
+// MaxBody é o maior corpo de resposta aceito. Listas grandes do LibreNMS
+// (portas de um chassi cheio) ficam bem abaixo disso.
+const MaxBody = 64 << 20
+
+// Client faz requisições a uma ferramenta.
+type Client struct {
+	name string
+	base *url.URL
+	hc   *http.Client
+	auth func(http.Header)
+	sem  chan struct{}
+	max  int64 // maior corpo aceito
+}
+
+// New cria o cliente da ferramenta name em baseURL. auth acrescenta o
+// cabeçalho de autenticação; o valor nunca aparece em erro nem em log.
+func New(name, baseURL string, api config.API, auth func(http.Header)) (*Client, error) {
+	u, err := url.Parse(strings.TrimRight(baseURL, "/"))
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return nil, fmt.Errorf("%s: URL base inválida", name)
+	}
+	if api.Concurrency < 1 || api.Timeout <= 0 {
+		return nil, fmt.Errorf("%s: concorrência e timeout são obrigatórios (R12)", name)
+	}
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.MaxConnsPerHost = api.Concurrency
+	tr.MaxIdleConnsPerHost = api.Concurrency
+	return &Client{
+		name: name,
+		base: u,
+		hc:   &http.Client{Timeout: api.Timeout, Transport: tr},
+		auth: auth,
+		sem:  make(chan struct{}, api.Concurrency),
+		max:  MaxBody,
+	}, nil
+}
+
+// Name é o nome da ferramenta, usado nas mensagens de erro.
+func (c *Client) Name() string { return c.name }
+
+// StatusError é uma resposta fora de 2xx.
+type StatusError struct {
+	Tool    string
+	Path    string
+	Status  int
+	Message string // campo message ou error do corpo, curto
+}
+
+func (e *StatusError) Error() string {
+	msg := fmt.Sprintf("%s: GET %s: HTTP %d", e.Tool, e.Path, e.Status)
+	if e.Message != "" {
+		msg += ": " + e.Message
+	}
+	return msg
+}
+
+// IsNotFound informa se err é um 404. No Netdisco e no LibreNMS, 404 em
+// rotas de lista quer dizer "sem dado" (docs/apis).
+func IsNotFound(err error) bool {
+	var se *StatusError
+	return errors.As(err, &se) && se.Status == http.StatusNotFound
+}
+
+// Path monta um caminho com cada segmento escapado (nomes de porta têm "/").
+func Path(segments ...string) string {
+	var b strings.Builder
+	for _, s := range segments {
+		b.WriteByte('/')
+		b.WriteString(url.PathEscape(strings.Trim(s, "/")))
+	}
+	return b.String()
+}
+
+// Get faz GET em path (já escapado, relativo à URL base) e decodifica a
+// resposta JSON em out.
+func (c *Client) Get(ctx context.Context, path string, query url.Values, out any) error {
+	select {
+	case c.sem <- struct{}{}:
+		defer func() { <-c.sem }()
+	case <-ctx.Done():
+		return fmt.Errorf("%s: GET %s: %w", c.name, path, ctx.Err())
+	}
+
+	u := c.base.String() + path
+	if len(query) > 0 {
+		u += "?" + query.Encode()
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return fmt.Errorf("%s: GET %s: %w", c.name, path, err)
+	}
+	req.Header.Set("Accept", "application/json")
+	if c.auth != nil {
+		c.auth(req.Header)
+	}
+
+	resp, err := c.hc.Do(req)
+	if err != nil {
+		return fmt.Errorf("%s: GET %s: %w", c.name, path, unwrapURL(err))
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, c.max+1))
+	if err != nil {
+		return fmt.Errorf("%s: GET %s: ler resposta: %w", c.name, path, unwrapURL(err))
+	}
+	if int64(len(body)) > c.max {
+		return fmt.Errorf("%s: GET %s: resposta maior que o limite de %d bytes", c.name, path, c.max)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return &StatusError{Tool: c.name, Path: path, Status: resp.StatusCode, Message: shortMessage(body)}
+	}
+	if out == nil {
+		return nil
+	}
+	if err := json.Unmarshal(body, out); err != nil {
+		return fmt.Errorf("%s: GET %s: resposta fora do contrato: %w", c.name, path, err)
+	}
+	return nil
+}
+
+// Do envia uma requisição já montada (usado pelo cliente gerado do NetBox),
+// com autenticação e o mesmo limite de requisições simultâneas. O corpo da
+// resposta fica limitado ao tamanho máximo; quem chama o fecha.
+func (c *Client) Do(req *http.Request) (*http.Response, error) {
+	ctx := req.Context()
+	select {
+	case c.sem <- struct{}{}:
+		defer func() { <-c.sem }()
+	case <-ctx.Done():
+		return nil, fmt.Errorf("%s: %s %s: %w", c.name, req.Method, req.URL.Path, ctx.Err())
+	}
+	if !strings.HasPrefix(req.URL.String(), c.base.String()) {
+		return nil, fmt.Errorf("%s: %s fora da URL base", c.name, req.URL.Path)
+	}
+	req.Header.Set("Accept", "application/json")
+	if c.auth != nil {
+		c.auth(req.Header)
+	}
+	resp, err := c.hc.Do(req) //nolint:gosec // URL conferida acima contra a base configurada
+	if err != nil {
+		return nil, fmt.Errorf("%s: %s %s: %w", c.name, req.Method, req.URL.Path, unwrapURL(err))
+	}
+	resp.Body = http.MaxBytesReader(nil, resp.Body, c.max)
+	return resp, nil
+}
+
+// unwrapURL tira a URL completa do erro do net/http: o caminho já está na
+// mensagem e a query não precisa aparecer.
+func unwrapURL(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		if ue.Timeout() {
+			return fmt.Errorf("timeout: %w", ue.Err)
+		}
+		return ue.Err
+	}
+	return err
+}
+
+// shortMessage extrai message ou error do corpo de erro, até 200 bytes.
+func shortMessage(body []byte) string {
+	var m struct {
+		Message string `json:"message"`
+		Error   string `json:"error"`
+	}
+	if json.Unmarshal(body, &m) != nil {
+		return ""
+	}
+	s := m.Message
+	if s == "" {
+		s = m.Error
+	}
+	if len(s) > 200 {
+		s = s[:200]
+	}
+	return s
+}

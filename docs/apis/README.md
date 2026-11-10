@@ -26,8 +26,10 @@ Detalhes, rotas usadas por versão do Palantir, rotas proibidas e pendências:
 | Não há rota de API para gravar topologia manual (o campo `manual_topo` existe nas portas) | Netdisco | M3.4 (0.4): decidir a via ou o escopo |
 | Nomes das ações de job (`discover`, `delete`) não estão no contrato; ações desconhecidas falham em silêncio | Netdisco | M3.4 (0.4) |
 | Colunas aceitas por `update_device_field` (`disabled`, `ignore`) | LibreNMS | M3.3 (0.4) |
-| `exclude=config_context` não está no schema | NetBox | M1.1 (0.2) |
-| Permissões das contas de serviço `palantir` (os testes usaram chaves de administrador ou de leitura global) | todas | 0.2 (leitura), 0.4 (escrita) |
+| Versão de firmware é campo automático (R5), mas o NetBox não tem campo nativo e o cadastro base não define custom field; `Apply` recusa a mudança até a decisão | NetBox | 0.5 (reconciliação) |
+| Permissões das contas de serviço `palantir` no Netdisco e no LibreNMS (os testes usaram chaves de administrador ou de leitura global); no NetBox local, a permissão `palantir-leitura` do seed | todas | 0.4 (escrita) |
+
+Resolvida na 0.2: `exclude=config_context` não funciona no NetBox 4.7.4 e não é usado.
 
 ## Ao atualizar uma ferramenta
 

@@ -1,22 +1,21 @@
 package fakes
 
 import (
+	"encoding/json"
+	"io/fs"
 	"net/http"
+	"path"
+	"slices"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 )
 
-// Na 0.1 os fakes só respondem na URL base, o suficiente para o /readyz do
-// Palantir. As respostas da API, montadas a partir de testdata/, entram na
-// 0.2 junto com os clientes de cada ferramenta (contratos em docs/apis/).
+// Os fakes simulam as APIs do Netdisco e do LibreNMS no ambiente local e
+// nos testes, servindo os fixtures anonimizados de testdata/ (contratos em
+// docs/apis/). Só leitura: qualquer outro método responde 405.
 
-// NewNetdisco devolve o handler falso do Netdisco.
-func NewNetdisco() http.Handler { return base("netdisco") }
-
-// NewLibreNMS devolve o handler falso do LibreNMS.
-func NewLibreNMS() http.Handler { return base("librenms") }
-
-func base(name string) http.Handler {
+func newEngine(name string) *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Recovery())
 	r.GET("/", func(c *gin.Context) {
@@ -25,5 +24,91 @@ func base(name string) http.Handler {
 	r.NoRoute(func(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"fake": name, "erro": "rota não simulada"})
 	})
+	r.HandleMethodNotAllowed = true
+	r.NoMethod(func(c *gin.Context) {
+		c.JSON(http.StatusMethodNotAllowed, gin.H{"fake": name, "erro": "fake só de leitura"})
+	})
 	return r
+}
+
+// requireAuth recusa requisição sem cabeçalho Authorization, como as APIs reais.
+func requireAuth(body gin.H) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if c.GetHeader("Authorization") == "" {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, body)
+			return
+		}
+		c.Next()
+	}
+}
+
+// readJSON lê um fixture.
+func readJSON(fsys fs.FS, name string) (any, error) {
+	b, err := fs.ReadFile(fsys, name)
+	if err != nil {
+		return nil, err
+	}
+	var v any
+	if err := json.Unmarshal(b, &v); err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
+// serveFile responde com o fixture name ou, se não existir, com notFound.
+func serveFile(c *gin.Context, fsys fs.FS, name string, notFound gin.H) {
+	b, err := fs.ReadFile(fsys, name)
+	if err != nil {
+		c.JSON(http.StatusNotFound, notFound)
+		return
+	}
+	c.Data(http.StatusOK, "application/json", b)
+}
+
+// sampleDevices devolve, para cada pasta de device em dir, o conteúdo de
+// <pasta>/<file> e o nome da pasta, em ordem.
+func sampleDevices(fsys fs.FS, dir, file string) (map[string]any, []string) {
+	entries, err := fs.ReadDir(fsys, dir)
+	if err != nil {
+		return nil, nil
+	}
+	out := map[string]any{}
+	var labels []string
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		v, err := readJSON(fsys, path.Join(dir, e.Name(), file))
+		if err != nil {
+			continue
+		}
+		out[e.Name()] = v
+		labels = append(labels, e.Name())
+	}
+	slices.Sort(labels)
+	return out, labels
+}
+
+func str(v any) string {
+	switch x := v.(type) {
+	case string:
+		return x
+	case float64:
+		return strconv.FormatFloat(x, 'f', -1, 64)
+	}
+	return ""
+}
+
+// page aplica limit/offset da query a uma lista.
+func page[T any](c *gin.Context, items []T) []T {
+	offset, _ := strconv.Atoi(c.Query("offset"))
+	limit, err := strconv.Atoi(c.Query("limit"))
+	if err != nil || limit <= 0 {
+		limit = len(items)
+	}
+	offset = max(offset, 0)
+	if offset >= len(items) {
+		return []T{}
+	}
+	return items[offset:min(offset+limit, len(items))]
 }

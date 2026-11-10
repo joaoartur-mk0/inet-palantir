@@ -1,0 +1,61 @@
+{
+  "count": 2,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 1,
+      "url": "http://127.0.0.1:8000/api/ipam/vlans/1/",
+      "display_url": "http://127.0.0.1:8000/ipam/vlans/1/",
+      "display": "gerencia (100)",
+      "site": null,
+      "group": null,
+      "vid": 100,
+      "name": "gerencia",
+      "tenant": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "role": null,
+      "description": "",
+      "qinq_role": null,
+      "qinq_svlan": null,
+      "owner": null,
+      "comments": "",
+      "l2vpn_termination": null,
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-11-10T14:04:00.711837Z",
+      "last_updated": "2026-11-10T14:04:00.711854Z",
+      "prefix_count": 0
+    },
+    {
+      "id": 2,
+      "url": "http://127.0.0.1:8000/api/ipam/vlans/2/",
+      "display_url": "http://127.0.0.1:8000/ipam/vlans/2/",
+      "display": "clientes (200)",
+      "site": null,
+      "group": null,
+      "vid": 200,
+      "name": "clientes",
+      "tenant": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "role": null,
+      "description": "",
+      "qinq_role": null,
+      "qinq_svlan": null,
+      "owner": null,
+      "comments": "",
+      "l2vpn_termination": null,
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-11-10T14:04:04.798969Z",
+      "last_updated": "2026-11-10T14:04:04.798987Z",
+      "prefix_count": 0
+    }
+  ]
+}

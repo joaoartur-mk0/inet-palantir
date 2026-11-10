@@ -17,7 +17,7 @@ O NetBox é a fonte da verdade (estado pretendido). O Palantir lê dele o cadast
 | --- | --- |
 | Paginação | `limit` (padrão 50, máximo 1000) e `offset`. Resposta: `{"count", "next", "previous", "results": [...]}`; seguir `next` até `null` |
 | Resposta reduzida | `brief=true` (representação mínima) ou `fields=a,b,c` (só os campos pedidos) |
-| Dispositivos | `exclude=config_context`: recomendado pelas boas práticas da NetBox Labs porque o contexto de configuração pesa muito; **não está listado no schema**, confirmar no laboratório antes de usar |
+| Dispositivos | `exclude=config_context` **não funciona no 4.7.4** (testado em 2026-11-10 no NetBox local: o campo continua vindo) e não está no schema; o Palantir não usa |
 | Filtro por custom field | `cf_<nome>=<valor>` (ex.: `cf_palantir_collect=api`). Não aparece no schema porque os custom fields são definidos por instância |
 | Filtro por tag | `tag=<slug>` (ex.: `tag=monitorar`) |
 | Atualização parcial | `PATCH` com só os campos alterados; nunca `PUT` |
@@ -67,6 +67,13 @@ Configurado no NetBox pela equipe, não pelo Palantir: um **Webhook** (`/api/ext
 | `PUT` | Substitui o objeto inteiro; o Palantir só faz `PATCH` |
 | `/api/users/*`, `/api/extras/webhooks/`, `/api/extras/event-rules/` (escrita) | Administração do NetBox, feita pela equipe |
 
+## Particularidades observadas
+
+- Custom field de **seleção** volta como objeto `{"value": "...", "label": "..."}` (ex.: `palantir_collect`, `link_source`); texto e inteiro voltam como valor simples ou `null`.
+- Velocidade de interface (`speed`) em **kbps**.
+- O usuário de serviço só lê o que a permissão (`ObjectPermission`) permite; sem permissão de `view`, a lista volta vazia, não 403.
+- O NetBox não tem campo nativo para versão de firmware, um dos campos automáticos da R5 (ver pendências em [../README.md](../README.md)).
+
 ## Geração do cliente (0.2)
 
-O cliente é gerado com `oapi-codegen` a partir de `openapi.json` (desenvolvimento.md, seção 2). Como o schema tem 322 rotas, a geração deve ser **filtrada** para as rotas desta página, para não gerar um pacote gigante. Ao atualizar o NetBox: exportar o schema novo, substituir este arquivo, regenerar o cliente e rodar `make test-integration` no laboratório (desenvolvimento.md, seção 8.4).
+O cliente é gerado com `oapi-codegen` (v2.8.2, `go tool`) a partir de `openapi.json` (desenvolvimento.md, seção 2), em `internal/sources/netbox/nbapi` (`make generate`). Como o schema tem 322 rotas, a geração é **filtrada** pelo `operationId` das rotas desta página (`oapi-codegen.yaml`): `status_retrieve`, `dcim_devices_list`, `dcim_devices_partial_update`, `dcim_interfaces_list`, `dcim_cables_list`, `ipam_ip_addresses_list`, `ipam_vlans_list`, `extras_custom_fields_list`. Mesmo assim o arquivo gerado tem cerca de 30 mil linhas, quase todas structs de filtros das listas (até 375 parâmetros por rota); só `github.com/oapi-codegen/runtime` entra no binário. Ao atualizar o NetBox: exportar o schema novo, substituir este arquivo, regenerar o cliente e rodar `make test-integration` no laboratório (desenvolvimento.md, seção 8.4).

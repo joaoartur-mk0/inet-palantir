@@ -27,6 +27,24 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 - `normalize.Merge`: mescla as observações com desempate R9 por campo,
   origem de cada dado e registro de toda divergência; casa devices por IP
   ou nome e portas do Netdisco identificadas só pelo `ifIndex` (M1.4, R9).
+- Cliente e `Observer` do Netdisco: devices, portas, vizinhos, VLAN por porta,
+  VLANs, IPs e módulos, só leitura (M1.2).
+- Cliente e `Observer` do LibreNMS: devices, portas com estado e VLANs,
+  enlaces LLDP/CDP, IPs, hierarquia de portas e inventário, só leitura (M1.3).
+- Concorrência e timeout por ferramenta (`netbox`, `netdisco` e `librenms`:
+  `concurrency` e `timeout`) e prazo por device nos observadores; falha num
+  device vira `Failure` sem interromper a leitura dos demais (R11, R12).
+- `/readyz` confere o Netdisco e o LibreNMS com leitura autenticada
+  (`/api/v1/statistics` e `/api/v0/ping`).
+- Fakes do Netdisco e do LibreNMS servem os fixtures nas rotas reais, só
+  leitura, nos testes e no ambiente local.
+- Cliente do NetBox gerado com `oapi-codegen`, filtrado para as rotas usadas;
+  `IntendedStore.Snapshot` lê devices, interfaces, cabos, IPs e VLANs, e
+  `Apply` grava só os campos automáticos, um PATCH por device, nada em
+  dry-run (M1.1, R2, R5). `/readyz` confere o NetBox com `/api/status/`.
+- `palantir collect`: observação normalizada do Netdisco, do LibreNMS (cada
+  um ou mesclados, com divergências) ou do estado pretendido do NetBox, em
+  texto ou JSON, por device; só leitura (M1.5).
 
 ### Outros
 

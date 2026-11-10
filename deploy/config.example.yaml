@@ -9,10 +9,16 @@ database_url: "postgres://palantir@localhost/palantir"
 netbox:
   url: "https://netbox.inet.local"
   service_username: "palantir"   # webhooks deste usuário são ignorados (R6)
+  concurrency: 4                 # requisições simultâneas (R12)
+  timeout: 30s                   # por requisição
 netdisco:
   url: "https://netdisco.inet.local"
+  concurrency: 2
+  timeout: 30s
 librenms:
   url: "https://librenms.inet.local"
+  concurrency: 2
+  timeout: 30s
 
 modes:                           # dry-run | apply (R2)
   import: dry-run

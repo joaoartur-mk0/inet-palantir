@@ -55,11 +55,27 @@ type Config struct {
 // Endpoint é uma ferramenta integrada acessada por HTTP.
 type Endpoint struct {
 	URL string `yaml:"url"`
+	API `yaml:",inline"`
 }
+
+// API limita a carga do Palantir sobre uma ferramenta (R12).
+type API struct {
+	// Concurrency é o máximo de requisições simultâneas.
+	Concurrency int `yaml:"concurrency"`
+	// Timeout vale para cada requisição, da conexão ao fim da resposta.
+	Timeout time.Duration `yaml:"timeout"`
+}
+
+// Limites aceitos para API (R12).
+const (
+	maxAPIConcurrency = 32
+	maxAPITimeout     = 5 * time.Minute
+)
 
 // NetBox é a fonte da verdade.
 type NetBox struct {
 	URL string `yaml:"url"`
+	API `yaml:",inline"`
 	// ServiceUsername é o usuário do Palantir no NetBox; webhooks gerados por
 	// ele são ignorados (R6).
 	ServiceUsername string `yaml:"service_username"`
@@ -193,6 +209,9 @@ func Defaults() Config {
 			CollectZTE:      6 * time.Hour,
 			DailySummary:    "08:00",
 		},
+		NetBox:   NetBox{API: API{Concurrency: 4, Timeout: 30 * time.Second}},
+		Netdisco: Endpoint{API: API{Concurrency: 2, Timeout: 30 * time.Second}},
+		LibreNMS: Endpoint{API: API{Concurrency: 2, Timeout: 30 * time.Second}},
 		Concurrency: Concurrency{
 			Collectors:       8,
 			PerDeviceTimeout: 60 * time.Second,
@@ -301,6 +320,14 @@ func (c *Config) Validate() error {
 	} {
 		if err := validateHTTPURL(u); err != nil {
 			add("%s: %w", name, err)
+		}
+	}
+	for name, a := range map[string]API{"netbox": c.NetBox.API, "netdisco": c.Netdisco.API, "librenms": c.LibreNMS.API} {
+		if a.Concurrency < 1 || a.Concurrency > maxAPIConcurrency {
+			add("%s.concurrency: deve estar entre 1 e %d (R12)", name, maxAPIConcurrency)
+		}
+		if a.Timeout <= 0 || a.Timeout > maxAPITimeout {
+			add("%s.timeout: deve ser maior que zero e no máximo %s (R12)", name, maxAPITimeout)
 		}
 	}
 	if c.NetBox.ServiceUsername == "" {

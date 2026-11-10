@@ -19,6 +19,9 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --home-dir /var/lib/inet-palantir --create-home palantir
 COPY --from=build /out/palantir /usr/local/bin/palantir
+# Fixtures anonimizados servidos pelo palantir fakeserver (testdata/README.md).
+COPY testdata/netdisco /usr/share/inet-palantir/fixtures/netdisco
+COPY testdata/librenms /usr/share/inet-palantir/fixtures/librenms
 USER palantir
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/palantir"]

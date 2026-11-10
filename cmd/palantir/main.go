@@ -33,7 +33,7 @@ func commands() []command {
 	return []command{
 		{name: "serve", summary: "API, portal e workers", run: runServe},
 		{name: "migrate", summary: "migrações do Palantir e do River", run: runMigrate},
-		{name: "collect", summary: "coleta e imprime a observação normalizada", run: notImplemented("0.2")},
+		{name: "collect", summary: "coleta e imprime a observação normalizada", run: runCollect},
 		{name: "import", summary: "importação inicial para o NetBox (simulação por padrão)", run: notImplemented("0.3")},
 		{name: "provision", summary: "provisiona um device no LibreNMS e no Netdisco", run: notImplemented("0.4")},
 		{name: "reconcile", summary: "um ciclo completo de reconciliação sob demanda", run: notImplemented("0.5")},

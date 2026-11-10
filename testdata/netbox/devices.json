@@ -1,0 +1,587 @@
+{
+  "count": 4,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 3,
+      "url": "http://127.0.0.1:8000/api/dcim/devices/3/",
+      "display_url": "http://127.0.0.1:8000/dcim/devices/3/",
+      "display": "OLT-CENTRO-01",
+      "name": "OLT-CENTRO-01",
+      "device_type": {
+        "id": 3,
+        "url": "http://127.0.0.1:8000/api/dcim/device-types/3/",
+        "display": "OLT Exemplo",
+        "manufacturer": {
+          "id": 3,
+          "url": "http://127.0.0.1:8000/api/dcim/manufacturers/3/",
+          "display": "ZTE",
+          "name": "ZTE",
+          "slug": "zte",
+          "description": ""
+        },
+        "model": "OLT Exemplo",
+        "slug": "olt-exemplo",
+        "description": "",
+        "device_count": 1
+      },
+      "role": {
+        "id": 3,
+        "url": "http://127.0.0.1:8000/api/dcim/device-roles/3/",
+        "display": "OLT",
+        "name": "OLT",
+        "slug": "olt",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "tenant": null,
+      "platform": {
+        "id": 5,
+        "url": "http://127.0.0.1:8000/api/dcim/platforms/5/",
+        "display": "zte-titan",
+        "name": "zte-titan",
+        "slug": "zte-titan",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "serial": "",
+      "asset_tag": null,
+      "site": {
+        "id": 1,
+        "url": "http://127.0.0.1:8000/api/dcim/sites/1/",
+        "display": "POP-CENTRO",
+        "name": "POP-CENTRO",
+        "slug": "pop-centro",
+        "description": ""
+      },
+      "location": null,
+      "rack": null,
+      "position": null,
+      "face": null,
+      "latitude": null,
+      "longitude": null,
+      "parent_device": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "airflow": null,
+      "cooling_method": null,
+      "primary_ip": {
+        "id": 3,
+        "url": "http://127.0.0.1:8000/api/ipam/ip-addresses/3/",
+        "display": "192.0.2.3/24",
+        "family": {
+          "value": 4,
+          "label": "IPv4"
+        },
+        "address": "192.0.2.3/24",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": ""
+      },
+      "primary_ip4": {
+        "id": 3,
+        "url": "http://127.0.0.1:8000/api/ipam/ip-addresses/3/",
+        "display": "192.0.2.3/24",
+        "family": {
+          "value": 4,
+          "label": "IPv4"
+        },
+        "address": "192.0.2.3/24",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": ""
+      },
+      "primary_ip6": null,
+      "oob_ip": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "config_template": null,
+      "config_context": {},
+      "local_context_data": null,
+      "tags": [
+        {
+          "id": 1,
+          "url": "http://127.0.0.1:8000/api/extras/tags/1/",
+          "display_url": "http://127.0.0.1:8000/extras/tags/1/",
+          "display": "monitorar",
+          "name": "monitorar",
+          "slug": "monitorar",
+          "color": "4caf50"
+        }
+      ],
+      "custom_fields": {
+        "credential_profile": "padrao-zte",
+        "last_seen": null,
+        "librenms_id": null,
+        "netdisco_ip": null,
+        "palantir_collect": {
+          "value": "off",
+          "label": "off"
+        }
+      },
+      "created": "2026-11-10T11:39:14.605399Z",
+      "last_updated": "2026-11-10T14:03:52.407839Z",
+      "console_port_count": 0,
+      "console_server_port_count": 0,
+      "power_port_count": 0,
+      "power_outlet_count": 0,
+      "cooling_intake_count": 0,
+      "cooling_outflow_count": 0,
+      "interface_count": 0,
+      "front_port_count": 0,
+      "rear_port_count": 0,
+      "device_bay_count": 0,
+      "module_bay_count": 0,
+      "inventory_item_count": 0
+    },
+    {
+      "id": 1,
+      "url": "http://127.0.0.1:8000/api/dcim/devices/1/",
+      "display_url": "http://127.0.0.1:8000/dcim/devices/1/",
+      "display": "RB-CENTRO-01",
+      "name": "RB-CENTRO-01",
+      "device_type": {
+        "id": 1,
+        "url": "http://127.0.0.1:8000/api/dcim/device-types/1/",
+        "display": "RB Exemplo",
+        "manufacturer": {
+          "id": 1,
+          "url": "http://127.0.0.1:8000/api/dcim/manufacturers/1/",
+          "display": "MikroTik",
+          "name": "MikroTik",
+          "slug": "mikrotik",
+          "description": ""
+        },
+        "model": "RB Exemplo",
+        "slug": "rb-exemplo",
+        "description": "",
+        "device_count": 1
+      },
+      "role": {
+        "id": 1,
+        "url": "http://127.0.0.1:8000/api/dcim/device-roles/1/",
+        "display": "RB",
+        "name": "RB",
+        "slug": "rb",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "tenant": null,
+      "platform": {
+        "id": 2,
+        "url": "http://127.0.0.1:8000/api/dcim/platforms/2/",
+        "display": "routeros-v7",
+        "name": "routeros-v7",
+        "slug": "routeros-v7",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "serial": "",
+      "asset_tag": null,
+      "site": {
+        "id": 1,
+        "url": "http://127.0.0.1:8000/api/dcim/sites/1/",
+        "display": "POP-CENTRO",
+        "name": "POP-CENTRO",
+        "slug": "pop-centro",
+        "description": ""
+      },
+      "location": null,
+      "rack": null,
+      "position": null,
+      "face": null,
+      "latitude": null,
+      "longitude": null,
+      "parent_device": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "airflow": null,
+      "cooling_method": null,
+      "primary_ip": {
+        "id": 1,
+        "url": "http://127.0.0.1:8000/api/ipam/ip-addresses/1/",
+        "display": "192.0.2.1/24",
+        "family": {
+          "value": 4,
+          "label": "IPv4"
+        },
+        "address": "192.0.2.1/24",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": ""
+      },
+      "primary_ip4": {
+        "id": 1,
+        "url": "http://127.0.0.1:8000/api/ipam/ip-addresses/1/",
+        "display": "192.0.2.1/24",
+        "family": {
+          "value": 4,
+          "label": "IPv4"
+        },
+        "address": "192.0.2.1/24",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": ""
+      },
+      "primary_ip6": null,
+      "oob_ip": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "config_template": null,
+      "config_context": {},
+      "local_context_data": null,
+      "tags": [
+        {
+          "id": 1,
+          "url": "http://127.0.0.1:8000/api/extras/tags/1/",
+          "display_url": "http://127.0.0.1:8000/extras/tags/1/",
+          "display": "monitorar",
+          "name": "monitorar",
+          "slug": "monitorar",
+          "color": "4caf50"
+        }
+      ],
+      "custom_fields": {
+        "credential_profile": "padrao-rb",
+        "last_seen": null,
+        "librenms_id": null,
+        "netdisco_ip": null,
+        "palantir_collect": {
+          "value": "off",
+          "label": "off"
+        }
+      },
+      "created": "2026-11-10T11:39:11.699400Z",
+      "last_updated": "2026-11-10T14:03:39.423868Z",
+      "console_port_count": 0,
+      "console_server_port_count": 0,
+      "power_port_count": 0,
+      "power_outlet_count": 0,
+      "cooling_intake_count": 0,
+      "cooling_outflow_count": 0,
+      "interface_count": 1,
+      "front_port_count": 0,
+      "rear_port_count": 0,
+      "device_bay_count": 0,
+      "module_bay_count": 0,
+      "inventory_item_count": 0
+    },
+    {
+      "id": 2,
+      "url": "http://127.0.0.1:8000/api/dcim/devices/2/",
+      "display_url": "http://127.0.0.1:8000/dcim/devices/2/",
+      "display": "SW-CENTRO-01",
+      "name": "SW-CENTRO-01",
+      "device_type": {
+        "id": 2,
+        "url": "http://127.0.0.1:8000/api/dcim/device-types/2/",
+        "display": "SW Exemplo",
+        "manufacturer": {
+          "id": 2,
+          "url": "http://127.0.0.1:8000/api/dcim/manufacturers/2/",
+          "display": "Huawei",
+          "name": "Huawei",
+          "slug": "huawei",
+          "description": ""
+        },
+        "model": "SW Exemplo",
+        "slug": "sw-exemplo",
+        "description": "",
+        "device_count": 1
+      },
+      "role": {
+        "id": 2,
+        "url": "http://127.0.0.1:8000/api/dcim/device-roles/2/",
+        "display": "SW",
+        "name": "SW",
+        "slug": "sw",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "tenant": null,
+      "platform": {
+        "id": 3,
+        "url": "http://127.0.0.1:8000/api/dcim/platforms/3/",
+        "display": "huawei-vrp",
+        "name": "huawei-vrp",
+        "slug": "huawei-vrp",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "serial": "",
+      "asset_tag": null,
+      "site": {
+        "id": 1,
+        "url": "http://127.0.0.1:8000/api/dcim/sites/1/",
+        "display": "POP-CENTRO",
+        "name": "POP-CENTRO",
+        "slug": "pop-centro",
+        "description": ""
+      },
+      "location": null,
+      "rack": null,
+      "position": null,
+      "face": null,
+      "latitude": null,
+      "longitude": null,
+      "parent_device": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "airflow": null,
+      "cooling_method": null,
+      "primary_ip": {
+        "id": 2,
+        "url": "http://127.0.0.1:8000/api/ipam/ip-addresses/2/",
+        "display": "192.0.2.2/24",
+        "family": {
+          "value": 4,
+          "label": "IPv4"
+        },
+        "address": "192.0.2.2/24",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": ""
+      },
+      "primary_ip4": {
+        "id": 2,
+        "url": "http://127.0.0.1:8000/api/ipam/ip-addresses/2/",
+        "display": "192.0.2.2/24",
+        "family": {
+          "value": 4,
+          "label": "IPv4"
+        },
+        "address": "192.0.2.2/24",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": ""
+      },
+      "primary_ip6": null,
+      "oob_ip": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "config_template": null,
+      "config_context": {},
+      "local_context_data": null,
+      "tags": [
+        {
+          "id": 1,
+          "url": "http://127.0.0.1:8000/api/extras/tags/1/",
+          "display_url": "http://127.0.0.1:8000/extras/tags/1/",
+          "display": "monitorar",
+          "name": "monitorar",
+          "slug": "monitorar",
+          "color": "4caf50"
+        }
+      ],
+      "custom_fields": {
+        "credential_profile": "padrao-huawei",
+        "last_seen": null,
+        "librenms_id": null,
+        "netdisco_ip": null,
+        "palantir_collect": {
+          "value": "off",
+          "label": "off"
+        }
+      },
+      "created": "2026-11-10T11:39:14.187982Z",
+      "last_updated": "2026-11-10T14:03:50.486529Z",
+      "console_port_count": 0,
+      "console_server_port_count": 0,
+      "power_port_count": 0,
+      "power_outlet_count": 0,
+      "cooling_intake_count": 0,
+      "cooling_outflow_count": 0,
+      "interface_count": 1,
+      "front_port_count": 0,
+      "rear_port_count": 0,
+      "device_bay_count": 0,
+      "module_bay_count": 0,
+      "inventory_item_count": 0
+    },
+    {
+      "id": 4,
+      "url": "http://127.0.0.1:8000/api/dcim/devices/4/",
+      "display_url": "http://127.0.0.1:8000/dcim/devices/4/",
+      "display": "SW-CENTRO-02",
+      "name": "SW-CENTRO-02",
+      "device_type": {
+        "id": 4,
+        "url": "http://127.0.0.1:8000/api/dcim/device-types/4/",
+        "display": "DM Exemplo",
+        "manufacturer": {
+          "id": 4,
+          "url": "http://127.0.0.1:8000/api/dcim/manufacturers/4/",
+          "display": "Datacom",
+          "name": "Datacom",
+          "slug": "datacom",
+          "description": ""
+        },
+        "model": "DM Exemplo",
+        "slug": "dm-exemplo",
+        "description": "",
+        "device_count": 1
+      },
+      "role": {
+        "id": 2,
+        "url": "http://127.0.0.1:8000/api/dcim/device-roles/2/",
+        "display": "SW",
+        "name": "SW",
+        "slug": "sw",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "tenant": null,
+      "platform": {
+        "id": 6,
+        "url": "http://127.0.0.1:8000/api/dcim/platforms/6/",
+        "display": "datacom-dmos",
+        "name": "datacom-dmos",
+        "slug": "datacom-dmos",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "serial": "",
+      "asset_tag": null,
+      "site": {
+        "id": 1,
+        "url": "http://127.0.0.1:8000/api/dcim/sites/1/",
+        "display": "POP-CENTRO",
+        "name": "POP-CENTRO",
+        "slug": "pop-centro",
+        "description": ""
+      },
+      "location": null,
+      "rack": null,
+      "position": null,
+      "face": null,
+      "latitude": null,
+      "longitude": null,
+      "parent_device": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "airflow": null,
+      "cooling_method": null,
+      "primary_ip": {
+        "id": 4,
+        "url": "http://127.0.0.1:8000/api/ipam/ip-addresses/4/",
+        "display": "192.0.2.4/24",
+        "family": {
+          "value": 4,
+          "label": "IPv4"
+        },
+        "address": "192.0.2.4/24",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": ""
+      },
+      "primary_ip4": {
+        "id": 4,
+        "url": "http://127.0.0.1:8000/api/ipam/ip-addresses/4/",
+        "display": "192.0.2.4/24",
+        "family": {
+          "value": 4,
+          "label": "IPv4"
+        },
+        "address": "192.0.2.4/24",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": ""
+      },
+      "primary_ip6": null,
+      "oob_ip": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "config_template": null,
+      "config_context": {},
+      "local_context_data": null,
+      "tags": [
+        {
+          "id": 1,
+          "url": "http://127.0.0.1:8000/api/extras/tags/1/",
+          "display_url": "http://127.0.0.1:8000/extras/tags/1/",
+          "display": "monitorar",
+          "name": "monitorar",
+          "slug": "monitorar",
+          "color": "4caf50"
+        }
+      ],
+      "custom_fields": {
+        "credential_profile": "padrao-datacom",
+        "last_seen": null,
+        "librenms_id": null,
+        "netdisco_ip": null,
+        "palantir_collect": {
+          "value": "off",
+          "label": "off"
+        }
+      },
+      "created": "2026-11-10T11:39:15.045073Z",
+      "last_updated": "2026-11-10T14:03:54.062396Z",
+      "console_port_count": 0,
+      "console_server_port_count": 0,
+      "power_port_count": 0,
+      "power_outlet_count": 0,
+      "cooling_intake_count": 0,
+      "cooling_outflow_count": 0,
+      "interface_count": 0,
+      "front_port_count": 0,
+      "rear_port_count": 0,
+      "device_bay_count": 0,
+      "module_bay_count": 0,
+      "inventory_item_count": 0
+    }
+  ]
+}

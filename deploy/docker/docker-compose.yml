@@ -61,7 +61,7 @@ services:
 
   fakes:
     image: inet-palantir:dev
-    command: ["fakeserver", "--netdisco", ":9000", "--librenms", ":9001"]
+    command: ["fakeserver", "--netdisco", ":9000", "--librenms", ":9001", "--fixtures", "/usr/share/inet-palantir/fixtures"]
 
   netbox:
     <<: *netbox

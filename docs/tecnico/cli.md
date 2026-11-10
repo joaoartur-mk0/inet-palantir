@@ -49,6 +49,26 @@ palantir migrate [--config ...] [--secrets ...]
 
 Aplica as migrações do River e do Palantir (ver [banco.md](banco.md)) com limite de 5 minutos e registra em log JSON as versões aplicadas. Rodar de novo num banco atualizado não muda nada. O `make deploy` roda este comando antes de reiniciar o serviço.
 
+## collect
+
+```
+palantir collect [--source all|netdisco|librenms|netbox] [--device NOME|IP]... [--format text|json] [--timeout 10m] [--config ...] [--secrets ...]
+```
+
+Lê as fontes e imprime a observação normalizada. **Só leitura**: nada é gravado em nenhuma ferramenta. Logs vão para o stderr; a saída, para o stdout.
+
+| `--source` | O que imprime |
+| --- | --- |
+| `all` (padrão) | Netdisco e LibreNMS mesclados (`normalize.Merge`): a visão única com a origem de cada campo e as divergências (R9) |
+| `netdisco`, `librenms` | A observação de uma fonte só (em JSON, a `Observation` crua) |
+| `netbox` | O estado pretendido (`IntendedStore.Snapshot`) |
+
+- `--device` aceita nome (sem caixa e sem domínio) ou IP de gerência; pode repetir ou separar por vírgula. Sem ele, todos os devices.
+- Texto: um bloco por device (platform, IP, modelo, serial e versão com a fonte de cada um; resumo de interfaces, VLANs, IPs e enlaces; portas tagged, agregadas ou com vizinho; vizinhos com protocolo e fonte), depois as divergências e as falhas por device (R11). Não há horários na saída de texto: duas coletas iguais dão a mesma saída.
+- `--format json`: a estrutura completa (`View`, `Observation` ou `Intended`, ver `internal/model`).
+- Concorrência e timeouts vêm da configuração (`<ferramenta>.concurrency`, `<ferramenta>.timeout`, `concurrency.per_device_timeout`; R12). `--timeout` limita a coleta inteira.
+- Se uma fonte não responde, o que foi lido das outras é impresso, a fonte aparece como "Fonte indisponível" e o comando sai com código 1.
+
 ## Códigos de saída
 
 | Código | Significado |

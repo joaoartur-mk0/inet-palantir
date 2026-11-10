@@ -45,10 +45,23 @@ func (d DBChecker) Check(ctx context.Context) error {
 	return nil
 }
 
+// FuncChecker adapta uma função de checagem (ex.: o Ping autenticado de um
+// cliente de API) à interface Checker.
+type FuncChecker struct {
+	CheckName string
+	Fn        func(ctx context.Context) error
+}
+
+// Name implementa Checker.
+func (f FuncChecker) Name() string { return f.CheckName }
+
+// Check implementa Checker.
+func (f FuncChecker) Check(ctx context.Context) error { return f.Fn(ctx) }
+
 // HTTPChecker confere que uma ferramenta integrada responde em sua URL base.
 // Não envia credenciais nem depende de endpoint específico: qualquer resposta
-// HTTP abaixo de 500 conta como acessível. As checagens com endpoint e token
-// de cada API entram junto com os clientes (versão 0.2, docs/apis/).
+// HTTP abaixo de 500 conta como acessível. Usado para as ferramentas cujo
+// cliente ainda não tem checagem autenticada.
 type HTTPChecker struct {
 	CheckName string
 	URL       string
