@@ -128,3 +128,23 @@ func TestScrubTrocaMACEmbutido(t *testing.T) {
 	out := a.Scrub(map[string]any{"entPhysicalMfgDate": "0xAABBCCDDEE01"}).(map[string]any)
 	assert.Equal(t, "0x020000000001", out["entPhysicalMfgDate"])
 }
+
+func TestNomeDeInterfaceLivreEMapeado(t *testing.T) {
+	a := New()
+	for _, n := range []string{"GigabitEthernet0/0/1", "100GE0/0/1", "Eth-Trunk1.100", "gpon_1/2/1", "gpon_olt-1/1/1",
+		"gigabit-ethernet-1/1/8", "ether1", "SW_XG-0/6", "268435456", "Mng1", "lo"} {
+		assert.Equal(t, n, a.String(IfName, n), n)
+	}
+	assert.Equal(t, "if-1", a.String(IfName, "UPLINK_CLIENTE-FICTICIO"))
+	assert.Equal(t, "if-1", a.String(IfName, "UPLINK_CLIENTE-FICTICIO"), "consistente")
+	assert.Equal(t, "if-2", a.String(IfName, "vlan25-pppoe"))
+}
+
+func TestDescricaoIgualANomeLivreNaoEMantida(t *testing.T) {
+	a := New()
+	in := []any{map[string]any{"ifName": "UPLINK_CLIENTE-FICTICIO", "ifAlias": "UPLINK_CLIENTE-FICTICIO"}}
+	a.Learn(in)
+	out := a.Scrub(a.Walk(in, librenmsPorts)).([]any)[0].(map[string]any)
+	assert.Equal(t, "if-1", out["ifName"])
+	assert.Equal(t, "texto-1", out["ifAlias"])
+}

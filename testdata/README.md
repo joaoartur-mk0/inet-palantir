@@ -17,6 +17,8 @@ Gerados por `make fixtures` (`tools/anonymize`) a partir das respostas brutas co
 | `librenms/sw-datacom/` | Datacom DM4370 (`datacom-dmos`) | idem |
 | `librenms/sw-huawei/` | Huawei (VRP) | idem |
 
+No Netdisco, as portas da OLT ZTE são identificadas pelo `ifIndex` (`port` numérico), não pelo nome.
+
 Respostas de erro foram mantidas como vieram (ex.: `404 {"status": "error", ...}` em `links.json` de device sem enlace), porque o cliente precisa tratá-las.
 
 ### Como a anonimização funciona
@@ -34,7 +36,8 @@ A mesma instância do anonimizador processa todos os arquivos, então o mesmo va
 | Nome de VLAN | `vlan-N`; `default` e `VLAN 10` são mantidos |
 | Comunidade SNMP, credenciais SNMPv3, `snmpEngineID` | `[REDIGIDO]` |
 | Latitude e longitude | `null` |
-| Nomes de interface, textos de fabricante, versões | Mantidos, com nomes e seriais trocados também dentro deles |
+| Nome de interface fora do padrão do fabricante (tipo + numeração, ex.: `GigabitEthernet0/0/1`, `gpon_1/2/1`, `ether1`) | `if-N`; nomes livres podem trazer nome de cliente ou de local |
+| Nomes de interface no padrão, textos de fabricante, versões | Mantidos, com nomes e seriais trocados também dentro deles |
 
 Nada é gravado se um valor real sobreviver. Os valores nunca são impressos; com `-leaks`, a lista vai para um arquivo em `deploy/docker/.local/`. Termos que nunca podem aparecer (ex.: o nome da empresa) ficam em `deploy/docker/.local/anonymize-deny.txt`, um por linha.
 

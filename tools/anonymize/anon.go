@@ -23,6 +23,7 @@ const (
 	Auto                       // IP, MAC or hostname, decided by the value
 	Coordinate                 // latitude/longitude: replaced by null
 	VLANName                   // VLAN names: generic names are kept
+	IfName                     // interface names: kept if they follow a vendor pattern
 )
 
 // Redacted replaces every secret value.
@@ -41,9 +42,10 @@ type Anonymizer struct {
 	names    map[string]string  // normalized real name -> fictitious base name
 	texts    map[string]string  // category|real text -> fictitious text
 	serials  map[string]string
-	original map[string]bool // real IPs, MACs, names and serials replaced (strict leak scan)
-	freeText map[string]bool // real free text replaced (leaks are only warnings)
-	ifNames  map[string]bool // interface names seen (lowercase), see Learn
+	original map[string]bool   // real IPs, MACs, names and serials replaced (strict leak scan)
+	freeText map[string]bool   // real free text replaced (leaks are only warnings)
+	ifNames  map[string]bool   // interface names seen (lowercase), see Learn
+	ifMapped map[string]string // free-form interface name -> if-N
 }
 
 // New returns an empty Anonymizer.
@@ -58,11 +60,20 @@ func New() *Anonymizer {
 		original: map[string]bool{},
 		freeText: map[string]bool{},
 		ifNames:  map[string]bool{},
+		ifMapped: map[string]string{},
 	}
 }
 
-// interfaceKeys hold interface names, kept as they are.
+// interfaceKeys hold interface names (category IfName unless a rule says
+// otherwise).
 var interfaceKeys = map[string]bool{"ifName": true, "ifDescr": true, "port": true, "descr": true, "remote_port": true}
+
+// vendorIfName matches interface names made of a type and a numbering, as
+// vendors generate them: GigabitEthernet0/0/1, 100GE0/0/1, Eth-Trunk1.100,
+// gpon_1/2/1, gigabit-ethernet-1/1/8, ether1, SW_XG-0/6 or a bare ifIndex.
+// Anything else (MikroTik and others accept free names) may carry customer
+// or site names and becomes if-N.
+var vendorIfName = regexp.MustCompile(`^(?i)(\d+|\d*[a-z][a-z_+-]* ?\d[\d/.:_-]*|lo|bridge|null0)$`)
 
 // Learn records the interface names found in v. A free text equal to one of
 // them (an ifAlias left at the interface name, a common default) carries no
@@ -71,7 +82,7 @@ func (a *Anonymizer) Learn(v any) {
 	switch x := v.(type) {
 	case map[string]any:
 		for k, e := range x {
-			if s, ok := e.(string); ok && interfaceKeys[k] && s != "" {
+			if s, ok := e.(string); ok && interfaceKeys[k] && vendorIfName.MatchString(s) {
 				a.ifNames[strings.ToLower(s)] = true
 			}
 			a.Learn(e)
@@ -277,6 +288,17 @@ func (a *Anonymizer) String(c Category, s string) any {
 		return nil
 	case Serial:
 		return a.serial(s)
+	case IfName:
+		if vendorIfName.MatchString(s) {
+			return s
+		}
+		f, ok := a.ifMapped[s]
+		if !ok {
+			f = fmt.Sprintf("if-%d", len(a.ifMapped)+1)
+			a.ifMapped[s] = f
+		}
+		a.original[s] = true
+		return f
 	case Text:
 		if a.ifNames[strings.ToLower(s)] {
 			return s
@@ -346,7 +368,11 @@ func (a *Anonymizer) Walk(v any, rules Rules) any {
 			} else if m, ok := a.mac(k, false); ok {
 				nk = m
 			}
-			out[nk] = a.value(rules[k], x[k], rules)
+			c := rules[k]
+			if c == Keep && interfaceKeys[k] {
+				c = IfName
+			}
+			out[nk] = a.value(c, x[k], rules)
 		}
 		return out
 	case []any:
@@ -425,6 +451,11 @@ func (a *Anonymizer) replacer() *strings.Replacer {
 		}
 	}
 	for k, f := range a.serials {
+		if len(k) >= minScrub {
+			pairs = append(pairs, k, f)
+		}
+	}
+	for k, f := range a.ifMapped {
 		if len(k) >= minScrub {
 			pairs = append(pairs, k, f)
 		}

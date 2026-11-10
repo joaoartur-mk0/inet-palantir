@@ -25,7 +25,7 @@
     "ip": "198.51.100.5",
     "last_discover": "2026-11-03 17:58:34.266621",
     "native": 1,
-    "port": "vlan2025-gerencia",
+    "port": "if-4",
     "vlan": 1,
     "vlantype": null
   },
@@ -35,7 +35,7 @@
     "ip": "198.51.100.5",
     "last_discover": "2026-11-03 17:58:34.266621",
     "native": 1,
-    "port": "vlan25-pppoe",
+    "port": "if-3",
     "vlan": 1,
     "vlantype": null
   },
