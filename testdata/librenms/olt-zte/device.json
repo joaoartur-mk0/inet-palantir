@@ -55,7 +55,7 @@
       "sysContact": "texto-2",
       "sysDescr": "C300 Version V2.1.0 Software, Copyright (c) by ZTE Corporation Compiled",
       "sysName": "dev-02",
-      "sysObjectID": ".198.18.0.1.4.1.3902.1082.1001.300.2.1",
+      "sysObjectID": ".1.3.6.1.4.1.3902.1082.1001.300.2.1",
       "timeout": null,
       "transport": "udp",
       "type": "network",

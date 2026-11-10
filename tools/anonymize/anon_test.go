@@ -148,3 +148,10 @@ func TestDescricaoIgualANomeLivreNaoEMantida(t *testing.T) {
 	assert.Equal(t, "if-1", out["ifName"])
 	assert.Equal(t, "texto-1", out["ifAlias"])
 }
+
+func TestOIDNaoEConfundidoComIP(t *testing.T) {
+	a := New()
+	assert.Equal(t, ".1.3.6.1.4.1.2011.2.23.607", a.String(Keep, ".1.3.6.1.4.1.2011.2.23.607"))
+	assert.Equal(t, "enterprises.3709.1.2.137", a.String(Keep, "enterprises.3709.1.2.137"))
+	assert.Equal(t, "ip 192.0.2.9.", a.String(Keep, "ip 10.0.0.9."), "ponto final de frase não impede")
+}

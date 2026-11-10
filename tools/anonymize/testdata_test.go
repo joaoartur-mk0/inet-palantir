@@ -69,13 +69,10 @@ func TestFixturesSoUsamIPsFicticios(t *testing.T) {
 		if !ok {
 			return
 		}
-		for _, m := range ipv4InText.FindAllString(s, -1) {
-			ip, err := netip.ParseAddr(m)
-			if err != nil {
-				continue // versões e OIDs, como 280.36.1.2
-			}
+		replaceIPv4InText(s, func(ip netip.Addr) string {
 			assert.True(t, FakeIPv4(ip) || KeptIPv4(ip), "%s: %s tem IPv4 fora das faixas fictícias", path, key)
-		}
+			return ""
+		})
 		if ip, err := netip.ParseAddr(s); err == nil && ip.Is6() {
 			ok := netip.MustParsePrefix("2001:db8::/32").Contains(ip) || ip.IsUnspecified() || ip.IsLoopback() || ip.IsMulticast()
 			assert.True(t, ok, "%s: %s tem IPv6 fora de 2001:db8::/32", path, key)

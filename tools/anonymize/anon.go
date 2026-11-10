@@ -338,16 +338,33 @@ func (a *Anonymizer) String(c Category, s string) any {
 
 // inText replaces IPs and colon MACs that appear inside a longer text.
 func (a *Anonymizer) inText(s string) string {
-	s = ipv4InText.ReplaceAllStringFunc(s, func(m string) string {
-		if ip, err := netip.ParseAddr(m); err == nil {
-			return a.mapAddr(ip).String()
-		}
-		return m
-	})
+	s = replaceIPv4InText(s, func(ip netip.Addr) string { return a.mapAddr(ip).String() })
 	return macInText.ReplaceAllStringFunc(s, func(m string) string {
 		r, _ := a.mac(m, false)
 		return r
 	})
+}
+
+// replaceIPv4InText troca os IPv4 dentro de s, ignorando os que fazem parte
+// de uma sequência maior com pontos (OIDs como .1.3.6.1.4.1.2011).
+func replaceIPv4InText(s string, f func(netip.Addr) string) string {
+	var b strings.Builder
+	last := 0
+	for _, loc := range ipv4InText.FindAllStringIndex(s, -1) {
+		start, end := loc[0], loc[1]
+		if start > 0 && s[start-1] == '.' || end < len(s)-1 && s[end] == '.' && s[end+1] >= '0' && s[end+1] <= '9' {
+			continue
+		}
+		ip, err := netip.ParseAddr(s[start:end])
+		if err != nil {
+			continue
+		}
+		b.WriteString(s[last:start])
+		b.WriteString(f(ip))
+		last = end
+	}
+	b.WriteString(s[last:])
+	return b.String()
 }
 
 // Walk anonymizes a decoded JSON value (from a decoder with UseNumber).
