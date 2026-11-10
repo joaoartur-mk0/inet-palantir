@@ -34,9 +34,9 @@ Executa as verificações em paralelo, cada uma com limite de 5 s. Responde `200
 | Verificação | O que confere |
 | --- | --- |
 | `database` | O banco responde a um ping **e** não há migração pendente do Palantir nem do River (binário novo com banco antigo não está pronto). Só lê com `SELECT` simples: não cria tabela nem pega lock |
-| `netbox`, `netdisco`, `librenms` | Na 0.1, a URL base da ferramenta responde com status HTTP abaixo de 500, sem credenciais. Na 0.2 passa a ser autenticada, com as rotas de saúde dos contratos: `GET /api/status/` (NetBox), `GET /api/v1/statistics` (Netdisco) e `GET /api/v0/ping` (LibreNMS) |
+| `netbox`, `netdisco`, `librenms` | Leitura autenticada com o token de cada ferramenta, nas rotas de saúde dos contratos: `GET /api/status/` (NetBox), `GET /api/v1/statistics` (Netdisco) e `GET /api/v0/ping` (LibreNMS). Token inválido ou vencido falha (`HTTP 401`). O resultado de cada uma é reaproveitado por 10 s, para que sondas frequentes não virem uma requisição por chamada às ferramentas (R12) |
 
-Exemplo com o Netdisco fora:
+Exemplo com o token do Netdisco vencido:
 
 ```json
 {
@@ -44,11 +44,13 @@ Exemplo com o Netdisco fora:
   "checks": {
     "database": {"ok": true, "latency_ms": 3},
     "netbox":   {"ok": true, "latency_ms": 12},
-    "netdisco": {"ok": false, "latency_ms": 1, "error": "netdisco inacessível: ... connection refused"},
+    "netdisco": {"ok": false, "latency_ms": 38, "error": "netdisco: GET /api/v1/statistics: HTTP 401: invalid or expired token"},
     "librenms": {"ok": true, "latency_ms": 9}
   }
 }
 ```
+
+Um pânico num handler responde `500` e é registrado numa linha JSON com a pilha.
 
 O `serve` sobe mesmo com o banco fora (as conexões são abertas sob demanda), para que o `/readyz` informe o problema em vez de o processo morrer.
 

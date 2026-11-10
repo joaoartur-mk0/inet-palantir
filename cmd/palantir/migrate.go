@@ -4,32 +4,31 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"time"
 
+	"github.com/joaoartur-mk0/inet-palantir/internal/config"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 )
-
-// migrateTimeout limita a duração de palantir migrate.
-const migrateTimeout = 5 * time.Minute
 
 func runMigrate(ctx context.Context, args []string, stdout io.Writer) error {
 	fs := newFlagSet("migrate", stdout)
 	var cf configFlags
 	cf.register(fs)
-	if err := fs.Parse(args); err != nil {
+	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
 
-	cfg, err := cf.load()
+	// Só o banco interessa: migrate não exige os segredos das ferramentas,
+	// para o esquema poder ser migrado antes de eles existirem.
+	db, err := config.LoadDatabase(cf.config)
 	if err != nil {
 		return err
 	}
-	log := newLogger(stdout, cfg.Env)
+	log := newLogger(stdout, db.Env)
 
-	ctx, cancel := context.WithTimeout(ctx, migrateTimeout)
+	ctx, cancel := context.WithTimeout(ctx, store.MigrateTimeout)
 	defer cancel()
 
-	pool, err := store.Connect(ctx, cfg.DatabaseURL)
+	pool, err := store.Connect(ctx, db.DatabaseURL)
 	if err != nil {
 		return err
 	}

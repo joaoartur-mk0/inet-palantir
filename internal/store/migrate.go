@@ -21,10 +21,10 @@ import (
 const (
 	// migrationLockKey identifica o lock consultivo de palantir migrate.
 	migrationLockKey int64 = 0x5041_4C41_4E54_4952 // "PALANTIR"
-	// defaultMigrateTimeout limita a operação inteira de Migrate (espera pelo
-	// lock e migrações) quando o ctx não traz prazo; palantir migrate usa o
-	// mesmo valor.
-	defaultMigrateTimeout = 5 * time.Minute
+	// MigrateTimeout limita a operação inteira de Migrate (espera pelo lock
+	// e migrações) quando o ctx não traz prazo; palantir migrate usa o mesmo
+	// valor.
+	MigrateTimeout = 5 * time.Minute
 	// lockCloseTimeout limita o fechamento da conexão do lock, que o libera.
 	lockCloseTimeout = 10 * time.Second
 	// gooseTable é a tabela de controle padrão do goose.
@@ -72,12 +72,12 @@ func Connect(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 // simultâneas. O lock fica numa conexão dedicada, fora do pool, para que quem
 // espera o lock não ocupe conexões de que o dono do lock precisa. A operação
 // inteira, inclusive a espera pelo lock, é limitada pelo prazo de ctx ou, sem
-// prazo, por defaultMigrateTimeout.
+// prazo, por MigrateTimeout.
 func Migrate(ctx context.Context, pool *pgxpool.Pool) (MigrateResult, error) {
 	var res MigrateResult
 	if _, ok := ctx.Deadline(); !ok {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, defaultMigrateTimeout)
+		ctx, cancel = context.WithTimeout(ctx, MigrateTimeout)
 		defer cancel()
 	}
 

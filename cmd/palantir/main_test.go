@@ -51,3 +51,13 @@ func TestComandoNaoImplementadoInformaVersao(t *testing.T) {
 	assert.Contains(t, errOut, "não implementado")
 	assert.Contains(t, errOut, "0.5")
 }
+
+func TestErroDeUsoSaiComCodigo2(t *testing.T) {
+	code, _, errOut := runArgs(t, "migrate", "--confg", "x.yaml")
+	assert.Equal(t, 2, code, errOut)
+	code, _, errOut = runArgs(t, "serve", "/etc/inet-palantir/config.yaml")
+	assert.Equal(t, 2, code)
+	assert.Contains(t, errOut, "argumento inesperado")
+	code, _, _ = runArgs(t, "collect", "--help")
+	assert.Equal(t, 0, code)
+}

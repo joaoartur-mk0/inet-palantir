@@ -355,3 +355,28 @@ func TestErrosDeValidacaoEmOrdemEstavel(t *testing.T) {
 		assert.Equal(t, primeiro.Error(), err.Error())
 	}
 }
+
+func TestSegundoDocumentoYAMLERecusado(t *testing.T) {
+	_, err := carregar(t, configMinima+"---\nconcurrency: { collectors: 2 }\n", segredosMinimos)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "mais de um documento YAML")
+}
+
+func TestLoadDatabaseNaoExigeSegredos(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	require.NoError(t, os.WriteFile(path, []byte(configMinima), 0o600))
+	db, err := LoadDatabase(path)
+	require.NoError(t, err)
+	assert.Equal(t, "postgres://palantir@localhost/palantir", db.DatabaseURL)
+	assert.Equal(t, EnvLocal, db.Env)
+
+	require.NoError(t, os.WriteFile(path, []byte("database_url: \"postgres://palantir:"+sentinela+"@db/palantir\"\n"), 0o600))
+	_, err = LoadDatabase(path)
+	require.Error(t, err, "senha na URL continua proibida (R10)")
+	assert.NotContains(t, err.Error(), sentinela)
+
+	require.NoError(t, os.WriteFile(path, []byte("database_url: \"postgres://palantir@db/palantir\"\ncampo_errado: 1\n"), 0o600))
+	_, err = LoadDatabase(path)
+	require.Error(t, err, "campo desconhecido continua recusado")
+}

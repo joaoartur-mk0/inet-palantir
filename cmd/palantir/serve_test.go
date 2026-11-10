@@ -84,6 +84,9 @@ func cfgTeste(dbURL, netbox, netdisco, librenms string) *config.Config {
 }
 
 func TestServeReadyzComTudoDePeEDepoisFonteFora(t *testing.T) {
+	old := externalCheckTTL
+	externalCheckTTL = 0 // sem cache: a queda da fonte aparece na hora
+	t.Cleanup(func() { externalCheckTTL = old })
 	dbURL := storetest.NewDB(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()

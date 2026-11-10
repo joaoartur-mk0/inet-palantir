@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"log/slog"
 
@@ -26,6 +28,28 @@ func (c *configFlags) register(fs *flag.FlagSet) {
 
 func (c *configFlags) load() (*config.Config, error) {
 	return config.Load(c.config, c.secrets)
+}
+
+// usageError é erro de uso (flag inválida, argumento a mais): código de
+// saída 2, como em docs/tecnico/cli.md.
+type usageError struct{ err error }
+
+func (e usageError) Error() string { return e.err.Error() }
+func (e usageError) Unwrap() error { return e.err }
+
+// parseFlags lê as flags e recusa argumentos posicionais, que nenhum
+// subcomando aceita (um caminho solto seria ignorado em silêncio).
+func parseFlags(fs *flag.FlagSet, args []string) error {
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return err
+		}
+		return usageError{err}
+	}
+	if fs.NArg() > 0 {
+		return usageError{fmt.Errorf("argumento inesperado %q (use as flags; veja --help)", fs.Arg(0))}
+	}
+	return nil
 }
 
 // newFlagSet cria o FlagSet de um subcomando com a ajuda escrita em out.

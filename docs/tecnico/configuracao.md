@@ -9,7 +9,7 @@ O Palantir lê dois arquivos na inicialização:
 | `/etc/inet-palantir/config.yaml` | Tudo que não é segredo | livre (ex.: 0644) |
 | `/etc/inet-palantir/secrets.yaml` | Tokens, senhas e comunidades | **0600 ou mais restrita**; senão o Palantir não inicia |
 
-`config.Load` lê os dois, aplica os padrões e valida tudo de uma vez, listando todos os problemas encontrados. **Campos desconhecidos são erro**: um erro de digitação (`colectors:`) não pode desligar uma proteção em silêncio.
+`config.Load` lê os dois, aplica os padrões e valida tudo de uma vez, listando todos os problemas encontrados. **Campos desconhecidos são erro**: um erro de digitação (`colectors:`) não pode desligar uma proteção em silêncio. Pelo mesmo motivo, cada arquivo tem um único documento YAML: um segundo documento depois de `---` é erro, em vez de ser ignorado.
 
 ## config.yaml
 

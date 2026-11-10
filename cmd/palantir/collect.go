@@ -55,7 +55,7 @@ func runCollect(ctx context.Context, args []string, stdout io.Writer) error {
 	timeout := fs.Duration("timeout", 10*time.Minute, "prazo total da coleta")
 	var devices listFlag
 	fs.Var(&devices, "device", "device por nome ou IP de gerência (repetível; padrão: todos)")
-	if err := fs.Parse(args); err != nil {
+	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
 	if !slices.Contains([]string{sourceAll, sourceNetdisco, sourceLibreNMS, sourceNetBox}, *source) {

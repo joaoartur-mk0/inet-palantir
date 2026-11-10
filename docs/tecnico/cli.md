@@ -47,7 +47,7 @@ Sobe a API HTTP em `listen` e o cliente River, com logs JSON no stdout (journald
 palantir migrate [--config ...] [--secrets ...]
 ```
 
-Aplica as migrações do River e do Palantir (ver [banco.md](banco.md)) com limite de 5 minutos e registra em log JSON as versões aplicadas. Rodar de novo num banco atualizado não muda nada. O `make deploy` roda este comando antes de reiniciar o serviço.
+Aplica as migrações do River e do Palantir (ver [banco.md](banco.md)) com limite de 5 minutos. Lê só o `database_url` (e `env`) do `config.yaml`, com as mesmas regras de leitura; não lê `secrets.yaml` (a flag `--secrets` é aceita e ignorada), para que o esquema possa ser migrado antes de os tokens das ferramentas existirem. Registra em log JSON as versões aplicadas. Rodar de novo num banco atualizado não muda nada. O `make deploy` roda este comando antes de reiniciar o serviço.
 
 ## collect
 
@@ -75,7 +75,7 @@ Lê as fontes e imprime a observação normalizada. **Só leitura**: nada é gra
 | --- | --- |
 | 0 | Sucesso (inclui `--help` e `--version`) |
 | 1 | O comando falhou ou ainda não foi implementado |
-| 2 | Uso incorreto: nenhum comando ou comando desconhecido |
+| 2 | Uso incorreto: nenhum comando, comando desconhecido, flag inválida ou argumento solto (nenhum subcomando aceita argumentos posicionais) |
 
 ## Versão
 

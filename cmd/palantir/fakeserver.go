@@ -21,7 +21,7 @@ func runFakeserver(ctx context.Context, args []string, stdout io.Writer) error {
 	netdisco := fs.String("netdisco", ":9000", "endereço do Netdisco falso")
 	librenms := fs.String("librenms", ":9001", "endereço do LibreNMS falso")
 	fixtures := fs.String("fixtures", "testdata", "diretório com os fixtures netdisco/ e librenms/")
-	if err := fs.Parse(args); err != nil {
+	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
 	if _, err := os.Stat(*fixtures); err != nil {

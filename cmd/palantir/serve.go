@@ -34,7 +34,7 @@ func runServe(ctx context.Context, args []string, stdout io.Writer) error {
 	fs := newFlagSet("serve", stdout)
 	var cf configFlags
 	cf.register(fs)
-	if err := fs.Parse(args); err != nil {
+	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
 	cfg, err := cf.load()
@@ -145,14 +145,19 @@ func closePoolWithin(ctx context.Context, log *slog.Logger, pool *pgxpool.Pool) 
 	}
 }
 
+// externalCheckTTL: sondas frequentes no /readyz reaproveitam o último
+// resultado das ferramentas externas por este tempo (R12). Variável só para
+// os testes poderem desligar o cache.
+var externalCheckTTL = 10 * time.Second
+
 // readinessChecks monta as verificações do /readyz: banco e as três
 // ferramentas. As ferramentas com cliente usam uma leitura autenticada
 // (docs/apis/*/README.md, "Saúde").
 func readinessChecks(pool *pgxpool.Pool, schema *store.SchemaChecker, c *sourceClients) []api.Checker {
 	return []api.Checker{
 		api.DBChecker{Pool: pool, Schema: schema},
-		api.FuncChecker{CheckName: "netbox", Fn: c.netbox.Ping},
-		api.FuncChecker{CheckName: "netdisco", Fn: c.netdisco.Ping},
-		api.FuncChecker{CheckName: "librenms", Fn: c.librenms.Ping},
+		api.NewCachedChecker(api.FuncChecker{CheckName: "netbox", Fn: c.netbox.Ping}, externalCheckTTL),
+		api.NewCachedChecker(api.FuncChecker{CheckName: "netdisco", Fn: c.netdisco.Ping}, externalCheckTTL),
+		api.NewCachedChecker(api.FuncChecker{CheckName: "librenms", Fn: c.librenms.Ping}, externalCheckTTL),
 	}
 }

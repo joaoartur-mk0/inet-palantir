@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -57,6 +59,38 @@ func (f FuncChecker) Name() string { return f.CheckName }
 
 // Check implementa Checker.
 func (f FuncChecker) Check(ctx context.Context) error { return f.Fn(ctx) }
+
+// CachedChecker guarda o resultado de outra verificação por TTL, para que
+// sondas frequentes no /readyz não virem uma requisição por chamada a cada
+// ferramenta externa.
+type CachedChecker struct {
+	Checker
+	TTL time.Duration
+	now func() time.Time
+
+	mu  sync.Mutex
+	at  time.Time
+	err error
+	ok  bool // há resultado guardado
+}
+
+// NewCachedChecker envolve c com cache de ttl.
+func NewCachedChecker(c Checker, ttl time.Duration) *CachedChecker {
+	return &CachedChecker{Checker: c, TTL: ttl, now: time.Now}
+}
+
+// Check implementa Checker. Uma verificação por vez; quem chega durante
+// ela espera e recebe o mesmo resultado.
+func (c *CachedChecker) Check(ctx context.Context) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.ok && c.now().Sub(c.at) < c.TTL {
+		return c.err
+	}
+	c.err = c.Checker.Check(ctx)
+	c.at, c.ok = c.now(), true
+	return c.err
+}
 
 // HTTPChecker confere que uma ferramenta integrada responde em sua URL base.
 // Não envia credenciais nem depende de endpoint específico: qualquer resposta

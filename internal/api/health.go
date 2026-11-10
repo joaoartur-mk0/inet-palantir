@@ -2,8 +2,11 @@ package api
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -12,6 +15,9 @@ import (
 
 // CheckTimeout é o tempo máximo de cada verificação do /readyz.
 const CheckTimeout = 5 * time.Second
+
+// checkTimeout é o prazo usado por runChecks (trocado só nos testes).
+var checkTimeout = CheckTimeout
 
 // Checker é uma dependência conferida pelo /readyz (banco, NetBox, Netdisco, LibreNMS).
 type Checker interface {
@@ -48,7 +54,7 @@ func RegisterHealth(r gin.IRoutes, checks []Checker) {
 	})
 }
 
-// runChecks executa as verificações em paralelo, cada uma com CheckTimeout.
+// runChecks executa as verificações em paralelo, cada uma com checkTimeout.
 func runChecks(ctx context.Context, checks []Checker) ReadyResponse {
 	resp := ReadyResponse{Status: "ok", Checks: make(map[string]CheckResult, len(checks))}
 	var (
@@ -57,7 +63,7 @@ func runChecks(ctx context.Context, checks []Checker) ReadyResponse {
 	)
 	for _, ch := range checks {
 		wg.Go(func() {
-			cctx, cancel := context.WithTimeout(ctx, CheckTimeout)
+			cctx, cancel := context.WithTimeout(ctx, checkTimeout)
 			defer cancel()
 			start := time.Now()
 			err := ch.Check(cctx)
@@ -96,9 +102,23 @@ func RequestLogger(log *slog.Logger) gin.HandlerFunc {
 	}
 }
 
+// Recovery responde 500 a um pânico num handler e registra o pânico e a
+// pilha numa linha JSON (slog), em vez do texto do gin.Recovery no stderr.
+func Recovery(log *slog.Logger) gin.HandlerFunc {
+	return gin.CustomRecoveryWithWriter(io.Discard, func(c *gin.Context, recovered any) {
+		log.ErrorContext(c.Request.Context(), "pânico em handler http",
+			"method", c.Request.Method,
+			"path", c.Request.URL.Path,
+			"erro", fmt.Sprint(recovered),
+			"pilha", string(debug.Stack()),
+		)
+		c.AbortWithStatus(http.StatusInternalServerError)
+	})
+}
+
 // NewRouter cria o roteador Gin com recuperação de pânico e log de requisições.
 func NewRouter(log *slog.Logger) *gin.Engine {
 	r := gin.New()
-	r.Use(gin.Recovery(), RequestLogger(log))
+	r.Use(Recovery(log), RequestLogger(log))
 	return r
 }

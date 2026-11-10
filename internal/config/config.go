@@ -256,10 +256,42 @@ func Load(configPath, secretsPath string) (*Config, error) {
 func decodeStrict(raw []byte, out any) error {
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
 	dec.KnownFields(true)
-	if err := dec.Decode(out); err != nil && !errors.Is(err, io.EOF) {
+	if err := dec.Decode(out); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
 		return err
 	}
+	// Um segundo documento (depois de "---") seria ignorado em silêncio.
+	var extra yaml.Node
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
+		return errors.New("mais de um documento YAML no arquivo (separador ---); use um só")
+	}
 	return nil
+}
+
+// Database é o que palantir migrate precisa da configuração.
+type Database struct {
+	Env         string
+	DatabaseURL string
+}
+
+// LoadDatabase lê só o necessário para migrar o banco: config.yaml com as
+// mesmas regras de leitura (campos desconhecidos são erro), validando
+// apenas env e database_url. Não lê secrets.yaml.
+func LoadDatabase(configPath string) (*Database, error) {
+	cfg := Defaults()
+	raw, err := os.ReadFile(configPath) //nolint:gosec // caminho informado pelo operador
+	if err != nil {
+		return nil, fmt.Errorf("ler configuração: %w", err)
+	}
+	if err := decodeStrict(raw, &cfg); err != nil {
+		return nil, fmt.Errorf("configuração %s: %w", configPath, err)
+	}
+	if err := validateDatabaseURL(cfg.DatabaseURL); err != nil {
+		return nil, fmt.Errorf("configuração inválida: database_url: %w", err)
+	}
+	return &Database{Env: cfg.Env, DatabaseURL: cfg.DatabaseURL}, nil
 }
 
 // checkSecretsPermission exige que secrets.yaml não seja legível por grupo

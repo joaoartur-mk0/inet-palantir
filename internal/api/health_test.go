@@ -80,9 +80,13 @@ func (slowCheck) Check(ctx context.Context) error {
 }
 
 func TestRunChecksRespeitaTimeoutDeCadaVerificacao(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
-	defer cancel()
-	resp := runChecks(ctx, []Checker{slowCheck{}, fakeCheck{name: "rapido"}})
+	old := checkTimeout
+	checkTimeout = 50 * time.Millisecond
+	defer func() { checkTimeout = old }()
+	start := time.Now()
+	// Contexto pai sem prazo: só o prazo por verificação pode encerrar a lenta.
+	resp := runChecks(context.Background(), []Checker{slowCheck{}, fakeCheck{name: "rapido"}})
+	assert.Less(t, time.Since(start), time.Second)
 	assert.Equal(t, "fail", resp.Status)
 	assert.False(t, resp.Checks["lento"].OK)
 	assert.True(t, resp.Checks["rapido"].OK)
