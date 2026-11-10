@@ -244,22 +244,33 @@ func groupDevices(obs []*model.Observation) []*devGroup {
 			parent[max(ra, rb)] = min(ra, rb)
 		}
 	}
-	firstBy := map[string]int{}
+	// Mesmo IP de gerência: mesmo device. Mesmo nome: mesmo device só entre
+	// observações diferentes e sem IPs conflitantes; dentro de uma mesma
+	// fonte, dois devices com o mesmo nome (ex.: a identidade padrão
+	// "MikroTik") continuam separados.
+	byIP := map[string]int{}
+	byName := map[string][]int{}
 	for i, n := range nodes {
-		keys := []string{"name:" + DeviceKey(n.d.Name)}
 		if n.d.MgmtIP.IsValid() {
-			keys = append(keys, "ip:"+n.d.MgmtIP.String())
-		}
-		for _, k := range keys {
-			if k == "name:" {
-				continue
-			}
-			if j, ok := firstBy[k]; ok {
+			k := n.d.MgmtIP.String()
+			if j, ok := byIP[k]; ok {
 				union(i, j)
 			} else {
-				firstBy[k] = i
+				byIP[k] = i
 			}
 		}
+		k := DeviceKey(n.d.Name)
+		if k == "" {
+			continue
+		}
+		for _, j := range byName[k] {
+			other := nodes[j]
+			conflict := n.d.MgmtIP.IsValid() && other.d.MgmtIP.IsValid() && n.d.MgmtIP != other.d.MgmtIP
+			if other.o != n.o && !conflict {
+				union(i, j)
+			}
+		}
+		byName[k] = append(byName[k], i)
 	}
 
 	byRoot := map[int]*devGroup{}
@@ -439,7 +450,13 @@ func vlanListKey(vs []uint16) string {
 	return strings.Join(parts, ",")
 }
 
+// noVLANs é a chave de "nenhuma VLAN tagged" informada pela fonte.
+const noVLANs = "nenhuma"
+
 func parseVLANList(s string) []uint16 {
+	if s == noVLANs || s == "" {
+		return nil
+	}
 	var out []uint16
 	for p := range strings.SplitSeq(s, ",") {
 		n, _ := strconv.ParseUint(p, 10, 16)
@@ -528,8 +545,14 @@ func (m *merger) interfaces(obs []*model.Observation, idx *deviceIndex) []model.
 			n, _ := strconv.ParseUint(c.key, 10, 16)
 			it.NativeVLAN = new(uint16(n))
 		})
-		set("tagged_vlans", vlans, func(i model.Interface) string { return vlanListKey(i.TaggedVLANs) },
-			func(c cand) { it.TaggedVLANs = parseVLANList(c.key) })
+		// Porta com modo informado e sem VLAN tagged diz "nenhuma", que é
+		// diferente de não informar: entra no desempate (R9).
+		set("tagged_vlans", vlans, func(i model.Interface) string {
+			if len(i.TaggedVLANs) == 0 && i.Mode != "" {
+				return noVLANs
+			}
+			return vlanListKey(i.TaggedVLANs)
+		}, func(c cand) { it.TaggedVLANs = parseVLANList(c.key) })
 		set("parent", topology, func(i model.Interface) string { return idx.ifName(k.g, i.Parent) },
 			func(c cand) { it.Parent = c.key })
 		if len(it.FieldOrigins) == 0 {
@@ -757,22 +780,30 @@ func defaultVLANName(n string, id uint16) bool {
 }
 
 func (m *merger) ips(obs []*model.Observation, idx *deviceIndex) []model.IPAddr {
+	// Chave pelo endereço: o mesmo IP com prefixos diferentes é um IP só,
+	// com divergência no prefixo.
 	type ik struct {
 		g    *devGroup
-		addr netip.Prefix
+		addr netip.Addr
 	}
 	by := map[ik][]member[model.IPAddr]{}
 	for _, o := range obs {
 		for _, ip := range o.IPs {
 			g := idx.resolve(o, ip.Device)
-			k := ik{g, ip.Address}
+			k := ik{g, ip.Address.Addr()}
 			by[k] = append(by[k], member[model.IPAddr]{origin: cmp.Or(ip.Origin, o.Source), at: o.At, v: ip})
 		}
 	}
 	var out []model.IPAddr
 	for k, ms := range by {
-		ip := model.IPAddr{Device: k.g.name, Address: k.addr}
 		key := k.g.name + "|" + k.addr.String()
+		bits := ms[0].v.Address.Bits()
+		if c, ok := m.pick("ip", key, "prefix", identity, field(ms, func(v model.IPAddr) string {
+			return strconv.Itoa(v.Address.Bits())
+		})); ok {
+			bits, _ = strconv.Atoi(c.key)
+		}
+		ip := model.IPAddr{Device: k.g.name, Address: netip.PrefixFrom(k.addr, bits)}
 		if c, ok := m.pick("ip", key, "interface", identity, field(ms, func(v model.IPAddr) string {
 			return idx.ifName(k.g, v.Interface)
 		})); ok {

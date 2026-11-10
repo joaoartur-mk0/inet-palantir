@@ -421,6 +421,7 @@
       "speed_mbps": 80000,
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
+      "native_vlan": 1,
       "origin": "netdisco"
     },
     {
@@ -1498,6 +1499,7 @@
       "speed_mbps": 10000,
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
+      "native_vlan": 1,
       "origin": "netdisco"
     },
     {
@@ -1708,6 +1710,7 @@
       "speed_mbps": 1000,
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
+      "native_vlan": 1,
       "origin": "netdisco"
     },
     {

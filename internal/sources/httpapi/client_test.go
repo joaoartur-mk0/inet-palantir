@@ -207,3 +207,20 @@ func TestDoRecusaURLForaDaBase(t *testing.T) {
 	require.Error(t, err)
 	assert.Len(t, c.sem, 0, "vaga devolvida")
 }
+
+func TestR10_DoSoEnviaTokenParaABase(t *testing.T) {
+	c, err := New("teste", "http://netbox:8080/nb", limites, bearer)
+	require.NoError(t, err)
+	for target, ok := range map[string]bool{
+		"http://netbox:8080/nb/api/status/":       true,
+		"http://netbox:8080/nb":                   true,
+		"http://netbox:80801/nb/api/":             false,
+		"http://netbox:8080/nbx/api/":             false,
+		"https://netbox:8080/nb/api/":             false,
+		"http://netbox.atacante.exemplo:8080/nb/": false,
+	} {
+		u, err := url.Parse(target)
+		require.NoError(t, err)
+		assert.Equal(t, ok, c.inBase(u), target)
+	}
+}

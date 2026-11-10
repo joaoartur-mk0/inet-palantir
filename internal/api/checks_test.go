@@ -57,3 +57,29 @@ func TestRecoveryRegistraPanicoEmJSON(t *testing.T) {
 	assert.Equal(t, "pânico em handler http", line["msg"])
 	assert.Equal(t, "falha simulada", line["erro"])
 }
+
+type ctxCheck struct{ calls int }
+
+func (c *ctxCheck) Name() string { return "ctx" }
+func (c *ctxCheck) Check(ctx context.Context) error {
+	c.calls++
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func TestCachedCheckerNaoGuardaCancelamentoDeQuemPerguntou(t *testing.T) {
+	inner := &ctxCheck{}
+	c := NewCachedChecker(inner, time.Minute)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	// Lock livre e contexto já cancelado: a verificação roda e devolve o erro do ctx.
+	require.Error(t, c.Check(ctx))
+	assert.False(t, c.ok, "nada guardado")
+
+	// Quem espera a verificação em andamento respeita o próprio prazo.
+	c.lock <- struct{}{}
+	short, cancel2 := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel2()
+	require.ErrorIs(t, c.Check(short), context.DeadlineExceeded)
+	<-c.lock
+}

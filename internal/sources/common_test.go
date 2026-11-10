@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+	"github.com/joaoartur-mk0/inet-palantir/internal/normalize"
 )
 
 func TestR11_ReadDevicesSeparaFalhas(t *testing.T) {
@@ -70,4 +71,12 @@ func TestUpDownEVLANID(t *testing.T) {
 	v, ok := VLANID(4094)
 	assert.True(t, ok)
 	assert.Equal(t, uint16(4094), v)
+}
+
+func TestUniqueNames(t *testing.T) {
+	names := map[int]string{1: "MikroTik", 2: "mikrotik.exemplo.net", 3: "SW-01"}
+	ips := map[int]string{1: "192.0.2.10", 2: "192.0.2.11", 3: "192.0.2.3"}
+	UniqueNames(names, func(k int) string { return ips[k] })
+	assert.Equal(t, map[int]string{1: "MikroTik@192-0-2-10", 2: "mikrotik@192-0-2-11.exemplo.net", 3: "SW-01"}, names)
+	assert.NotEqual(t, normalize.DeviceKey(names[1]), normalize.DeviceKey(names[2]))
 }

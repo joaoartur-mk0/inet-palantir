@@ -20,6 +20,7 @@ import (
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+	"github.com/joaoartur-mk0/inet-palantir/internal/sources"
 )
 
 var update = flag.Bool("update", false, "regrava os arquivos-ouro")
@@ -273,4 +274,30 @@ func TestApplyFirmwareSemDestinoNaoBloqueiaOsDemais(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, res.Planned)
 	assert.Len(t, res.Skipped, 1)
+}
+
+func TestSnapshotScopeFiltraNoNetBox(t *testing.T) {
+	var mu sync.Mutex
+	queries := map[string]string{}
+	f := &fakeNetBox{t: t}
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		queries[r.URL.Path] = r.URL.Query().Get("device")
+		mu.Unlock()
+		f.ServeHTTP(w, r)
+	})
+	s := newStore(t, h)
+
+	in, err := s.SnapshotScope(context.Background(), sources.Scope{Devices: []string{"rb-centro-01"}})
+	require.NoError(t, err)
+	require.Len(t, in.Devices, 1)
+	assert.Equal(t, "RB-CENTRO-01", in.Devices[0].Name, "escopo sem caixa, nome exato no filtro")
+	assert.Equal(t, "RB-CENTRO-01", queries["/api/dcim/interfaces/"])
+	assert.Equal(t, "RB-CENTRO-01", queries["/api/ipam/ip-addresses/"])
+	assert.Equal(t, "RB-CENTRO-01", queries["/api/dcim/cables/"])
+	assert.Empty(t, queries["/api/dcim/devices/"], "devices vêm inteiros e são filtrados aqui")
+
+	none, err := s.SnapshotScope(context.Background(), sources.Scope{Devices: []string{"NAO-EXISTE"}})
+	require.NoError(t, err)
+	assert.Empty(t, none.Devices)
 }

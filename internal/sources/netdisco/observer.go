@@ -62,6 +62,7 @@ func (o *Observer) Observe(ctx context.Context, scope sources.Scope) (*model.Obs
 	// A lista já traz name e dns (os mesmos campos do detalhe), então o
 	// escopo é decidido aqui, sem ler devices fora dele.
 	names := map[string]string{}
+	platforms := map[string]string{} // plataforma de cada IP, para o nome canônico da porta do vizinho
 	var todo []DeviceSummary
 	for _, d := range list {
 		ip := string(d.IP)
@@ -72,6 +73,9 @@ func (o *Observer) Observe(ctx context.Context, scope sources.Scope) (*model.Obs
 		if name != "" {
 			names[ip] = name
 		}
+		platforms[ip] = normalize.Platform(normalize.PlatformHint{
+			OS: string(d.OS), Version: string(d.OSVer), Vendor: string(d.Vendor), Hardware: string(d.Model),
+		})
 		addr, _ := netip.ParseAddr(ip)
 		if scope.Match(name, addr) {
 			todo = append(todo, d)
@@ -88,9 +92,10 @@ func (o *Observer) Observe(ctx context.Context, scope sources.Scope) (*model.Obs
 			names[r.ip] = deviceName(r)
 		}
 	}
+	sources.UniqueNames(names, func(ip string) string { return ip })
 	for _, r := range results {
 		if r != nil {
-			o.convert(obs, r, names)
+			o.convert(obs, r, names, platforms)
 		}
 	}
 	sources.SortObservation(obs)
@@ -131,8 +136,8 @@ func (o *Observer) readDevice(ctx context.Context, ip string) (deviceData, error
 	return r, nil
 }
 
-func (o *Observer) convert(obs *model.Observation, r *deviceData, names map[string]string) {
-	name := deviceName(r)
+func (o *Observer) convert(obs *model.Observation, r *deviceData, names, platforms map[string]string) {
+	name := names[r.ip]
 	d := r.dev
 	dev := model.Device{
 		Name:    name,
@@ -198,17 +203,20 @@ func (o *Observer) convert(obs *model.Observation, r *deviceData, names map[stri
 		}
 		if v, ok := native[port]; ok {
 			it.NativeVLAN = &v
+		} else if v, ok := sources.VLANID(int64(p.PVID)); ok && len(tagged[port]) == 0 {
+			// Sem linha nativa em port_vlans, o PVID da porta é a VLAN nativa.
+			it.NativeVLAN = &v
 		}
 		if t := tagged[port]; len(t) > 0 {
 			slices.Sort(t)
 			it.TaggedVLANs = slices.Compact(t)
 			it.Mode = model.ModeTagged
-		} else if it.NativeVLAN != nil {
-			it.Mode = model.ModeAccess
+		} else if _, fromPortVLANs := native[port]; fromPortVLANs {
+			it.Mode = model.ModeAccess // só com a linha nativa de port_vlans; o PVID sozinho não diz o modo
 		}
 		obs.Interfaces = append(obs.Interfaces, it)
 
-		if l, ok := neighbor(name, port, p, names); ok {
+		if l, ok := neighbor(name, port, p, names, platforms); ok {
 			obs.Links = append(obs.Links, l)
 		}
 	}
@@ -229,7 +237,7 @@ func (o *Observer) convert(obs *model.Observation, r *deviceData, names map[stri
 // recebe o nome que o Netdisco conhece para o IP; senão o identificador
 // LLDP (se não for um MAC) ou o IP. O Netdisco não informa o protocolo, então
 // Source fica vazio.
-func neighbor(local, localPort string, p Port, names map[string]string) (model.Link, bool) {
+func neighbor(local, localPort string, p Port, names, platforms map[string]string) (model.Link, bool) {
 	rip, rport := string(p.RemoteIP), string(p.RemotePort)
 	if rip == "" && rport == "" {
 		return model.Link{}, false
@@ -246,7 +254,7 @@ func neighbor(local, localPort string, p Port, names map[string]string) (model.L
 	}
 	return model.Link{
 		A:       model.IfRef{Device: local, Interface: localPort},
-		B:       model.IfRef{Device: remote, Interface: rport},
+		B:       model.IfRef{Device: remote, Interface: canonOrEmpty(func(n string) string { return normalize.CanonicalIfName(platforms[rip], n) }, rport)},
 		Origins: []model.Origin{model.OriginNetdisco},
 	}, true
 }

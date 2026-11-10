@@ -45,9 +45,13 @@ func (c *Client) Ping(ctx context.Context) error {
 
 // DeviceSummary é uma linha de search/device.
 type DeviceSummary struct {
-	IP   httpapi.Str `json:"ip"`
-	Name httpapi.Str `json:"name"`
-	DNS  httpapi.Str `json:"dns"`
+	IP     httpapi.Str `json:"ip"`
+	Name   httpapi.Str `json:"name"`
+	DNS    httpapi.Str `json:"dns"`
+	OS     httpapi.Str `json:"os"`
+	OSVer  httpapi.Str `json:"os_ver"`
+	Vendor httpapi.Str `json:"vendor"`
+	Model  httpapi.Str `json:"model"`
 }
 
 // Devices lista todos os devices, paginando.
@@ -57,7 +61,7 @@ func (c *Client) Devices(ctx context.Context) ([]DeviceSummary, error) {
 		q := url.Values{
 			"limit":  {strconv.Itoa(pageSize)},
 			"offset": {strconv.Itoa(page * pageSize)},
-			"fields": {"ip,name,dns"},
+			"fields": {"ip,name,dns,os,os_ver,vendor,model"},
 		}
 		var batch []DeviceSummary
 		if err := c.api.Get(ctx, "/api/v1/search/device", q, &batch); err != nil {

@@ -42,7 +42,7 @@ API HTTP em Gin ([api-interna.md](api-interna.md)).
 
 - `NewRouter(log)`: roteador com recuperação de pânico e log de requisições.
 - `RegisterHealth(r, checks)`: `/healthz` e `/readyz`.
-- `Checker`: interface das verificações; `DBChecker` (ping e migrações pendentes) e `HTTPChecker` (URL base de uma ferramenta, sem credenciais).
+- `Checker`: interface das verificações; `DBChecker` (ping e migrações pendentes), `FuncChecker` (adapta o `Ping` autenticado de cada cliente) e `CachedChecker` (reaproveita o resultado por um TTL; não guarda erro de cancelamento de quem perguntou).
 - Depende de: `internal/store`.
 
 ### `internal/jobs`

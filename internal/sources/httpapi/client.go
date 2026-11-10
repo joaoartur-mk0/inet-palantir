@@ -150,7 +150,7 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 		return nil, fmt.Errorf("%s: %s %s: %w", c.name, req.Method, req.URL.Path, ctx.Err())
 	}
 	release := sync.OnceFunc(func() { <-c.sem })
-	if !strings.HasPrefix(req.URL.String(), c.base.String()) {
+	if !c.inBase(req.URL) {
 		release()
 		return nil, fmt.Errorf("%s: %s fora da URL base", c.name, req.URL.Path)
 	}
@@ -165,6 +165,16 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 	}
 	resp.Body = &releaseOnClose{ReadCloser: http.MaxBytesReader(nil, resp.Body, c.max), release: release}
 	return resp, nil
+}
+
+// inBase informa se u está sob a URL base: mesmo esquema e host:porta, e
+// caminho igual à base ou abaixo dela. Só então o token é enviado (R10).
+func (c *Client) inBase(u *url.URL) bool {
+	if u.Scheme != c.base.Scheme || u.Host != c.base.Host {
+		return false
+	}
+	base := strings.TrimRight(c.base.Path, "/")
+	return base == "" || u.Path == base || strings.HasPrefix(u.Path, base+"/")
 }
 
 // releaseOnClose libera a vaga de concorrência quando o corpo é fechado.

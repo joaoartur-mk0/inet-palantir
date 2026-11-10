@@ -105,6 +105,14 @@ func pages[T any](ctx context.Context, op string, get func(ctx context.Context, 
 
 // Snapshot lê devices, interfaces, cabos, IPs e VLANs do NetBox.
 func (s *Store) Snapshot(ctx context.Context) (*model.Intended, error) {
+	return s.SnapshotScope(ctx, sources.Scope{})
+}
+
+// SnapshotScope é o Snapshot limitado a alguns devices. A lista de devices
+// vem inteira e é filtrada aqui (o escopo compara nomes sem caixa e sem
+// domínio, o filtro name do NetBox não); interfaces, cabos e IPs são
+// pedidos já filtrados pelos nomes exatos, sem baixar o resto (R12).
+func (s *Store) SnapshotScope(ctx context.Context, scope sources.Scope) (*model.Intended, error) {
 	out := &model.Intended{At: s.now().UTC()}
 
 	devs, err := pages(ctx, "/api/dcim/devices/", func(ctx context.Context, limit, offset int) (int, []nbapi.Device, []byte, int, error) {
@@ -127,12 +135,36 @@ func (s *Store) Snapshot(ctx context.Context) (*model.Intended, error) {
 			s.log.WarnContext(ctx, "device sem nome no netbox ignorado", "id", deref(d.Id))
 			continue
 		}
+		if !scope.Match(md.Name, md.MgmtIP) {
+			continue
+		}
 		platform[md.Name] = md.Platform
 		out.Devices = append(out.Devices, md)
 	}
+	// Filtro por device nas listas grandes; nil = sem filtro.
+	var only *[]string
+	if !scope.All() {
+		names := make([]string, 0, len(out.Devices))
+		for _, d := range out.Devices {
+			names = append(names, d.Name)
+		}
+		only = &names
+		if len(names) == 0 {
+			sortIntended(out)
+			return out, nil
+		}
+	}
+	var onlyPtrs *[]*string
+	if only != nil {
+		ps := make([]*string, len(*only))
+		for i := range *only {
+			ps[i] = &(*only)[i]
+		}
+		onlyPtrs = &ps
+	}
 
 	ifs, err := pages(ctx, "/api/dcim/interfaces/", func(ctx context.Context, limit, offset int) (int, []nbapi.Interface, []byte, int, error) {
-		r, err := s.api.DcimInterfacesListWithResponse(ctx, &nbapi.DcimInterfacesListParams{Limit: &limit, Offset: &offset})
+		r, err := s.api.DcimInterfacesListWithResponse(ctx, &nbapi.DcimInterfacesListParams{Limit: &limit, Offset: &offset, Device: onlyPtrs})
 		if err != nil {
 			return 0, nil, nil, 0, err
 		}
@@ -151,7 +183,7 @@ func (s *Store) Snapshot(ctx context.Context) (*model.Intended, error) {
 	}
 
 	cables, err := pages(ctx, "/api/dcim/cables/", func(ctx context.Context, limit, offset int) (int, []nbapi.Cable, []byte, int, error) {
-		r, err := s.api.DcimCablesListWithResponse(ctx, &nbapi.DcimCablesListParams{Limit: &limit, Offset: &offset})
+		r, err := s.api.DcimCablesListWithResponse(ctx, &nbapi.DcimCablesListParams{Limit: &limit, Offset: &offset, Device: only})
 		if err != nil {
 			return 0, nil, nil, 0, err
 		}
@@ -168,7 +200,7 @@ func (s *Store) Snapshot(ctx context.Context) (*model.Intended, error) {
 	}
 
 	ips, err := pages(ctx, "/api/ipam/ip-addresses/", func(ctx context.Context, limit, offset int) (int, []nbapi.IPAddress, []byte, int, error) {
-		r, err := s.api.IpamIpAddressesListWithResponse(ctx, &nbapi.IpamIpAddressesListParams{Limit: &limit, Offset: &offset})
+		r, err := s.api.IpamIpAddressesListWithResponse(ctx, &nbapi.IpamIpAddressesListParams{Limit: &limit, Offset: &offset, Device: only})
 		if err != nil {
 			return 0, nil, nil, 0, err
 		}

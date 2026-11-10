@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+	"github.com/joaoartur-mk0/inet-palantir/internal/normalize"
 )
 
 // ReadDevices lê cada item com read, no máximo workers ao mesmo tempo
@@ -90,4 +91,28 @@ func SortObservation(o *model.Observation) {
 		return cmp.Or(cmp.Compare(a.Device, b.Device), cmp.Compare(a.Address.String(), b.Address.String()))
 	})
 	slices.SortFunc(o.Failures, func(a, b model.Failure) int { return cmp.Compare(a.Device, b.Device) })
+}
+
+// UniqueNames garante nomes únicos dentro de uma observação: um nome que se
+// repete (ex.: a identidade padrão "MikroTik" em vários routers) ganha o IP
+// de gerência, como em "MikroTik@192-0-2-10" (sem pontos, porque o nome é
+// comparado sem o que vem depois do primeiro ponto). Interfaces, enlaces e
+// IPs citam o device pelo nome; nomes repetidos misturariam devices.
+func UniqueNames[K comparable](names map[K]string, ip func(K) string) {
+	count := map[string]int{}
+	for _, n := range names {
+		count[normalize.DeviceKey(n)]++
+	}
+	for k, n := range names {
+		if count[normalize.DeviceKey(n)] > 1 {
+			if a := ip(k); a != "" && a != n {
+				// O sufixo vai antes do domínio, que a comparação descarta.
+				base, domain, hasDomain := strings.Cut(n, ".")
+				names[k] = base + "@" + strings.ReplaceAll(a, ".", "-")
+				if hasDomain {
+					names[k] += "." + domain
+				}
+			}
+		}
+	}
 }

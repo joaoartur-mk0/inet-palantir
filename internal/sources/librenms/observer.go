@@ -61,13 +61,22 @@ func (o *Observer) Observe(ctx context.Context, scope sources.Scope) (*model.Obs
 	// no LibreNMS não são consultados: o estado deles está parado e não
 	// pode vencer como especialista (R9).
 	names := map[int64]string{}
-	var todo []Device
+	ips := map[int64]string{}
+	platforms := map[int64]string{} // para o nome canônico da porta do vizinho
 	for _, d := range list {
 		names[int64(d.ID)] = deviceName(d)
+		if a := mgmtIP(d); a.IsValid() {
+			ips[int64(d.ID)] = a.String()
+		}
+		platforms[int64(d.ID)] = platformOf(d)
+	}
+	sources.UniqueNames(names, func(id int64) string { return ips[id] })
+	var todo []Device
+	for _, d := range list {
 		if bool(d.Disabled) {
 			continue
 		}
-		if scope.Match(deviceName(d), mgmtIP(d)) {
+		if scope.Match(deviceName(d), mgmtIP(d)) || scope.Match(names[int64(d.ID)], mgmtIP(d)) {
 			todo = append(todo, d)
 		}
 	}
@@ -78,7 +87,7 @@ func (o *Observer) Observe(ctx context.Context, scope sources.Scope) (*model.Obs
 	obs.Failures = failures
 	for _, r := range results {
 		if r != nil {
-			convert(obs, *r, names)
+			convert(obs, *r, names, platforms)
 		}
 	}
 	sources.SortObservation(obs)
@@ -88,6 +97,12 @@ func (o *Observer) Observe(ctx context.Context, scope sources.Scope) (*model.Obs
 // deviceName: sysName, ou o hostname cadastrado (que pode ser um IP).
 func deviceName(d Device) string {
 	return cmp.Or(strings.TrimSpace(string(d.SysName)), strings.TrimSpace(string(d.Hostname)), strconv.FormatInt(int64(d.ID), 10))
+}
+
+func platformOf(d Device) string {
+	return normalize.Platform(normalize.PlatformHint{
+		OS: string(d.OS), Version: string(d.Version), Hardware: string(d.Hardware), Description: string(d.SysDescr),
+	})
 }
 
 func mgmtIP(d Device) netip.Addr {
@@ -126,20 +141,18 @@ func (o *Observer) readDevice(ctx context.Context, d Device) (deviceData, error)
 	return r, nil
 }
 
-func convert(obs *model.Observation, r deviceData, names map[int64]string) {
+func convert(obs *model.Observation, r deviceData, names map[int64]string, platforms map[int64]string) {
 	d := r.dev
-	name := deviceName(d)
+	name := names[int64(d.ID)]
 	dev := model.Device{
-		Name:    name,
-		MgmtIP:  mgmtIP(d),
-		Serial:  string(d.Serial),
-		Version: string(d.Version),
-		Model:   string(d.Hardware),
-		Origin:  model.OriginLibreNMS,
-		IDs:     model.ExternalIDs{LibreNMS: int(d.ID)},
-		Platform: normalize.Platform(normalize.PlatformHint{
-			OS: string(d.OS), Version: string(d.Version), Hardware: string(d.Hardware), Description: string(d.SysDescr),
-		}),
+		Name:     name,
+		MgmtIP:   mgmtIP(d),
+		Serial:   string(d.Serial),
+		Version:  string(d.Version),
+		Model:    string(d.Hardware),
+		Origin:   model.OriginLibreNMS,
+		IDs:      model.ExternalIDs{LibreNMS: int(d.ID)},
+		Platform: platformOf(d),
 	}
 	if dev.Serial == "" {
 		dev.Serial = chassisSerial(r.inventory)
@@ -215,7 +228,7 @@ func convert(obs *model.Observation, r deviceData, names map[int64]string) {
 		}
 		obs.Links = append(obs.Links, model.Link{
 			A:       model.IfRef{Device: name, Interface: local},
-			B:       model.IfRef{Device: remote, Interface: string(l.RemotePort)},
+			B:       model.IfRef{Device: remote, Interface: normalize.CanonicalIfName(platforms[int64(l.RemoteDeviceID)], string(l.RemotePort))},
 			Source:  linkSource(string(l.Protocol)),
 			Origins: []model.Origin{model.OriginLibreNMS},
 		})

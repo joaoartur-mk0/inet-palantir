@@ -63,7 +63,7 @@ Lê as fontes e imprime a observação normalizada. **Só leitura**: nada é gra
 | `netdisco`, `librenms` | A observação de uma fonte só (em JSON, a `Observation` crua) |
 | `netbox` | O estado pretendido (`IntendedStore.Snapshot`) |
 
-- `--device` aceita nome (sem caixa e sem domínio) ou IP de gerência; pode repetir ou separar por vírgula. Sem ele, todos os devices.
+- `--device` aceita nome (sem caixa e sem domínio) ou IP de gerência; pode repetir ou separar por vírgula. Sem ele, todos os devices. No NetBox, interfaces, cabos e IPs já são pedidos filtrados pelos devices escolhidos. Com `all`, o Netdisco e o LibreNMS são lidos ao mesmo tempo.
 - Texto: um bloco por device (platform, IP, modelo, serial e versão com a fonte de cada um; resumo de interfaces, VLANs, IPs e enlaces; portas tagged, agregadas ou com vizinho; vizinhos com protocolo e fonte), depois as divergências e as falhas por device (R11). Não há horários na saída de texto: duas coletas iguais dão a mesma saída.
 - `--format json`: a estrutura completa (`View`, `Observation` ou `Intended`, ver `internal/model`).
 - Concorrência e timeouts vêm da configuração (`<ferramenta>.concurrency`, `<ferramenta>.timeout`, `concurrency.per_device_timeout`; R12). `--timeout` limita a coleta inteira.

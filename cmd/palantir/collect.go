@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"text/tabwriter"
 	"time"
 
@@ -79,11 +80,10 @@ func runCollect(ctx context.Context, args []string, stdout io.Writer) error {
 	scope := sources.Scope{Devices: devices}
 
 	if *source == sourceNetBox {
-		in, err := clients.netbox.Snapshot(ctx)
+		in, err := clients.netbox.SnapshotScope(ctx, scope)
 		if err != nil {
 			return fmt.Errorf("ler o netbox: %w", err)
 		}
-		filterIntended(in, scope)
 		if *format == "json" {
 			return writeJSON(stdout, in)
 		}
@@ -98,15 +98,25 @@ func runCollect(ctx context.Context, args []string, stdout io.Writer) error {
 	if *source == sourceAll {
 		names = []string{sourceLibreNMS, sourceNetdisco}
 	}
+	// As fontes são independentes e cada uma tem seus limites (R12): leem
+	// ao mesmo tempo, e o prazo total vale para a mais lenta.
+	results := make([]*model.Observation, len(names))
+	errs := make([]error, len(names))
+	var wg sync.WaitGroup
+	for i, n := range names {
+		wg.Go(func() {
+			results[i], errs[i] = observers[n].Observe(ctx, scope)
+		})
+	}
+	wg.Wait()
 	var obs []*model.Observation
 	var failed []error
-	for _, n := range names {
-		o, err := observers[n].Observe(ctx, scope)
-		if err != nil {
-			failed = append(failed, fmt.Errorf("%s: %w", n, err))
+	for i, n := range names {
+		if errs[i] != nil {
+			failed = append(failed, fmt.Errorf("%s: %w", n, errs[i]))
 			continue
 		}
-		obs = append(obs, o)
+		obs = append(obs, results[i])
 	}
 
 	if *source != sourceAll {
@@ -138,22 +148,6 @@ func writeJSON(w io.Writer, v any) error {
 	e.SetIndent("", "  ")
 	e.SetEscapeHTML(false)
 	return e.Encode(v)
-}
-
-// filterIntended aplica o escopo ao estado pretendido.
-func filterIntended(in *model.Intended, scope sources.Scope) {
-	if scope.All() {
-		return
-	}
-	keep := map[string]bool{}
-	in.Devices = slices.DeleteFunc(in.Devices, func(d model.Device) bool {
-		ok := scope.Match(d.Name, d.MgmtIP)
-		keep[d.Name] = ok
-		return !ok
-	})
-	in.Interfaces = slices.DeleteFunc(in.Interfaces, func(i model.Interface) bool { return !keep[i.Device] })
-	in.IPs = slices.DeleteFunc(in.IPs, func(i model.IPAddr) bool { return !keep[i.Device] })
-	in.Links = slices.DeleteFunc(in.Links, func(l model.Link) bool { return !keep[l.A.Device] && !keep[l.B.Device] })
 }
 
 func optBool(b *bool) string {
@@ -241,9 +235,14 @@ func printView(w io.Writer, v *model.View, failed []error) error {
 			}
 		}
 		fmt.Fprintf(tw, "  resumo\t%d interfaces (%d up), %d VLANs, %d IPs, %d enlaces\t\n", len(ifs[d.Name]), up, vlans[d.Name], ips[d.Name], len(links[d.Name]))
-		withLink := map[string]bool{}
+		withLink := map[string]bool{} // portas deste device com vizinho
 		for _, l := range links[d.Name] {
-			withLink[l.A.Interface], withLink[l.B.Interface] = true, true
+			if l.A.Device == d.Name {
+				withLink[l.A.Interface] = true
+			}
+			if l.B.Device == d.Name {
+				withLink[l.B.Interface] = true
+			}
 		}
 		for _, i := range ifs[d.Name] {
 			// No texto, só as portas que importam para o caminho de VLAN:

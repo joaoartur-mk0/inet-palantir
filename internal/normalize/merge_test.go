@@ -363,3 +363,43 @@ func TestMergeIfIndexValeParaEnlacesIPsEPai(t *testing.T) {
 	assert.Equal(t, "smartgroup1", v.IPs[0].Interface)
 	assert.Empty(t, v.Divergences)
 }
+
+func TestR9_SemVLANTaggedDoEspecialistaEntraNoDesempate(t *testing.T) {
+	nd := obs(model.OriginNetdisco, t0, nil, []model.Interface{{Device: "SW-01", Name: "ether1", Mode: model.ModeAccess, NativeVLAN: ptr[uint16](100)}})
+	ln := obs(model.OriginLibreNMS, t1, nil, []model.Interface{{Device: "SW-01", Name: "ether1", Mode: model.ModeTagged, TaggedVLANs: []uint16{200, 300}}})
+
+	v := Merge(nd, ln)
+
+	i := findIf(t, v, "SW-01", "ether1")
+	assert.Equal(t, model.ModeAccess, i.Mode)
+	assert.Empty(t, i.TaggedVLANs, "access sem tagged, coerente com o modo")
+	d := findDiv(v, "interface", "SW-01|ether1", "tagged_vlans")
+	require.NotNil(t, d, "a discordância aparece")
+	assert.Equal(t, noVLANs, d.Chosen.Value)
+}
+
+func TestMergeMesmoNomeNaMesmaFonteSaoDevicesDiferentes(t *testing.T) {
+	ln := obs(model.OriginLibreNMS, t0, []model.Device{
+		{Name: "MikroTik", MgmtIP: netip.MustParseAddr("192.0.2.10")},
+		{Name: "MikroTik", MgmtIP: netip.MustParseAddr("192.0.2.11")},
+	}, nil)
+	nd := obs(model.OriginNetdisco, t1, []model.Device{{Name: "mikrotik", MgmtIP: netip.MustParseAddr("192.0.2.11"), Serial: "X"}}, nil)
+
+	v := Merge(ln, nd)
+
+	require.Len(t, v.Devices, 2, "dois routers com a identidade padrão")
+	assert.Empty(t, findDiv(v, "device", "MIKROTIK", "mgmt_ip"), "nenhum IP misturado")
+}
+
+func TestMergeMesmoIPComPrefixosDiferentes(t *testing.T) {
+	nd := &model.Observation{Source: model.OriginNetdisco, At: t0,
+		IPs: []model.IPAddr{{Device: "SW-01", Interface: "Vlanif10", Address: netip.MustParsePrefix("192.0.2.1/32")}}}
+	ln := &model.Observation{Source: model.OriginLibreNMS, At: t1,
+		IPs: []model.IPAddr{{Device: "SW-01", Interface: "Vlanif10", Address: netip.MustParsePrefix("192.0.2.1/24")}}}
+
+	v := Merge(nd, ln)
+
+	require.Len(t, v.IPs, 1)
+	assert.Equal(t, "192.0.2.1/24", v.IPs[0].Address.String(), "o mais recente")
+	require.NotNil(t, findDiv(v, "ip", "SW-01|192.0.2.1", "prefix"))
+}

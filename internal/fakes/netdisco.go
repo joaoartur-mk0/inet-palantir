@@ -22,9 +22,13 @@ func NewNetdisco(fixtures fs.FS) http.Handler {
 	details, labels := sampleDevices(sub, ".", "device.json")
 	byIP := map[string]string{}
 	type summary struct {
-		IP   string `json:"ip"`
-		Name string `json:"name"`
-		DNS  any    `json:"dns"`
+		IP     string `json:"ip"`
+		Name   string `json:"name"`
+		DNS    any    `json:"dns"`
+		OS     any    `json:"os"`
+		OSVer  any    `json:"os_ver"`
+		Vendor any    `json:"vendor"`
+		Model  any    `json:"model"`
 	}
 	var list []summary
 	for _, l := range labels {
@@ -34,7 +38,7 @@ func NewNetdisco(fixtures fs.FS) http.Handler {
 			continue
 		}
 		byIP[ip] = l
-		list = append(list, summary{IP: ip, Name: str(d["name"]), DNS: d["dns"]})
+		list = append(list, summary{IP: ip, Name: str(d["name"]), DNS: d["dns"], OS: d["os"], OSVer: d["os_ver"], Vendor: d["vendor"], Model: d["model"]})
 	}
 	slices.SortFunc(list, func(a, b summary) int { return cmp.Compare(a.IP, b.IP) })
 

@@ -11,7 +11,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 type fakeCheck struct {
@@ -90,28 +89,4 @@ func TestRunChecksRespeitaTimeoutDeCadaVerificacao(t *testing.T) {
 	assert.Equal(t, "fail", resp.Status)
 	assert.False(t, resp.Checks["lento"].OK)
 	assert.True(t, resp.Checks["rapido"].OK)
-}
-
-func TestHTTPChecker(t *testing.T) {
-	ok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusUnauthorized) // sem token ainda é "acessível"
-	}))
-	defer ok.Close()
-	erro := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusBadGateway)
-	}))
-	defer erro.Close()
-	fechado := httptest.NewServer(http.NotFoundHandler())
-	fechado.Close()
-
-	client := &http.Client{Timeout: time.Second}
-	require.NoError(t, HTTPChecker{CheckName: "netbox", URL: ok.URL, Client: client}.Check(t.Context()))
-
-	err := HTTPChecker{CheckName: "netdisco", URL: erro.URL, Client: client}.Check(t.Context())
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "respondeu 502")
-
-	err = HTTPChecker{CheckName: "librenms", URL: fechado.URL, Client: client}.Check(t.Context())
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "librenms inacessível")
 }
