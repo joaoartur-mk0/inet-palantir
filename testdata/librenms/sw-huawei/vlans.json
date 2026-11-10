@@ -1,0 +1,1021 @@
+{
+  "count": 145,
+  "status": "ok",
+  "vlans": [
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0001",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 1
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-32",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0003",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0004",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 4
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0005",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 5
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0006",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 6
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0009",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 9
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0010",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 10
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0011",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 11
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-33",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 18
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-2",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 19
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-3",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 20
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-11",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 21
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-12",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 22
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-13",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 23
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-14",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 25
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-15",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 26
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-34",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 27
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-35",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 28
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-36",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 29
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0030",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 30
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0031",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 31
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-20",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 32
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-21",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 33
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0034",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 34
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-37",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 35
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0036",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 36
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-38",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 37
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0038",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 38
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-39",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 39
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-40",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 41
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-41",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 45
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-42",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 48
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0050",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 50
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-43",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 75
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-39",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 76
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-44",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 77
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-45",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 78
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-46",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 90
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-47",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 91
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-48",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 92
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0200",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 200
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0201",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 201
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0204",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 204
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0217",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 217
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0218",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 218
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0219",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 219
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0281",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 281
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0282",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 282
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0283",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 283
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-49",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 301
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-50",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 302
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-51",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 303
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-44",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 304
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-52",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 306
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-53",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 307
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-54",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 308
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-55",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 309
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-56",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 310
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-57",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 311
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-58",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 318
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-19",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 319
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-59",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 320
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-60",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 322
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 0393",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 393
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-61",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 400
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-61",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 401
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-61",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 402
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-61",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 403
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-61",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 404
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-61",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 405
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-62",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 474
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-63",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 489
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-64",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 500
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-65",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 585
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-66",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 600
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-67",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 629
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 1096",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 1096
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 1097",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 1097
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 1098",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 1098
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 1114",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 1114
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 1115",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 1115
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 1116",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 1116
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-68",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 1135
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-69",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 1201
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-70",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 1717
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-71",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 1810
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-72",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 1870
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-73",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2020
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-74",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2024
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-4",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2025
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-5",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2026
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-75",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2027
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-6",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2028
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-7",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2029
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-76",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2030
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-77",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2031
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-10",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2032
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-78",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2125
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-79",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2126
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-80",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2127
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-81",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2128
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-82",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2129
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-83",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2130
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-84",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2132
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-85",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2133
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-86",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2200
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-87",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2201
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-88",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2204
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-89",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2225
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-90",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2226
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-91",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2228
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-92",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2233
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-93",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2431
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-94",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2513
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-95",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2514
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 2988",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2988
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 2989",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2989
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 2990",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2990
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-16",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3001
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-96",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3002
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-97",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3005
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-98",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3006
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-99",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3010
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-17",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3024
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-100",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3123
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-22",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3301
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-23",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3302
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-24",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3304
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-25",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3305
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-26",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3307
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-101",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3308
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 3311",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3311
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-102",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3317
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-103",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3500
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 3600",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3600
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-104",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3716
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-27",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3718
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-28",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3719
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-29",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3720
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-105",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 3883
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-46",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 4053
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN 4080",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 4080
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-106",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 1230
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "vlan-107",
+      "vlan_state": 1,
+      "vlan_type": "commonVlan",
+      "vlan_vlan": 2987
+    }
+  ]
+}

@@ -16,7 +16,7 @@ SQLC         := $(TOOLS_DIR)/sqlc
 # precisa rodar privilegiado no Podman rootless. Inofensivo no Docker.
 export TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED ?= true
 
-.PHONY: help build test generate check fmt-check lint vuln tools clean
+.PHONY: help build test generate check fixtures fmt-check lint vuln tools clean
 
 help: ## lista os alvos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -32,6 +32,12 @@ generate: $(SQLC) ## gera código (sqlc e clientes de API)
 	$(GO) generate ./...
 
 check: fmt-check lint vuln test ## gofmt, golangci-lint, govulncheck e testes
+
+# Respostas brutas e lista de termos proibidos ficam fora do Git (testdata/README.md).
+RAW_DIR := deploy/docker/.local
+fixtures: ## regenera testdata/netdisco e testdata/librenms a partir das respostas brutas
+	$(GO) run ./tools/anonymize -raw $(RAW_DIR) -out testdata -leaks $(RAW_DIR)/anonymize-leaks.txt \
+		$$(test -f $(RAW_DIR)/anonymize-deny.txt && echo -deny $(RAW_DIR)/anonymize-deny.txt)
 
 fmt-check:
 	@out=$$(gofmt -l $$(git ls-files --cached --others --exclude-standard '*.go')); \

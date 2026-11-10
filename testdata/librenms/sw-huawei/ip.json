@@ -1,0 +1,158 @@
+{
+  "addresses": [
+    {
+      "context_name": "",
+      "ipv4_address": "198.18.9.1",
+      "ipv4_address_id": 59,
+      "ipv4_network_id": 58,
+      "ipv4_prefixlen": 30,
+      "port_id": 292
+    },
+    {
+      "context_name": "",
+      "ipv4_address": "198.18.10.1",
+      "ipv4_address_id": 60,
+      "ipv4_network_id": 59,
+      "ipv4_prefixlen": 30,
+      "port_id": 299
+    },
+    {
+      "context_name": "",
+      "ipv4_address": "198.18.6.1",
+      "ipv4_address_id": 61,
+      "ipv4_network_id": 0,
+      "ipv4_prefixlen": 32,
+      "port_id": 275
+    },
+    {
+      "context_name": "",
+      "ipv4_address": "198.18.7.1",
+      "ipv4_address_id": 62,
+      "ipv4_network_id": 60,
+      "ipv4_prefixlen": 30,
+      "port_id": 278
+    },
+    {
+      "context_name": "",
+      "ipv4_address": "198.18.7.5",
+      "ipv4_address_id": 63,
+      "ipv4_network_id": 61,
+      "ipv4_prefixlen": 30,
+      "port_id": 281
+    },
+    {
+      "context_name": "",
+      "ipv4_address": "198.18.7.13",
+      "ipv4_address_id": 64,
+      "ipv4_network_id": 62,
+      "ipv4_prefixlen": 30,
+      "port_id": 285
+    },
+    {
+      "context_name": "",
+      "ipv4_address": "198.18.7.17",
+      "ipv4_address_id": 65,
+      "ipv4_network_id": 63,
+      "ipv4_prefixlen": 30,
+      "port_id": 286
+    },
+    {
+      "context_name": "",
+      "ipv4_address": "198.18.7.21",
+      "ipv4_address_id": 66,
+      "ipv4_network_id": 64,
+      "ipv4_prefixlen": 30,
+      "port_id": 287
+    },
+    {
+      "context_name": "",
+      "ipv4_address": "198.18.7.25",
+      "ipv4_address_id": 67,
+      "ipv4_network_id": 65,
+      "ipv4_prefixlen": 30,
+      "port_id": 290
+    },
+    {
+      "context_name": "",
+      "ipv4_address": "198.18.7.29",
+      "ipv4_address_id": 68,
+      "ipv4_network_id": 66,
+      "ipv4_prefixlen": 30,
+      "port_id": 298
+    },
+    {
+      "context_name": "",
+      "ipv4_address": "198.18.7.33",
+      "ipv4_address_id": 69,
+      "ipv4_network_id": 67,
+      "ipv4_prefixlen": 30,
+      "port_id": 314
+    },
+    {
+      "context_name": "",
+      "ipv4_address": "198.18.7.37",
+      "ipv4_address_id": 70,
+      "ipv4_network_id": 68,
+      "ipv4_prefixlen": 30,
+      "port_id": 317
+    },
+    {
+      "context_name": "",
+      "ipv4_address": "198.18.8.2",
+      "ipv4_address_id": 71,
+      "ipv4_network_id": 19,
+      "ipv4_prefixlen": 30,
+      "port_id": 270
+    },
+    {
+      "context_name": "",
+      "ipv4_address": "198.18.8.5",
+      "ipv4_address_id": 72,
+      "ipv4_network_id": 69,
+      "ipv4_prefixlen": 30,
+      "port_id": 271
+    },
+    {
+      "context_name": "",
+      "ipv4_address": "198.18.8.9",
+      "ipv4_address_id": 73,
+      "ipv4_network_id": 70,
+      "ipv4_prefixlen": 30,
+      "port_id": 276
+    },
+    {
+      "context_name": "",
+      "ipv4_address": "198.18.8.18",
+      "ipv4_address_id": 74,
+      "ipv4_network_id": 21,
+      "ipv4_prefixlen": 30,
+      "port_id": 329
+    },
+    {
+      "context_name": "",
+      "ipv4_address": "127.0.0.1",
+      "ipv4_address_id": 75,
+      "ipv4_network_id": 23,
+      "ipv4_prefixlen": 8,
+      "port_id": 211
+    },
+    {
+      "context_name": "",
+      "ipv4_address": "198.51.100.1",
+      "ipv4_address_id": 76,
+      "ipv4_network_id": 0,
+      "ipv4_prefixlen": 32,
+      "port_id": 267
+    },
+    {
+      "context_name": "",
+      "ipv4_address": "198.18.11.253",
+      "ipv4_address_id": 77,
+      "ipv4_network_id": 71,
+      "ipv4_prefixlen": 24,
+      "port_id": 214
+    }
+  ],
+  "count": 19,
+  "status": "ok"
+}

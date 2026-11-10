@@ -1,0 +1,71 @@
+{
+  "count": 5,
+  "links": [
+    {
+      "active": 1,
+      "id": 20,
+      "local_device_id": 7,
+      "local_port_id": 501,
+      "protocol": "lldp",
+      "remote_device_id": 0,
+      "remote_hostname": "DEV-20",
+      "remote_platform": null,
+      "remote_port": "XGigabitEthernet0/0/3",
+      "remote_port_id": null,
+      "remote_version": "texto-11"
+    },
+    {
+      "active": 1,
+      "id": 21,
+      "local_device_id": 7,
+      "local_port_id": 504,
+      "protocol": "lldp",
+      "remote_device_id": 0,
+      "remote_hostname": "DEV-21",
+      "remote_platform": null,
+      "remote_port": "xgei_1/20/1",
+      "remote_port_id": null,
+      "remote_version": "texto-12"
+    },
+    {
+      "active": 1,
+      "id": 22,
+      "local_device_id": 7,
+      "local_port_id": 497,
+      "protocol": "lldp",
+      "remote_device_id": 0,
+      "remote_hostname": "DEV-22",
+      "remote_platform": null,
+      "remote_port": "GigabitEthernet0/0/25",
+      "remote_port_id": null,
+      "remote_version": "texto-13"
+    },
+    {
+      "active": 1,
+      "id": 23,
+      "local_device_id": 7,
+      "local_port_id": 493,
+      "protocol": "lldp",
+      "remote_device_id": 0,
+      "remote_hostname": "DEV-22",
+      "remote_platform": null,
+      "remote_port": "GigabitEthernet0/0/1",
+      "remote_port_id": null,
+      "remote_version": "texto-13"
+    },
+    {
+      "active": 1,
+      "id": 24,
+      "local_device_id": 7,
+      "local_port_id": 494,
+      "protocol": "lldp",
+      "remote_device_id": 0,
+      "remote_hostname": "DEV-22",
+      "remote_platform": null,
+      "remote_port": "GigabitEthernet0/0/23",
+      "remote_port_id": null,
+      "remote_version": "texto-13"
+    }
+  ],
+  "status": "ok"
+}

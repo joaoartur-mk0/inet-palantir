@@ -1,0 +1,20 @@
+{
+  "day": "2026-11-08",
+  "device_count": 6,
+  "device_ip_count": 38,
+  "device_link_count": 0,
+  "device_port_count": 246,
+  "device_port_up_count": 174,
+  "ip_active_count": 4,
+  "ip_table_count": 4,
+  "netdisco_ver": "2.117.0",
+  "node_active_count": 294,
+  "node_table_count": 296,
+  "perl_ver": "5.36.0",
+  "pg_ver": "15.19",
+  "phone_count": 2,
+  "python_ver": "3.11.2",
+  "schema_ver": "104",
+  "snmpinfo_ver": "3.984.0",
+  "wap_count": 1
+}

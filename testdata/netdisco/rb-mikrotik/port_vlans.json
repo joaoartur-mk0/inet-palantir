@@ -1,0 +1,72 @@
+[
+  {
+    "creation": "2026-11-03 17:58:34.266621",
+    "egress_tag": 0,
+    "ip": "198.51.100.5",
+    "last_discover": "2026-11-03 17:58:34.266621",
+    "native": 1,
+    "port": "ether6",
+    "vlan": 1,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-03 17:58:34.266621",
+    "egress_tag": 0,
+    "ip": "198.51.100.5",
+    "last_discover": "2026-11-03 17:58:34.266621",
+    "native": 1,
+    "port": "vlan-300",
+    "vlan": 1,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-03 17:58:34.266621",
+    "egress_tag": 0,
+    "ip": "198.51.100.5",
+    "last_discover": "2026-11-03 17:58:34.266621",
+    "native": 1,
+    "port": "vlan2025-gerencia",
+    "vlan": 1,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-03 17:58:34.266621",
+    "egress_tag": 0,
+    "ip": "198.51.100.5",
+    "last_discover": "2026-11-03 17:58:34.266621",
+    "native": 1,
+    "port": "vlan25-pppoe",
+    "vlan": 1,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-03 17:58:34.266621",
+    "egress_tag": 0,
+    "ip": "198.51.100.5",
+    "last_discover": "2026-11-03 17:58:34.266621",
+    "native": 1,
+    "port": "vpls-2025",
+    "vlan": 1,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-03 17:58:34.266621",
+    "egress_tag": 0,
+    "ip": "198.51.100.5",
+    "last_discover": "2026-11-03 17:58:34.266621",
+    "native": 1,
+    "port": "vpls-25",
+    "vlan": 1,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-03 17:58:34.266621",
+    "egress_tag": 0,
+    "ip": "198.51.100.5",
+    "last_discover": "2026-11-03 17:58:34.266621",
+    "native": 1,
+    "port": "vpls-300",
+    "vlan": 1,
+    "vlantype": null
+  }
+]

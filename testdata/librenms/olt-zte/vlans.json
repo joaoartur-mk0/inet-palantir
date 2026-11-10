@@ -1,0 +1,258 @@
+{
+  "count": 36,
+  "status": "ok",
+  "vlans": [
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0001",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 1
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0009",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 9
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0010",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 10
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0011",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 11
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0012",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 12
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0013",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 13
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0014",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 14
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0015",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 15
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0016",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 16
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0017",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 17
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0018",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 18
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0019",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 19
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0020",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 20
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0021",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 21
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0022",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 22
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0023",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 23
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0032",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 32
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0035",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 35
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0037",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 37
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0040",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 40
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0048",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 48
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0075",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 75
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0079",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 79
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0305",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 305
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0310",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 310
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0311",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 311
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0322",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 322
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0389",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 389
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0489",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 489
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0600",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 600
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN0601",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 601
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN1870",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 1870
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN3883",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 3883
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN4091",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 4091
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN4092",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 4092
+    },
+    {
+      "vlan_domain": 1,
+      "vlan_name": "VLAN4094",
+      "vlan_state": 1,
+      "vlan_type": null,
+      "vlan_vlan": 4094
+    }
+  ]
+}

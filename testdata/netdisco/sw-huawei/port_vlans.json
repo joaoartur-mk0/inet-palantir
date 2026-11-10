@@ -1,0 +1,2042 @@
+[
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "100GE0/0/2",
+    "vlan": 2201,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "40GE0/0/4",
+    "vlan": 1135,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "40GE0/0/4",
+    "vlan": 2513,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "40GE0/0/4",
+    "vlan": 2514,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 10,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 11,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 1135,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 1230,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 18,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 1810,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 1870,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 19,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 20,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 2020,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 2030,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 21,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 22,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 23,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 25,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 2513,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 2514,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 26,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 27,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 28,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 29,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 2987,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 3001,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 3002,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 3010,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 3024,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 3123,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 319,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 32,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 322,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 3304,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 3305,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 3307,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 3311,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 3317,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 3500,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 3716,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 3718,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 3719,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 3720,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 3883,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 4080,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 45,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 474,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 500,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 585,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 600,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 75,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 76,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 91,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk1",
+    "vlan": 92,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 19,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 20,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 2031,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 21,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 22,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 23,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 302,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 304,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 306,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 307,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 308,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 309,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 31,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 311,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 319,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 32,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 320,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 322,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 33,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 34,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 36,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 37,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 38,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 45,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 50,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 600,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 629,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk10",
+    "vlan": 77,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 0,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 1,
+    "port": "Eth-Trunk110",
+    "vlan": 3307,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 1717,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 1870,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 20,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 201,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 217,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 218,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 219,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 2431,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 301,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 302,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 303,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 306,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 307,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 308,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 309,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 310,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 318,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 320,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 34,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 35,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 36,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 3600,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 37,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 38,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 3883,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 39,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 41,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 474,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 48,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 50,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 585,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 629,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk2",
+    "vlan": 78,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk3",
+    "vlan": 1810,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk45",
+    "vlan": 2,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk45",
+    "vlan": 2020,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk45",
+    "vlan": 2130,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk45",
+    "vlan": 2200,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk45",
+    "vlan": 2233,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk45",
+    "vlan": 3302,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk45",
+    "vlan": 3305,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk45",
+    "vlan": 3317,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk45",
+    "vlan": 3718,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk45",
+    "vlan": 90,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk45",
+    "vlan": 91,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "Eth-Trunk45",
+    "vlan": 92,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 0,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 1,
+    "port": "Eth-Trunk5",
+    "vlan": 3010,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 0,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 1,
+    "port": "Eth-Trunk6",
+    "vlan": 3010,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 0,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 1,
+    "port": "Eth-Trunk7",
+    "vlan": 3010,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 0,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 1,
+    "port": "Eth-Trunk8",
+    "vlan": 3010,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 0,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 1,
+    "port": "XGigabitEthernet0/0/10",
+    "vlan": 3302,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/19",
+    "vlan": 11,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/19",
+    "vlan": 18,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/19",
+    "vlan": 200,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/19",
+    "vlan": 3006,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/19",
+    "vlan": 50,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/20",
+    "vlan": 1230,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/20",
+    "vlan": 1870,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/20",
+    "vlan": 2987,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/20",
+    "vlan": 3883,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/20",
+    "vlan": 489,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 0,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 1,
+    "port": "XGigabitEthernet0/0/23",
+    "vlan": 1,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 0,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 1,
+    "port": "XGigabitEthernet0/0/24",
+    "vlan": 1,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 0,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 1,
+    "port": "XGigabitEthernet0/0/25",
+    "vlan": 1,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 0,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 1,
+    "port": "XGigabitEthernet0/0/28",
+    "vlan": 3305,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 0,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 1,
+    "port": "XGigabitEthernet0/0/29",
+    "vlan": 1,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 0,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 1,
+    "port": "XGigabitEthernet0/0/3",
+    "vlan": 1,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 0,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 1,
+    "port": "XGigabitEthernet0/0/33",
+    "vlan": 3307,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 0,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 1,
+    "port": "XGigabitEthernet0/0/34",
+    "vlan": 1,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 0,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 1,
+    "port": "XGigabitEthernet0/0/35",
+    "vlan": 3304,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/36",
+    "vlan": 10,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/36",
+    "vlan": 11,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/36",
+    "vlan": 2,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/36",
+    "vlan": 3,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/36",
+    "vlan": 30,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/36",
+    "vlan": 4,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/36",
+    "vlan": 5,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/36",
+    "vlan": 6,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/36",
+    "vlan": 9,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/38",
+    "vlan": 2132,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/38",
+    "vlan": 2133,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/38",
+    "vlan": 2225,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/38",
+    "vlan": 2226,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/38",
+    "vlan": 2228,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/38",
+    "vlan": 500,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/39",
+    "vlan": 11,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/39",
+    "vlan": 2024,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/39",
+    "vlan": 2025,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/39",
+    "vlan": 2026,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/39",
+    "vlan": 2027,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/39",
+    "vlan": 2028,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/39",
+    "vlan": 2029,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/39",
+    "vlan": 2030,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/39",
+    "vlan": 2031,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/39",
+    "vlan": 2032,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/39",
+    "vlan": 2127,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/39",
+    "vlan": 2129,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/39",
+    "vlan": 3302,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/39",
+    "vlan": 3308,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/39",
+    "vlan": 3311,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/39",
+    "vlan": 4053,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/39",
+    "vlan": 90,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/4",
+    "vlan": 2030,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/4",
+    "vlan": 3024,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 0,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 1,
+    "port": "XGigabitEthernet0/0/41",
+    "vlan": 1,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 0,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 1,
+    "port": "XGigabitEthernet0/0/42",
+    "vlan": 1,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/43",
+    "vlan": 3716,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/43",
+    "vlan": 3719,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/43",
+    "vlan": 3720,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/44",
+    "vlan": 10,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/44",
+    "vlan": 11,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/44",
+    "vlan": 204,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 0,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 1,
+    "port": "XGigabitEthernet0/0/8",
+    "vlan": 3307,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/9",
+    "vlan": 2125,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/9",
+    "vlan": 2126,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/9",
+    "vlan": 2127,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/9",
+    "vlan": 2128,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/9",
+    "vlan": 2129,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/9",
+    "vlan": 2132,
+    "vlantype": null
+  },
+  {
+    "creation": "2026-11-05 15:38:50.064401",
+    "egress_tag": 1,
+    "ip": "198.51.100.1",
+    "last_discover": "2026-11-05 15:38:50.064401",
+    "native": 0,
+    "port": "XGigabitEthernet0/0/9",
+    "vlan": 2133,
+    "vlantype": null
+  }
+]
