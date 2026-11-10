@@ -17,8 +17,21 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+### Funcionalidades
+
+- Tipos normalizados em `internal/model` (device, interface, enlace, VLAN,
+  IP, observação, estado pretendido e visão mesclada) (M1.4).
+- `normalize.CanonicalIfName` por platform (Huawei, RouterOS, ZTE ZXAN e
+  TITAN, Datacom DmOS), `normalize.DeviceKey` e `normalize.Platform`, que
+  deduz a platform do NetBox pelo que a fonte informa (M1.4).
+- `normalize.Merge`: mescla as observações com desempate R9 por campo,
+  origem de cada dado e registro de toda divergência; casa devices por IP
+  ou nome e portas do Netdisco identificadas só pelo `ifIndex` (M1.4, R9).
+
 ### Outros
 
+- Fixtures anonimizados do Netdisco e do LibreNMS em `testdata/`, gerados por
+  `make fixtures` (`tools/anonymize`) e conferidos a cada `make test` (R10).
 - Perfil `make docker-up-lab`, que lê o Netdisco e o LibreNMS de
   `.local/config.lab.yaml` (fora do Git), mantendo o `config.yaml` versionado
   apontado para os fakes.

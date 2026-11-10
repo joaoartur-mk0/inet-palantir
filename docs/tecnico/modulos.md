@@ -66,7 +66,7 @@ Os adaptadores de `internal/sources/` são escritos contra os contratos de [docs
 | `internal/sources/netbox` | `IntendedStore`: snapshot e gravação no NetBox | 0.2 |
 | `internal/sources/netdisco` | `Observer` e `TopologyRegistry` | 0.2 / 0.4 |
 | `internal/sources/librenms` | `Observer` e `MonitorRegistry` | 0.2 / 0.4 |
-| `internal/normalize` | `CanonicalIfName` e mescla com desempate (R9) | 0.2 |
+| `internal/normalize` | `CanonicalIfName`, `DeviceKey`, `Platform` e `Merge` (mescla com desempate R9 e divergências; desenvolvimento.md, 4.4 e 4.5) | 0.2 |
 | `internal/importer` | Importação inicial | 0.3 |
 | `internal/provision` | NetBox → LibreNMS e Netdisco (R7, R8) | 0.4 |
 | `internal/notify` | Telegram e notificador de log | 0.4 |

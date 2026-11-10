@@ -295,9 +295,10 @@ type Device struct {
 type Interface struct {
     Device      string
     Name        string // nome canônico (normalize.CanonicalIfName)
+    IfIndex     int    // casa portas que uma fonte identifica só pelo ifIndex
     Description string
-    AdminUp     bool
-    OperUp      *bool  // nil quando a fonte não informa
+    AdminUp     *bool  // nil quando a fonte não informa
+    OperUp      *bool
     SpeedMbps   int64
     Mode        PortMode // access, tagged, tagged-all, pon, uplink
     NativeVLAN  *uint16
@@ -329,8 +330,11 @@ type Observation struct {
     VLANs      []VLAN
     Origins    []VLANOrigin
     IPs        []IPAddr
+    Failures   []Failure // devices que falharam no ciclo (R11)
 }
 ```
+
+O código (`internal/model/types.go`) acrescenta campos que as fontes já trazem: `Model`, `Vendor`, os vínculos `IDs` (NetBox, LibreNMS, Netdisco) e, no NetBox, `Status`, `Tags`, `CredentialProfile` e `Collect`; na interface, `Type`, `MTU` e `MAC`. `normalize.Merge` produz uma `View`: a visão mesclada, com `FieldOrigins` (origem de cada campo) em devices e interfaces e a lista de `Divergence`.
 
 ### 4.3 Interfaces das fontes
 
@@ -387,8 +391,27 @@ O ponto mais sensível da mescla é casar a mesma interface vinda de fontes dife
 | MikroTik | `sfp-sfpplus1`, `sfp-sfpplus1 (comentário)` | `sfp-sfpplus1` |
 | ZTE ZXAN | `gpon-olt_1/2/1`, `gpon_1/2/1` | `gpon-olt_1/2/1` |
 | ZTE TITAN | `gpon_olt-1/1/1` | `gpon_olt-1/1/1` |
+| Huawei | `XGE0/0/1`, `Vlanif 100`, `Loopback0` | `XGigabitEthernet0/0/1`, `Vlanif100`, `LoopBack0` |
+| Datacom DmOS | `gigabit-ethernet 1/1/8`, `Ten-Gigabit-Ethernet-1/1/3` | `gigabit-ethernet-1/1/8`, `ten-gigabit-ethernet-1/1/3` |
 
-A tabela completa vive em `internal/normalize/ifnames.go` e cresce com casos reais dos fixtures. Nome de device é comparado em maiúsculas e sem domínio.
+A tabela completa vive em `internal/normalize/ifnames.go` e cresce com casos reais dos fixtures. Nome de device é comparado em maiúsculas e sem domínio (`normalize.DeviceKey`). O mesmo device em fontes diferentes é casado pelo IP de gerência ou pelo nome.
+
+O Netdisco identifica as portas das OLTs ZTE pelo `ifIndex` (nome numérico); a mescla casa essas portas com a de mesmo `ifIndex` em outra fonte.
+
+A platform é deduzida do que a fonte informa (`normalize.Platform`): `os` do LibreNMS ou do Netdisco (`routeros`, `vrp`, `zxa10`, `datacom-dmos`), versão (RouterOS 6 ou 7), fabricante (no Netdisco a Datacom aparece pela razão social, Teracom Telematica) e modelo (ZTE C3xx é ZXAN; C6xx é TITAN). Sem informação suficiente, a platform fica vazia, nunca adivinhada.
+
+### 4.5 Mescla e desempate (R9)
+
+`normalize.Merge` decide cada campo separadamente, na ordem da R9: leitura direta (`collector:*`) vence; depois o especialista do assunto; depois o dado mais recente; empate total vai para a ordem alfabética da fonte, para o resultado não depender da ordem de entrada. Campo que uma fonte não informa não conta como divergência.
+
+| Assunto | Especialista | Campos |
+| --- | --- | --- |
+| Topologia | Netdisco | vizinho de cada porta, origem do enlace (`lldp`, `cdp`...), interface pai |
+| VLAN | Netdisco | modo da porta, VLAN nativa, VLANs tagged, nome da VLAN |
+| Estado | LibreNMS | admin/oper, velocidade, MTU, MAC, tipo, descrição, serial, versão, modelo, fabricante |
+| Identidade | nenhum (vale o mais recente) | nome, site, role, platform, IP de gerência, `ifIndex`, interface de um IP |
+
+Quando as fontes discordam, o valor escolhido entra na visão e a divergência é registrada (`Divergence`: campo, candidatos de cada fonte, escolhido e motivo). Vizinho divergente numa porta: fica o enlace da fonte vencedora, e o outro só aparece na divergência.
 
 ## 5. Modelo de dados do Palantir
 

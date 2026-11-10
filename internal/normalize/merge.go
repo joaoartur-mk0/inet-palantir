@@ -1,0 +1,751 @@
+package normalize
+
+import (
+	"cmp"
+	"maps"
+	"net/netip"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+)
+
+// topic é o assunto de um campo, que define o especialista do desempate (R9).
+type topic int
+
+const (
+	identity topic = iota // sem especialista: nome, site, IP de gerência
+	topology              // Netdisco: enlaces, interface pai
+	vlans                 // Netdisco: modo da porta, VLANs
+	state                 // LibreNMS: estado, velocidade, descrição, inventário
+)
+
+func specialist(t topic) model.Origin {
+	switch t {
+	case topology, vlans:
+		return model.OriginNetdisco
+	case state:
+		return model.OriginLibreNMS
+	}
+	return ""
+}
+
+// Motivos do desempate, na ordem da R9.
+const (
+	reasonDirect     = "leitura direta"
+	reasonSpecialist = "especialista"
+	reasonRecent     = "mais recente"
+	reasonOrder      = "ordem das fontes"
+)
+
+// cand é o valor que uma fonte propõe para um campo; key é o valor já
+// normalizado para comparação, idx aponta o membro que o propôs.
+type cand struct {
+	origin model.Origin
+	at     time.Time
+	key    string
+	idx    int
+}
+
+// beats informa se a vence b pela R9 e por quê: leitura direta, depois o
+// especialista do assunto, depois o mais recente; empate total vai para a
+// ordem alfabética da fonte, para o resultado não depender da entrada.
+func beats(a, b cand, t topic) (bool, string) {
+	if a.origin.Direct() != b.origin.Direct() {
+		return a.origin.Direct(), reasonDirect
+	}
+	if sp := specialist(t); sp != "" && (a.origin == sp) != (b.origin == sp) {
+		return a.origin == sp, reasonSpecialist
+	}
+	if !a.at.Equal(b.at) {
+		return a.at.After(b.at), reasonRecent
+	}
+	if a.origin != b.origin {
+		return a.origin < b.origin, reasonOrder
+	}
+	return a.idx < b.idx, reasonOrder
+}
+
+type merger struct {
+	div []model.Divergence
+}
+
+// pick escolhe o valor de um campo entre os candidatos (já sem os vazios) e
+// registra divergência quando eles discordam: nada é resolvido em silêncio.
+func (m *merger) pick(kind, key, field string, t topic, cs []cand) (cand, bool) {
+	if len(cs) == 0 {
+		return cand{}, false
+	}
+	win := cs[0]
+	for _, c := range cs[1:] {
+		if ok, _ := beats(c, win, t); ok {
+			win = c
+		}
+	}
+	var rival *cand
+	for i, c := range cs {
+		if c.key == win.key {
+			continue
+		}
+		if rival == nil {
+			rival = &cs[i]
+		} else if ok, _ := beats(c, *rival, t); ok {
+			rival = &cs[i]
+		}
+	}
+	if rival != nil {
+		_, reason := beats(win, *rival, t)
+		d := model.Divergence{
+			Kind: kind, Key: key, Field: field, Reason: reason,
+			Chosen: model.Candidate{Origin: win.origin, Value: win.key, At: win.at},
+		}
+		for _, c := range cs {
+			d.Candidates = append(d.Candidates, model.Candidate{Origin: c.origin, Value: c.key, At: c.at})
+		}
+		slices.SortFunc(d.Candidates, func(a, b model.Candidate) int {
+			return cmp.Or(cmp.Compare(a.Origin, b.Origin), a.At.Compare(b.At), cmp.Compare(a.Value, b.Value))
+		})
+		m.div = append(m.div, d)
+	}
+	return win, true
+}
+
+// member é uma entidade vinda de uma observação.
+type member[T any] struct {
+	origin model.Origin
+	at     time.Time
+	v      T
+}
+
+// field monta os candidatos de um campo; value devolve "" quando a fonte
+// não informou.
+func field[T any](ms []member[T], value func(T) string) []cand {
+	var cs []cand
+	for i, mb := range ms {
+		if k := value(mb.v); k != "" {
+			cs = append(cs, cand{origin: mb.origin, at: mb.at, key: k, idx: i})
+		}
+	}
+	return cs
+}
+
+// Merge junta as observações numa visão única, com a origem de cada campo
+// e as divergências entre fontes (R9). O resultado é ordenado e não depende
+// da ordem das observações. Observações nil são ignoradas.
+func Merge(observations ...*model.Observation) *model.View {
+	var obs []*model.Observation
+	for _, o := range observations {
+		if o != nil {
+			obs = append(obs, o)
+		}
+	}
+	slices.SortStableFunc(obs, func(a, b *model.Observation) int {
+		return cmp.Or(cmp.Compare(a.Source, b.Source), a.At.Compare(b.At))
+	})
+
+	m := &merger{}
+	v := &model.View{}
+	for _, o := range obs {
+		v.Sources = append(v.Sources, model.SourceInfo{Source: o.Source, At: o.At, Devices: len(o.Devices)})
+		v.Failures = append(v.Failures, o.Failures...)
+	}
+
+	groups := groupDevices(obs)
+	for _, g := range groups {
+		v.Devices = append(v.Devices, m.device(g))
+	}
+	idx := newIndex(obs, groups)
+	v.Interfaces = m.interfaces(obs, idx)
+	v.Links = m.links(obs, idx)
+	v.VLANs = m.vlans(obs, idx)
+	v.IPs = m.ips(obs, idx)
+	v.Origins = origins(obs, idx)
+
+	slices.SortFunc(v.Devices, func(a, b model.Device) int { return cmp.Compare(a.Name, b.Name) })
+	slices.SortFunc(v.Failures, func(a, b model.Failure) int {
+		return cmp.Or(cmp.Compare(a.Device, b.Device), cmp.Compare(a.Error, b.Error))
+	})
+	v.Failures = slices.Compact(v.Failures)
+	slices.SortFunc(m.div, func(a, b model.Divergence) int {
+		return cmp.Or(cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.Key, b.Key), cmp.Compare(a.Field, b.Field))
+	})
+	v.Divergences = m.div
+	return v
+}
+
+// --- devices ----------------------------------------------------------------
+
+type devGroup struct {
+	members  []member[model.Device]
+	from     []*model.Observation // observação de cada membro
+	name     string               // nome final (DeviceKey do nome escolhido)
+	platform string
+}
+
+// deviceIndex resolve o device de uma observação pelo nome.
+type deviceIndex struct {
+	byObs  map[*model.Observation]map[string]*devGroup // nome (DeviceKey) na observação -> grupo
+	byName map[string]*devGroup                        // qualquer nome conhecido -> grupo
+}
+
+// groupDevices junta o mesmo device visto por fontes diferentes: mesmo IP de
+// gerência ou mesmo nome (sem caixa e sem domínio). Interfaces que citam um
+// device ausente da lista criam um grupo só com o nome.
+func groupDevices(obs []*model.Observation) []*devGroup {
+	type node struct {
+		o *model.Observation
+		d model.Device
+	}
+	var nodes []node
+	for _, o := range obs {
+		seen := map[string]bool{}
+		for _, d := range o.Devices {
+			nodes = append(nodes, node{o, d})
+			seen[DeviceKey(d.Name)] = true
+		}
+		implicit := func(name string) {
+			if k := DeviceKey(name); k != "" && !seen[k] {
+				seen[k] = true
+				nodes = append(nodes, node{o, model.Device{Name: name}})
+			}
+		}
+		for _, i := range o.Interfaces {
+			implicit(i.Device)
+		}
+		for _, ip := range o.IPs {
+			implicit(ip.Device)
+		}
+		for _, vl := range o.VLANs {
+			if vl.Device != "" {
+				implicit(vl.Device)
+			}
+		}
+	}
+
+	parent := make([]int, len(nodes))
+	for i := range parent {
+		parent[i] = i
+	}
+	find := func(i int) int {
+		for parent[i] != i {
+			parent[i] = parent[parent[i]]
+			i = parent[i]
+		}
+		return i
+	}
+	union := func(a, b int) {
+		ra, rb := find(a), find(b)
+		if ra != rb {
+			parent[max(ra, rb)] = min(ra, rb)
+		}
+	}
+	firstBy := map[string]int{}
+	for i, n := range nodes {
+		keys := []string{"name:" + DeviceKey(n.d.Name)}
+		if n.d.MgmtIP.IsValid() {
+			keys = append(keys, "ip:"+n.d.MgmtIP.String())
+		}
+		for _, k := range keys {
+			if k == "name:" {
+				continue
+			}
+			if j, ok := firstBy[k]; ok {
+				union(i, j)
+			} else {
+				firstBy[k] = i
+			}
+		}
+	}
+
+	byRoot := map[int]*devGroup{}
+	var groups []*devGroup
+	for i, n := range nodes {
+		r := find(i)
+		g, ok := byRoot[r]
+		if !ok {
+			g = &devGroup{}
+			byRoot[r] = g
+			groups = append(groups, g)
+		}
+		origin := cmp.Or(n.d.Origin, n.o.Source)
+		g.members = append(g.members, member[model.Device]{origin: origin, at: n.o.At, v: n.d})
+		g.from = append(g.from, n.o)
+	}
+	return groups
+}
+
+func (m *merger) device(g *devGroup) model.Device {
+	ms := g.members
+	tmp := &merger{} // o nome final é a chave das demais divergências
+	nameWin, _ := tmp.pick("device", "", "name", identity, field(ms, func(d model.Device) string { return DeviceKey(d.Name) }))
+	g.name = nameWin.key
+	for _, d := range tmp.div {
+		d.Key = g.name
+		m.div = append(m.div, d)
+	}
+
+	out := model.Device{Name: g.name, Origin: nameWin.origin, FieldOrigins: map[string]model.Origin{"name": nameWin.origin}}
+	str := func(name string, t topic, get func(model.Device) string, set func(string)) {
+		if c, ok := m.pick("device", g.name, name, t, field(ms, func(d model.Device) string { return strings.TrimSpace(get(d)) })); ok {
+			set(c.key)
+			out.FieldOrigins[name] = c.origin
+		}
+	}
+	str("site", identity, func(d model.Device) string { return d.Site }, func(s string) { out.Site = s })
+	str("role", identity, func(d model.Device) string { return d.Role }, func(s string) { out.Role = s })
+	str("platform", identity, func(d model.Device) string { return d.Platform }, func(s string) { out.Platform = s })
+	str("mgmt_ip", identity, func(d model.Device) string {
+		if d.MgmtIP.IsValid() {
+			return d.MgmtIP.String()
+		}
+		return ""
+	}, func(s string) { out.MgmtIP = netip.MustParseAddr(s) })
+	str("serial", state, func(d model.Device) string { return d.Serial }, func(s string) { out.Serial = s })
+	str("version", state, func(d model.Device) string { return d.Version }, func(s string) { out.Version = s })
+	str("model", state, func(d model.Device) string { return d.Model }, func(s string) { out.Model = s })
+	str("vendor", state, func(d model.Device) string { return d.Vendor }, func(s string) { out.Vendor = s })
+
+	// Vínculos com as ferramentas: cada fonte informa o seu.
+	for _, mb := range ms {
+		out.IDs.NetBox = cmp.Or(out.IDs.NetBox, mb.v.IDs.NetBox)
+		out.IDs.LibreNMS = cmp.Or(out.IDs.LibreNMS, mb.v.IDs.LibreNMS)
+		if !out.IDs.NetdiscoIP.IsValid() {
+			out.IDs.NetdiscoIP = mb.v.IDs.NetdiscoIP
+		}
+	}
+	g.platform = out.Platform
+	return out
+}
+
+func newIndex(obs []*model.Observation, groups []*devGroup) *deviceIndex {
+	idx := &deviceIndex{byObs: map[*model.Observation]map[string]*devGroup{}, byName: map[string]*devGroup{}}
+	for _, o := range obs {
+		idx.byObs[o] = map[string]*devGroup{}
+	}
+	for _, g := range groups {
+		idx.byName[g.name] = g
+	}
+	for _, g := range groups {
+		for i, mb := range g.members {
+			k := DeviceKey(mb.v.Name)
+			idx.byObs[g.from[i]][k] = g
+			if _, ok := idx.byName[k]; !ok {
+				idx.byName[k] = g
+			}
+		}
+	}
+	return idx
+}
+
+// resolve devolve o grupo do device citado pela observação o; para vizinhos
+// fora das observações, nil.
+func (idx *deviceIndex) resolve(o *model.Observation, name string) *devGroup {
+	k := DeviceKey(name)
+	if g, ok := idx.byObs[o][k]; ok {
+		return g
+	}
+	return idx.byName[k]
+}
+
+// ref normaliza uma IfRef: nome final do device e nome canônico da interface.
+func (idx *deviceIndex) ref(o *model.Observation, r model.IfRef) model.IfRef {
+	if g := idx.resolve(o, r.Device); g != nil {
+		return model.IfRef{Device: g.name, Interface: CanonicalIfName(g.platform, r.Interface)}
+	}
+	return model.IfRef{Device: DeviceKey(r.Device), Interface: strings.TrimSpace(r.Interface)}
+}
+
+// --- interfaces -------------------------------------------------------------
+
+func boolKey(b *bool) string {
+	if b == nil {
+		return ""
+	}
+	return strconv.FormatBool(*b)
+}
+
+func vlanListKey(vs []uint16) string {
+	s := slices.Clone(vs)
+	slices.Sort(s)
+	s = slices.Compact(s)
+	parts := make([]string, len(s))
+	for i, v := range s {
+		parts[i] = strconv.Itoa(int(v))
+	}
+	return strings.Join(parts, ",")
+}
+
+func parseVLANList(s string) []uint16 {
+	var out []uint16
+	for p := range strings.SplitSeq(s, ",") {
+		n, _ := strconv.ParseUint(p, 10, 16)
+		out = append(out, uint16(n))
+	}
+	return out
+}
+
+func numeric(s string) bool {
+	_, err := strconv.Atoi(s)
+	return err == nil
+}
+
+func (m *merger) interfaces(obs []*model.Observation, idx *deviceIndex) []model.Interface {
+	type ifKey struct {
+		g    *devGroup
+		name string
+	}
+	byKey := map[ifKey][]member[model.Interface]{}
+	var order []ifKey
+	add := func(k ifKey, mb member[model.Interface]) {
+		if _, ok := byKey[k]; !ok {
+			order = append(order, k)
+		}
+		byKey[k] = append(byKey[k], mb)
+	}
+
+	// Portas identificadas só pelo ifIndex (Netdisco nas OLTs ZTE) são
+	// casadas com a porta de mesmo ifIndex de outra fonte.
+	byIfIndex := map[*devGroup]map[int]string{}
+	type pending struct {
+		g  *devGroup
+		mb member[model.Interface]
+	}
+	var numericOnly []pending
+	for _, o := range obs {
+		for _, i := range o.Interfaces {
+			g := idx.resolve(o, i.Device)
+			mb := member[model.Interface]{origin: cmp.Or(i.Origin, o.Source), at: o.At, v: i}
+			name := strings.TrimSpace(i.Name)
+			if numeric(name) {
+				if mb.v.IfIndex == 0 {
+					mb.v.IfIndex, _ = strconv.Atoi(name)
+				}
+				numericOnly = append(numericOnly, pending{g, mb})
+				continue
+			}
+			canon := CanonicalIfName(g.platform, name)
+			if i.IfIndex > 0 {
+				if byIfIndex[g] == nil {
+					byIfIndex[g] = map[int]string{}
+				}
+				if prev, ok := byIfIndex[g][i.IfIndex]; !ok || canon < prev {
+					byIfIndex[g][i.IfIndex] = canon
+				}
+			}
+			add(ifKey{g, canon}, mb)
+		}
+	}
+	for _, p := range numericOnly {
+		name := strings.TrimSpace(p.mb.v.Name)
+		if canon, ok := byIfIndex[p.g][p.mb.v.IfIndex]; ok {
+			name = canon
+		}
+		add(ifKey{p.g, name}, p.mb)
+	}
+
+	var out []model.Interface
+	for _, k := range order {
+		ms := byKey[k]
+		key := k.g.name + "|" + k.name
+		it := model.Interface{Device: k.g.name, Name: k.name, FieldOrigins: map[string]model.Origin{}}
+		set := func(name string, t topic, get func(model.Interface) string, apply func(c cand)) {
+			if c, ok := m.pick("interface", key, name, t, field(ms, get)); ok {
+				apply(c)
+				it.FieldOrigins[name] = c.origin
+			}
+		}
+		set("ifindex", identity, func(i model.Interface) string {
+			if i.IfIndex > 0 {
+				return strconv.Itoa(i.IfIndex)
+			}
+			return ""
+		}, func(c cand) { it.IfIndex, _ = strconv.Atoi(c.key) })
+		set("type", state, func(i model.Interface) string { return i.Type }, func(c cand) { it.Type = c.key })
+		set("description", state, func(i model.Interface) string { return strings.TrimSpace(i.Description) },
+			func(c cand) { it.Description = c.key })
+		set("admin_up", state, func(i model.Interface) string { return boolKey(i.AdminUp) },
+			func(c cand) { it.AdminUp = new(c.key == "true") })
+		set("oper_up", state, func(i model.Interface) string { return boolKey(i.OperUp) },
+			func(c cand) { it.OperUp = new(c.key == "true") })
+		set("speed_mbps", state, func(i model.Interface) string {
+			if i.SpeedMbps > 0 {
+				return strconv.FormatInt(i.SpeedMbps, 10)
+			}
+			return ""
+		}, func(c cand) { it.SpeedMbps, _ = strconv.ParseInt(c.key, 10, 64) })
+		set("mtu", state, func(i model.Interface) string {
+			if i.MTU > 0 {
+				return strconv.Itoa(i.MTU)
+			}
+			return ""
+		}, func(c cand) { it.MTU, _ = strconv.Atoi(c.key) })
+		set("mac", state, func(i model.Interface) string { return strings.ToLower(i.MAC) }, func(c cand) { it.MAC = c.key })
+		set("mode", vlans, func(i model.Interface) string { return string(i.Mode) }, func(c cand) { it.Mode = model.PortMode(c.key) })
+		set("native_vlan", vlans, func(i model.Interface) string {
+			if i.NativeVLAN != nil {
+				return strconv.Itoa(int(*i.NativeVLAN))
+			}
+			return ""
+		}, func(c cand) {
+			n, _ := strconv.ParseUint(c.key, 10, 16)
+			it.NativeVLAN = new(uint16(n))
+		})
+		set("tagged_vlans", vlans, func(i model.Interface) string { return vlanListKey(i.TaggedVLANs) },
+			func(c cand) { it.TaggedVLANs = parseVLANList(c.key) })
+		set("parent", topology, func(i model.Interface) string {
+			if p := strings.TrimSpace(i.Parent); p != "" {
+				return CanonicalIfName(k.g.platform, p)
+			}
+			return ""
+		}, func(c cand) { it.Parent = c.key })
+		if len(it.FieldOrigins) == 0 {
+			it.FieldOrigins = nil
+		}
+		it.Origin = bestOrigin(ms, identity)
+		out = append(out, it)
+	}
+	slices.SortFunc(out, func(a, b model.Interface) int {
+		return cmp.Or(cmp.Compare(a.Device, b.Device), cmp.Compare(a.Name, b.Name))
+	})
+	return out
+}
+
+// bestOrigin é a fonte de maior prioridade entre os membros.
+func bestOrigin[T any](ms []member[T], t topic) model.Origin {
+	var best *cand
+	for i, mb := range ms {
+		c := cand{origin: mb.origin, at: mb.at, idx: i}
+		if best == nil {
+			best = &c
+		} else if ok, _ := beats(c, *best, t); ok {
+			best = &c
+		}
+	}
+	if best == nil {
+		return ""
+	}
+	return best.origin
+}
+
+// --- enlaces ----------------------------------------------------------------
+
+type linkReport struct {
+	local, remote model.IfRef
+	source        model.LinkSource
+	both          bool
+	origin        model.Origin
+	at            time.Time
+}
+
+func refKey(r model.IfRef) string { return r.Device + "|" + r.Interface }
+
+// links junta os enlaces das fontes. Por convenção, A é o lado que reportou
+// o enlace. Se fontes diferentes discordam do vizinho de uma porta, fica o
+// vizinho da fonte vencedora (Netdisco é o especialista em topologia) e a
+// divergência é registrada.
+func (m *merger) links(obs []*model.Observation, idx *deviceIndex) []model.Link {
+	byLocal := map[string][]linkReport{}
+	for _, o := range obs {
+		for _, l := range o.Links {
+			at := l.LastSeen
+			if at.IsZero() {
+				at = o.At
+			}
+			r := linkReport{
+				local: idx.ref(o, l.A), remote: idx.ref(o, l.B), source: l.Source, both: l.BothSides,
+				origin: cmp.Or(firstOrigin(l.Origins), o.Source), at: at,
+			}
+			byLocal[refKey(r.local)] = append(byLocal[refKey(r.local)], r)
+		}
+	}
+
+	var kept []linkReport
+	for _, local := range slices.Sorted(maps.Keys(byLocal)) {
+		rs := byLocal[local]
+		remotesBy := map[model.Origin]map[string]bool{}
+		for _, r := range rs {
+			if remotesBy[r.origin] == nil {
+				remotesBy[r.origin] = map[string]bool{}
+			}
+			remotesBy[r.origin][refKey(r.remote)] = true
+		}
+		if len(remotesBy) < 2 || sameSets(remotesBy) {
+			kept = append(kept, rs...)
+			continue
+		}
+		cs := make([]cand, len(rs))
+		for i, r := range rs {
+			cs[i] = cand{origin: r.origin, at: r.at, key: refKey(r.remote), idx: i}
+		}
+		win, _ := m.pick("link", local, "neighbor", topology, cs)
+		allowed := remotesBy[win.origin]
+		for _, r := range rs {
+			if allowed[refKey(r.remote)] {
+				kept = append(kept, r)
+			}
+		}
+	}
+
+	type pairKey struct{ a, b string }
+	byPair := map[pairKey][]linkReport{}
+	for _, r := range kept {
+		a, b := r.local, r.remote
+		if refKey(b) < refKey(a) {
+			a, b = b, a
+		}
+		k := pairKey{refKey(a), refKey(b)}
+		byPair[k] = append(byPair[k], r)
+	}
+	var out []model.Link
+	for k, rs := range byPair {
+		first := rs[0]
+		a, b := first.local, first.remote
+		if refKey(b) < refKey(a) {
+			a, b = b, a
+		}
+		l := model.Link{A: a, B: b}
+		locals := map[string]bool{}
+		var cs []cand
+		for i, r := range rs {
+			locals[refKey(r.local)] = true
+			l.BothSides = l.BothSides || r.both
+			if r.at.After(l.LastSeen) {
+				l.LastSeen = r.at
+			}
+			if !slices.Contains(l.Origins, r.origin) {
+				l.Origins = append(l.Origins, r.origin)
+			}
+			if r.source != "" {
+				cs = append(cs, cand{origin: r.origin, at: r.at, key: string(r.source), idx: i})
+			}
+		}
+		l.BothSides = l.BothSides || len(locals) > 1
+		if c, ok := m.pick("link", k.a+"~"+k.b, "source", topology, cs); ok {
+			l.Source = model.LinkSource(c.key)
+		}
+		slices.Sort(l.Origins)
+		out = append(out, l)
+	}
+	slices.SortFunc(out, func(x, y model.Link) int {
+		return cmp.Or(cmp.Compare(refKey(x.A), refKey(y.A)), cmp.Compare(refKey(x.B), refKey(y.B)))
+	})
+	return out
+}
+
+func firstOrigin(os []model.Origin) model.Origin {
+	if len(os) == 1 {
+		return os[0]
+	}
+	return ""
+}
+
+func sameSets(by map[model.Origin]map[string]bool) bool {
+	var ref map[string]bool
+	for _, s := range by {
+		if ref == nil {
+			ref = s
+			continue
+		}
+		if len(s) != len(ref) {
+			return false
+		}
+		for k := range s {
+			if !ref[k] {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// --- VLANs, IPs e origens ---------------------------------------------------
+
+func (m *merger) vlans(obs []*model.Observation, idx *deviceIndex) []model.VLAN {
+	type vk struct {
+		dev string
+		id  uint16
+	}
+	by := map[vk][]member[model.VLAN]{}
+	for _, o := range obs {
+		for _, vl := range o.VLANs {
+			dev := ""
+			if vl.Device != "" {
+				if g := idx.resolve(o, vl.Device); g != nil {
+					dev = g.name
+				} else {
+					dev = DeviceKey(vl.Device)
+				}
+			}
+			k := vk{dev, vl.ID}
+			by[k] = append(by[k], member[model.VLAN]{origin: cmp.Or(vl.Origin, o.Source), at: o.At, v: vl})
+		}
+	}
+	var out []model.VLAN
+	for k, ms := range by {
+		vl := model.VLAN{Device: k.dev, ID: k.id}
+		key := k.dev + "|" + strconv.Itoa(int(k.id))
+		if c, ok := m.pick("vlan", key, "name", vlans, field(ms, func(v model.VLAN) string { return strings.TrimSpace(v.Name) })); ok {
+			vl.Name, vl.Origin = c.key, c.origin
+		} else {
+			vl.Origin = bestOrigin(ms, vlans)
+		}
+		out = append(out, vl)
+	}
+	slices.SortFunc(out, func(a, b model.VLAN) int {
+		return cmp.Or(cmp.Compare(a.Device, b.Device), cmp.Compare(a.ID, b.ID))
+	})
+	return out
+}
+
+func (m *merger) ips(obs []*model.Observation, idx *deviceIndex) []model.IPAddr {
+	type ik struct {
+		g    *devGroup
+		addr netip.Prefix
+	}
+	by := map[ik][]member[model.IPAddr]{}
+	for _, o := range obs {
+		for _, ip := range o.IPs {
+			g := idx.resolve(o, ip.Device)
+			k := ik{g, ip.Address}
+			by[k] = append(by[k], member[model.IPAddr]{origin: cmp.Or(ip.Origin, o.Source), at: o.At, v: ip})
+		}
+	}
+	var out []model.IPAddr
+	for k, ms := range by {
+		ip := model.IPAddr{Device: k.g.name, Address: k.addr}
+		key := k.g.name + "|" + k.addr.String()
+		if c, ok := m.pick("ip", key, "interface", identity, field(ms, func(v model.IPAddr) string {
+			if v.Interface == "" {
+				return ""
+			}
+			return CanonicalIfName(k.g.platform, v.Interface)
+		})); ok {
+			ip.Interface, ip.Origin = c.key, c.origin
+		} else {
+			ip.Origin = bestOrigin(ms, identity)
+		}
+		out = append(out, ip)
+	}
+	slices.SortFunc(out, func(a, b model.IPAddr) int {
+		return cmp.Or(cmp.Compare(a.Device, b.Device), cmp.Compare(a.Address.String(), b.Address.String()))
+	})
+	return out
+}
+
+func origins(obs []*model.Observation, idx *deviceIndex) []model.VLANOrigin {
+	var out []model.VLANOrigin
+	for _, o := range obs {
+		for _, vo := range o.Origins {
+			r := idx.ref(o, model.IfRef{Device: vo.Device, Interface: vo.Interface})
+			vo.Device, vo.Interface = r.Device, r.Interface
+			out = append(out, vo)
+		}
+	}
+	slices.SortFunc(out, func(a, b model.VLANOrigin) int {
+		return cmp.Or(cmp.Compare(a.VLAN, b.VLAN), cmp.Compare(a.Device, b.Device),
+			cmp.Compare(a.Interface, b.Interface), cmp.Compare(a.Kind, b.Kind))
+	})
+	return slices.Compact(out)
+}

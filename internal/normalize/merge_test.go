@@ -1,0 +1,311 @@
+package normalize
+
+import (
+	"encoding/json"
+	"net/netip"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+)
+
+var (
+	t0 = time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
+	t1 = t0.Add(time.Minute)
+)
+
+func ptr[T any](v T) *T { return &v }
+
+func swDevice(name string, ip string) model.Device {
+	return model.Device{Name: name, Platform: model.PlatformHuaweiVRP, MgmtIP: netip.MustParseAddr(ip)}
+}
+
+func obs(src model.Origin, at time.Time, devs []model.Device, ifs []model.Interface) *model.Observation {
+	return &model.Observation{Source: src, At: at, Devices: devs, Interfaces: ifs}
+}
+
+func findIf(t *testing.T, v *model.View, dev, name string) model.Interface {
+	t.Helper()
+	for _, i := range v.Interfaces {
+		if i.Device == dev && i.Name == name {
+			return i
+		}
+	}
+	require.Failf(t, "interface não encontrada", "%s %s em %v", dev, name, v.Interfaces)
+	return model.Interface{}
+}
+
+func findDiv(v *model.View, kind, key, field string) *model.Divergence {
+	for i, d := range v.Divergences {
+		if d.Kind == kind && d.Key == key && d.Field == field {
+			return &v.Divergences[i]
+		}
+	}
+	return nil
+}
+
+func TestR9_NetdiscoVenceEmVLAN(t *testing.T) {
+	nd := obs(model.OriginNetdisco, t0, []model.Device{swDevice("SW-01", "192.0.2.2")},
+		[]model.Interface{{Device: "SW-01", Name: "GE0/0/1", NativeVLAN: ptr[uint16](10), TaggedVLANs: []uint16{20, 30}, Mode: model.ModeTagged}})
+	ln := obs(model.OriginLibreNMS, t1, []model.Device{swDevice("SW-01", "192.0.2.2")},
+		[]model.Interface{{Device: "SW-01", Name: "GigabitEthernet0/0/1", NativeVLAN: ptr[uint16](1), TaggedVLANs: []uint16{20}}})
+
+	v := Merge(nd, ln)
+
+	i := findIf(t, v, "SW-01", "GigabitEthernet0/0/1")
+	assert.Equal(t, uint16(10), *i.NativeVLAN)
+	assert.Equal(t, []uint16{20, 30}, i.TaggedVLANs)
+	assert.Equal(t, model.OriginNetdisco, i.FieldOrigins["native_vlan"])
+	d := findDiv(v, "interface", "SW-01|GigabitEthernet0/0/1", "native_vlan")
+	require.NotNil(t, d, "divergência registrada")
+	assert.Equal(t, "especialista", d.Reason)
+	assert.Equal(t, "10", d.Chosen.Value)
+	assert.Len(t, d.Candidates, 2)
+	require.NotNil(t, findDiv(v, "interface", "SW-01|GigabitEthernet0/0/1", "tagged_vlans"))
+}
+
+func TestR9_LibreNMSVenceEmEstado(t *testing.T) {
+	nd := obs(model.OriginNetdisco, t1, []model.Device{swDevice("SW-01", "192.0.2.2")},
+		[]model.Interface{{Device: "SW-01", Name: "GigabitEthernet0/0/1", OperUp: ptr(false), SpeedMbps: 100}})
+	ln := obs(model.OriginLibreNMS, t0, []model.Device{swDevice("SW-01", "192.0.2.2")},
+		[]model.Interface{{Device: "SW-01", Name: "GigabitEthernet0/0/1", OperUp: ptr(true), SpeedMbps: 1000}})
+
+	v := Merge(nd, ln)
+
+	i := findIf(t, v, "SW-01", "GigabitEthernet0/0/1")
+	assert.True(t, *i.OperUp, "LibreNMS vence mesmo sendo mais antigo")
+	assert.Equal(t, int64(1000), i.SpeedMbps)
+	assert.Equal(t, model.OriginLibreNMS, i.FieldOrigins["oper_up"])
+	d := findDiv(v, "interface", "SW-01|GigabitEthernet0/0/1", "oper_up")
+	require.NotNil(t, d)
+	assert.Equal(t, "especialista", d.Reason)
+}
+
+func TestR9_LeituraDiretaVenceEspecialista(t *testing.T) {
+	nd := obs(model.OriginNetdisco, t1, []model.Device{{Name: "RB-01", Platform: model.PlatformRouterOSv7}},
+		[]model.Interface{{Device: "RB-01", Name: "ether1", TaggedVLANs: []uint16{10}}})
+	rb := obs(model.CollectorOrigin("routeros"), t0, []model.Device{{Name: "RB-01", Platform: model.PlatformRouterOSv7}},
+		[]model.Interface{{Device: "RB-01", Name: "ether1", TaggedVLANs: []uint16{10, 20}}})
+
+	v := Merge(nd, rb)
+
+	i := findIf(t, v, "RB-01", "ether1")
+	assert.Equal(t, []uint16{10, 20}, i.TaggedVLANs)
+	assert.Equal(t, model.CollectorOrigin("routeros"), i.FieldOrigins["tagged_vlans"])
+	d := findDiv(v, "interface", "RB-01|ether1", "tagged_vlans")
+	require.NotNil(t, d)
+	assert.Equal(t, "leitura direta", d.Reason)
+}
+
+func TestR9_SemEspecialistaVenceOMaisRecente(t *testing.T) {
+	// Site não é assunto de especialista: vence o dado mais recente.
+	nd := obs(model.OriginNetdisco, t1, []model.Device{{Name: "SW-01", Site: "POP-B"}}, nil)
+	ln := obs(model.OriginLibreNMS, t0, []model.Device{{Name: "SW-01", Site: "POP-A"}}, nil)
+
+	v := Merge(ln, nd)
+
+	require.Len(t, v.Devices, 1)
+	assert.Equal(t, "POP-B", v.Devices[0].Site)
+	d := findDiv(v, "device", "SW-01", "site")
+	require.NotNil(t, d)
+	assert.Equal(t, "mais recente", d.Reason)
+}
+
+func TestR9_DoisColetoresDiretosVaiParaOMaisRecente(t *testing.T) {
+	a := obs(model.CollectorOrigin("routeros"), t0, nil, []model.Interface{{Device: "RB-01", Name: "ether1", Description: "antiga"}})
+	b := obs(model.CollectorOrigin("ssh"), t1, nil, []model.Interface{{Device: "RB-01", Name: "ether1", Description: "nova"}})
+
+	v := Merge(a, b)
+
+	assert.Equal(t, "nova", findIf(t, v, "RB-01", "ether1").Description)
+	assert.Equal(t, "mais recente", findDiv(v, "interface", "RB-01|ether1", "description").Reason)
+}
+
+func TestR9_ValoresIguaisNaoGeramDivergencia(t *testing.T) {
+	nd := obs(model.OriginNetdisco, t0, []model.Device{swDevice("SW-01", "192.0.2.2")},
+		[]model.Interface{{Device: "SW-01", Name: "GE0/0/1", OperUp: ptr(true), TaggedVLANs: []uint16{30, 20}}})
+	ln := obs(model.OriginLibreNMS, t1, []model.Device{swDevice("sw-01.exemplo.net", "192.0.2.2")},
+		[]model.Interface{{Device: "sw-01.exemplo.net", Name: "GigabitEthernet0/0/1", OperUp: ptr(true), TaggedVLANs: []uint16{20, 30}}})
+
+	v := Merge(nd, ln)
+
+	assert.Empty(t, v.Divergences, "mesma informação, ordem e grafia diferentes")
+	require.Len(t, v.Interfaces, 1)
+	assert.Equal(t, []uint16{20, 30}, v.Interfaces[0].TaggedVLANs)
+}
+
+func TestR9_CampoAusenteNaoEDivergencia(t *testing.T) {
+	nd := obs(model.OriginNetdisco, t0, nil, []model.Interface{{Device: "SW-01", Name: "ether1"}})
+	ln := obs(model.OriginLibreNMS, t1, nil, []model.Interface{{Device: "SW-01", Name: "ether1", OperUp: ptr(false), Description: "uplink"}})
+
+	v := Merge(nd, ln)
+
+	assert.Empty(t, v.Divergences)
+	i := findIf(t, v, "SW-01", "ether1")
+	assert.False(t, *i.OperUp)
+	assert.Equal(t, "uplink", i.Description)
+	assert.Equal(t, model.OriginLibreNMS, i.FieldOrigins["description"])
+}
+
+func TestMergeCasaDevicePorIPMesmoComNomeDiferente(t *testing.T) {
+	nd := obs(model.OriginNetdisco, t0, []model.Device{swDevice("S6720|POP-B", "192.0.2.2")},
+		[]model.Interface{{Device: "S6720|POP-B", Name: "GE0/0/1"}})
+	ln := obs(model.OriginLibreNMS, t1, []model.Device{{Name: "SW-POP-B", MgmtIP: netip.MustParseAddr("192.0.2.2"), Serial: "SN1"}},
+		[]model.Interface{{Device: "SW-POP-B", Name: "GigabitEthernet0/0/1", OperUp: ptr(true)}})
+
+	v := Merge(nd, ln)
+
+	require.Len(t, v.Devices, 1)
+	dev := v.Devices[0]
+	assert.Equal(t, "SN1", dev.Serial)
+	assert.Equal(t, model.PlatformHuaweiVRP, dev.Platform)
+	require.NotNil(t, findDiv(v, "device", dev.Name, "name"), "nomes diferentes viram divergência")
+	require.Len(t, v.Interfaces, 1, "interfaces das duas fontes casadas sob o device mesclado")
+	assert.Equal(t, dev.Name, v.Interfaces[0].Device)
+}
+
+func TestMergePortaPorIfIndex(t *testing.T) {
+	// O Netdisco identifica as portas da OLT ZTE pelo ifIndex.
+	olt := model.Device{Name: "OLT-01", Platform: model.PlatformZTEZXAN, MgmtIP: netip.MustParseAddr("192.0.2.3")}
+	nd := obs(model.OriginNetdisco, t0, []model.Device{olt},
+		[]model.Interface{{Device: "OLT-01", Name: "268435456", TaggedVLANs: []uint16{100}}})
+	ln := obs(model.OriginLibreNMS, t1, []model.Device{olt},
+		[]model.Interface{{Device: "OLT-01", Name: "gpon_1/1/1", IfIndex: 268435456, OperUp: ptr(true)}})
+
+	v := Merge(nd, ln)
+
+	require.Len(t, v.Interfaces, 1)
+	i := v.Interfaces[0]
+	assert.Equal(t, "gpon-olt_1/1/1", i.Name)
+	assert.Equal(t, 268435456, i.IfIndex)
+	assert.Equal(t, []uint16{100}, i.TaggedVLANs)
+	assert.True(t, *i.OperUp)
+}
+
+func TestMergeEnlaceVistoDosDoisLados(t *testing.T) {
+	a := model.IfRef{Device: "SW-01", Interface: "GE0/0/1"}
+	b := model.IfRef{Device: "SW-02", Interface: "GE0/0/2"}
+	nd := &model.Observation{Source: model.OriginNetdisco, At: t0,
+		Devices: []model.Device{swDevice("SW-01", "192.0.2.1"), swDevice("SW-02", "192.0.2.2")},
+		Links:   []model.Link{{A: a, B: b, Source: model.LinkLLDP}}}
+	ln := &model.Observation{Source: model.OriginLibreNMS, At: t1,
+		Devices: []model.Device{swDevice("SW-01", "192.0.2.1"), swDevice("SW-02", "192.0.2.2")},
+		Links: []model.Link{{A: model.IfRef{Device: "SW-02", Interface: "GigabitEthernet0/0/2"},
+			B: model.IfRef{Device: "SW-01", Interface: "GigabitEthernet0/0/1"}, Source: model.LinkLLDP}}}
+
+	v := Merge(nd, ln)
+
+	require.Len(t, v.Links, 1)
+	l := v.Links[0]
+	assert.Equal(t, model.IfRef{Device: "SW-01", Interface: "GigabitEthernet0/0/1"}, l.A)
+	assert.Equal(t, model.IfRef{Device: "SW-02", Interface: "GigabitEthernet0/0/2"}, l.B)
+	assert.True(t, l.BothSides)
+	assert.Equal(t, t1, l.LastSeen)
+	assert.Equal(t, []model.Origin{model.OriginLibreNMS, model.OriginNetdisco}, l.Origins)
+}
+
+func TestR9_VizinhoDivergenteNetdiscoVence(t *testing.T) {
+	local := model.IfRef{Device: "SW-01", Interface: "GigabitEthernet0/0/1"}
+	nd := &model.Observation{Source: model.OriginNetdisco, At: t0,
+		Devices: []model.Device{swDevice("SW-01", "192.0.2.1")},
+		Links:   []model.Link{{A: local, B: model.IfRef{Device: "SW-02", Interface: "GigabitEthernet0/0/2"}, Source: model.LinkLLDP}}}
+	ln := &model.Observation{Source: model.OriginLibreNMS, At: t1,
+		Devices: []model.Device{swDevice("SW-01", "192.0.2.1")},
+		Links:   []model.Link{{A: local, B: model.IfRef{Device: "SW-03", Interface: "GigabitEthernet0/0/9"}, Source: model.LinkLLDP}}}
+
+	v := Merge(nd, ln)
+
+	require.Len(t, v.Links, 1)
+	assert.Equal(t, "SW-02", v.Links[0].B.Device)
+	d := findDiv(v, "link", "SW-01|GigabitEthernet0/0/1", "neighbor")
+	require.NotNil(t, d)
+	assert.Equal(t, "especialista", d.Reason)
+	assert.Equal(t, "SW-02|GigabitEthernet0/0/2", d.Chosen.Value)
+}
+
+func TestMergeVLANsEIPs(t *testing.T) {
+	nd := &model.Observation{Source: model.OriginNetdisco, At: t0,
+		Devices: []model.Device{swDevice("SW-01", "192.0.2.1")},
+		VLANs:   []model.VLAN{{Device: "SW-01", ID: 10, Name: "gerencia"}, {Device: "SW-01", ID: 20}},
+		IPs:     []model.IPAddr{{Device: "SW-01", Interface: "Vlanif10", Address: netip.MustParsePrefix("192.0.2.1/24")}}}
+	ln := &model.Observation{Source: model.OriginLibreNMS, At: t1,
+		Devices: []model.Device{swDevice("SW-01", "192.0.2.1")},
+		VLANs:   []model.VLAN{{Device: "SW-01", ID: 10, Name: "GERENCIA-NOVA"}, {Device: "SW-01", ID: 30, Name: "x"}},
+		IPs:     []model.IPAddr{{Device: "SW-01", Interface: "vlanif10", Address: netip.MustParsePrefix("192.0.2.1/24")}}}
+
+	v := Merge(nd, ln)
+
+	require.Len(t, v.VLANs, 3)
+	assert.Equal(t, "gerencia", v.VLANs[0].Name, "Netdisco é o especialista em VLAN")
+	assert.Equal(t, model.OriginNetdisco, v.VLANs[0].Origin)
+	require.NotNil(t, findDiv(v, "vlan", "SW-01|10", "name"))
+	require.Len(t, v.IPs, 1)
+	assert.Equal(t, "Vlanif10", v.IPs[0].Interface)
+}
+
+func TestMergeDeterministico(t *testing.T) {
+	mk := func() []*model.Observation {
+		return []*model.Observation{
+			obs(model.OriginNetdisco, t0, []model.Device{swDevice("SW-02", "192.0.2.2"), swDevice("SW-01", "192.0.2.1")},
+				[]model.Interface{{Device: "SW-02", Name: "GE0/0/2", OperUp: ptr(false)}, {Device: "SW-01", Name: "GE0/0/1"}}),
+			obs(model.OriginLibreNMS, t0, []model.Device{swDevice("SW-01", "192.0.2.1"), {Name: "SW-02", Site: "POP-A"}},
+				[]model.Interface{{Device: "SW-01", Name: "GigabitEthernet0/0/1", Description: "a"}, {Device: "SW-02", Name: "GigabitEthernet0/0/2", OperUp: ptr(true)}}),
+		}
+	}
+	o := mk()
+	first, err := json.Marshal(Merge(o[0], o[1]))
+	require.NoError(t, err)
+	o = mk()
+	second, err := json.Marshal(Merge(o[1], o[0]))
+	require.NoError(t, err)
+	assert.JSONEq(t, string(first), string(second), "a ordem das observações não muda o resultado")
+}
+
+func TestMergeEmpateTotalUsaOrdemDasFontes(t *testing.T) {
+	// Mesma hora, nenhuma especialista: desempate estável pelo nome da fonte.
+	a := obs(model.OriginNetdisco, t0, []model.Device{{Name: "SW-01", Site: "A"}}, nil)
+	b := obs(model.OriginLibreNMS, t0, []model.Device{{Name: "SW-01", Site: "B"}}, nil)
+
+	v := Merge(a, b)
+
+	assert.Equal(t, "B", v.Devices[0].Site, "librenms < netdisco")
+	assert.Equal(t, "ordem das fontes", findDiv(v, "device", "SW-01", "site").Reason)
+}
+
+func TestMergeFalhasESources(t *testing.T) {
+	a := &model.Observation{Source: model.OriginNetdisco, At: t0, Devices: []model.Device{{Name: "SW-01"}},
+		Failures: []model.Failure{{Device: "SW-09", Error: "timeout"}}}
+	v := Merge(a, nil)
+	assert.Equal(t, []model.Failure{{Device: "SW-09", Error: "timeout"}}, v.Failures)
+	assert.Equal(t, []model.SourceInfo{{Source: model.OriginNetdisco, At: t0, Devices: 1}}, v.Sources)
+}
+
+func TestMergeEnlaceConcordanteNaoEDivergencia(t *testing.T) {
+	l := model.Link{A: model.IfRef{Device: "SW-01", Interface: "GE0/0/1"}, B: model.IfRef{Device: "SW-02", Interface: "GE0/0/2"}, Source: model.LinkLLDP}
+	devs := []model.Device{swDevice("SW-01", "192.0.2.1"), swDevice("SW-02", "192.0.2.2")}
+	nd := &model.Observation{Source: model.OriginNetdisco, At: t0, Devices: devs, Links: []model.Link{l}}
+	ln := &model.Observation{Source: model.OriginLibreNMS, At: t1, Devices: devs, Links: []model.Link{l}}
+
+	v := Merge(nd, ln)
+
+	assert.Empty(t, v.Divergences)
+	require.Len(t, v.Links, 1)
+	assert.False(t, v.Links[0].BothSides, "visto só do lado de SW-01")
+	assert.Equal(t, []model.Origin{model.OriginLibreNMS, model.OriginNetdisco}, v.Links[0].Origins)
+}
+
+func TestMergeOrigensDeVLAN(t *testing.T) {
+	o := &model.Observation{Source: model.CollectorOrigin("routeros"), At: t0,
+		Devices: []model.Device{{Name: "rb-01", Platform: model.PlatformRouterOSv7}},
+		Origins: []model.VLANOrigin{
+			{VLAN: 25, Device: "rb-01", Interface: "vlan25 (pppoe)", Kind: model.OriginPPPoE},
+			{VLAN: 25, Device: "RB-01", Interface: "vlan25", Kind: model.OriginPPPoE},
+		}}
+
+	v := Merge(o)
+
+	assert.Equal(t, []model.VLANOrigin{{VLAN: 25, Device: "RB-01", Interface: "vlan25", Kind: model.OriginPPPoE}}, v.Origins)
+}
