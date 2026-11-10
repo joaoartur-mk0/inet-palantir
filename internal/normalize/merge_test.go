@@ -309,3 +309,37 @@ func TestMergeOrigensDeVLAN(t *testing.T) {
 
 	assert.Equal(t, []model.VLANOrigin{{VLAN: 25, Device: "RB-01", Interface: "vlan25", Kind: model.OriginPPPoE}}, v.Origins)
 }
+
+func TestMergeMesmaInformacaoEmFormatoDiferenteNaoEDivergencia(t *testing.T) {
+	nd := obs(model.OriginNetdisco, t0, []model.Device{{Name: "SW-01", Model: "s6720-50L-HI-48S", Version: "V200R019C10SPC500", Vendor: "huawei"}}, nil)
+	ln := obs(model.OriginLibreNMS, t1, []model.Device{{Name: "SW-01", Model: "S6720-50L-HI-48S", Version: "5.170 (V200R019C10SPC500) [V200R019SPH058]", Vendor: "Huawei"}}, nil)
+
+	v := Merge(nd, ln)
+
+	assert.Empty(t, v.Divergences)
+	d := v.Devices[0]
+	assert.Equal(t, "S6720-50L-HI-48S", d.Model, "fica a grafia da fonte vencedora")
+	assert.Equal(t, "5.170 (V200R019C10SPC500) [V200R019SPH058]", d.Version)
+	assert.Equal(t, model.OriginLibreNMS, d.FieldOrigins["version"])
+
+	other := obs(model.OriginNetdisco, t0, []model.Device{{Name: "SW-01", Version: "V200R021C00SPC100"}}, nil)
+	v = Merge(other, ln)
+	require.NotNil(t, findDiv(v, "device", "SW-01", "version"), "versão diferente continua sendo divergência")
+}
+
+func TestMergeNomePadraoDeVLANNaoEDivergencia(t *testing.T) {
+	nd := &model.Observation{Source: model.OriginNetdisco, At: t0,
+		VLANs: []model.VLAN{{Device: "SW-01", ID: 11, Name: "VLAN 0011"}, {Device: "SW-01", ID: 12, Name: "VLAN 0012"}}}
+	ln := &model.Observation{Source: model.OriginLibreNMS, At: t1,
+		VLANs: []model.VLAN{{Device: "SW-01", ID: 11, Name: "clientes"}, {Device: "SW-01", ID: 12, Name: "vlan12"}}}
+
+	v := Merge(nd, ln)
+
+	assert.Empty(t, v.Divergences)
+	require.Len(t, v.VLANs, 2)
+	assert.Equal(t, "clientes", v.VLANs[0].Name, "nome real vence o padrão do fabricante")
+	assert.Equal(t, model.OriginLibreNMS, v.VLANs[0].Origin)
+	assert.Equal(t, "VLAN 0012", v.VLANs[1].Name, "só nomes padrão: fica o do especialista")
+	assert.True(t, defaultVLANName("vlan 12", 12))
+	assert.False(t, defaultVLANName("VLAN 0013", 12))
+}

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"maps"
 	"net/netip"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -287,11 +288,18 @@ func (m *merger) device(g *devGroup) model.Device {
 	}
 
 	out := model.Device{Name: g.name, Origin: nameWin.origin, FieldOrigins: map[string]model.Origin{"name": nameWin.origin}}
-	str := func(name string, t topic, get func(model.Device) string, set func(string)) {
-		if c, ok := m.pick("device", g.name, name, t, field(ms, func(d model.Device) string { return strings.TrimSpace(get(d)) })); ok {
-			set(c.key)
+	// O valor gravado é o da fonte vencedora; a comparação usa a forma
+	// normalizada do campo (caixa, formato da versão), para não registrar
+	// como divergência a mesma informação escrita de outro jeito.
+	strNorm := func(name string, t topic, get func(model.Device) string, set func(string), norm func(string) string) {
+		cs := field(ms, func(d model.Device) string { return norm(strings.TrimSpace(get(d))) })
+		if c, ok := m.pick("device", g.name, name, t, cs); ok {
+			set(strings.TrimSpace(get(ms[c.idx].v)))
 			out.FieldOrigins[name] = c.origin
 		}
+	}
+	str := func(name string, t topic, get func(model.Device) string, set func(string)) {
+		strNorm(name, t, get, set, func(s string) string { return s })
 	}
 	str("site", identity, func(d model.Device) string { return d.Site }, func(s string) { out.Site = s })
 	str("role", identity, func(d model.Device) string { return d.Role }, func(s string) { out.Role = s })
@@ -303,9 +311,9 @@ func (m *merger) device(g *devGroup) model.Device {
 		return ""
 	}, func(s string) { out.MgmtIP = netip.MustParseAddr(s) })
 	str("serial", state, func(d model.Device) string { return d.Serial }, func(s string) { out.Serial = s })
-	str("version", state, func(d model.Device) string { return d.Version }, func(s string) { out.Version = s })
-	str("model", state, func(d model.Device) string { return d.Model }, func(s string) { out.Model = s })
-	str("vendor", state, func(d model.Device) string { return d.Vendor }, func(s string) { out.Vendor = s })
+	strNorm("version", state, func(d model.Device) string { return d.Version }, func(s string) { out.Version = s }, versionKey)
+	strNorm("model", state, func(d model.Device) string { return d.Model }, func(s string) { out.Model = s }, strings.ToLower)
+	strNorm("vendor", state, func(d model.Device) string { return d.Vendor }, func(s string) { out.Vendor = s }, strings.ToLower)
 
 	// Vínculos com as ferramentas: cada fonte informa o seu.
 	for _, mb := range ms {
@@ -317,6 +325,18 @@ func (m *merger) device(g *devGroup) model.Device {
 	}
 	g.platform = out.Platform
 	return out
+}
+
+// huaweiRelease é a versão VRP no formato VxxxRxxxCxx[SPCxxx].
+var huaweiRelease = regexp.MustCompile(`(?i)V\d{3}R\d{3}(C\d+)?(SPC\d+)?`)
+
+// versionKey normaliza a versão para comparação: no Huawei, o LibreNMS
+// escreve "5.170 (V200R019C10SPC500)" e o Netdisco só "V200R019C10SPC500".
+func versionKey(v string) string {
+	if m := huaweiRelease.FindString(v); m != "" {
+		return strings.ToUpper(m)
+	}
+	return strings.ToLower(v)
 }
 
 func newIndex(obs []*model.Observation, groups []*devGroup) *deviceIndex {
@@ -686,10 +706,24 @@ func (m *merger) vlans(obs []*model.Observation, idx *deviceIndex) []model.VLAN 
 	for k, ms := range by {
 		vl := model.VLAN{Device: k.dev, ID: k.id}
 		key := k.dev + "|" + strconv.Itoa(int(k.id))
-		if c, ok := m.pick("vlan", key, "name", vlans, field(ms, func(v model.VLAN) string { return strings.TrimSpace(v.Name) })); ok {
+		// Nome padrão do fabricante ("VLAN 0011") não informa nada: só é
+		// usado se nenhuma fonte tiver outro, e não gera divergência.
+		named := field(ms, func(v model.VLAN) string {
+			if n := strings.TrimSpace(v.Name); !defaultVLANName(n, k.id) {
+				return n
+			}
+			return ""
+		})
+		if c, ok := m.pick("vlan", key, "name", vlans, named); ok {
 			vl.Name, vl.Origin = c.key, c.origin
 		} else {
 			vl.Origin = bestOrigin(ms, vlans)
+			for _, mb := range ms {
+				if mb.origin == vl.Origin {
+					vl.Name = strings.TrimSpace(mb.v.Name)
+					break
+				}
+			}
 		}
 		out = append(out, vl)
 	}
@@ -697,6 +731,17 @@ func (m *merger) vlans(obs []*model.Observation, idx *deviceIndex) []model.VLAN 
 		return cmp.Or(cmp.Compare(a.Device, b.Device), cmp.Compare(a.ID, b.ID))
 	})
 	return out
+}
+
+var vlanDefault = regexp.MustCompile(`(?i)^vlan ?0*(\d+)$`)
+
+// defaultVLANName informa se n é o nome padrão da VLAN id ("VLAN 0011").
+func defaultVLANName(n string, id uint16) bool {
+	if n == "" {
+		return true
+	}
+	m := vlanDefault.FindStringSubmatch(n)
+	return m != nil && m[1] == strconv.Itoa(int(id))
 }
 
 func (m *merger) ips(obs []*model.Observation, idx *deviceIndex) []model.IPAddr {
