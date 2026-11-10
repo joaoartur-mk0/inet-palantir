@@ -343,3 +343,23 @@ func TestMergeNomePadraoDeVLANNaoEDivergencia(t *testing.T) {
 	assert.True(t, defaultVLANName("vlan 12", 12))
 	assert.False(t, defaultVLANName("VLAN 0013", 12))
 }
+
+func TestMergeIfIndexValeParaEnlacesIPsEPai(t *testing.T) {
+	olt := model.Device{Name: "OLT-01", Platform: model.PlatformZTEZXAN, MgmtIP: netip.MustParseAddr("192.0.2.3")}
+	nd := &model.Observation{Source: model.OriginNetdisco, At: t0, Devices: []model.Device{olt},
+		Interfaces: []model.Interface{{Device: "OLT-01", Name: "268435456", Parent: "268435999"}},
+		Links:      []model.Link{{A: model.IfRef{Device: "OLT-01", Interface: "268435456"}, B: model.IfRef{Device: "SW-09", Interface: "ge1"}}},
+		IPs:        []model.IPAddr{{Device: "OLT-01", Interface: "268435999", Address: netip.MustParsePrefix("192.0.2.3/24")}}}
+	ln := &model.Observation{Source: model.OriginLibreNMS, At: t1, Devices: []model.Device{olt},
+		Interfaces: []model.Interface{{Device: "OLT-01", Name: "gpon_1/1/1", IfIndex: 268435456}, {Device: "OLT-01", Name: "smartgroup1", IfIndex: 268435999}},
+		Links:      []model.Link{{A: model.IfRef{Device: "OLT-01", Interface: "gpon_1/1/1"}, B: model.IfRef{Device: "SW-09", Interface: "ge1"}}}}
+
+	v := Merge(nd, ln)
+
+	assert.Equal(t, "smartgroup1", findIf(t, v, "OLT-01", "gpon-olt_1/1/1").Parent)
+	require.Len(t, v.Links, 1, "o mesmo enlace das duas fontes")
+	assert.Equal(t, "gpon-olt_1/1/1", v.Links[0].A.Interface)
+	require.Len(t, v.IPs, 1)
+	assert.Equal(t, "smartgroup1", v.IPs[0].Interface)
+	assert.Empty(t, v.Divergences)
+}

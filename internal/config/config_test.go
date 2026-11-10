@@ -344,3 +344,14 @@ func TestR12_LimitesDeAPIComPadrao(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, API{Concurrency: 1, Timeout: 10 * time.Second}, cfg.Netdisco.API)
 }
+
+func TestErrosDeValidacaoEmOrdemEstavel(t *testing.T) {
+	ruim := mesclar(configMinima, "netdisco: { concurrency: 0, timeout: 0s }\nlibrenms: { concurrency: 0 }\nnetbox: { url: \"x\" }\n")
+	_, primeiro := carregar(t, ruim, segredosMinimos)
+	require.Error(t, primeiro)
+	for range 5 {
+		_, err := carregar(t, ruim, segredosMinimos)
+		require.Error(t, err)
+		assert.Equal(t, primeiro.Error(), err.Error())
+	}
+}

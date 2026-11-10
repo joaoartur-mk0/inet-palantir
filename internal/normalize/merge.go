@@ -158,6 +158,7 @@ func Merge(observations ...*model.Observation) *model.View {
 		v.Devices = append(v.Devices, m.device(g))
 	}
 	idx := newIndex(obs, groups)
+	idx.learnIfIndexes(obs)
 	v.Interfaces = m.interfaces(obs, idx)
 	v.Links = m.links(obs, idx)
 	v.VLANs = m.vlans(obs, idx)
@@ -187,8 +188,9 @@ type devGroup struct {
 
 // deviceIndex resolve o device de uma observação pelo nome.
 type deviceIndex struct {
-	byObs  map[*model.Observation]map[string]*devGroup // nome (DeviceKey) na observação -> grupo
-	byName map[string]*devGroup                        // qualquer nome conhecido -> grupo
+	byObs   map[*model.Observation]map[string]*devGroup // nome (DeviceKey) na observação -> grupo
+	byName  map[string]*devGroup                        // qualquer nome conhecido -> grupo
+	ifIndex map[*devGroup]map[int]string                // ifIndex -> nome canônico, por device
 }
 
 // groupDevices junta o mesmo device visto por fontes diferentes: mesmo IP de
@@ -372,9 +374,49 @@ func (idx *deviceIndex) resolve(o *model.Observation, name string) *devGroup {
 // ref normaliza uma IfRef: nome final do device e nome canônico da interface.
 func (idx *deviceIndex) ref(o *model.Observation, r model.IfRef) model.IfRef {
 	if g := idx.resolve(o, r.Device); g != nil {
-		return model.IfRef{Device: g.name, Interface: CanonicalIfName(g.platform, r.Interface)}
+		return model.IfRef{Device: g.name, Interface: idx.ifName(g, r.Interface)}
 	}
 	return model.IfRef{Device: DeviceKey(r.Device), Interface: strings.TrimSpace(r.Interface)}
+}
+
+// learnIfIndexes registra o nome canônico de cada ifIndex conhecido, para
+// traduzir as portas que uma fonte identifica só pelo número (Netdisco nas
+// OLTs ZTE) em interfaces, enlaces, IPs e interface pai.
+func (idx *deviceIndex) learnIfIndexes(obs []*model.Observation) {
+	idx.ifIndex = map[*devGroup]map[int]string{}
+	for _, o := range obs {
+		for _, i := range o.Interfaces {
+			name := strings.TrimSpace(i.Name)
+			g := idx.resolve(o, i.Device)
+			if g == nil || i.IfIndex <= 0 || name == "" || numeric(name) {
+				continue
+			}
+			canon := CanonicalIfName(g.platform, name)
+			if idx.ifIndex[g] == nil {
+				idx.ifIndex[g] = map[int]string{}
+			}
+			if prev, ok := idx.ifIndex[g][i.IfIndex]; !ok || canon < prev {
+				idx.ifIndex[g][i.IfIndex] = canon
+			}
+		}
+	}
+}
+
+// ifName devolve o nome canônico de uma interface do device g; nome
+// numérico é traduzido pelo ifIndex quando outra fonte conhece a porta.
+func (idx *deviceIndex) ifName(g *devGroup, raw string) string {
+	name := strings.TrimSpace(raw)
+	if name == "" {
+		return ""
+	}
+	if numeric(name) {
+		n, _ := strconv.Atoi(name)
+		if canon, ok := idx.ifIndex[g][n]; ok {
+			return canon
+		}
+		return name
+	}
+	return CanonicalIfName(g.platform, name)
 }
 
 // --- interfaces -------------------------------------------------------------
@@ -426,43 +468,17 @@ func (m *merger) interfaces(obs []*model.Observation, idx *deviceIndex) []model.
 	}
 
 	// Portas identificadas só pelo ifIndex (Netdisco nas OLTs ZTE) são
-	// casadas com a porta de mesmo ifIndex de outra fonte.
-	byIfIndex := map[*devGroup]map[int]string{}
-	type pending struct {
-		g  *devGroup
-		mb member[model.Interface]
-	}
-	var numericOnly []pending
+	// casadas com a porta de mesmo ifIndex de outra fonte (idx.ifName).
 	for _, o := range obs {
 		for _, i := range o.Interfaces {
 			g := idx.resolve(o, i.Device)
 			mb := member[model.Interface]{origin: cmp.Or(i.Origin, o.Source), at: o.At, v: i}
 			name := strings.TrimSpace(i.Name)
-			if numeric(name) {
-				if mb.v.IfIndex == 0 {
-					mb.v.IfIndex, _ = strconv.Atoi(name)
-				}
-				numericOnly = append(numericOnly, pending{g, mb})
-				continue
+			if numeric(name) && mb.v.IfIndex == 0 {
+				mb.v.IfIndex, _ = strconv.Atoi(name)
 			}
-			canon := CanonicalIfName(g.platform, name)
-			if i.IfIndex > 0 {
-				if byIfIndex[g] == nil {
-					byIfIndex[g] = map[int]string{}
-				}
-				if prev, ok := byIfIndex[g][i.IfIndex]; !ok || canon < prev {
-					byIfIndex[g][i.IfIndex] = canon
-				}
-			}
-			add(ifKey{g, canon}, mb)
+			add(ifKey{g, idx.ifName(g, name)}, mb)
 		}
-	}
-	for _, p := range numericOnly {
-		name := strings.TrimSpace(p.mb.v.Name)
-		if canon, ok := byIfIndex[p.g][p.mb.v.IfIndex]; ok {
-			name = canon
-		}
-		add(ifKey{p.g, name}, p.mb)
 	}
 
 	var out []model.Interface
@@ -514,12 +530,8 @@ func (m *merger) interfaces(obs []*model.Observation, idx *deviceIndex) []model.
 		})
 		set("tagged_vlans", vlans, func(i model.Interface) string { return vlanListKey(i.TaggedVLANs) },
 			func(c cand) { it.TaggedVLANs = parseVLANList(c.key) })
-		set("parent", topology, func(i model.Interface) string {
-			if p := strings.TrimSpace(i.Parent); p != "" {
-				return CanonicalIfName(k.g.platform, p)
-			}
-			return ""
-		}, func(c cand) { it.Parent = c.key })
+		set("parent", topology, func(i model.Interface) string { return idx.ifName(k.g, i.Parent) },
+			func(c cand) { it.Parent = c.key })
 		if len(it.FieldOrigins) == 0 {
 			it.FieldOrigins = nil
 		}
@@ -762,10 +774,7 @@ func (m *merger) ips(obs []*model.Observation, idx *deviceIndex) []model.IPAddr 
 		ip := model.IPAddr{Device: k.g.name, Address: k.addr}
 		key := k.g.name + "|" + k.addr.String()
 		if c, ok := m.pick("ip", key, "interface", identity, field(ms, func(v model.IPAddr) string {
-			if v.Interface == "" {
-				return ""
-			}
-			return CanonicalIfName(k.g.platform, v.Interface)
+			return idx.ifName(k.g, v.Interface)
 		})); ok {
 			ip.Interface, ip.Origin = c.key, c.origin
 		} else {

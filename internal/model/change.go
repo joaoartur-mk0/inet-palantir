@@ -29,9 +29,17 @@ type Change struct {
 	Origin   Origin `json:"origin,omitempty"` // fonte do valor novo
 }
 
+// SkippedChange é uma mudança automática que não pôde ser gravada, com o
+// motivo (ex.: campo sem destino no NetBox). Não bloqueia as demais.
+type SkippedChange struct {
+	Change Change `json:"change"`
+	Reason string `json:"reason"`
+}
+
 // ApplyResult diz o que uma gravação fez: em dry-run, só Planned (R2).
 type ApplyResult struct {
-	Mode    Mode     `json:"mode"`
-	Planned []Change `json:"planned,omitempty"`
-	Applied []Change `json:"applied,omitempty"`
+	Mode    Mode            `json:"mode"`
+	Planned []Change        `json:"planned,omitempty"`
+	Applied []Change        `json:"applied,omitempty"`
+	Skipped []SkippedChange `json:"skipped,omitempty"`
 }

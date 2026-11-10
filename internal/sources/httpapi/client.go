@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
 )
@@ -138,17 +139,19 @@ func (c *Client) Get(ctx context.Context, path string, query url.Values, out any
 }
 
 // Do envia uma requisição já montada (usado pelo cliente gerado do NetBox),
-// com autenticação e o mesmo limite de requisições simultâneas. O corpo da
-// resposta fica limitado ao tamanho máximo; quem chama o fecha.
+// com autenticação e o mesmo limite de requisições simultâneas. A vaga só
+// é liberada quando o corpo da resposta é fechado, para o limite cobrir
+// também a leitura (R12). O corpo fica limitado ao tamanho máximo.
 func (c *Client) Do(req *http.Request) (*http.Response, error) {
 	ctx := req.Context()
 	select {
 	case c.sem <- struct{}{}:
-		defer func() { <-c.sem }()
 	case <-ctx.Done():
 		return nil, fmt.Errorf("%s: %s %s: %w", c.name, req.Method, req.URL.Path, ctx.Err())
 	}
+	release := sync.OnceFunc(func() { <-c.sem })
 	if !strings.HasPrefix(req.URL.String(), c.base.String()) {
+		release()
 		return nil, fmt.Errorf("%s: %s fora da URL base", c.name, req.URL.Path)
 	}
 	req.Header.Set("Accept", "application/json")
@@ -157,10 +160,22 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 	}
 	resp, err := c.hc.Do(req) //nolint:gosec // URL conferida acima contra a base configurada
 	if err != nil {
+		release()
 		return nil, fmt.Errorf("%s: %s %s: %w", c.name, req.Method, req.URL.Path, unwrapURL(err))
 	}
-	resp.Body = http.MaxBytesReader(nil, resp.Body, c.max)
+	resp.Body = &releaseOnClose{ReadCloser: http.MaxBytesReader(nil, resp.Body, c.max), release: release}
 	return resp, nil
+}
+
+// releaseOnClose libera a vaga de concorrência quando o corpo é fechado.
+type releaseOnClose struct {
+	io.ReadCloser
+	release func()
+}
+
+func (r *releaseOnClose) Close() error {
+	defer r.release()
+	return r.ReadCloser.Close()
 }
 
 // unwrapURL tira a URL completa do erro do net/http: o caminho já está na

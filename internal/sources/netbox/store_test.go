@@ -228,7 +228,6 @@ func TestApplyValidaValores(t *testing.T) {
 		{Kind: "device", ObjectID: 1, Field: model.FieldLibreNMSID, To: "abc"},
 		{Kind: "device", ObjectID: 1, Field: model.FieldNetdiscoIP, To: "não-é-ip"},
 		{Kind: "device", ObjectID: 1, Field: model.FieldLastSeen, To: "ontem"},
-		{Kind: "device", ObjectID: 1, Field: model.FieldFirmware, To: "7.12.1"},
 	} {
 		_, err := s.Apply(context.Background(), []model.Change{c}, model.DryRun)
 		require.Error(t, err, c.Field)
@@ -255,4 +254,23 @@ func TestApplyErroDoNetBoxNaoEscondeOsDemais(t *testing.T) {
 	assert.Contains(t, err.Error(), "PATCH /api/dcim/devices/3/: HTTP 400")
 	assert.Len(t, res.Applied, 2, "o device 7 foi gravado")
 	assert.Len(t, paths, 2)
+}
+
+func TestApplyFirmwareSemDestinoNaoBloqueiaOsDemais(t *testing.T) {
+	f := &fakeNetBox{t: t, allowW: true, patches: map[string][]byte{}}
+	s := newStore(t, f)
+	fw := model.Change{Kind: "device", ObjectID: 7, Object: "SW-CENTRO-01", Field: model.FieldFirmware, To: "V200R019C10SPC500"}
+
+	res, err := s.Apply(context.Background(), append(changes(), fw), model.Apply)
+	require.NoError(t, err)
+	assert.Len(t, res.Applied, 4, "as outras mudanças foram gravadas")
+	require.Len(t, res.Skipped, 1)
+	assert.Equal(t, fw, res.Skipped[0].Change)
+	assert.Contains(t, res.Skipped[0].Reason, "firmware")
+	assert.JSONEq(t, `{"serial": "SN00000003", "custom_fields": {"librenms_id": 4}}`, string(f.patches["/api/dcim/devices/7/"]))
+
+	res, err = s.Apply(context.Background(), []model.Change{fw}, model.DryRun)
+	require.NoError(t, err)
+	assert.Empty(t, res.Planned)
+	assert.Len(t, res.Skipped, 1)
 }

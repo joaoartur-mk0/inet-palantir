@@ -217,3 +217,31 @@ func TestConversoes(t *testing.T) {
 	assert.Empty(t, description(Port{IfName: "ether1", IfAlias: "ether1"}))
 	assert.Equal(t, "uplink", description(Port{IfName: "ether1", IfAlias: " uplink "}))
 }
+
+func TestPortStackAgregacaoESubinterface(t *testing.T) {
+	names := map[int64]string{1: "Eth-Trunk1", 2: "GigabitEthernet0/0/1", 3: "GigabitEthernet0/0/2",
+		4: "GigabitEthernet0/0/1.100", 5: "GigabitEthernet0/0/1.200"}
+	got := stackParents([]StackMapping{
+		{HighPortID: 1, LowPortID: 2}, {HighPortID: 1, LowPortID: 3}, // membros do Eth-Trunk
+		{HighPortID: 4, LowPortID: 2}, {HighPortID: 5, LowPortID: 2}, // subinterfaces sobre a física
+	}, names)
+	assert.Equal(t, map[int64]string{
+		2: "Eth-Trunk1", 3: "Eth-Trunk1",
+		4: "GigabitEthernet0/0/1", 5: "GigabitEthernet0/0/1",
+	}, got)
+}
+
+func TestDeviceDesativadoNaoEObservado(t *testing.T) {
+	inner := fake()
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v0/devices" {
+			inner.ServeHTTP(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"status": "ok", "devices": [{"device_id": 99, "sysName": "DESLIGADO", "ip": "192.0.2.99", "disabled": 1}]}`))
+	})
+	obs, err := newObserver(t, h).Observe(context.Background(), sources.Scope{})
+	require.NoError(t, err)
+	assert.Empty(t, obs.Devices)
+	assert.Empty(t, obs.Failures, "nem é consultado")
+}

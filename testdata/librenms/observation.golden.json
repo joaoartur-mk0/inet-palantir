@@ -39,18 +39,6 @@
   "interfaces": [
     {
       "device": "dev-02",
-      "name": "Mng1",
-      "ifindex": 654311425,
-      "type": "ethernetCsmacd",
-      "admin_up": true,
-      "oper_up": true,
-      "speed_mbps": 100,
-      "mtu": 1500,
-      "mac": "02:00:00:00:00:27",
-      "origin": "librenms"
-    },
-    {
-      "device": "dev-02",
       "name": "gei_1/10/1",
       "ifindex": 285280769,
       "type": "ethernetCsmacd",
@@ -207,7 +195,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/13/1",
+      "name": "gpon-olt_1/13/1",
       "ifindex": 285281537,
       "type": "gpon",
       "admin_up": true,
@@ -219,7 +207,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/13/10",
+      "name": "gpon-olt_1/13/10",
       "ifindex": 285281546,
       "type": "gpon",
       "admin_up": true,
@@ -231,7 +219,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/13/11",
+      "name": "gpon-olt_1/13/11",
       "ifindex": 285281547,
       "type": "gpon",
       "admin_up": true,
@@ -243,7 +231,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/13/12",
+      "name": "gpon-olt_1/13/12",
       "ifindex": 285281548,
       "type": "gpon",
       "admin_up": true,
@@ -255,7 +243,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/13/13",
+      "name": "gpon-olt_1/13/13",
       "ifindex": 285281549,
       "type": "gpon",
       "admin_up": true,
@@ -267,7 +255,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/13/14",
+      "name": "gpon-olt_1/13/14",
       "ifindex": 285281550,
       "type": "gpon",
       "admin_up": true,
@@ -279,7 +267,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/13/15",
+      "name": "gpon-olt_1/13/15",
       "ifindex": 285281551,
       "type": "gpon",
       "admin_up": true,
@@ -291,7 +279,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/13/16",
+      "name": "gpon-olt_1/13/16",
       "ifindex": 285281552,
       "type": "gpon",
       "admin_up": true,
@@ -303,7 +291,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/13/2",
+      "name": "gpon-olt_1/13/2",
       "ifindex": 285281538,
       "type": "gpon",
       "admin_up": true,
@@ -315,7 +303,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/13/3",
+      "name": "gpon-olt_1/13/3",
       "ifindex": 285281539,
       "type": "gpon",
       "admin_up": true,
@@ -327,7 +315,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/13/4",
+      "name": "gpon-olt_1/13/4",
       "ifindex": 285281540,
       "type": "gpon",
       "admin_up": true,
@@ -339,7 +327,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/13/5",
+      "name": "gpon-olt_1/13/5",
       "ifindex": 285281541,
       "type": "gpon",
       "admin_up": true,
@@ -351,7 +339,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/13/6",
+      "name": "gpon-olt_1/13/6",
       "ifindex": 285281542,
       "type": "gpon",
       "admin_up": true,
@@ -363,7 +351,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/13/7",
+      "name": "gpon-olt_1/13/7",
       "ifindex": 285281543,
       "type": "gpon",
       "admin_up": true,
@@ -375,7 +363,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/13/8",
+      "name": "gpon-olt_1/13/8",
       "ifindex": 285281544,
       "type": "gpon",
       "admin_up": true,
@@ -387,7 +375,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/13/9",
+      "name": "gpon-olt_1/13/9",
       "ifindex": 285281545,
       "type": "gpon",
       "admin_up": true,
@@ -399,7 +387,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/14/1",
+      "name": "gpon-olt_1/14/1",
       "ifindex": 285281793,
       "type": "gpon",
       "admin_up": true,
@@ -411,7 +399,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/14/2",
+      "name": "gpon-olt_1/14/2",
       "ifindex": 285281794,
       "type": "gpon",
       "admin_up": true,
@@ -423,7 +411,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/14/3",
+      "name": "gpon-olt_1/14/3",
       "ifindex": 285281795,
       "type": "gpon",
       "admin_up": true,
@@ -435,7 +423,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/14/4",
+      "name": "gpon-olt_1/14/4",
       "ifindex": 285281796,
       "type": "gpon",
       "admin_up": true,
@@ -447,7 +435,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/14/5",
+      "name": "gpon-olt_1/14/5",
       "ifindex": 285281797,
       "type": "gpon",
       "admin_up": true,
@@ -459,7 +447,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/14/6",
+      "name": "gpon-olt_1/14/6",
       "ifindex": 285281798,
       "type": "gpon",
       "admin_up": true,
@@ -471,7 +459,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/14/7",
+      "name": "gpon-olt_1/14/7",
       "ifindex": 285281799,
       "type": "gpon",
       "admin_up": true,
@@ -483,7 +471,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/14/8",
+      "name": "gpon-olt_1/14/8",
       "ifindex": 285281800,
       "type": "gpon",
       "admin_up": true,
@@ -495,7 +483,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/16/1",
+      "name": "gpon-olt_1/16/1",
       "ifindex": 285282305,
       "type": "gpon",
       "admin_up": true,
@@ -507,7 +495,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/16/2",
+      "name": "gpon-olt_1/16/2",
       "ifindex": 285282306,
       "type": "gpon",
       "admin_up": true,
@@ -519,7 +507,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/16/3",
+      "name": "gpon-olt_1/16/3",
       "ifindex": 285282307,
       "type": "gpon",
       "admin_up": true,
@@ -531,7 +519,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/16/4",
+      "name": "gpon-olt_1/16/4",
       "ifindex": 285282308,
       "type": "gpon",
       "admin_up": true,
@@ -543,7 +531,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/16/5",
+      "name": "gpon-olt_1/16/5",
       "ifindex": 285282309,
       "type": "gpon",
       "admin_up": true,
@@ -555,7 +543,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/16/6",
+      "name": "gpon-olt_1/16/6",
       "ifindex": 285282310,
       "type": "gpon",
       "admin_up": true,
@@ -567,7 +555,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/16/7",
+      "name": "gpon-olt_1/16/7",
       "ifindex": 285282311,
       "type": "gpon",
       "admin_up": true,
@@ -579,7 +567,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/16/8",
+      "name": "gpon-olt_1/16/8",
       "ifindex": 285282312,
       "type": "gpon",
       "admin_up": true,
@@ -591,7 +579,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/17/1",
+      "name": "gpon-olt_1/17/1",
       "ifindex": 285282561,
       "type": "gpon",
       "admin_up": true,
@@ -603,7 +591,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/17/2",
+      "name": "gpon-olt_1/17/2",
       "ifindex": 285282562,
       "type": "gpon",
       "admin_up": true,
@@ -615,7 +603,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/17/3",
+      "name": "gpon-olt_1/17/3",
       "ifindex": 285282563,
       "type": "gpon",
       "admin_up": true,
@@ -627,7 +615,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/17/4",
+      "name": "gpon-olt_1/17/4",
       "ifindex": 285282564,
       "type": "gpon",
       "admin_up": true,
@@ -639,7 +627,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/17/5",
+      "name": "gpon-olt_1/17/5",
       "ifindex": 285282565,
       "type": "gpon",
       "admin_up": true,
@@ -651,7 +639,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/17/6",
+      "name": "gpon-olt_1/17/6",
       "ifindex": 285282566,
       "type": "gpon",
       "admin_up": true,
@@ -663,7 +651,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/17/7",
+      "name": "gpon-olt_1/17/7",
       "ifindex": 285282567,
       "type": "gpon",
       "admin_up": true,
@@ -675,7 +663,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/17/8",
+      "name": "gpon-olt_1/17/8",
       "ifindex": 285282568,
       "type": "gpon",
       "admin_up": true,
@@ -687,7 +675,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/2/1",
+      "name": "gpon-olt_1/2/1",
       "ifindex": 285278721,
       "type": "gpon",
       "admin_up": true,
@@ -699,7 +687,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/2/2",
+      "name": "gpon-olt_1/2/2",
       "ifindex": 285278722,
       "type": "gpon",
       "admin_up": true,
@@ -711,7 +699,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/2/3",
+      "name": "gpon-olt_1/2/3",
       "ifindex": 285278723,
       "type": "gpon",
       "admin_up": true,
@@ -723,7 +711,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/2/4",
+      "name": "gpon-olt_1/2/4",
       "ifindex": 285278724,
       "type": "gpon",
       "admin_up": true,
@@ -735,7 +723,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/2/5",
+      "name": "gpon-olt_1/2/5",
       "ifindex": 285278725,
       "type": "gpon",
       "admin_up": true,
@@ -747,7 +735,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/2/6",
+      "name": "gpon-olt_1/2/6",
       "ifindex": 285278726,
       "type": "gpon",
       "admin_up": true,
@@ -759,7 +747,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/2/7",
+      "name": "gpon-olt_1/2/7",
       "ifindex": 285278727,
       "type": "gpon",
       "admin_up": true,
@@ -771,7 +759,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/2/8",
+      "name": "gpon-olt_1/2/8",
       "ifindex": 285278728,
       "type": "gpon",
       "admin_up": true,
@@ -783,7 +771,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/4/1",
+      "name": "gpon-olt_1/4/1",
       "ifindex": 285279233,
       "type": "gpon",
       "admin_up": true,
@@ -795,7 +783,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/4/2",
+      "name": "gpon-olt_1/4/2",
       "ifindex": 285279234,
       "type": "gpon",
       "admin_up": true,
@@ -807,7 +795,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/4/3",
+      "name": "gpon-olt_1/4/3",
       "ifindex": 285279235,
       "type": "gpon",
       "admin_up": true,
@@ -819,7 +807,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/4/4",
+      "name": "gpon-olt_1/4/4",
       "ifindex": 285279236,
       "type": "gpon",
       "admin_up": true,
@@ -831,7 +819,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/4/5",
+      "name": "gpon-olt_1/4/5",
       "ifindex": 285279237,
       "type": "gpon",
       "admin_up": true,
@@ -843,7 +831,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/4/6",
+      "name": "gpon-olt_1/4/6",
       "ifindex": 285279238,
       "type": "gpon",
       "admin_up": true,
@@ -855,7 +843,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/4/7",
+      "name": "gpon-olt_1/4/7",
       "ifindex": 285279239,
       "type": "gpon",
       "admin_up": true,
@@ -867,7 +855,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/4/8",
+      "name": "gpon-olt_1/4/8",
       "ifindex": 285279240,
       "type": "gpon",
       "admin_up": true,
@@ -879,7 +867,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/5/1",
+      "name": "gpon-olt_1/5/1",
       "ifindex": 285279489,
       "type": "gpon",
       "admin_up": true,
@@ -891,7 +879,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/5/2",
+      "name": "gpon-olt_1/5/2",
       "ifindex": 285279490,
       "type": "gpon",
       "admin_up": true,
@@ -903,7 +891,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/5/3",
+      "name": "gpon-olt_1/5/3",
       "ifindex": 285279491,
       "type": "gpon",
       "admin_up": true,
@@ -915,7 +903,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/5/4",
+      "name": "gpon-olt_1/5/4",
       "ifindex": 285279492,
       "type": "gpon",
       "admin_up": true,
@@ -927,7 +915,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/5/5",
+      "name": "gpon-olt_1/5/5",
       "ifindex": 285279493,
       "type": "gpon",
       "admin_up": true,
@@ -939,7 +927,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/5/6",
+      "name": "gpon-olt_1/5/6",
       "ifindex": 285279494,
       "type": "gpon",
       "admin_up": true,
@@ -951,7 +939,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/5/7",
+      "name": "gpon-olt_1/5/7",
       "ifindex": 285279495,
       "type": "gpon",
       "admin_up": true,
@@ -963,7 +951,7 @@
     },
     {
       "device": "dev-02",
-      "name": "gpon_1/5/8",
+      "name": "gpon-olt_1/5/8",
       "ifindex": 285279496,
       "type": "gpon",
       "admin_up": true,
@@ -971,6 +959,18 @@
       "speed_mbps": 2488,
       "mtu": 1500,
       "mac": "02:00:00:00:00:15",
+      "origin": "librenms"
+    },
+    {
+      "device": "dev-02",
+      "name": "mng1",
+      "ifindex": 654311425,
+      "type": "ethernetCsmacd",
+      "admin_up": true,
+      "oper_up": true,
+      "speed_mbps": 100,
+      "mtu": 1500,
+      "mac": "02:00:00:00:00:27",
       "origin": "librenms"
     },
     {

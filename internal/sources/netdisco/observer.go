@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
@@ -60,6 +59,8 @@ func (o *Observer) Observe(ctx context.Context, scope sources.Scope) (*model.Obs
 	}
 
 	// Nome de cada IP, para dar nome aos vizinhos descobertos pelo Netdisco.
+	// A lista já traz name e dns (os mesmos campos do detalhe), então o
+	// escopo é decidido aqui, sem ler devices fora dele.
 	names := map[string]string{}
 	var todo []DeviceSummary
 	for _, d := range list {
@@ -72,54 +73,27 @@ func (o *Observer) Observe(ctx context.Context, scope sources.Scope) (*model.Obs
 			names[ip] = name
 		}
 		addr, _ := netip.ParseAddr(ip)
-		// Sem nome na lista, só o detalhe decide se entra no escopo.
-		if scope.Match(name, addr) || (name == "" && !scope.All()) {
+		if scope.Match(name, addr) {
 			todo = append(todo, d)
 		}
 	}
 
-	results := make([]*deviceData, len(todo))
-	failures := make([]*model.Failure, len(todo))
-	sem := make(chan struct{}, o.workers)
-	var wg sync.WaitGroup
-	for i, d := range todo {
-		wg.Go(func() {
-			select {
-			case sem <- struct{}{}:
-				defer func() { <-sem }()
-			case <-ctx.Done():
-				failures[i] = &model.Failure{Device: deviceLabel(d), Error: ctx.Err().Error()}
-				return
-			}
-			data, err := o.readDevice(ctx, string(d.IP))
-			if err != nil {
-				o.log.WarnContext(ctx, "falha ao ler device do netdisco", "device", deviceLabel(d), "erro", err)
-				failures[i] = &model.Failure{Device: deviceLabel(d), Error: err.Error()}
-				return
-			}
-			results[i] = data
-		})
-	}
-	wg.Wait()
-
-	var read []*deviceData
-	for i, r := range results {
-		if f := failures[i]; f != nil {
-			obs.Failures = append(obs.Failures, *f)
-			continue
+	read := func(ctx context.Context, d DeviceSummary) (deviceData, error) { return o.readDevice(ctx, string(d.IP)) }
+	results, failures := sources.ReadDevices(ctx, todo, o.workers, deviceLabel, read, func(d DeviceSummary, err error) {
+		o.log.WarnContext(ctx, "falha ao ler device do netdisco", "device", deviceLabel(d), "erro", err)
+	})
+	obs.Failures = failures
+	for _, r := range results {
+		if r != nil {
+			names[r.ip] = deviceName(r)
 		}
-		name := deviceName(r)
-		addr, _ := netip.ParseAddr(r.ip)
-		if !scope.Match(name, addr) {
-			continue
+	}
+	for _, r := range results {
+		if r != nil {
+			o.convert(obs, r, names)
 		}
-		names[r.ip] = name
-		read = append(read, r)
 	}
-	for _, r := range read {
-		o.convert(obs, r, names)
-	}
-	sortObservation(obs)
+	sources.SortObservation(obs)
 	return obs, nil
 }
 
@@ -131,28 +105,28 @@ func deviceName(r *deviceData) string {
 	return cmp.Or(string(r.dev.Name), string(r.dev.DNS), r.ip)
 }
 
-func (o *Observer) readDevice(ctx context.Context, ip string) (*deviceData, error) {
+func (o *Observer) readDevice(ctx context.Context, ip string) (deviceData, error) {
 	ctx, cancel := context.WithTimeout(ctx, o.perDevice)
 	defer cancel()
-	r := &deviceData{ip: ip}
+	r := deviceData{ip: ip}
 	var err error
 	if r.dev, err = o.client.Device(ctx, ip); err != nil {
-		return nil, err
+		return r, err
 	}
 	if r.ports, err = o.client.Ports(ctx, ip); err != nil {
-		return nil, err
+		return r, err
 	}
 	if r.portVLANs, err = o.client.PortVLANs(ctx, ip); err != nil {
-		return nil, err
+		return r, err
 	}
 	if r.vlans, err = o.client.VLANs(ctx, ip); err != nil {
-		return nil, err
+		return r, err
 	}
 	if r.ips, err = o.client.DeviceIPs(ctx, ip); err != nil {
-		return nil, err
+		return r, err
 	}
 	if r.modules, err = o.client.Modules(ctx, ip); err != nil {
-		return nil, err
+		return r, err
 	}
 	return r, nil
 }
@@ -186,14 +160,16 @@ func (o *Observer) convert(obs *model.Observation, r *deviceData, names map[stri
 	}
 	obs.Devices = append(obs.Devices, dev)
 
+	// Nomes já canônicos na fonte (normalize.CanonicalIfName).
+	canon := func(n string) string { return normalize.CanonicalIfName(dev.Platform, n) }
 	native := map[string]uint16{}
 	tagged := map[string][]uint16{}
 	for _, pv := range r.portVLANs {
-		vid, ok := vlanID(int64(pv.VLAN))
+		vid, ok := sources.VLANID(int64(pv.VLAN))
 		if !ok {
 			continue
 		}
-		port := string(pv.Port)
+		port := canon(string(pv.Port))
 		if pv.Native {
 			native[port] = vid
 		} else {
@@ -202,22 +178,22 @@ func (o *Observer) convert(obs *model.Observation, r *deviceData, names map[stri
 	}
 
 	for _, p := range r.ports {
-		port := string(p.Port)
-		if port == "" {
+		if string(p.Port) == "" {
 			continue
 		}
+		port := canon(string(p.Port))
 		it := model.Interface{
 			Device:      name,
 			Name:        port,
 			IfIndex:     int(p.IfIndex),
 			Type:        string(p.Type),
-			Description: string(p.Name),
-			AdminUp:     upDown(string(p.UpAdmin)),
-			OperUp:      upDown(string(p.Up)),
+			Description: description(p),
+			AdminUp:     sources.UpDown(string(p.UpAdmin)),
+			OperUp:      sources.UpDown(string(p.Up)),
 			SpeedMbps:   speedMbps(string(p.Speed)),
 			MTU:         int(p.MTU),
 			MAC:         string(p.MAC),
-			Parent:      string(p.SlaveOf),
+			Parent:      canonOrEmpty(canon, string(p.SlaveOf)),
 			Origin:      model.OriginNetdisco,
 		}
 		if v, ok := native[port]; ok {
@@ -232,19 +208,19 @@ func (o *Observer) convert(obs *model.Observation, r *deviceData, names map[stri
 		}
 		obs.Interfaces = append(obs.Interfaces, it)
 
-		if l, ok := neighbor(name, p, names); ok {
+		if l, ok := neighbor(name, port, p, names); ok {
 			obs.Links = append(obs.Links, l)
 		}
 	}
 
 	for _, v := range r.vlans {
-		if vid, ok := vlanID(int64(v.VLAN)); ok {
+		if vid, ok := sources.VLANID(int64(v.VLAN)); ok {
 			obs.VLANs = append(obs.VLANs, model.VLAN{Device: name, ID: vid, Name: string(v.Description), Origin: model.OriginNetdisco})
 		}
 	}
 	for _, ip := range r.ips {
 		if p, ok := prefix(string(ip.Alias), string(ip.Subnet)); ok {
-			obs.IPs = append(obs.IPs, model.IPAddr{Device: name, Interface: string(ip.Port), Address: p, Origin: model.OriginNetdisco})
+			obs.IPs = append(obs.IPs, model.IPAddr{Device: name, Interface: canonOrEmpty(canon, string(ip.Port)), Address: p, Origin: model.OriginNetdisco})
 		}
 	}
 }
@@ -253,7 +229,7 @@ func (o *Observer) convert(obs *model.Observation, r *deviceData, names map[stri
 // recebe o nome que o Netdisco conhece para o IP; senão o identificador
 // LLDP (se não for um MAC) ou o IP. O Netdisco não informa o protocolo, então
 // Source fica vazio.
-func neighbor(local string, p Port, names map[string]string) (model.Link, bool) {
+func neighbor(local, localPort string, p Port, names map[string]string) (model.Link, bool) {
 	rip, rport := string(p.RemoteIP), string(p.RemotePort)
 	if rip == "" && rport == "" {
 		return model.Link{}, false
@@ -269,25 +245,32 @@ func neighbor(local string, p Port, names map[string]string) (model.Link, bool) 
 		return model.Link{}, false
 	}
 	return model.Link{
-		A:       model.IfRef{Device: local, Interface: string(p.Port)},
+		A:       model.IfRef{Device: local, Interface: localPort},
 		B:       model.IfRef{Device: remote, Interface: rport},
 		Origins: []model.Origin{model.OriginNetdisco},
 	}, true
 }
 
+// description: o name da porta (ifAlias), a não ser que só repita o nome da
+// interface, como o observador do LibreNMS faz.
+func description(p Port) string {
+	d := strings.TrimSpace(string(p.Name))
+	if d == string(p.Port) || d == string(p.Descr) {
+		return ""
+	}
+	return d
+}
+
+func canonOrEmpty(canon func(string) string, n string) string {
+	if n = strings.TrimSpace(n); n == "" {
+		return ""
+	}
+	return canon(n)
+}
+
 func isMAC(s string) bool {
 	_, err := net.ParseMAC(s)
 	return err == nil
-}
-
-func upDown(s string) *bool {
-	switch strings.ToLower(s) {
-	case "up":
-		return new(true)
-	case "down", "lowerlayerdown", "notpresent":
-		return new(false)
-	}
-	return nil
 }
 
 var speedText = regexp.MustCompile(`^(?i)([\d.]+)\s*([kmgt]?)bps$`)
@@ -315,13 +298,6 @@ func speedMbps(s string) int64 {
 	return int64(v)
 }
 
-func vlanID(v int64) (uint16, bool) {
-	if v < 1 || v > 4094 {
-		return 0, false
-	}
-	return uint16(v), true
-}
-
 // prefix junta o endereço e o tamanho da sub-rede; loopback fica de fora.
 func prefix(addr, subnet string) (netip.Prefix, bool) {
 	a, err := netip.ParseAddr(addr)
@@ -333,22 +309,4 @@ func prefix(addr, subnet string) (netip.Prefix, bool) {
 		bits = s.Bits()
 	}
 	return netip.PrefixFrom(a, bits), true
-}
-
-func sortObservation(o *model.Observation) {
-	slices.SortFunc(o.Devices, func(a, b model.Device) int { return cmp.Compare(a.Name, b.Name) })
-	slices.SortFunc(o.Interfaces, func(a, b model.Interface) int {
-		return cmp.Or(cmp.Compare(a.Device, b.Device), cmp.Compare(a.Name, b.Name))
-	})
-	slices.SortFunc(o.Links, func(a, b model.Link) int {
-		return cmp.Or(cmp.Compare(a.A.Device, b.A.Device), cmp.Compare(a.A.Interface, b.A.Interface),
-			cmp.Compare(a.B.Device, b.B.Device), cmp.Compare(a.B.Interface, b.B.Interface))
-	})
-	slices.SortFunc(o.VLANs, func(a, b model.VLAN) int {
-		return cmp.Or(cmp.Compare(a.Device, b.Device), cmp.Compare(a.ID, b.ID))
-	})
-	slices.SortFunc(o.IPs, func(a, b model.IPAddr) int {
-		return cmp.Or(cmp.Compare(a.Device, b.Device), cmp.Compare(a.Address.String(), b.Address.String()))
-	})
-	slices.SortFunc(o.Failures, func(a, b model.Failure) int { return cmp.Compare(a.Device, b.Device) })
 }

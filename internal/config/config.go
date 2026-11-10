@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/url"
 	"os"
 	"regexp"
@@ -313,16 +314,14 @@ func (c *Config) Validate() error {
 	if err := validateDatabaseURL(c.DatabaseURL); err != nil {
 		add("database_url: %w", err)
 	}
-	for name, u := range map[string]string{
-		"netbox.url":   c.NetBox.URL,
-		"netdisco.url": c.Netdisco.URL,
-		"librenms.url": c.LibreNMS.URL,
-	} {
+	for _, e := range []named[string]{{"netbox.url", c.NetBox.URL}, {"netdisco.url", c.Netdisco.URL}, {"librenms.url", c.LibreNMS.URL}} {
+		name, u := e.name, e.v
 		if err := validateHTTPURL(u); err != nil {
 			add("%s: %w", name, err)
 		}
 	}
-	for name, a := range map[string]API{"netbox": c.NetBox.API, "netdisco": c.Netdisco.API, "librenms": c.LibreNMS.API} {
+	for _, e := range []named[API]{{"netbox", c.NetBox.API}, {"netdisco", c.Netdisco.API}, {"librenms", c.LibreNMS.API}} {
+		name, a := e.name, e.v
 		if a.Concurrency < 1 || a.Concurrency > maxAPIConcurrency {
 			add("%s.concurrency: deve estar entre 1 e %d (R12)", name, maxAPIConcurrency)
 		}
@@ -334,22 +333,15 @@ func (c *Config) Validate() error {
 		add("netbox.service_username: obrigatório (usado para ignorar os próprios webhooks, R6)")
 	}
 
-	for name, m := range map[string]model.Mode{
-		"modes.import":          c.Modes.Import,
-		"modes.provision":       c.Modes.Provision,
-		"modes.approve_pending": c.Modes.ApprovePending,
-	} {
+	for _, e := range []named[model.Mode]{{"modes.import", c.Modes.Import}, {"modes.provision", c.Modes.Provision}, {"modes.approve_pending", c.Modes.ApprovePending}} {
+		name, m := e.name, e.v
 		if err := m.Validate(); err != nil {
 			add("%s: %w", name, err)
 		}
 	}
 
-	for name, d := range map[string]time.Duration{
-		"schedules.reconcile":        c.Schedules.Reconcile,
-		"schedules.collect_routeros": c.Schedules.CollectRouterOS,
-		"schedules.collect_huawei":   c.Schedules.CollectHuawei,
-		"schedules.collect_zte":      c.Schedules.CollectZTE,
-	} {
+	for _, e := range []named[time.Duration]{{"schedules.reconcile", c.Schedules.Reconcile}, {"schedules.collect_routeros", c.Schedules.CollectRouterOS}, {"schedules.collect_huawei", c.Schedules.CollectHuawei}, {"schedules.collect_zte", c.Schedules.CollectZTE}} {
+		name, d := e.name, e.v
 		if d < minSchedule {
 			add("%s: %s é menor que o mínimo de %s (R12)", name, d, minSchedule)
 		}
@@ -392,20 +384,23 @@ func (c *Config) Validate() error {
 	return errors.Join(errs...)
 }
 
+// named dá ordem fixa às validações, para que as mensagens de erro saiam
+// sempre na mesma ordem.
+type named[T any] struct {
+	name string
+	v    T
+}
+
 func (s *Secrets) validate() []error {
 	var errs []error
-	for name, v := range map[string]Secret{
-		"netbox_token":          s.NetBoxToken,
-		"netbox_webhook_secret": s.NetBoxWebhookSecret,
-		"netdisco_token":        s.NetdiscoToken,
-		"librenms_token":        s.LibreNMSToken,
-	} {
+	for _, e := range []named[Secret]{{"netbox_token", s.NetBoxToken}, {"netbox_webhook_secret", s.NetBoxWebhookSecret}, {"netdisco_token", s.NetdiscoToken}, {"librenms_token", s.LibreNMSToken}} {
+		name, v := e.name, e.v
 		if v.IsZero() {
 			errs = append(errs, fmt.Errorf("%s: obrigatório em secrets.yaml", name))
 		}
 	}
-	for name, p := range s.CredentialProfiles {
-		errs = append(errs, p.validate(name)...)
+	for _, name := range slices.Sorted(maps.Keys(s.CredentialProfiles)) {
+		errs = append(errs, s.CredentialProfiles[name].validate(name)...)
 	}
 	return errs
 }

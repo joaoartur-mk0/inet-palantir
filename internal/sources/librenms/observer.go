@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
@@ -58,48 +57,31 @@ func (o *Observer) Observe(ctx context.Context, scope sources.Scope) (*model.Obs
 		return nil, fmt.Errorf("listar devices do librenms: %w", err)
 	}
 
-	// Nome de cada device_id, para dar nome aos vizinhos.
+	// Nome de cada device_id, para dar nome aos vizinhos. Devices desativados
+	// no LibreNMS não são consultados: o estado deles está parado e não
+	// pode vencer como especialista (R9).
 	names := map[int64]string{}
 	var todo []Device
 	for _, d := range list {
 		names[int64(d.ID)] = deviceName(d)
+		if bool(d.Disabled) {
+			continue
+		}
 		if scope.Match(deviceName(d), mgmtIP(d)) {
 			todo = append(todo, d)
 		}
 	}
 
-	results := make([]*deviceData, len(todo))
-	failures := make([]*model.Failure, len(todo))
-	sem := make(chan struct{}, o.workers)
-	var wg sync.WaitGroup
-	for i, d := range todo {
-		wg.Go(func() {
-			select {
-			case sem <- struct{}{}:
-				defer func() { <-sem }()
-			case <-ctx.Done():
-				failures[i] = &model.Failure{Device: deviceName(d), Error: ctx.Err().Error()}
-				return
-			}
-			data, err := o.readDevice(ctx, d)
-			if err != nil {
-				o.log.WarnContext(ctx, "falha ao ler device do librenms", "device", deviceName(d), "erro", err)
-				failures[i] = &model.Failure{Device: deviceName(d), Error: err.Error()}
-				return
-			}
-			results[i] = data
-		})
-	}
-	wg.Wait()
-
-	for i, r := range results {
-		if f := failures[i]; f != nil {
-			obs.Failures = append(obs.Failures, *f)
-			continue
+	results, failures := sources.ReadDevices(ctx, todo, o.workers, deviceName, o.readDevice, func(d Device, err error) {
+		o.log.WarnContext(ctx, "falha ao ler device do librenms", "device", deviceName(d), "erro", err)
+	})
+	obs.Failures = failures
+	for _, r := range results {
+		if r != nil {
+			convert(obs, *r, names)
 		}
-		convert(obs, r, names)
 	}
-	sortObservation(obs)
+	sources.SortObservation(obs)
 	return obs, nil
 }
 
@@ -117,34 +99,34 @@ func mgmtIP(d Device) netip.Addr {
 	return netip.Addr{}
 }
 
-func (o *Observer) readDevice(ctx context.Context, d Device) (*deviceData, error) {
+func (o *Observer) readDevice(ctx context.Context, d Device) (deviceData, error) {
 	ctx, cancel := context.WithTimeout(ctx, o.perDevice)
 	defer cancel()
 	id := int64(d.ID)
-	r := &deviceData{dev: d}
+	r := deviceData{dev: d}
 	var err error
 	if r.ports, err = o.client.Ports(ctx, id); err != nil {
-		return nil, err
+		return r, err
 	}
 	if r.vlans, err = o.client.VLANs(ctx, id); err != nil {
-		return nil, err
+		return r, err
 	}
 	if r.links, err = o.client.Links(ctx, id); err != nil {
-		return nil, err
+		return r, err
 	}
 	if r.addresses, err = o.client.Addresses(ctx, id); err != nil {
-		return nil, err
+		return r, err
 	}
 	if r.stack, err = o.client.PortStack(ctx, id); err != nil {
-		return nil, err
+		return r, err
 	}
 	if r.inventory, err = o.client.Inventory(ctx, id); err != nil {
-		return nil, err
+		return r, err
 	}
 	return r, nil
 }
 
-func convert(obs *model.Observation, r *deviceData, names map[int64]string) {
+func convert(obs *model.Observation, r deviceData, names map[int64]string) {
 	d := r.dev
 	name := deviceName(d)
 	dev := model.Device{
@@ -164,17 +146,14 @@ func convert(obs *model.Observation, r *deviceData, names map[int64]string) {
 	}
 	obs.Devices = append(obs.Devices, dev)
 
+	// Nomes já canônicos na fonte (normalize.CanonicalIfName).
 	portName := map[int64]string{}
 	for _, p := range r.ports {
-		portName[int64(p.ID)] = cmp.Or(string(p.IfName), string(p.IfDescr))
-	}
-	parent := map[int64]string{}
-	for _, m := range r.stack {
-		hi, lo := int64(m.HighPortID), int64(m.LowPortID)
-		if hi > 0 && lo > 0 && portName[hi] != "" {
-			parent[lo] = portName[hi]
+		if n := cmp.Or(string(p.IfName), string(p.IfDescr)); n != "" {
+			portName[int64(p.ID)] = normalize.CanonicalIfName(dev.Platform, n)
 		}
 	}
+	parent := stackParents(r.stack, portName)
 
 	for _, p := range r.ports {
 		pname := portName[int64(p.ID)]
@@ -187,8 +166,8 @@ func convert(obs *model.Observation, r *deviceData, names map[int64]string) {
 			IfIndex:     int(p.IfIndex),
 			Type:        string(p.IfType),
 			Description: description(p),
-			AdminUp:     upDown(string(p.AdminStatus)),
-			OperUp:      upDown(string(p.OperStatus)),
+			AdminUp:     sources.UpDown(string(p.AdminStatus)),
+			OperUp:      sources.UpDown(string(p.OperStatus)),
 			SpeedMbps:   int64(p.Speed) / 1_000_000,
 			MTU:         int(p.MTU),
 			MAC:         formatMAC(string(p.PhysAddress)),
@@ -197,7 +176,7 @@ func convert(obs *model.Observation, r *deviceData, names map[int64]string) {
 		}
 		var tagged, untagged []uint16
 		for _, v := range p.VLANs {
-			vid, ok := vlanID(int64(v.VLAN))
+			vid, ok := sources.VLANID(int64(v.VLAN))
 			if !ok {
 				continue
 			}
@@ -211,7 +190,7 @@ func convert(obs *model.Observation, r *deviceData, names map[int64]string) {
 			it.NativeVLAN = &vid
 		}
 		if len(p.VLANs) == 0 {
-			if vid, ok := vlanID(int64(p.IfVlan)); ok {
+			if vid, ok := sources.VLANID(int64(p.IfVlan)); ok {
 				it.NativeVLAN = &vid
 			}
 		}
@@ -243,7 +222,7 @@ func convert(obs *model.Observation, r *deviceData, names map[int64]string) {
 	}
 
 	for _, v := range r.vlans {
-		if vid, ok := vlanID(int64(v.VLAN)); ok {
+		if vid, ok := sources.VLANID(int64(v.VLAN)); ok {
 			obs.VLANs = append(obs.VLANs, model.VLAN{Device: name, ID: vid, Name: string(v.Name), Origin: model.OriginLibreNMS})
 		}
 	}
@@ -252,6 +231,29 @@ func convert(obs *model.Observation, r *deviceData, names map[int64]string) {
 			obs.IPs = append(obs.IPs, model.IPAddr{Device: name, Interface: portName[int64(a.PortID)], Address: p, Origin: model.OriginLibreNMS})
 		}
 	}
+}
+
+// stackParents lê o port_stack (ifStackTable): high fica sobre low. Para
+// agregação (Eth-Trunk, bond), low é o membro e o pai é high; para
+// subinterface (GE0/0/1.100 sobre GE0/0/1), high é a subinterface e o pai
+// é low.
+func stackParents(stack []StackMapping, portName map[int64]string) map[int64]string {
+	parent := map[int64]string{}
+	for _, m := range stack {
+		hi, lo := int64(m.HighPortID), int64(m.LowPortID)
+		hn, ln := portName[hi], portName[lo]
+		if hn == "" || ln == "" {
+			continue
+		}
+		child, par := lo, hn
+		if strings.HasPrefix(hn, ln+".") {
+			child, par = hi, ln
+		}
+		if prev, ok := parent[child]; !ok || par < prev {
+			parent[child] = par
+		}
+	}
+	return parent
 }
 
 // description: ifAlias, a não ser que só repita o nome da interface.
@@ -273,16 +275,6 @@ func chassisSerial(inv []Inventory) string {
 		}
 	}
 	return ""
-}
-
-func upDown(s string) *bool {
-	switch strings.ToLower(s) {
-	case "up":
-		return new(true)
-	case "down", "lowerlayerdown", "notpresent":
-		return new(false)
-	}
-	return nil
 }
 
 // formatMAC: o LibreNMS guarda o MAC sem separadores (aabbccddeeff).
@@ -324,13 +316,6 @@ func linkSource(p string) model.LinkSource {
 	return ""
 }
 
-func vlanID(v int64) (uint16, bool) {
-	if v < 1 || v > 4094 {
-		return 0, false
-	}
-	return uint16(v), true
-}
-
 // address monta o endereço com o prefixo; loopback fica de fora (não é
 // endereço de rede a reconciliar).
 func address(a Address) (netip.Prefix, bool) {
@@ -343,22 +328,4 @@ func address(a Address) (netip.Prefix, bool) {
 		}
 	}
 	return netip.Prefix{}, false
-}
-
-func sortObservation(o *model.Observation) {
-	slices.SortFunc(o.Devices, func(a, b model.Device) int { return cmp.Compare(a.Name, b.Name) })
-	slices.SortFunc(o.Interfaces, func(a, b model.Interface) int {
-		return cmp.Or(cmp.Compare(a.Device, b.Device), cmp.Compare(a.Name, b.Name))
-	})
-	slices.SortFunc(o.Links, func(a, b model.Link) int {
-		return cmp.Or(cmp.Compare(a.A.Device, b.A.Device), cmp.Compare(a.A.Interface, b.A.Interface),
-			cmp.Compare(a.B.Device, b.B.Device), cmp.Compare(a.B.Interface, b.B.Interface))
-	})
-	slices.SortFunc(o.VLANs, func(a, b model.VLAN) int {
-		return cmp.Or(cmp.Compare(a.Device, b.Device), cmp.Compare(a.ID, b.ID))
-	})
-	slices.SortFunc(o.IPs, func(a, b model.IPAddr) int {
-		return cmp.Or(cmp.Compare(a.Device, b.Device), cmp.Compare(a.Address.String(), b.Address.String()))
-	})
-	slices.SortFunc(o.Failures, func(a, b model.Failure) int { return cmp.Compare(a.Device, b.Device) })
 }

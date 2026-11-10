@@ -72,7 +72,7 @@ Configurado no NetBox pela equipe, não pelo Palantir: um **Webhook** (`/api/ext
 - Custom field de **seleção** volta como objeto `{"value": "...", "label": "..."}` (ex.: `palantir_collect`, `link_source`); texto e inteiro voltam como valor simples ou `null`.
 - Velocidade de interface (`speed`) em **kbps**.
 - O usuário de serviço só lê o que a permissão (`ObjectPermission`) permite; sem permissão de `view`, a lista volta vazia, não 403.
-- O NetBox não tem campo nativo para versão de firmware, um dos campos automáticos da R5 (ver pendências em [../README.md](../README.md)).
+- O NetBox não tem campo nativo para versão de firmware, um dos campos automáticos da R5. Até a decisão (pendências em [../README.md](../README.md)), `Apply` devolve essas mudanças em `Skipped`, com o motivo, sem bloquear as demais.
 
 ## Geração do cliente (0.2)
 

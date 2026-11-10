@@ -167,3 +167,43 @@ func TestContextoCanceladoNaFila(t *testing.T) {
 	err = c.Get(ctx, "/", nil, nil)
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 }
+
+func TestR12_DoSoLiberaAVagaAoFecharOCorpo(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{}`)) }))
+	defer srv.Close()
+	c, err := New("teste", srv.URL, config.API{Concurrency: 1, Timeout: 5 * time.Second}, nil)
+	require.NoError(t, err)
+
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL+"/a", nil)
+	resp, err := c.Do(req)
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	req2, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/b", nil)
+	resp2, err := c.Do(req2)
+	if resp2 != nil {
+		_ = resp2.Body.Close()
+	}
+	require.ErrorIs(t, err, context.DeadlineExceeded, "a vaga ainda está ocupada pelo corpo aberto")
+
+	require.NoError(t, resp.Body.Close())
+	require.NoError(t, resp.Body.Close(), "fechar de novo não libera duas vezes")
+	req3, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL+"/c", nil)
+	resp3, err := c.Do(req3)
+	require.NoError(t, err)
+	_ = resp3.Body.Close()
+	assert.Len(t, c.sem, 0)
+}
+
+func TestDoRecusaURLForaDaBase(t *testing.T) {
+	c, err := New("teste", "http://exemplo.invalid", limites, nil)
+	require.NoError(t, err)
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://outro.invalid/x", nil)
+	resp, err := c.Do(req)
+	if resp != nil {
+		_ = resp.Body.Close()
+	}
+	require.Error(t, err)
+	assert.Len(t, c.sem, 0, "vaga devolvida")
+}
