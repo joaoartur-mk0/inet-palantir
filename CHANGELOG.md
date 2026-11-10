@@ -17,6 +17,15 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+### Outros
+
+- Perfil `make docker-up-lab`, que lê o Netdisco e o LibreNMS de
+  `.local/config.lab.yaml` (fora do Git), mantendo o `config.yaml` versionado
+  apontado para os fakes.
+- `make docker-seed` cria o token v2 do usuário `palantir` no NetBox local e a
+  permissão de leitura dele; seed com fabricante Datacom, platform
+  `datacom-dmos` e o device `SW-CENTRO-02`.
+
 ## [0.1.0] - 2026-11-09
 
 Fundação: binário, configuração, banco, `serve` e ambiente local. Tarefas

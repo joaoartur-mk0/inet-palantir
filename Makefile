@@ -57,7 +57,7 @@ $(SQLC):
 COMPOSE := docker compose -f deploy/docker/docker-compose.yml
 NBSHELL := $(COMPOSE) exec -T netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py nbshell
 
-.PHONY: docker-build docker-up docker-seed docker-test docker-down
+.PHONY: docker-build docker-up docker-up-lab docker-seed docker-token docker-test docker-down
 
 docker-build: ## imagem local inet-palantir:dev
 	docker build -t inet-palantir:dev --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) .
@@ -67,8 +67,20 @@ docker-up: docker-build ## sobe o ambiente local completo e espera ficar pronto
 	$(COMPOSE) up -d
 	./deploy/docker/wait-ready.sh 600
 
-docker-seed: ## cadastro base e devices de exemplo no NetBox local
+LAB_CONFIG := deploy/docker/.local/config.lab.yaml
+
+docker-up-lab: docker-build ## como docker-up, lendo Netdisco e LibreNMS de .local/config.lab.yaml
+	@test -f $(LAB_CONFIG) || { echo "crie $(LAB_CONFIG) a partir de deploy/docker/palantir/config.lab.example.yaml"; exit 1; }
+	./deploy/docker/init-local.sh
+	PALANTIR_CONFIG=./.local/config.lab.yaml $(COMPOSE) up -d
+	./deploy/docker/wait-ready.sh 600
+
+docker-seed: ## cadastro base, devices de exemplo e token do usuário palantir no NetBox local
 	$(NBSHELL) -c "$$(cat deploy/docker/seed/seed.py)"
+	./deploy/docker/netbox-token.sh
+
+docker-token: ## recria o token v2 do usuário palantir se o atual não autenticar
+	./deploy/docker/netbox-token.sh
 
 docker-test: ## roteiro de ponta a ponta no ambiente local
 	./deploy/docker/smoke.sh

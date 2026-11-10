@@ -1,6 +1,7 @@
 # Ambiente local completo (docs/operacao/ambiente-local.md). Só para testes na
-# máquina do desenvolvedor; nunca aponta para equipamentos ou ferramentas de
-# produção. Suba com make docker-up.
+# máquina do desenvolvedor; nunca aponta para equipamentos. Suba com
+# make docker-up (fakes) ou make docker-up-lab (leitura do Netdisco e do
+# LibreNMS reais, configuração em .local/config.lab.yaml, fora do Git).
 name: inet-palantir
 
 x-netbox: &netbox
@@ -43,7 +44,7 @@ services:
       palantir-db:
         condition: service_healthy
     volumes: &palantir-config
-      - ./palantir/config.yaml:/etc/inet-palantir/config.yaml:ro,z
+      - ${PALANTIR_CONFIG:-./palantir/config.yaml}:/etc/inet-palantir/config.yaml:ro,z
       - ./.local/secrets.yaml:/etc/inet-palantir/secrets.yaml:ro,z
 
   palantir:

@@ -14,10 +14,20 @@ Roda o sistema inteiro na máquina do desenvolvedor, sem tocar na rede nem nas f
 
 ```bash
 make docker-up     # gera a imagem, cria credenciais locais, sobe tudo e espera o /readyz
-make docker-seed   # cadastro base e devices de exemplo no NetBox local
+make docker-seed   # cadastro base, devices de exemplo e token do usuário palantir no NetBox local
 make docker-test   # roteiro de ponta a ponta
 make docker-down   # derruba e apaga os volumes
 ```
+
+### Perfil de laboratório (`make docker-up-lab`)
+
+Igual ao `docker-up`, mas o Palantir lê o Netdisco e o LibreNMS reais em vez dos fakes (exceção registrada no `CLAUDE.md`, seção 3: só leitura, com tokens somente leitura).
+
+1. Copie `deploy/docker/palantir/config.lab.example.yaml` para `deploy/docker/.local/config.lab.yaml` e troque as URLs.
+2. Ponha os tokens de leitura em `deploy/docker/.local/secrets.yaml` (`netdisco_token`, `librenms_token`).
+3. `make docker-up-lab`. Para voltar aos fakes, `make docker-up`; o Compose recria os contêineres do Palantir com a configuração versionada.
+
+O arquivo versionado `deploy/docker/palantir/config.yaml` sempre aponta para os fakes; nunca o edite para apontar para outra instância. A troca é feita pela variável `PALANTIR_CONFIG` do Compose.
 
 A primeira subida baixa as imagens e roda as migrações do NetBox; pode levar alguns minutos.
 
@@ -45,7 +55,8 @@ Na 0.1 os fakes só respondem na URL base (o suficiente para o `/readyz`). As re
 - `deploy/docker/palantir/config.yaml`: configuração do Palantir local (versionada, sem segredos).
 - `deploy/docker/.local/` (fora do Git, criado por `deploy/docker/init-local.sh` na primeira subida):
   - `netbox.env`, `netbox-db.env`, `netbox-redis.env`, `netbox-redis-cache.env`: senhas e chaves aleatórias do NetBox local.
-  - `secrets.yaml`: cópia de `deploy/secrets.example.yaml` (valores fictícios), com permissão 0600.
+  - `secrets.yaml`: cópia de `deploy/secrets.example.yaml` (valores fictícios), com permissão 0600. O `netbox_token` é trocado pelo token v2 do usuário `palantir` no `make docker-seed`.
+  - `config.lab.yaml`: configuração do perfil de laboratório (opcional).
 - Os contêineres do Palantir rodam como root **só no ambiente local**, para ler o `secrets.yaml` 0600 montado do host. A imagem roda como usuário `palantir` por padrão.
 - Para gerar credenciais novas: `make docker-down` e depois apague `deploy/docker/.local/`.
 
@@ -53,11 +64,13 @@ Na 0.1 os fakes só respondem na URL base (o suficiente para o `/readyz`). As re
 
 `make docker-seed` roda `deploy/docker/seed/seed.py` dentro do NetBox (`manage.py nbshell`). É idempotente e cria:
 
-- Usuário de serviço `palantir` (R6).
+- Usuário de serviço `palantir` (R6) com a permissão `palantir-leitura` (`view` em devices, interfaces, cabos, IPs, VLANs, prefixos, cadastro base, custom fields e tags). Escrita só a partir da 0.3, nunca exclusão (R4).
 - Tags `monitorar` e `importado-v1`.
 - Custom fields de device `palantir_collect` (`off`, `api`, `ssh`; padrão `off`), `credential_profile`, `librenms_id`, `netdisco_ip` e `last_seen`; custom field de cabo `link_source`.
-- Site `POP-CENTRO`; fabricantes MikroTik, Huawei e ZTE; roles RB, SW, OLT e PTP; as cinco platforms.
-- Devices `RB-CENTRO-01`, `SW-CENTRO-01` e `OLT-CENTRO-01`, ativos, com tag `monitorar`, interface de gerência e IP primário em `192.0.2.0/24`.
+- Site `POP-CENTRO`; fabricantes MikroTik, Huawei, ZTE e Datacom; roles RB, SW, OLT e PTP; as seis platforms (`routeros-v6`, `routeros-v7`, `huawei-vrp`, `zte-zxan`, `zte-titan`, `datacom-dmos`).
+- Devices `RB-CENTRO-01`, `SW-CENTRO-01`, `OLT-CENTRO-01` e `SW-CENTRO-02` (Datacom), ativos, com tag `monitorar`, interface de gerência e IP primário em `192.0.2.0/24`.
+
+Depois do seed, `deploy/docker/netbox-token.sh` (também disponível como `make docker-token`) cria um token v2 do `palantir`, grava em `.local/secrets.yaml` sem exibir o valor e reinicia o Palantir. É idempotente: se o token atual autentica em `/api/status/`, não faz nada.
 
 É um seed mínimo; o cadastro base completo da concepção (seção 9.1) entra quando a concepção estiver em `docs/concepcao.md`.
 
@@ -69,7 +82,7 @@ Na 0.1 os fakes só respondem na URL base (o suficiente para o `/readyz`). As re
 | `/readyz` | `database`, `netbox`, `netdisco` e `librenms` com `ok: true` |
 | `palantir migrate` de novo | nada aplicado (`atualizado: true`) |
 | `palantir --version` no contêiner | versão de `VERSION` |
-| Seed | três devices com `monitorar` e IP primário; seis custom fields |
+| Seed | quatro devices com `monitorar` e IP primário; seis custom fields |
 
 ## Podman rootless
 

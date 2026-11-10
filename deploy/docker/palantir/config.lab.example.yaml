@@ -1,0 +1,22 @@
+# Exemplo do perfil de laboratório (make docker-up-lab). Copie para
+# deploy/docker/.local/config.lab.yaml (fora do Git) e troque as URLs.
+#
+# O Palantir local LÊ o Netdisco e o LibreNMS indicados aqui, com tokens
+# somente leitura em deploy/docker/.local/secrets.yaml. Nunca grava nessas
+# instâncias: todos os modos ficam em dry-run (padrão).
+env: local
+listen: "0.0.0.0:8080"
+database_url: "postgres://palantir@palantir-db:5432/palantir?sslmode=disable"
+
+netbox:
+  url: "http://netbox:8080"
+  service_username: "palantir"
+netdisco:
+  url: "http://netdisco.exemplo:5000"
+librenms:
+  url: "http://librenms.exemplo"
+
+telegram:
+  mode: log
+portal:
+  output_dir: "/var/lib/inet-palantir/portal"

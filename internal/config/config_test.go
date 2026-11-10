@@ -86,7 +86,7 @@ func TestLoadExemplosDoRepositorio(t *testing.T) {
 	)
 	require.NoError(t, err)
 	assert.Equal(t, model.Apply, cfg.Modes.ApprovePending)
-	assert.Len(t, cfg.Secrets.CredentialProfiles, 3)
+	assert.Len(t, cfg.Secrets.CredentialProfiles, 4)
 }
 
 func TestR13_ConfigVaziaDesligaColetaDireta(t *testing.T) {

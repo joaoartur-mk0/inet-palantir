@@ -5,7 +5,8 @@
 # fictícios (IPs da faixa de documentação 192.0.2.0/24).
 #
 # Seed mínimo até o cadastro base da concepção (seção 9.1) estar no
-# repositório: site, roles, platforms, tags, custom fields e três devices.
+# repositório: site, roles, platforms, tags, custom fields, quatro devices e a
+# permissão de leitura do usuário de serviço.
 
 from django.contrib.auth import get_user_model
 
@@ -13,6 +14,7 @@ from core.models import ObjectType
 from dcim.models import Cable, Device, DeviceRole, DeviceType, Interface, Manufacturer, Platform, Site
 from extras.models import CustomField, CustomFieldChoiceSet, Tag
 from ipam.models import IPAddress
+from users.models import ObjectPermission
 
 
 def upsert(cls, lookup, **defaults):
@@ -26,6 +28,20 @@ palantir_user, created = User.objects.get_or_create(username="palantir")
 if created:
     palantir_user.set_unusable_password()
     palantir_user.save()
+
+# Permissão do usuário de serviço: só leitura na 0.2 (IntendedStore.Snapshot).
+# A escrita dos objetos da importação entra na 0.3, sem exclusão (R4).
+leitura = upsert(ObjectPermission, {"name": "palantir-leitura"}, actions=["view"], enabled=True,
+                 description="Leitura do cadastro pelo Palantir")
+leitura.object_types.set([
+    ObjectType.objects.get_by_natural_key(app, model) for app, model in [
+        ("dcim", "device"), ("dcim", "interface"), ("dcim", "cable"), ("dcim", "site"),
+        ("dcim", "devicerole"), ("dcim", "platform"), ("dcim", "devicetype"), ("dcim", "manufacturer"),
+        ("ipam", "ipaddress"), ("ipam", "vlan"), ("ipam", "vlangroup"), ("ipam", "prefix"),
+        ("extras", "customfield"), ("extras", "tag"),
+    ]
+])
+leitura.users.add(palantir_user)
 
 # Tags.
 tag_monitorar = upsert(Tag, {"slug": "monitorar"}, name="monitorar", color="4caf50",
@@ -62,11 +78,13 @@ site = upsert(Site, {"slug": "pop-centro"}, name="POP-CENTRO", status="active")
 mikrotik = upsert(Manufacturer, {"slug": "mikrotik"}, name="MikroTik")
 huawei = upsert(Manufacturer, {"slug": "huawei"}, name="Huawei")
 zte = upsert(Manufacturer, {"slug": "zte"}, name="ZTE")
+datacom = upsert(Manufacturer, {"slug": "datacom"}, name="Datacom")
 
 types = {
     "RB": upsert(DeviceType, {"slug": "rb-exemplo"}, manufacturer=mikrotik, model="RB Exemplo"),
     "SW": upsert(DeviceType, {"slug": "sw-exemplo"}, manufacturer=huawei, model="SW Exemplo"),
     "OLT": upsert(DeviceType, {"slug": "olt-exemplo"}, manufacturer=zte, model="OLT Exemplo"),
+    "DM": upsert(DeviceType, {"slug": "dm-exemplo"}, manufacturer=datacom, model="DM Exemplo"),
 }
 
 roles = {
@@ -82,17 +100,19 @@ platforms = {
     "huawei-vrp": upsert(Platform, {"slug": "huawei-vrp"}, name="huawei-vrp", manufacturer=huawei),
     "zte-zxan": upsert(Platform, {"slug": "zte-zxan"}, name="zte-zxan", manufacturer=zte),
     "zte-titan": upsert(Platform, {"slug": "zte-titan"}, name="zte-titan", manufacturer=zte),
+    "datacom-dmos": upsert(Platform, {"slug": "datacom-dmos"}, name="datacom-dmos", manufacturer=datacom),
 }
 
 # Devices de exemplo, cada um com interface de gerência e IP primário.
 devices = [
-    ("RB-CENTRO-01", "RB", "routeros-v7", "ether1", "192.0.2.1/24", "padrao-rb"),
-    ("SW-CENTRO-01", "SW", "huawei-vrp", "Vlanif100", "192.0.2.2/24", "padrao-huawei"),
-    ("OLT-CENTRO-01", "OLT", "zte-titan", "mng1", "192.0.2.3/24", "padrao-zte"),
+    ("RB-CENTRO-01", "RB", "RB", "routeros-v7", "ether1", "192.0.2.1/24", "padrao-rb"),
+    ("SW-CENTRO-01", "SW", "SW", "huawei-vrp", "Vlanif100", "192.0.2.2/24", "padrao-huawei"),
+    ("OLT-CENTRO-01", "OLT", "OLT", "zte-titan", "mng1", "192.0.2.3/24", "padrao-zte"),
+    ("SW-CENTRO-02", "SW", "DM", "datacom-dmos", "mgmt1", "192.0.2.4/24", "padrao-datacom"),
 ]
-for name, role, platform, mgmt_if, address, profile in devices:
+for name, role, dtype, platform, mgmt_if, address, profile in devices:
     device = upsert(Device, {"name": name, "site": site},
-                    device_type=types[role], role=roles[role],
+                    device_type=types[dtype], role=roles[role],
                     platform=platforms[platform], status="active")
     device.custom_field_data.update({"palantir_collect": "off", "credential_profile": profile})
     device.save()

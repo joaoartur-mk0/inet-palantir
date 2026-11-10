@@ -263,6 +263,7 @@ O que acontece quando a coleta direta está desligada para um device:
 | `routeros-v6`, `routeros-v7` | Interfaces e LLDP via Netdisco e LibreNMS | VLANs de bridge, vizinhos MNDP/CDP e PPPoE server como origem de VLAN; origens podem ser declaradas manualmente |
 | `huawei-vrp` | Portas, VLAN por porta e LLDP via Netdisco | LLDP dos modelos que só usam MIB proprietária; ligações vêm da descrição ou de cabos manuais |
 | `zte-zxan`, `zte-titan` | Portas e sinal óptico via LibreNMS; dados básicos via Netdisco | VLANs de uplink e service-ports por PON; o caminho de VLAN termina no uplink da OLT com status `partial` |
+| `datacom-dmos` | Portas, VLAN por porta e LLDP via Netdisco; estado via LibreNMS | Sem coletor direto previsto; VLANs e ligações vêm só das fontes SNMP |
 
 O portal mostra em cada equipamento o nível de cobertura (`snmp` ou `snmp + api`/`snmp + ssh`), e o resumo diário lista os equipamentos com coleta direta desligada, para que fique visível o que cada liberação de acesso acrescentaria.
 
@@ -284,7 +285,7 @@ type Device struct {
     Name     string // nome padronizado, ex.: RB-CENTRO-01
     Site     string
     Role     string // RB, SW, OLT, PTP
-    Platform string // routeros-v7, huawei-vrp, zte-titan...
+    Platform string // routeros-v7, huawei-vrp, zte-titan, datacom-dmos...
     MgmtIP   netip.Addr
     Serial   string
     Version  string

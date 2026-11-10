@@ -2,7 +2,7 @@
 from dcim.models import Device
 from extras.models import CustomField
 
-esperados = {"RB-CENTRO-01", "SW-CENTRO-01", "OLT-CENTRO-01"}
+esperados = {"RB-CENTRO-01", "SW-CENTRO-01", "OLT-CENTRO-01", "SW-CENTRO-02"}
 achados = set(
     Device.objects.filter(tags__slug="monitorar", primary_ip4__isnull=False, status="active")
     .values_list("name", flat=True)
