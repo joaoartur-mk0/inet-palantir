@@ -77,6 +77,7 @@ type Port struct {
 	PhysAddress httpapi.Str  `json:"ifPhysAddress"`
 	IfVlan      httpapi.Int  `json:"ifVlan"`
 	Deleted     httpapi.Bool `json:"deleted"`
+	Disabled    httpapi.Bool `json:"disabled"` // coleta da porta desligada: estado parado
 	VLANs       []PortVLAN   `json:"vlans"`
 }
 

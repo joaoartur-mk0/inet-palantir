@@ -21,6 +21,7 @@ import (
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/sources"
+	"github.com/joaoartur-mk0/inet-palantir/internal/sources/netbox/nbapi"
 )
 
 var update = flag.Bool("update", false, "regrava os arquivos-ouro")
@@ -401,4 +402,20 @@ func TestApplyMudancaRepetidaContaUmaVez(t *testing.T) {
 	res, err := newStore(t, f).Apply(context.Background(), []model.Change{c, c}, model.Apply)
 	require.NoError(t, err)
 	assert.Len(t, res.Applied, 1)
+}
+
+func TestCaboPlanejadoNaoEEnlaceEsperado(t *testing.T) {
+	planned := nbapi.CableStatusValuePlanned
+	c := nbapi.Cable{Status: &struct {
+		Label *nbapi.CableStatusLabel `json:"label,omitempty"`
+		Value *nbapi.CableStatusValue `json:"value,omitempty"`
+	}{Value: &planned}}
+	assert.Nil(t, cableLinks(c, nil))
+}
+
+func TestIPDeGerenciaCaiParaIPv6(t *testing.T) {
+	d := nbapi.Device{Name: new("SW-V6"), PrimaryIp6: &nbapi.BriefIPAddress{Address: "2001:db8::1/64"}}
+	md, ok := device(d)
+	require.True(t, ok)
+	assert.Equal(t, "2001:db8::1", md.MgmtIP.String())
 }

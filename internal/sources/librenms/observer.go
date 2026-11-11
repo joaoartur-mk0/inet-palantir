@@ -27,10 +27,11 @@ type Observer struct {
 	now       func() time.Time
 }
 
-// NewObserver cria o observador. workers e perDevice vêm da configuração
-// (librenms.concurrency e concurrency.per_device_timeout).
-func NewObserver(c *Client, workers int, perDevice time.Duration, log *slog.Logger) *Observer {
-	return &Observer{client: c, workers: max(workers, 1), perDevice: perDevice, log: log, now: time.Now}
+// NewObserver cria o observador. concurrency (librenms.concurrency) define
+// quantos devices são lidos ao mesmo tempo (sources.DeviceWorkers);
+// perDevice vem de concurrency.per_device_timeout.
+func NewObserver(c *Client, concurrency int, perDevice time.Duration, log *slog.Logger) *Observer {
+	return &Observer{client: c, workers: sources.DeviceWorkers(concurrency), perDevice: perDevice, log: log, now: time.Now}
 }
 
 var _ sources.Observer = (*Observer)(nil)
@@ -161,18 +162,24 @@ func convert(obs *model.Observation, r deviceData, names map[int64]string, platf
 	// Nomes já canônicos na fonte (normalize.CanonicalIfName).
 	portName := map[int64]string{}
 	for _, p := range r.ports {
-		if bool(p.Deleted) {
-			continue // porta removida: nem interface, nem ponta de enlace, nem pai
+		if bool(p.Deleted) || bool(p.Disabled) {
+			// Removida, ou com a coleta desligada (estado parado não vence
+			// como especialista, R9): nem interface, nem ponta de enlace, nem pai.
+			continue
 		}
 		if n := cmp.Or(string(p.IfName), string(p.IfDescr)); n != "" {
 			portName[int64(p.ID)] = normalize.CanonicalIfName(dev.Platform, n)
 		}
 	}
 	parent := stackParents(r.stack, portName)
+	aggregate := map[string]bool{} // porta com membros: agregação, camada 2
+	for _, par := range parent {
+		aggregate[par] = true
+	}
 
 	for _, p := range r.ports {
 		pname := portName[int64(p.ID)]
-		if bool(p.Deleted) || pname == "" {
+		if bool(p.Deleted) || bool(p.Disabled) || pname == "" {
 			continue
 		}
 		it := model.Interface{
@@ -206,7 +213,7 @@ func convert(obs *model.Observation, r deviceData, names map[int64]string, platf
 		}
 		// Sem a lista de VLANs, o ifVlan (PVID) só vale para portas de
 		// camada 2; loopback, NULL0, console e portas roteadas não têm VLAN.
-		if len(p.VLANs) == 0 && l2PortTypes[string(p.IfType)] {
+		if len(p.VLANs) == 0 && (sources.L2PortType(string(p.IfType)) || aggregate[pname]) {
 			if vid, ok := sources.VLANID(int64(p.IfVlan)); ok {
 				it.NativeVLAN = &vid
 			}
@@ -306,9 +313,6 @@ func formatMAC(s string) string {
 	}
 	return ""
 }
-
-// l2PortTypes são os ifType de porta de camada 2 (ou agregada).
-var l2PortTypes = map[string]bool{"ethernetCsmacd": true, "ieee8023adLag": true, "gigabitEthernet": true, "fastEther": true}
 
 // nativeVLAN escolhe a VLAN nativa entre as entradas sem tag: a que bate
 // com o PVID (ifVlan); senão a menor. Algumas portas Huawei trazem mais de

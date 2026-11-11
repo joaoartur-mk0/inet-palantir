@@ -21,25 +21,30 @@ func ReadDevices[T, R any](ctx context.Context, items []T, workers int, label fu
 	read func(context.Context, T) (R, error), onFail func(T, error)) ([]*R, []model.Failure) {
 	results := make([]*R, len(items))
 	errs := make([]error, len(items))
-	sem := make(chan struct{}, max(workers, 1))
+	// Pool fixo de workers sobre um canal de índices: memória limitada mesmo
+	// com milhares de devices.
+	next := make(chan int)
 	var wg sync.WaitGroup
-	for i, it := range items {
+	for range min(max(workers, 1), max(len(items), 1)) {
 		wg.Go(func() {
-			select {
-			case sem <- struct{}{}:
-				defer func() { <-sem }()
-			case <-ctx.Done():
-				errs[i] = ctx.Err()
-				return
+			for i := range next {
+				if err := ctx.Err(); err != nil {
+					errs[i] = err
+					continue
+				}
+				r, err := read(ctx, items[i])
+				if err != nil {
+					errs[i] = err
+					continue
+				}
+				results[i] = &r
 			}
-			r, err := read(ctx, it)
-			if err != nil {
-				errs[i] = err
-				return
-			}
-			results[i] = &r
 		})
 	}
+	for i := range items {
+		next <- i
+	}
+	close(next)
 	wg.Wait()
 
 	var failures []model.Failure
@@ -53,6 +58,26 @@ func ReadDevices[T, R any](ctx context.Context, items []T, workers int, label fu
 		failures = append(failures, model.Failure{Device: label(items[i]), Error: err.Error()})
 	}
 	return results, failures
+}
+
+// ReadsPerDevice é quantas leituras um observador faz em paralelo por device.
+const ReadsPerDevice = 6
+
+// DeviceWorkers: quantos devices ler ao mesmo tempo para que as leituras em
+// paralelo de cada um caibam nas vagas do cliente (concurrency). Mais
+// devices só ficariam na fila, gastando o prazo por device esperando vaga.
+func DeviceWorkers(concurrency int) int {
+	return max(1, (concurrency+ReadsPerDevice-1)/ReadsPerDevice)
+}
+
+// L2PortType informa se o ifType é de porta de camada 2 (ou agregada), a
+// única que tem VLAN nativa; loopback, NULL0, console e Vlanif não têm.
+func L2PortType(ifType string) bool {
+	switch ifType {
+	case "ethernetCsmacd", "ieee8023adLag", "gigabitEthernet", "fastEther":
+		return true
+	}
+	return false
 }
 
 // UpDown converte o estado SNMP de uma porta (ifAdminStatus/ifOperStatus);
@@ -98,7 +123,7 @@ func SortObservation(o *model.Observation) {
 // UniqueNames garante nomes únicos dentro de uma observação: um nome que se
 // repete (ex.: a identidade padrão "MikroTik" em vários routers) ganha o IP
 // de gerência (normalize.WithIPSuffix); sem IP para distinguir, ganha um
-// número ("#2"), na ordem de order. Interfaces, enlaces e IPs citam o device
+// número ("@n2"), na ordem de order. Interfaces, enlaces e IPs citam o device
 // pelo nome; nomes repetidos misturariam devices.
 func UniqueNames[K comparable](names map[K]string, order []K, ip func(K) string) {
 	count := map[string]int{}
@@ -123,7 +148,7 @@ func UniqueNames[K comparable](names map[K]string, order []K, ip func(K) string)
 		key := normalize.DeviceKey(n)
 		seen[key]++
 		if c := seen[key]; c > 1 {
-			names[k] = normalize.WithSuffix(n, "#"+strconv.Itoa(c))
+			names[k] = normalize.WithSuffix(n, "@n"+strconv.Itoa(c))
 		}
 	}
 }

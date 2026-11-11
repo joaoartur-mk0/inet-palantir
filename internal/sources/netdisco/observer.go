@@ -27,10 +27,11 @@ type Observer struct {
 	now       func() time.Time
 }
 
-// NewObserver cria o observador. workers e perDevice vêm da configuração
-// (netdisco.concurrency e concurrency.per_device_timeout).
-func NewObserver(c *Client, workers int, perDevice time.Duration, log *slog.Logger) *Observer {
-	return &Observer{client: c, workers: max(workers, 1), perDevice: perDevice, log: log, now: time.Now}
+// NewObserver cria o observador. concurrency (netdisco.concurrency) define
+// quantos devices são lidos ao mesmo tempo (sources.DeviceWorkers);
+// perDevice vem de concurrency.per_device_timeout.
+func NewObserver(c *Client, concurrency int, perDevice time.Duration, log *slog.Logger) *Observer {
+	return &Observer{client: c, workers: sources.DeviceWorkers(concurrency), perDevice: perDevice, log: log, now: time.Now}
 }
 
 var _ sources.Observer = (*Observer)(nil)
@@ -166,6 +167,14 @@ func (o *Observer) convert(obs *model.Observation, r *deviceData, names, platfor
 		}
 	}
 
+	// Porta com membros (pai de alguma) é agregação: camada 2, mesmo quando
+	// o ifType é genérico (Eth-Trunk como propVirtual no Huawei).
+	aggregate := map[string]bool{}
+	for _, p := range r.ports {
+		if m := string(p.SlaveOf); m != "" {
+			aggregate[canon(m)] = true
+		}
+	}
 	for _, p := range r.ports {
 		if string(p.Port) == "" {
 			continue
@@ -187,7 +196,7 @@ func (o *Observer) convert(obs *model.Observation, r *deviceData, names, platfor
 		}
 		if v, ok := native[port]; ok {
 			it.NativeVLAN = &v
-		} else if v, ok := sources.VLANID(int64(p.PVID)); ok {
+		} else if v, ok := sources.VLANID(int64(p.PVID)); ok && (sources.L2PortType(string(p.Type)) || aggregate[port]) {
 			// Sem linha nativa em port_vlans, o PVID é a VLAN nativa, também
 			// em trunk (no Huawei, a PVID sai sem tag).
 			it.NativeVLAN = &v

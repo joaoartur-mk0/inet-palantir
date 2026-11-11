@@ -81,7 +81,7 @@ func TestUniqueNames(t *testing.T) {
 	UniqueNames(names, []int{1, 2, 3, 4, 5}, func(k int) string { return ips[k] })
 	assert.Equal(t, map[int]string{
 		1: "MikroTik@192-0-2-10", 2: "mikrotik@192-0-2-11.exemplo.net",
-		3: "SW-01@192-0-2-3", 4: "SW-01", 5: "SW-01#2",
+		3: "SW-01@192-0-2-3", 4: "SW-01", 5: "SW-01@n2",
 	}, names)
 	keys := map[string]bool{}
 	for _, n := range names {
@@ -93,7 +93,7 @@ func TestUniqueNames(t *testing.T) {
 func TestUniqueNamesNumeraAntesDoDominio(t *testing.T) {
 	names := map[int]string{1: "rb.inet.exemplo", 2: "rb.inet.exemplo"}
 	UniqueNames(names, []int{1, 2}, func(int) string { return "" })
-	assert.Equal(t, "rb#2.inet.exemplo", names[2])
+	assert.Equal(t, "rb@n2.inet.exemplo", names[2])
 	assert.NotEqual(t, normalize.DeviceKey(names[1]), normalize.DeviceKey(names[2]))
 }
 
@@ -121,4 +121,11 @@ func TestConcurrentDevolveAPrimeiraFalhaECancelaAsOutras(t *testing.T) {
 	require.ErrorIs(t, err, boom)
 	assert.True(t, canceled.Load())
 	require.NoError(t, Concurrent(context.Background(), func(context.Context) error { return nil }))
+}
+
+func TestDeviceWorkersCabeNasVagas(t *testing.T) {
+	assert.Equal(t, 1, DeviceWorkers(2))
+	assert.Equal(t, 1, DeviceWorkers(6))
+	assert.Equal(t, 2, DeviceWorkers(7))
+	assert.Equal(t, 1, DeviceWorkers(0))
 }

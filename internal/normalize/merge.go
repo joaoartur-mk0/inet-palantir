@@ -82,8 +82,8 @@ func nameKey(n string) string {
 }
 
 // generatedSuffix é só o sufixo que o Palantir gera (@ip com hífens, ou
-// #n): um "@" que faz parte do nome real (cpe@cliente) fica.
-var generatedSuffix = regexp.MustCompile(`(@[0-9A-F]+(-[0-9A-F]+){3}|@[0-9A-F:]+:[0-9A-F:]*|#\d+)$`)
+// @n2): um "@" ou "#" que faz parte do nome real (cpe@cliente, OLT#1) fica.
+var generatedSuffix = regexp.MustCompile(`(@[0-9A-F]+(-[0-9A-F]+){3}|@[0-9A-F:]+:[0-9A-F:]*|@N\d+)$`)
 
 // factoryNames são identidades de fábrica: não servem para casar devices
 // de fontes diferentes quando os IPs discordam.
@@ -417,7 +417,7 @@ func dedupeNames(groups []*devGroup) {
 	for _, g := range groups {
 		seen[g.name]++
 		if n := seen[g.name]; n > 1 {
-			g.name += "#" + strconv.Itoa(n)
+			g.name = WithSuffix(g.name, "@N"+strconv.Itoa(n))
 		}
 	}
 }

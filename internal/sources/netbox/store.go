@@ -74,10 +74,7 @@ func statusError(op string, code int, body []byte) error {
 		Detail string `json:"detail"`
 	}
 	_ = json.Unmarshal(body, &m)
-	detail := m.Detail
-	if len(detail) > 200 {
-		detail = detail[:200]
-	}
+	detail := httpapi.Truncate(m.Detail, 200)
 	return &httpapi.StatusError{Tool: "netbox", Method: method, Path: path, Status: code, Message: detail}
 }
 
@@ -181,12 +178,20 @@ func (s *Store) SnapshotScope(ctx context.Context, scope sources.Scope) (*model.
 		return nil, err
 	}
 	platform := map[string]string{}
+	seenName := map[string]int{}
 	for _, d := range devs {
 		md, ok := device(d)
 		if !ok {
 			s.log.WarnContext(ctx, "device sem nome no netbox ignorado", "id", deref(d.Id))
 			continue
 		}
+		// O Palantir identifica o device pelo nome (desenvolvimento.md, 4.4);
+		// o NetBox aceita o mesmo nome em sites diferentes.
+		if prev, dup := seenName[normalize.DeviceKey(md.Name)]; dup {
+			s.log.WarnContext(ctx, "nome de device repetido no netbox: interfaces e cabos podem se misturar",
+				"device", md.Name, "id", md.IDs.NetBox, "outro_id", prev)
+		}
+		seenName[normalize.DeviceKey(md.Name)] = md.IDs.NetBox
 		// A platform de todos os devices, não só dos do escopo: a ponta
 		// remota de um cabo também precisa do nome canônico.
 		platform[md.Name] = md.Platform
@@ -321,9 +326,14 @@ func device(d nbapi.Device) (model.Device, bool) {
 	if d.Platform != nil {
 		md.Platform = d.Platform.Slug
 	}
-	if d.PrimaryIp4 != nil {
-		if p, err := netip.ParsePrefix(d.PrimaryIp4.Address); err == nil {
+	// IP de gerência: o primário IPv4; senão o IPv6; senão o primário geral.
+	for _, ip := range []*nbapi.BriefIPAddress{d.PrimaryIp4, d.PrimaryIp6, d.PrimaryIp} {
+		if ip == nil {
+			continue
+		}
+		if p, err := netip.ParsePrefix(ip.Address); err == nil {
 			md.MgmtIP = p.Addr()
+			break
 		}
 	}
 	if d.Status != nil && d.Status.Value != nil {
@@ -437,6 +447,10 @@ func termination(t nbapi.GenericObject, platform map[string]string) (model.IfRef
 // cableLinks converte um cabo em enlaces entre interfaces. Cabos com várias
 // terminações de cada lado são pareados pela posição.
 func cableLinks(c nbapi.Cable, platform map[string]string) []model.Link {
+	// Só cabo instalado é enlace esperado; planejado ou em desativação não.
+	if c.Status != nil && c.Status.Value != nil && *c.Status.Value != nbapi.CableStatusValueConnected {
+		return nil
+	}
 	as, bs := deref(c.ATerminations), deref(c.BTerminations)
 	source := model.LinkSource(cfString(deref(c.CustomFields)["link_source"]))
 	var out []model.Link

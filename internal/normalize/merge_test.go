@@ -489,7 +489,7 @@ func TestMergeNomesRepetidosSemIPSaoNumerados(t *testing.T) {
 	a := obs(model.OriginNetdisco, t0, []model.Device{{Name: "SW"}, {Name: "SW"}}, nil)
 	v := Merge(a)
 	require.Len(t, v.Devices, 2)
-	assert.ElementsMatch(t, []string{"SW", "SW#2"}, []string{v.Devices[0].Name, v.Devices[1].Name})
+	assert.ElementsMatch(t, []string{"SW", "SW@N2"}, []string{v.Devices[0].Name, v.Devices[1].Name})
 }
 
 func TestMergeVizinhoCitadoPorIP(t *testing.T) {
@@ -553,6 +553,7 @@ func TestR9_MesmoNomeComIPsDiferentesEDivergencia(t *testing.T) {
 
 func TestNameKeySoTiraOSufixoGerado(t *testing.T) {
 	assert.Equal(t, "MIKROTIK", nameKey("MikroTik@192-0-2-10"))
-	assert.Equal(t, "SW", nameKey("sw#2.exemplo.net"))
+	assert.Equal(t, "SW", nameKey("sw@n2.exemplo.net"))
+	assert.Equal(t, "OLT#1", nameKey("OLT#1"), "# do nome real fica")
 	assert.Equal(t, "CPE@CLIENTE", nameKey("cpe@cliente"), "@ do nome real fica")
 }

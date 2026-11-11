@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
 )
@@ -219,8 +220,16 @@ func shortMessage(body []byte) string {
 	if s == "" {
 		s = m.Error
 	}
-	if len(s) > 200 {
-		s = s[:200]
+	return Truncate(s, 200)
+}
+
+// Truncate corta s em até n bytes sem partir um caractere UTF-8.
+func Truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
 	}
-	return s
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }
