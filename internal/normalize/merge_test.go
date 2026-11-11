@@ -505,3 +505,23 @@ func TestMergeVizinhoCitadoPorIP(t *testing.T) {
 	assert.True(t, v.Links[0].BothSides)
 	assert.Equal(t, "SW5", v.Links[0].B.Device)
 }
+
+func TestMergeVizinhoComNomeAmbiguoNaoEAtribuidoAoAcaso(t *testing.T) {
+	ln := obs(model.OriginLibreNMS, t0, []model.Device{{Name: "MikroTik", MgmtIP: netip.MustParseAddr("192.0.2.10")}}, nil)
+	nd := &model.Observation{Source: model.OriginNetdisco, At: t1,
+		Devices: []model.Device{
+			{Name: "MikroTik@192-0-2-10", MgmtIP: netip.MustParseAddr("192.0.2.10")},
+			{Name: "MikroTik@192-0-2-11", MgmtIP: netip.MustParseAddr("192.0.2.11")},
+			swDevice("SW-01", "192.0.2.1"),
+		},
+		Links: []model.Link{{A: model.IfRef{Device: "SW-01", Interface: "GE0/0/1"}, B: model.IfRef{Device: "MikroTik", Interface: "ether1"}}}}
+
+	v := Merge(ln, nd)
+
+	require.Len(t, v.Links, 1)
+	ends := []string{v.Links[0].A.Device, v.Links[0].B.Device}
+	assert.ElementsMatch(t, []string{"MIKROTIK", "SW-01"}, ends, "fica o nome citado, sem escolher um dos dois")
+	for _, d := range v.Devices {
+		assert.NotEqual(t, "MIKROTIK", d.Name)
+	}
+}

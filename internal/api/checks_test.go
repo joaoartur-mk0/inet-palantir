@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -68,28 +69,44 @@ func (c *ctxCheck) Check(ctx context.Context) error {
 }
 
 func TestCachedCheckerNaoGuardaCancelamentoDeQuemPerguntou(t *testing.T) {
-	inner := &ctxCheck{}
+	release := make(chan struct{})
+	inner := &blockCheck{release: release}
 	c := NewCachedChecker(inner, time.Minute)
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	// Lock livre e contexto já cancelado: a verificação roda e devolve o erro do ctx.
-	require.Error(t, c.Check(ctx))
-	assert.False(t, c.ok, "nada guardado")
 
-	// Quem espera a verificação em andamento respeita o próprio prazo.
-	c.lock <- struct{}{}
-	short, cancel2 := context.WithTimeout(t.Context(), 20*time.Millisecond)
-	defer cancel2()
+	// Quem perguntou desiste antes da ferramenta responder.
+	short, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
 	require.ErrorIs(t, c.Check(short), context.DeadlineExceeded)
-	<-c.lock
+
+	// A verificação seguiu com prazo próprio; a resposta da ferramenta é a
+	// que fica guardada.
+	close(release)
+	require.NoError(t, c.Check(t.Context()))
+	require.NoError(t, c.Check(t.Context()))
+	assert.Equal(t, int32(1), inner.calls.Load(), "uma verificação só, reaproveitada")
+}
+
+type blockCheck struct {
+	release chan struct{}
+	calls   atomic.Int32
+}
+
+func (b *blockCheck) Name() string { return "bloqueia" }
+func (b *blockCheck) Check(ctx context.Context) error {
+	b.calls.Add(1)
+	select {
+	case <-b.release:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 func TestCachedCheckerGuardaTimeoutDaFerramenta(t *testing.T) {
 	inner := &ctxCheck{}
 	c := NewCachedChecker(inner, time.Minute)
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
-	defer cancel()
-	require.ErrorIs(t, c.Check(ctx), context.DeadlineExceeded)
+	c.Timeout = 10 * time.Millisecond // a ferramenta não responde nesse prazo
+	require.ErrorIs(t, c.Check(t.Context()), context.DeadlineExceeded)
 	require.ErrorIs(t, c.Check(t.Context()), context.DeadlineExceeded, "vem do cache, sem nova espera")
 	assert.Equal(t, 1, inner.calls)
 }

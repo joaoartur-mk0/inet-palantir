@@ -1152,7 +1152,6 @@
       "admin_up": true,
       "oper_up": true,
       "mac": "02:00:00:00:00:15",
-      "native_vlan": 1,
       "origin": "librenms"
     },
     {
@@ -1568,7 +1567,6 @@
       "oper_up": true,
       "mtu": 1500,
       "mac": "02:00:00:00:00:15",
-      "native_vlan": 1,
       "origin": "librenms"
     },
     {
@@ -1616,7 +1614,6 @@
       "oper_up": true,
       "mtu": 1500,
       "mac": "02:00:00:00:00:15",
-      "native_vlan": 1,
       "origin": "librenms"
     },
     {

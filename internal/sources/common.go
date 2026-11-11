@@ -3,7 +3,9 @@ package sources
 import (
 	"cmp"
 	"context"
+	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -95,19 +97,39 @@ func SortObservation(o *model.Observation) {
 
 // UniqueNames garante nomes únicos dentro de uma observação: um nome que se
 // repete (ex.: a identidade padrão "MikroTik" em vários routers) ganha o IP
-// de gerência, como em "MikroTik@192-0-2-10" (sem pontos, porque o nome é
-// comparado sem o que vem depois do primeiro ponto). Interfaces, enlaces e
-// IPs citam o device pelo nome; nomes repetidos misturariam devices.
-func UniqueNames[K comparable](names map[K]string, ip func(K) string) {
+// de gerência (normalize.WithIPSuffix); sem IP para distinguir, ganha um
+// número ("#2"), na ordem de order. Interfaces, enlaces e IPs citam o device
+// pelo nome; nomes repetidos misturariam devices.
+func UniqueNames[K comparable](names map[K]string, order []K, ip func(K) string) {
 	count := map[string]int{}
 	for _, n := range names {
 		count[normalize.DeviceKey(n)]++
 	}
-	for k, n := range names {
-		if count[normalize.DeviceKey(n)] > 1 {
-			if a := ip(k); a != "" && a != n {
-				names[k] = normalize.WithIPSuffix(n, a)
-			}
+	for _, k := range order {
+		n, ok := names[k]
+		if !ok || count[normalize.DeviceKey(n)] < 2 {
+			continue
+		}
+		if a := ip(k); a != "" && a != n {
+			names[k] = normalize.WithIPSuffix(n, a)
 		}
 	}
+	seen := map[string]int{}
+	for _, k := range order {
+		n, ok := names[k]
+		if !ok {
+			continue
+		}
+		key := normalize.DeviceKey(n)
+		seen[key]++
+		if c := seen[key]; c > 1 {
+			names[k] = n + "#" + strconv.Itoa(c)
+		}
+	}
+}
+
+// InScope decide se um device entra no escopo pelo nome original, pelo
+// nome único da observação (o que o collect mostra) ou pelo IP.
+func InScope(scope Scope, original, unique string, ip netip.Addr) bool {
+	return scope.Match(original, ip) || scope.Match(unique, ip)
 }

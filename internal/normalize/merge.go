@@ -217,6 +217,7 @@ type deviceIndex struct {
 	byObs   map[*model.Observation]map[string]*devGroup // nome (DeviceKey) na observação -> grupo
 	byName  map[string]*devGroup                        // qualquer nome conhecido -> grupo
 	byIP    map[netip.Addr]*devGroup                    // IP de gerência -> grupo
+	shared  map[string]bool                             // nameKey de mais de um grupo (nome ambíguo)
 	ifIndex map[*devGroup]map[int]string                // ifIndex -> nome canônico, por device
 }
 
@@ -455,7 +456,16 @@ func versionKey(v string) string {
 }
 
 func newIndex(obs []*model.Observation, groups []*devGroup) *deviceIndex {
-	idx := &deviceIndex{byObs: map[*model.Observation]map[string]*devGroup{}, byName: map[string]*devGroup{}, byIP: map[netip.Addr]*devGroup{}}
+	idx := &deviceIndex{byObs: map[*model.Observation]map[string]*devGroup{}, byName: map[string]*devGroup{},
+		byIP: map[netip.Addr]*devGroup{}, shared: map[string]bool{}}
+	owners := map[string]*devGroup{}
+	for _, g := range groups {
+		k := nameKey(g.name)
+		if prev, ok := owners[k]; ok && prev != g {
+			idx.shared[k] = true
+		}
+		owners[k] = g
+	}
 	for _, o := range obs {
 		idx.byObs[o] = map[string]*devGroup{}
 	}
@@ -484,7 +494,9 @@ func (idx *deviceIndex) resolve(o *model.Observation, name string) *devGroup {
 	if g, ok := idx.byObs[o][k]; ok {
 		return g
 	}
-	if g, ok := idx.byName[k]; ok {
+	// Fora da própria observação, um nome que serve a mais de um device
+	// (identidade padrão repetida) não decide nada; o IP ainda pode.
+	if g, ok := idx.byName[k]; ok && (!idx.shared[nameKey(k)] || k != nameKey(k)) {
 		return g
 	}
 	// Vizinho citado pelo IP (Netdisco sem nome do vizinho): o device que

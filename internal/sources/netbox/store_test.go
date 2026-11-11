@@ -304,16 +304,25 @@ func TestSnapshotScopeFiltraNoNetBox(t *testing.T) {
 
 func TestPaginacaoTerminaPeloCountComPaginaMenor(t *testing.T) {
 	calls := 0
-	got, err := pages(context.Background(), "/x/", func(_ context.Context, limit, offset int) (int, []int, []byte, int, error) {
+	got, err := pages(context.Background(), "/x/", func(_ context.Context, limit, offset int) (listPage[int], error) {
 		calls++
 		const total, maxPage = 1200, 500 // NetBox com MAX_PAGE_SIZE=500
-		n := min(maxPage, limit, total-offset)
-		items := make([]int, max(n, 0))
-		return http.StatusOK, items, nil, total, nil
+		n := max(min(maxPage, limit, total-offset), 0)
+		return page(http.StatusOK, nil, paginated(total, make([]int, n))), nil
 	})
 	require.NoError(t, err)
 	assert.Len(t, got, 1200)
 	assert.Equal(t, 3, calls)
+}
+
+func TestRespostaNaoJSONEErroNaoListaVazia(t *testing.T) {
+	h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html>login</html>"))
+	})
+	_, err := newStore(t, h).Snapshot(context.Background())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "não é JSON")
 }
 
 func TestApplyNaoApagaSerialELimpaComNull(t *testing.T) {
@@ -326,4 +335,17 @@ func TestApplyNaoApagaSerialELimpaComNull(t *testing.T) {
 	_, err = s.Apply(context.Background(), []model.Change{{Kind: "device", ObjectID: 3, Field: model.FieldNetdiscoIP, From: "192.0.2.1", To: ""}}, model.Apply)
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"custom_fields": {"netdisco_ip": null}}`, string(f.patches["/api/dcim/devices/3/"]))
+}
+
+func TestApplyRecusaMudancasConflitantes(t *testing.T) {
+	f := &fakeNetBox{t: t, allowW: true, patches: map[string][]byte{}}
+	s := newStore(t, f)
+	cs := []model.Change{
+		{Kind: "device", ObjectID: 7, Object: "SW", Field: model.FieldSerial, To: "A"},
+		{Kind: "device", ObjectID: 7, Object: "SW", Field: model.FieldSerial, To: "B"},
+	}
+	_, err := s.Apply(context.Background(), cs, model.Apply)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "conflitantes")
+	assert.Zero(t, f.calls)
 }

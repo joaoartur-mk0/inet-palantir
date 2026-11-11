@@ -63,20 +63,22 @@ func (o *Observer) Observe(ctx context.Context, scope sources.Scope) (*model.Obs
 	names := map[int64]string{}
 	ips := map[int64]string{}
 	platforms := map[int64]string{} // para o nome canônico da porta do vizinho
+	order := make([]int64, 0, len(list))
 	for _, d := range list {
+		order = append(order, int64(d.ID))
 		names[int64(d.ID)] = deviceName(d)
 		if a := mgmtIP(d); a.IsValid() {
 			ips[int64(d.ID)] = a.String()
 		}
 		platforms[int64(d.ID)] = platformOf(d)
 	}
-	sources.UniqueNames(names, func(id int64) string { return ips[id] })
+	sources.UniqueNames(names, order, func(id int64) string { return ips[id] })
 	var todo []Device
 	for _, d := range list {
 		if bool(d.Disabled) {
 			continue
 		}
-		if scope.Match(deviceName(d), mgmtIP(d)) || scope.Match(names[int64(d.ID)], mgmtIP(d)) {
+		if sources.InScope(scope, deviceName(d), names[int64(d.ID)], mgmtIP(d)) {
 			todo = append(todo, d)
 		}
 	}
@@ -206,7 +208,9 @@ func convert(obs *model.Observation, r deviceData, names map[int64]string, platf
 		if vid, ok := nativeVLAN(untagged, int64(p.IfVlan)); ok {
 			it.NativeVLAN = &vid
 		}
-		if len(p.VLANs) == 0 {
+		// Sem a lista de VLANs, o ifVlan (PVID) só vale para portas de
+		// camada 2; loopback, NULL0, console e portas roteadas não têm VLAN.
+		if len(p.VLANs) == 0 && l2PortTypes[string(p.IfType)] {
 			if vid, ok := sources.VLANID(int64(p.IfVlan)); ok {
 				it.NativeVLAN = &vid
 			}
@@ -305,6 +309,9 @@ func formatMAC(s string) string {
 	}
 	return ""
 }
+
+// l2PortTypes são os ifType de porta de camada 2 (ou agregada).
+var l2PortTypes = map[string]bool{"ethernetCsmacd": true, "ieee8023adLag": true, "gigabitEthernet": true, "fastEther": true}
 
 // nativeVLAN escolhe a VLAN nativa entre as entradas sem tag: a que bate
 // com o PVID (ifVlan); senão a menor. Algumas portas Huawei trazem mais de

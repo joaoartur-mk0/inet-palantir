@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
@@ -79,27 +81,64 @@ func (s *Store) Ping(ctx context.Context) error {
 	return nil
 }
 
-// pages lê todas as páginas de uma lista.
-func pages[T any](ctx context.Context, op string, get func(ctx context.Context, limit, offset int) (int, []T, []byte, int, error)) ([]T, error) {
+// listPage é uma página de lista da API, já lida pelo cliente gerado.
+type listPage[T any] struct {
+	status  int
+	body    []byte
+	parsed  bool // a resposta era JSON e foi decodificada
+	count   int
+	results []T
+}
+
+// page monta a listPage a partir de uma resposta do cliente gerado; json200
+// é nil quando a resposta não veio em JSON.
+func page[T any](status int, body []byte, json200 *struct {
+	Count   int
+	Results []T
+}) listPage[T] {
+	p := listPage[T]{status: status, body: body}
+	if json200 != nil {
+		p.parsed, p.count, p.results = true, json200.Count, json200.Results
+	}
+	return p
+}
+
+// pages lê todas as páginas de uma lista. Termina pelo count, não pelo
+// tamanho da página (um NetBox com MAX_PAGE_SIZE menor devolve páginas
+// menores). Resposta 200 que não é JSON (página de proxy ou de login) é
+// erro, nunca uma lista vazia.
+func pages[T any](ctx context.Context, op string, get func(ctx context.Context, limit, offset int) (listPage[T], error)) ([]T, error) {
 	var all []T
 	offset := 0
 	for range maxPages {
-		code, items, body, count, err := get(ctx, pageSize, offset)
+		p, err := get(ctx, pageSize, offset)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("netbox: GET %s (offset %d): %w", op, offset, err)
 		}
-		if code != http.StatusOK {
-			return nil, statusError("GET "+op, code, body)
+		if p.status != http.StatusOK {
+			return nil, statusError("GET "+op, p.status, p.body)
 		}
-		all = append(all, items...)
-		offset += len(items)
-		// Termina pelo count, não pelo tamanho da página: um NetBox com
-		// MAX_PAGE_SIZE menor que pageSize devolve páginas menores.
-		if len(items) == 0 || len(all) >= count {
+		if !p.parsed {
+			return nil, fmt.Errorf("netbox: GET %s: resposta 200 fora do contrato (não é JSON)", op)
+		}
+		all = append(all, p.results...)
+		offset += len(p.results)
+		if len(p.results) == 0 || len(all) >= p.count {
 			return all, nil
 		}
 	}
 	return nil, fmt.Errorf("netbox: GET %s passou de %d páginas", op, maxPages)
+}
+
+// paginated adapta os tipos Paginated*List do cliente gerado.
+func paginated[T any](count int, results []T) *struct {
+	Count   int
+	Results []T
+} {
+	return &struct {
+		Count   int
+		Results []T
+	}{count, results}
 }
 
 // Snapshot lê devices, interfaces, cabos, IPs e VLANs do NetBox.
@@ -110,19 +149,21 @@ func (s *Store) Snapshot(ctx context.Context) (*model.Intended, error) {
 // SnapshotScope é o Snapshot limitado a alguns devices. A lista de devices
 // vem inteira e é filtrada aqui (o escopo compara nomes sem caixa e sem
 // domínio, o filtro name do NetBox não); interfaces, cabos e IPs são
-// pedidos já filtrados pelos nomes exatos, sem baixar o resto (R12).
+// pedidos já filtrados pelos nomes exatos, sem baixar o resto (R12). As
+// quatro listas seguintes não dependem umas das outras e são lidas ao mesmo
+// tempo, dentro do limite de requisições do cliente (netbox.concurrency).
 func (s *Store) SnapshotScope(ctx context.Context, scope sources.Scope) (*model.Intended, error) {
 	out := &model.Intended{At: s.now().UTC()}
 
-	devs, err := pages(ctx, "/api/dcim/devices/", func(ctx context.Context, limit, offset int) (int, []nbapi.Device, []byte, int, error) {
+	devs, err := pages(ctx, "/api/dcim/devices/", func(ctx context.Context, limit, offset int) (listPage[nbapi.Device], error) {
 		r, err := s.api.DcimDevicesListWithResponse(ctx, &nbapi.DcimDevicesListParams{Limit: &limit, Offset: &offset})
 		if err != nil {
-			return 0, nil, nil, 0, err
+			return listPage[nbapi.Device]{}, err
 		}
 		if r.JSON200 == nil {
-			return r.StatusCode(), nil, r.Body, 0, nil
+			return page[nbapi.Device](r.StatusCode(), r.Body, nil), nil
 		}
-		return r.StatusCode(), r.JSON200.Results, r.Body, r.JSON200.Count, nil
+		return page(r.StatusCode(), r.Body, paginated(r.JSON200.Count, r.JSON200.Results)), nil
 	})
 	if err != nil {
 		return nil, err
@@ -142,100 +183,101 @@ func (s *Store) SnapshotScope(ctx context.Context, scope sources.Scope) (*model.
 	}
 	// Filtro por device nas listas grandes; nil = sem filtro.
 	var only *[]string
+	var onlyPtrs *[]*string
 	if !scope.All() {
 		names := make([]string, 0, len(out.Devices))
-		for _, d := range out.Devices {
-			names = append(names, d.Name)
+		ptrs := make([]*string, 0, len(out.Devices))
+		for i := range out.Devices {
+			names = append(names, out.Devices[i].Name)
+			ptrs = append(ptrs, &out.Devices[i].Name)
 		}
-		only = &names
 		if len(names) == 0 {
 			sortIntended(out)
 			return out, nil
 		}
-	}
-	var onlyPtrs *[]*string
-	if only != nil {
-		ps := make([]*string, len(*only))
-		for i := range *only {
-			ps[i] = &(*only)[i]
-		}
-		onlyPtrs = &ps
+		only, onlyPtrs = &names, &ptrs
 	}
 
-	ifs, err := pages(ctx, "/api/dcim/interfaces/", func(ctx context.Context, limit, offset int) (int, []nbapi.Interface, []byte, int, error) {
-		r, err := s.api.DcimInterfacesListWithResponse(ctx, &nbapi.DcimInterfacesListParams{Limit: &limit, Offset: &offset, Device: onlyPtrs})
-		if err != nil {
-			return 0, nil, nil, 0, err
-		}
-		if r.JSON200 == nil {
-			return r.StatusCode(), nil, r.Body, 0, nil
-		}
-		return r.StatusCode(), r.JSON200.Results, r.Body, r.JSON200.Count, nil
+	var (
+		wg                           sync.WaitGroup
+		ifs                          []nbapi.Interface
+		cables                       []nbapi.Cable
+		ips                          []nbapi.IPAddress
+		vlans                        []nbapi.VLAN
+		errIfs, errCab, errIP, errVL error
+	)
+	wg.Go(func() {
+		ifs, errIfs = pages(ctx, "/api/dcim/interfaces/", func(ctx context.Context, limit, offset int) (listPage[nbapi.Interface], error) {
+			r, err := s.api.DcimInterfacesListWithResponse(ctx, &nbapi.DcimInterfacesListParams{Limit: &limit, Offset: &offset, Device: onlyPtrs})
+			if err != nil {
+				return listPage[nbapi.Interface]{}, err
+			}
+			if r.JSON200 == nil {
+				return page[nbapi.Interface](r.StatusCode(), r.Body, nil), nil
+			}
+			return page(r.StatusCode(), r.Body, paginated(r.JSON200.Count, r.JSON200.Results)), nil
+		})
 	})
-	if err != nil {
+	wg.Go(func() {
+		cables, errCab = pages(ctx, "/api/dcim/cables/", func(ctx context.Context, limit, offset int) (listPage[nbapi.Cable], error) {
+			r, err := s.api.DcimCablesListWithResponse(ctx, &nbapi.DcimCablesListParams{Limit: &limit, Offset: &offset, Device: only})
+			if err != nil {
+				return listPage[nbapi.Cable]{}, err
+			}
+			if r.JSON200 == nil {
+				return page[nbapi.Cable](r.StatusCode(), r.Body, nil), nil
+			}
+			return page(r.StatusCode(), r.Body, paginated(r.JSON200.Count, r.JSON200.Results)), nil
+		})
+	})
+	wg.Go(func() {
+		ips, errIP = pages(ctx, "/api/ipam/ip-addresses/", func(ctx context.Context, limit, offset int) (listPage[nbapi.IPAddress], error) {
+			r, err := s.api.IpamIpAddressesListWithResponse(ctx, &nbapi.IpamIpAddressesListParams{Limit: &limit, Offset: &offset, Device: only})
+			if err != nil {
+				return listPage[nbapi.IPAddress]{}, err
+			}
+			if r.JSON200 == nil {
+				return page[nbapi.IPAddress](r.StatusCode(), r.Body, nil), nil
+			}
+			return page(r.StatusCode(), r.Body, paginated(r.JSON200.Count, r.JSON200.Results)), nil
+		})
+	})
+	// VLANs são globais (não pertencem a um device): vêm inteiras.
+	wg.Go(func() {
+		vlans, errVL = pages(ctx, "/api/ipam/vlans/", func(ctx context.Context, limit, offset int) (listPage[nbapi.VLAN], error) {
+			r, err := s.api.IpamVlansListWithResponse(ctx, &nbapi.IpamVlansListParams{Limit: &limit, Offset: &offset})
+			if err != nil {
+				return listPage[nbapi.VLAN]{}, err
+			}
+			if r.JSON200 == nil {
+				return page[nbapi.VLAN](r.StatusCode(), r.Body, nil), nil
+			}
+			return page(r.StatusCode(), r.Body, paginated(r.JSON200.Count, r.JSON200.Results)), nil
+		})
+	})
+	wg.Wait()
+	if err := errors.Join(errIfs, errCab, errIP, errVL); err != nil {
 		return nil, err
 	}
+
 	for _, i := range ifs {
 		if mi, ok := iface(i, platform); ok {
 			out.Interfaces = append(out.Interfaces, mi)
 		}
 	}
-
-	cables, err := pages(ctx, "/api/dcim/cables/", func(ctx context.Context, limit, offset int) (int, []nbapi.Cable, []byte, int, error) {
-		r, err := s.api.DcimCablesListWithResponse(ctx, &nbapi.DcimCablesListParams{Limit: &limit, Offset: &offset, Device: only})
-		if err != nil {
-			return 0, nil, nil, 0, err
-		}
-		if r.JSON200 == nil {
-			return r.StatusCode(), nil, r.Body, 0, nil
-		}
-		return r.StatusCode(), r.JSON200.Results, r.Body, r.JSON200.Count, nil
-	})
-	if err != nil {
-		return nil, err
-	}
 	for _, c := range cables {
 		out.Links = append(out.Links, cableLinks(c, platform)...)
-	}
-
-	ips, err := pages(ctx, "/api/ipam/ip-addresses/", func(ctx context.Context, limit, offset int) (int, []nbapi.IPAddress, []byte, int, error) {
-		r, err := s.api.IpamIpAddressesListWithResponse(ctx, &nbapi.IpamIpAddressesListParams{Limit: &limit, Offset: &offset, Device: only})
-		if err != nil {
-			return 0, nil, nil, 0, err
-		}
-		if r.JSON200 == nil {
-			return r.StatusCode(), nil, r.Body, 0, nil
-		}
-		return r.StatusCode(), r.JSON200.Results, r.Body, r.JSON200.Count, nil
-	})
-	if err != nil {
-		return nil, err
 	}
 	for _, ip := range ips {
 		if mi, ok := ipAddr(ip, platform); ok {
 			out.IPs = append(out.IPs, mi)
 		}
 	}
-
-	vlans, err := pages(ctx, "/api/ipam/vlans/", func(ctx context.Context, limit, offset int) (int, []nbapi.VLAN, []byte, int, error) {
-		r, err := s.api.IpamVlansListWithResponse(ctx, &nbapi.IpamVlansListParams{Limit: &limit, Offset: &offset})
-		if err != nil {
-			return 0, nil, nil, 0, err
-		}
-		if r.JSON200 == nil {
-			return r.StatusCode(), nil, r.Body, 0, nil
-		}
-		return r.StatusCode(), r.JSON200.Results, r.Body, r.JSON200.Count, nil
-	})
-	if err != nil {
-		return nil, err
-	}
 	for _, v := range vlans {
 		if v.Vid >= 1 && v.Vid <= 4094 {
 			out.VLANs = append(out.VLANs, model.VLAN{ID: uint16(v.Vid), Name: v.Name, Origin: model.OriginNetBox})
 		}
 	}
-
 	sortIntended(out)
 	return out, nil
 }

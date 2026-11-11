@@ -83,7 +83,20 @@ func patchBodies(changes []model.Change) (map[int]nbapi.PatchedWritableDeviceReq
 	bodies := map[int]nbapi.PatchedWritableDeviceRequest{}
 	var skipped []model.SkippedChange
 	var errs []error
+	type fieldKey struct {
+		id    int
+		field string
+	}
+	seen := map[fieldKey]string{}
 	for _, c := range changes {
+		// Duas mudanças no mesmo campo com valores diferentes: não há como
+		// gravar as duas; a última não pode vencer em silêncio.
+		k := fieldKey{c.ObjectID, c.Field}
+		if prev, ok := seen[k]; ok && prev != c.To {
+			errs = append(errs, fmt.Errorf("%s: %s: mudanças conflitantes (%q e %q)", c.Object, c.Field, prev, c.To))
+			continue
+		}
+		seen[k] = c.To
 		if c.Kind != "device" || c.ObjectID <= 0 {
 			errs = append(errs, fmt.Errorf("mudança em %s %q (id %d): só devices com id são aceitos", c.Kind, c.Object, c.ObjectID))
 			continue

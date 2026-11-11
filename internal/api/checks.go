@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -59,42 +60,61 @@ func (f FuncChecker) Check(ctx context.Context) error { return f.Fn(ctx) }
 
 // CachedChecker guarda o resultado de outra verificação por TTL, para que
 // sondas frequentes no /readyz não virem uma requisição por chamada a cada
-// ferramenta externa. Erro causado pelo cancelamento da requisição de quem
-// perguntou não é guardado (timeout é), e quem espera a verificação em andamento
-// respeita o próprio prazo.
+// ferramenta externa (R12). A verificação roda com prazo próprio
+// (Timeout), sem depender de quem perguntou: quem chega durante uma
+// verificação em andamento espera o mesmo resultado ou desiste no próprio
+// prazo, e o que fica guardado é sempre a resposta da ferramenta (inclusive
+// o timeout dela), nunca o cancelamento de um cliente.
 type CachedChecker struct {
 	Checker
-	TTL time.Duration
-	now func() time.Time
+	TTL     time.Duration
+	Timeout time.Duration
+	now     func() time.Time
 
-	lock chan struct{} // uma verificação por vez
-	at   time.Time
-	err  error
-	ok   bool // há resultado guardado
+	mu       sync.Mutex
+	at       time.Time
+	err      error
+	ok       bool          // há resultado guardado
+	inflight chan struct{} // fechado quando a verificação em andamento termina
 }
 
-// NewCachedChecker envolve c com cache de ttl.
+// NewCachedChecker envolve c com cache de ttl; cada verificação tem
+// CheckTimeout.
 func NewCachedChecker(c Checker, ttl time.Duration) *CachedChecker {
-	return &CachedChecker{Checker: c, TTL: ttl, now: time.Now, lock: make(chan struct{}, 1)}
+	return &CachedChecker{Checker: c, TTL: ttl, Timeout: CheckTimeout, now: time.Now}
 }
 
 // Check implementa Checker.
 func (c *CachedChecker) Check(ctx context.Context) error {
+	c.mu.Lock()
+	if c.ok && c.now().Sub(c.at) < c.TTL {
+		err := c.err
+		c.mu.Unlock()
+		return err
+	}
+	wait := c.inflight
+	if wait == nil {
+		wait = make(chan struct{})
+		c.inflight = wait
+		// Prazo próprio; os valores do contexto (logs, rastreio) seguem.
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.Timeout)
+		go func() {
+			defer cancel()
+			err := c.Checker.Check(cctx)
+			c.mu.Lock()
+			c.err, c.at, c.ok, c.inflight = err, c.now(), true, nil
+			c.mu.Unlock()
+			close(wait)
+		}()
+	}
+	c.mu.Unlock()
+
 	select {
-	case c.lock <- struct{}{}:
-		defer func() { <-c.lock }()
+	case <-wait:
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.err
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-	if c.ok && c.now().Sub(c.at) < c.TTL {
-		return c.err
-	}
-	err := c.Checker.Check(ctx)
-	if errors.Is(ctx.Err(), context.Canceled) {
-		return err // quem perguntou desistiu: não diz nada sobre a ferramenta
-	}
-	// Prazo vencido é resultado: a ferramenta não respondeu a tempo, e é
-	// justamente o caso em que o cache poupa novas tentativas.
-	c.err, c.at, c.ok = err, c.now(), true
-	return err
 }

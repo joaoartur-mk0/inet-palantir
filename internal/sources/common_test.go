@@ -3,6 +3,7 @@ package sources
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"strconv"
 	"sync/atomic"
 	"testing"
@@ -74,9 +75,24 @@ func TestUpDownEVLANID(t *testing.T) {
 }
 
 func TestUniqueNames(t *testing.T) {
-	names := map[int]string{1: "MikroTik", 2: "mikrotik.exemplo.net", 3: "SW-01"}
+	names := map[int]string{1: "MikroTik", 2: "mikrotik.exemplo.net", 3: "SW-01", 4: "SW-01", 5: "SW-01"}
 	ips := map[int]string{1: "192.0.2.10", 2: "192.0.2.11", 3: "192.0.2.3"}
-	UniqueNames(names, func(k int) string { return ips[k] })
-	assert.Equal(t, map[int]string{1: "MikroTik@192-0-2-10", 2: "mikrotik@192-0-2-11.exemplo.net", 3: "SW-01"}, names)
-	assert.NotEqual(t, normalize.DeviceKey(names[1]), normalize.DeviceKey(names[2]))
+	UniqueNames(names, []int{1, 2, 3, 4, 5}, func(k int) string { return ips[k] })
+	assert.Equal(t, map[int]string{
+		1: "MikroTik@192-0-2-10", 2: "mikrotik@192-0-2-11.exemplo.net",
+		3: "SW-01@192-0-2-3", 4: "SW-01", 5: "SW-01#2",
+	}, names)
+	keys := map[string]bool{}
+	for _, n := range names {
+		assert.False(t, keys[normalize.DeviceKey(n)], "nome repetido: %s", n)
+		keys[normalize.DeviceKey(n)] = true
+	}
+}
+
+func TestInScope(t *testing.T) {
+	ip := netip.MustParseAddr("192.0.2.10")
+	s := Scope{Devices: []string{"MikroTik@192-0-2-10"}}
+	assert.True(t, InScope(s, "MikroTik", "MikroTik@192-0-2-10", ip), "pelo nome único")
+	assert.True(t, InScope(Scope{Devices: []string{"mikrotik"}}, "MikroTik", "MikroTik@192-0-2-10", ip), "pelo original")
+	assert.False(t, InScope(s, "MikroTik", "MikroTik@192-0-2-11", netip.MustParseAddr("192.0.2.11")))
 }

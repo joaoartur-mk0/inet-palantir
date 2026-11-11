@@ -62,34 +62,33 @@ func (o *Observer) Observe(ctx context.Context, scope sources.Scope) (*model.Obs
 	// A lista já traz name e dns (os mesmos campos do detalhe), então o
 	// escopo é decidido aqui, sem ler devices fora dele.
 	names := map[string]string{}
+	original := map[string]string{}
 	platforms := map[string]string{} // plataforma de cada IP, para o nome canônico da porta do vizinho
-	var todo []DeviceSummary
+	var order []string
 	for _, d := range list {
 		ip := string(d.IP)
 		if ip == "" {
 			continue
 		}
-		name := cmp.Or(string(d.Name), string(d.DNS))
-		if name != "" {
-			names[ip] = name
-		}
+		order = append(order, ip)
+		name := cmp.Or(string(d.Name), string(d.DNS), ip)
+		names[ip], original[ip] = name, name
 		platforms[ip] = normalize.Platform(normalize.PlatformHint{
 			OS: string(d.OS), Version: string(d.OSVer), Vendor: string(d.Vendor), Hardware: string(d.Model),
 		})
+	}
+	// Os nomes da lista são os mesmos do detalhe (name, dns): os nomes únicos
+	// valem para o escopo, as falhas e a observação.
+	sources.UniqueNames(names, order, func(ip string) string { return ip })
+	var todo []DeviceSummary
+	for _, d := range list {
+		ip := string(d.IP)
 		addr, _ := netip.ParseAddr(ip)
-		if scope.Match(name, addr) {
+		if ip != "" && sources.InScope(scope, original[ip], names[ip], addr) {
 			todo = append(todo, d)
 		}
 	}
 
-	// Os nomes da lista são os mesmos do detalhe (name, dns): os nomes únicos
-	// já valem para as falhas, que citam o device como a observação o cita.
-	for ip := range platforms {
-		if names[ip] == "" {
-			names[ip] = ip
-		}
-	}
-	sources.UniqueNames(names, func(ip string) string { return ip })
 	label := func(d DeviceSummary) string { return names[string(d.IP)] }
 	read := func(ctx context.Context, d DeviceSummary) (deviceData, error) { return o.readDevice(ctx, string(d.IP)) }
 	results, failures := sources.ReadDevices(ctx, todo, o.workers, label, read, func(d DeviceSummary, err error) {
