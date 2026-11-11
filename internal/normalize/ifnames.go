@@ -107,3 +107,16 @@ func datacomName(n string) string {
 	}
 	return n
 }
+
+// WithIPSuffix distingue devices diferentes com o mesmo nome acrescentando
+// o IP de gerência, antes do domínio e sem pontos ("MikroTik@192-0-2-10"),
+// porque DeviceKey descarta o que vem depois do primeiro ponto. nameKey
+// tira o sufixo de novo para comparar nomes entre fontes.
+func WithIPSuffix(name, ip string) string {
+	base, domain, hasDomain := strings.Cut(name, ".")
+	out := base + "@" + strings.ReplaceAll(ip, ".", "-")
+	if hasDomain {
+		out += "." + domain
+	}
+	return out
+}

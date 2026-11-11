@@ -301,3 +301,29 @@ func TestSnapshotScopeFiltraNoNetBox(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, none.Devices)
 }
+
+func TestPaginacaoTerminaPeloCountComPaginaMenor(t *testing.T) {
+	calls := 0
+	got, err := pages(context.Background(), "/x/", func(_ context.Context, limit, offset int) (int, []int, []byte, int, error) {
+		calls++
+		const total, maxPage = 1200, 500 // NetBox com MAX_PAGE_SIZE=500
+		n := min(maxPage, limit, total-offset)
+		items := make([]int, max(n, 0))
+		return http.StatusOK, items, nil, total, nil
+	})
+	require.NoError(t, err)
+	assert.Len(t, got, 1200)
+	assert.Equal(t, 3, calls)
+}
+
+func TestApplyNaoApagaSerialELimpaComNull(t *testing.T) {
+	s := newStore(t, &fakeNetBox{t: t})
+	_, err := s.Apply(context.Background(), []model.Change{{Kind: "device", ObjectID: 1, Field: model.FieldSerial, From: "ABC", To: " "}}, model.DryRun)
+	require.Error(t, err)
+
+	f := &fakeNetBox{t: t, allowW: true, patches: map[string][]byte{}}
+	s = newStore(t, f)
+	_, err = s.Apply(context.Background(), []model.Change{{Kind: "device", ObjectID: 3, Field: model.FieldNetdiscoIP, From: "192.0.2.1", To: ""}}, model.Apply)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"custom_fields": {"netdisco_ip": null}}`, string(f.patches["/api/dcim/devices/3/"]))
+}

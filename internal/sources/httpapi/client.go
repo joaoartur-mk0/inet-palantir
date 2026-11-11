@@ -60,13 +60,18 @@ func (c *Client) Name() string { return c.name }
 // StatusError é uma resposta fora de 2xx.
 type StatusError struct {
 	Tool    string
+	Method  string // GET quando vazio
 	Path    string
 	Status  int
 	Message string // campo message ou error do corpo, curto
 }
 
 func (e *StatusError) Error() string {
-	msg := fmt.Sprintf("%s: GET %s: HTTP %d", e.Tool, e.Path, e.Status)
+	method := e.Method
+	if method == "" {
+		method = http.MethodGet
+	}
+	msg := fmt.Sprintf("%s: %s %s: HTTP %d", e.Tool, method, e.Path, e.Status)
 	if e.Message != "" {
 		msg += ": " + e.Message
 	}

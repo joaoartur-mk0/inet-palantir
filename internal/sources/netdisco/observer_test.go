@@ -230,3 +230,9 @@ func TestConversoes(t *testing.T) {
 	_, ok = prefix("127.0.0.1", "127.0.0.0/8")
 	assert.False(t, ok, "loopback")
 }
+
+func TestListaDeDevices404EErroDaFonte(t *testing.T) {
+	h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) })
+	_, err := newObserver(t, h).Observe(context.Background(), sources.Scope{})
+	require.Error(t, err, "URL base errada não pode parecer fonte vazia")
+}

@@ -216,6 +216,7 @@ type devGroup struct {
 type deviceIndex struct {
 	byObs   map[*model.Observation]map[string]*devGroup // nome (DeviceKey) na observação -> grupo
 	byName  map[string]*devGroup                        // qualquer nome conhecido -> grupo
+	byIP    map[netip.Addr]*devGroup                    // IP de gerência -> grupo
 	ifIndex map[*devGroup]map[int]string                // ifIndex -> nome canônico, por device
 }
 
@@ -264,18 +265,52 @@ func groupDevices(obs []*model.Observation) []*devGroup {
 		}
 		return i
 	}
+	// Cada raiz guarda o IP de gerência e as observações do grupo, para que
+	// nenhuma união (nem por um nó sem IP, transitivamente) junte devices
+	// com IPs diferentes ou dois devices da mesma fonte por nome.
+	rootIP := map[int]netip.Addr{}
+	rootObs := map[int]map[*model.Observation]bool{}
+	for i, n := range nodes {
+		if n.d.MgmtIP.IsValid() {
+			rootIP[i] = n.d.MgmtIP
+		}
+		rootObs[i] = map[*model.Observation]bool{n.o: true}
+	}
 	union := func(a, b int) {
 		ra, rb := find(a), find(b)
-		if ra != rb {
-			parent[max(ra, rb)] = min(ra, rb)
+		if ra == rb {
+			return
+		}
+		keep, gone := min(ra, rb), max(ra, rb)
+		parent[gone] = keep
+		if !rootIP[keep].IsValid() {
+			rootIP[keep] = rootIP[gone]
+		}
+		for o := range rootObs[gone] {
+			rootObs[keep][o] = true
 		}
 	}
+	canJoinByName := func(a, b int) bool {
+		ra, rb := find(a), find(b)
+		if ra == rb {
+			return false
+		}
+		ia, ib := rootIP[ra], rootIP[rb]
+		if ia.IsValid() && ib.IsValid() && ia != ib {
+			return false
+		}
+		for o := range rootObs[ra] {
+			if rootObs[rb][o] {
+				return false
+			}
+		}
+		return true
+	}
 	// Mesmo IP de gerência: mesmo device. Mesmo nome: mesmo device só entre
-	// observações diferentes e sem IPs conflitantes; dentro de uma mesma
-	// fonte, dois devices com o mesmo nome (ex.: a identidade padrão
-	// "MikroTik") continuam separados.
+	// fontes diferentes e sem IPs conflitantes; dentro de uma mesma fonte,
+	// dois devices com o mesmo nome (ex.: a identidade padrão "MikroTik")
+	// continuam separados.
 	byIP := map[string]int{}
-	byName := map[string][]int{}
 	for i, n := range nodes {
 		if n.d.MgmtIP.IsValid() {
 			k := n.d.MgmtIP.String()
@@ -285,14 +320,15 @@ func groupDevices(obs []*model.Observation) []*devGroup {
 				byIP[k] = i
 			}
 		}
+	}
+	byName := map[string][]int{}
+	for i, n := range nodes {
 		k := nameKey(n.d.Name)
 		if k == "" {
 			continue
 		}
 		for _, j := range byName[k] {
-			other := nodes[j]
-			conflict := n.d.MgmtIP.IsValid() && other.d.MgmtIP.IsValid() && n.d.MgmtIP != other.d.MgmtIP
-			if other.o != n.o && !conflict {
+			if canJoinByName(i, j) {
 				union(i, j)
 			}
 		}
@@ -338,9 +374,17 @@ func dedupeNames(groups []*devGroup) {
 		}
 		for _, mb := range g.members {
 			if mb.v.MgmtIP.IsValid() {
-				g.name += "@" + strings.ReplaceAll(mb.v.MgmtIP.String(), ".", "-")
+				g.name = WithIPSuffix(g.name, mb.v.MgmtIP.String())
 				break
 			}
+		}
+	}
+	// Sem IP para distinguir: numera, na ordem (determinística) dos grupos.
+	seen := map[string]int{}
+	for _, g := range groups {
+		seen[g.name]++
+		if n := seen[g.name]; n > 1 {
+			g.name += "#" + strconv.Itoa(n)
 		}
 	}
 }
@@ -411,7 +455,7 @@ func versionKey(v string) string {
 }
 
 func newIndex(obs []*model.Observation, groups []*devGroup) *deviceIndex {
-	idx := &deviceIndex{byObs: map[*model.Observation]map[string]*devGroup{}, byName: map[string]*devGroup{}}
+	idx := &deviceIndex{byObs: map[*model.Observation]map[string]*devGroup{}, byName: map[string]*devGroup{}, byIP: map[netip.Addr]*devGroup{}}
 	for _, o := range obs {
 		idx.byObs[o] = map[string]*devGroup{}
 	}
@@ -425,6 +469,9 @@ func newIndex(obs []*model.Observation, groups []*devGroup) *deviceIndex {
 			if _, ok := idx.byName[k]; !ok {
 				idx.byName[k] = g
 			}
+			if mb.v.MgmtIP.IsValid() {
+				idx.byIP[mb.v.MgmtIP] = g
+			}
 		}
 	}
 	return idx
@@ -437,7 +484,15 @@ func (idx *deviceIndex) resolve(o *model.Observation, name string) *devGroup {
 	if g, ok := idx.byObs[o][k]; ok {
 		return g
 	}
-	return idx.byName[k]
+	if g, ok := idx.byName[k]; ok {
+		return g
+	}
+	// Vizinho citado pelo IP (Netdisco sem nome do vizinho): o device que
+	// tem esse IP de gerência.
+	if a, err := netip.ParseAddr(strings.TrimSpace(name)); err == nil {
+		return idx.byIP[a]
+	}
+	return nil
 }
 
 // ref normaliza uma IfRef: nome final do device e nome canônico da interface.

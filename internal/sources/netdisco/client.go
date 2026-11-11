@@ -64,10 +64,8 @@ func (c *Client) Devices(ctx context.Context) ([]DeviceSummary, error) {
 			"fields": {"ip,name,dns,os,os_ver,vendor,model"},
 		}
 		var batch []DeviceSummary
+		// 404 aqui é URL base errada, não "nenhum device": erro da fonte.
 		if err := c.api.Get(ctx, "/api/v1/search/device", q, &batch); err != nil {
-			if httpapi.IsNotFound(err) && page == 0 {
-				return nil, nil
-			}
 			return nil, err
 		}
 		all = append(all, batch...)

@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -53,23 +52,19 @@ func NewStore(baseURL string, api config.API, token config.Secret, log *slog.Log
 	return &Store{api: c, log: log, now: time.Now}, nil
 }
 
-// statusError descreve uma resposta fora de 200 sem incluir o corpo inteiro.
+// statusError descreve uma resposta fora de 200 com o mesmo tipo de erro
+// dos outros clientes (httpapi.StatusError), com o campo detail do NetBox.
 func statusError(op string, code int, body []byte) error {
+	method, path, _ := strings.Cut(op, " ")
 	var m struct {
 		Detail string `json:"detail"`
 	}
-	msg := fmt.Sprintf("netbox: %s: HTTP %d", op, code)
-	if json.Unmarshal(body, &m) == nil && m.Detail != "" {
-		msg += ": " + truncate(m.Detail, 200)
+	_ = json.Unmarshal(body, &m)
+	detail := m.Detail
+	if len(detail) > 200 {
+		detail = detail[:200]
 	}
-	return errors.New(msg)
-}
-
-func truncate(s string, n int) string {
-	if len(s) > n {
-		return s[:n]
-	}
-	return s
+	return &httpapi.StatusError{Tool: "netbox", Method: method, Path: path, Status: code, Message: detail}
 }
 
 // Ping faz uma leitura autenticada leve (GET /api/status/), para o /readyz.
@@ -87,8 +82,9 @@ func (s *Store) Ping(ctx context.Context) error {
 // pages lê todas as páginas de uma lista.
 func pages[T any](ctx context.Context, op string, get func(ctx context.Context, limit, offset int) (int, []T, []byte, int, error)) ([]T, error) {
 	var all []T
-	for page := range maxPages {
-		code, items, body, count, err := get(ctx, pageSize, page*pageSize)
+	offset := 0
+	for range maxPages {
+		code, items, body, count, err := get(ctx, pageSize, offset)
 		if err != nil {
 			return nil, err
 		}
@@ -96,7 +92,10 @@ func pages[T any](ctx context.Context, op string, get func(ctx context.Context, 
 			return nil, statusError("GET "+op, code, body)
 		}
 		all = append(all, items...)
-		if len(items) < pageSize || len(all) >= count {
+		offset += len(items)
+		// Termina pelo count, não pelo tamanho da página: um NetBox com
+		// MAX_PAGE_SIZE menor que pageSize devolve páginas menores.
+		if len(items) == 0 || len(all) >= count {
 			return all, nil
 		}
 	}

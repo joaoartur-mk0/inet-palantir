@@ -245,3 +245,9 @@ func TestDeviceDesativadoNaoEObservado(t *testing.T) {
 	assert.Empty(t, obs.Devices)
 	assert.Empty(t, obs.Failures, "nem é consultado")
 }
+
+func TestListaDeDevices404EErroDaFonte(t *testing.T) {
+	h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) })
+	_, err := newObserver(t, h).Observe(context.Background(), sources.Scope{})
+	require.Error(t, err, "URL base errada não pode parecer fonte vazia")
+}

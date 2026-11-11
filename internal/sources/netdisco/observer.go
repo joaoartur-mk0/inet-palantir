@@ -82,17 +82,20 @@ func (o *Observer) Observe(ctx context.Context, scope sources.Scope) (*model.Obs
 		}
 	}
 
-	read := func(ctx context.Context, d DeviceSummary) (deviceData, error) { return o.readDevice(ctx, string(d.IP)) }
-	results, failures := sources.ReadDevices(ctx, todo, o.workers, deviceLabel, read, func(d DeviceSummary, err error) {
-		o.log.WarnContext(ctx, "falha ao ler device do netdisco", "device", deviceLabel(d), "erro", err)
-	})
-	obs.Failures = failures
-	for _, r := range results {
-		if r != nil {
-			names[r.ip] = deviceName(r)
+	// Os nomes da lista são os mesmos do detalhe (name, dns): os nomes únicos
+	// já valem para as falhas, que citam o device como a observação o cita.
+	for ip := range platforms {
+		if names[ip] == "" {
+			names[ip] = ip
 		}
 	}
 	sources.UniqueNames(names, func(ip string) string { return ip })
+	label := func(d DeviceSummary) string { return names[string(d.IP)] }
+	read := func(ctx context.Context, d DeviceSummary) (deviceData, error) { return o.readDevice(ctx, string(d.IP)) }
+	results, failures := sources.ReadDevices(ctx, todo, o.workers, label, read, func(d DeviceSummary, err error) {
+		o.log.WarnContext(ctx, "falha ao ler device do netdisco", "device", label(d), "erro", err)
+	})
+	obs.Failures = failures
 	for _, r := range results {
 		if r != nil {
 			o.convert(obs, r, names, platforms)
@@ -100,14 +103,6 @@ func (o *Observer) Observe(ctx context.Context, scope sources.Scope) (*model.Obs
 	}
 	sources.SortObservation(obs)
 	return obs, nil
-}
-
-func deviceLabel(d DeviceSummary) string {
-	return cmp.Or(string(d.Name), string(d.DNS), string(d.IP))
-}
-
-func deviceName(r *deviceData) string {
-	return cmp.Or(string(r.dev.Name), string(r.dev.DNS), r.ip)
 }
 
 func (o *Observer) readDevice(ctx context.Context, ip string) (deviceData, error) {

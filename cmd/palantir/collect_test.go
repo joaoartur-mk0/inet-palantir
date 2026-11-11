@@ -128,9 +128,9 @@ func TestCollectFonteForaSaiComErroMasImprime(t *testing.T) {
 
 func TestCollectRecusaOpcaoInvalida(t *testing.T) {
 	code, _, errOut := runArgs(t, "collect", "--source", "routeros")
-	assert.Equal(t, 1, code)
+	assert.Equal(t, 2, code, "uso incorreto")
 	assert.Contains(t, errOut, "--source")
 	code, _, errOut = runArgs(t, "collect", "--format", "xml")
-	assert.Equal(t, 1, code)
+	assert.Equal(t, 2, code)
 	assert.Contains(t, errOut, "--format")
 }

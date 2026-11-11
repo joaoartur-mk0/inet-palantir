@@ -81,8 +81,9 @@ func (o *Observer) Observe(ctx context.Context, scope sources.Scope) (*model.Obs
 		}
 	}
 
-	results, failures := sources.ReadDevices(ctx, todo, o.workers, deviceName, o.readDevice, func(d Device, err error) {
-		o.log.WarnContext(ctx, "falha ao ler device do librenms", "device", deviceName(d), "erro", err)
+	label := func(d Device) string { return names[int64(d.ID)] } // o mesmo nome da observação
+	results, failures := sources.ReadDevices(ctx, todo, o.workers, label, o.readDevice, func(d Device, err error) {
+		o.log.WarnContext(ctx, "falha ao ler device do librenms", "device", label(d), "erro", err)
 	})
 	obs.Failures = failures
 	for _, r := range results {

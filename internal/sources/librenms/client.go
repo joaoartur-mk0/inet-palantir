@@ -125,10 +125,9 @@ func (c *Client) Devices(ctx context.Context) ([]Device, error) {
 	var r struct {
 		Devices []Device `json:"devices"`
 	}
+	// 404 aqui não é "nenhum device": é URL base errada (ou API desligada),
+	// e a fonte precisa aparecer como indisponível.
 	err := c.api.Get(ctx, "/api/v0/devices", url.Values{"type": {"all"}}, &r)
-	if httpapi.IsNotFound(err) {
-		return nil, nil
-	}
 	return r.Devices, err
 }
 

@@ -106,12 +106,7 @@ func UniqueNames[K comparable](names map[K]string, ip func(K) string) {
 	for k, n := range names {
 		if count[normalize.DeviceKey(n)] > 1 {
 			if a := ip(k); a != "" && a != n {
-				// O sufixo vai antes do domínio, que a comparação descarta.
-				base, domain, hasDomain := strings.Cut(n, ".")
-				names[k] = base + "@" + strings.ReplaceAll(a, ".", "-")
-				if hasDomain {
-					names[k] += "." + domain
-				}
+				names[k] = normalize.WithIPSuffix(n, a)
 			}
 		}
 	}

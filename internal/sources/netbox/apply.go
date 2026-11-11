@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
@@ -121,7 +122,12 @@ func setField(b *nbapi.PatchedWritableDeviceRequest, c model.Change) error {
 	}
 	switch c.Field {
 	case model.FieldSerial:
-		b.Serial = new(c.To)
+		// Serial vazio é "a fonte não informou", nunca motivo para apagar o
+		// cadastrado.
+		if strings.TrimSpace(c.To) == "" {
+			return errors.New("serial vazio não é gravado")
+		}
+		b.Serial = new(strings.TrimSpace(c.To))
 	case model.FieldLibreNMSID:
 		if c.To == "" {
 			cf("librenms_id", nil)
@@ -137,6 +143,10 @@ func setField(b *nbapi.PatchedWritableDeviceRequest, c model.Change) error {
 			if _, err := netip.ParseAddr(c.To); err != nil {
 				return fmt.Errorf("IP do Netdisco inválido %q", c.To)
 			}
+		}
+		if c.To == "" {
+			cf("netdisco_ip", nil) // limpar é null, como em librenms_id
+			return nil
 		}
 		cf("netdisco_ip", c.To)
 	case model.FieldLastSeen:

@@ -467,3 +467,41 @@ func TestMergeInterfaceSemDeviceNaoDerruba(t *testing.T) {
 		IPs:        []model.IPAddr{{Device: "", Address: netip.MustParsePrefix("192.0.2.1/24")}}}
 	assert.NotPanics(t, func() { Merge(o) })
 }
+
+func TestMergeNoSemIPNaoJuntaDevicesDeIPsDiferentes(t *testing.T) {
+	nd := obs(model.OriginNetdisco, t0, []model.Device{
+		{Name: "MikroTik@192-0-2-10", MgmtIP: netip.MustParseAddr("192.0.2.10")},
+		{Name: "MikroTik@192-0-2-11", MgmtIP: netip.MustParseAddr("192.0.2.11")},
+	}, nil)
+	ln := obs(model.OriginLibreNMS, t1, []model.Device{{Name: "MikroTik"}}, nil)
+
+	v := Merge(nd, ln)
+
+	assert.Len(t, v.Devices, 2, "o nó sem IP junta com no máximo um dos dois")
+	names := map[string]bool{}
+	for _, d := range v.Devices {
+		assert.False(t, names[d.Name], "nomes finais únicos")
+		names[d.Name] = true
+	}
+}
+
+func TestMergeNomesRepetidosSemIPSaoNumerados(t *testing.T) {
+	a := obs(model.OriginNetdisco, t0, []model.Device{{Name: "SW"}, {Name: "SW"}}, nil)
+	v := Merge(a)
+	require.Len(t, v.Devices, 2)
+	assert.ElementsMatch(t, []string{"SW", "SW#2"}, []string{v.Devices[0].Name, v.Devices[1].Name})
+}
+
+func TestMergeVizinhoCitadoPorIP(t *testing.T) {
+	sw5 := model.Device{Name: "SW5", MgmtIP: netip.MustParseAddr("192.0.2.5"), Platform: model.PlatformHuaweiVRP}
+	nd := &model.Observation{Source: model.OriginNetdisco, At: t0, Devices: []model.Device{swDevice("SW-01", "192.0.2.1")},
+		Links: []model.Link{{A: model.IfRef{Device: "SW-01", Interface: "GE0/0/1"}, B: model.IfRef{Device: "192.0.2.5", Interface: "GE0/0/9"}}}}
+	ln := &model.Observation{Source: model.OriginLibreNMS, At: t1, Devices: []model.Device{sw5},
+		Links: []model.Link{{A: model.IfRef{Device: "SW5", Interface: "GigabitEthernet0/0/9"}, B: model.IfRef{Device: "SW-01", Interface: "GigabitEthernet0/0/1"}}}}
+
+	v := Merge(nd, ln)
+
+	require.Len(t, v.Links, 1, "as duas pontas do mesmo enlace")
+	assert.True(t, v.Links[0].BothSides)
+	assert.Equal(t, "SW5", v.Links[0].B.Device)
+}
