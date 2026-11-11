@@ -43,7 +43,7 @@ O NetBox é a fonte da verdade (estado pretendido). O Palantir lê dele o cadast
 | VLANs e grupos | `GET /api/ipam/vlans/`, `GET /api/ipam/vlan-groups/` | `group_id`, `vid` |
 | Prefixos | `GET /api/ipam/prefixes/` | `site_id`, `vlan_id` |
 | Cadastro base | `GET /api/dcim/sites/`, `/api/dcim/device-roles/`, `/api/dcim/platforms/`, `/api/dcim/device-types/`, `/api/dcim/manufacturers/` | `brief=true` |
-| Custom fields e tags | `GET /api/extras/custom-fields/`, `GET /api/extras/tags/` | confere na inicialização que `palantir_collect`, `credential_profile`, `librenms_id`, `netdisco_ip`, `last_seen`, `link_source` e a tag `monitorar` existem |
+| Custom fields e tags | `GET /api/extras/custom-fields/`, `GET /api/extras/tags/` | confere na inicialização que `palantir_collect`, `credential_profile`, `librenms_id`, `netdisco_ip`, `last_seen`, `firmware_version`, `link_source` e a tag `monitorar` existem |
 
 ### Escrita (sempre com `Mode`, R2)
 
@@ -52,7 +52,7 @@ O NetBox é a fonte da verdade (estado pretendido). O Palantir lê dele o cadast
 | 0.3 | Importação: criar devices, interfaces, IPs e cabos com tag `importado-v1` | `POST /api/dcim/devices/`, `/api/dcim/interfaces/`, `/api/ipam/ip-addresses/`, `/api/dcim/cables/` |
 | 0.3 | Vínculos entre ferramentas | `PATCH /api/dcim/devices/{id}/` com `custom_fields.librenms_id` e `custom_fields.netdisco_ip` |
 | 0.4 | Registro no journal do device | `POST /api/extras/journal-entries/`: obrigatórios `assigned_object_type` (`dcim.device`), `assigned_object_id` e `comments`; opcional `kind` |
-| 0.5 | Campos automáticos (R5): serial, versão de firmware, `last_seen`, `librenms_id`, `netdisco_ip` | `PATCH /api/dcim/devices/{id}/` |
+| 0.5 | Campos automáticos (R5): serial, versão de firmware (`custom_fields.firmware_version`), `last_seen`, `librenms_id`, `netdisco_ip` | `PATCH /api/dcim/devices/{id}/` |
 | 0.5 | Pendência aprovada | `PATCH`/`POST` na rota do objeto, só após aprovação no portal |
 
 ### Webhook (0.4)
@@ -72,7 +72,7 @@ Configurado no NetBox pela equipe, não pelo Palantir: um **Webhook** (`/api/ext
 - Custom field de **seleção** volta como objeto `{"value": "...", "label": "..."}` (ex.: `palantir_collect`, `link_source`); texto e inteiro voltam como valor simples ou `null`.
 - Velocidade de interface (`speed`) em **kbps**.
 - O usuário de serviço só lê o que a permissão (`ObjectPermission`) permite; sem permissão de `view`, a lista volta vazia, não 403.
-- O NetBox não tem campo nativo para versão de firmware, um dos campos automáticos da R5. Até a decisão (pendências em [../README.md](../README.md)), `Apply` devolve essas mudanças em `Skipped`, com o motivo, sem bloquear as demais.
+- O NetBox não tem campo nativo para versão de firmware: ela fica no custom field de texto `firmware_version` do device (decisão de 2026-11-11), lido no `Snapshot` (`Version`) e gravado pelo `Apply`.
 
 ## Geração do cliente (0.2)
 

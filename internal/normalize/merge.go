@@ -85,10 +85,6 @@ func nameKey(n string) string {
 // @n2): um "@" ou "#" que faz parte do nome real (cpe@cliente, OLT#1) fica.
 var generatedSuffix = regexp.MustCompile(`(@[0-9A-F]+(-[0-9A-F]+){3}|@[0-9A-F:]+:[0-9A-F:]*|@N\d+)$`)
 
-// factoryNames são identidades de fábrica: não servem para casar devices
-// de fontes diferentes quando os IPs discordam.
-var factoryNames = map[string]bool{"MIKROTIK": true, "HUAWEI": true, "ZTE": true, "DATACOM": true, "ROUTER": true, "SWITCH": true}
-
 type merger struct {
 	div []model.Divergence
 }
@@ -304,33 +300,16 @@ func groupDevices(obs []*model.Observation) []*devGroup {
 			rootObs[keep][o] = true
 		}
 	}
-	// Nomes repetidos dentro de uma mesma fonte.
-	perObs := map[*model.Observation]map[string]int{}
-	repeated := map[string]bool{}
-	for _, n := range nodes {
-		k := nameKey(n.d.Name)
-		if perObs[n.o] == nil {
-			perObs[n.o] = map[string]int{}
-		}
-		perObs[n.o][k]++
-		if perObs[n.o][k] > 1 {
-			repeated[k] = true
-		}
-	}
 	canJoinByName := func(a, b int) bool {
 		ra, rb := find(a), find(b)
 		if ra == rb {
 			return false
 		}
-		// IPs diferentes com o mesmo nome: só é o mesmo device (com
-		// divergência de mgmt_ip) se o nome é único em cada fonte e não é
-		// identidade de fábrica; senão são devices diferentes.
+		// O IP de gerência é a identidade do device: IPs diferentes são
+		// devices diferentes, mesmo com o mesmo nome.
 		ia, ib := rootIP[ra], rootIP[rb]
 		if ia.IsValid() && ib.IsValid() && ia != ib {
-			k := nameKey(nodes[a].d.Name)
-			if factoryNames[k] || repeated[k] {
-				return false
-			}
+			return false
 		}
 		for o := range rootObs[ra] {
 			if rootObs[rb][o] {
@@ -339,10 +318,10 @@ func groupDevices(obs []*model.Observation) []*devGroup {
 		}
 		return true
 	}
-	// Mesmo IP de gerência: mesmo device. Mesmo nome: mesmo device só entre
-	// fontes diferentes e sem IPs conflitantes; dentro de uma mesma fonte,
-	// dois devices com o mesmo nome (ex.: a identidade padrão "MikroTik")
-	// continuam separados.
+	// Identidade do device: o IP de gerência. Mesmo IP, em qualquer fonte, é
+	// o mesmo device; IPs diferentes, devices diferentes. O nome só junta
+	// nós em que um dos lados não tem IP, entre fontes diferentes; dentro de
+	// uma mesma fonte, dois devices com o mesmo nome continuam separados.
 	byIP := map[string]int{}
 	for i, n := range nodes {
 		if n.d.MgmtIP.IsValid() {

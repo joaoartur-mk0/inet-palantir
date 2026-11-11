@@ -258,23 +258,19 @@ func TestApplyErroDoNetBoxNaoEscondeOsDemais(t *testing.T) {
 	assert.Len(t, paths, 2)
 }
 
-func TestApplyFirmwareSemDestinoNaoBloqueiaOsDemais(t *testing.T) {
+func TestApplyGravaFirmwareNoCustomField(t *testing.T) {
 	f := &fakeNetBox{t: t, allowW: true, patches: map[string][]byte{}}
 	s := newStore(t, f)
 	fw := model.Change{Kind: "device", ObjectID: 7, Object: "SW-CENTRO-01", Field: model.FieldFirmware, To: "V200R019C10SPC500"}
 
 	res, err := s.Apply(context.Background(), append(changes(), fw), model.Apply)
 	require.NoError(t, err)
-	assert.Len(t, res.Applied, 4, "as outras mudanças foram gravadas")
-	require.Len(t, res.Skipped, 1)
-	assert.Equal(t, fw, res.Skipped[0].Change)
-	assert.Contains(t, res.Skipped[0].Reason, "firmware")
-	assert.JSONEq(t, `{"serial": "SN00000003", "custom_fields": {"librenms_id": 4}}`, string(f.patches["/api/dcim/devices/7/"]))
+	assert.Len(t, res.Applied, 5)
+	assert.JSONEq(t, `{"serial": "SN00000003", "custom_fields": {"librenms_id": 4, "firmware_version": "V200R019C10SPC500"}}`,
+		string(f.patches["/api/dcim/devices/7/"]))
 
-	res, err = s.Apply(context.Background(), []model.Change{fw}, model.DryRun)
-	require.NoError(t, err)
-	assert.Empty(t, res.Planned)
-	assert.Len(t, res.Skipped, 1)
+	_, err = s.Apply(context.Background(), []model.Change{{Kind: "device", ObjectID: 7, Field: model.FieldFirmware, To: ""}}, model.DryRun)
+	require.Error(t, err, "vazio não apaga")
 }
 
 func TestSnapshotScopeFiltraNoNetBox(t *testing.T) {

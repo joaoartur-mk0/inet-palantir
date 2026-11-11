@@ -347,6 +347,7 @@ func device(d nbapi.Device) (model.Device, bool) {
 	}
 	cf := deref(d.CustomFields)
 	md.CredentialProfile = cfString(cf["credential_profile"])
+	md.Version = cfString(cf["firmware_version"])
 	md.Collect = cfString(cf["palantir_collect"])
 	md.IDs.LibreNMS = cfInt(cf["librenms_id"])
 	if a, err := netip.ParseAddr(cfString(cf["netdisco_ip"])); err == nil {

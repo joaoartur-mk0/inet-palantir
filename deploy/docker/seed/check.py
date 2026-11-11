@@ -9,7 +9,7 @@ achados = set(
 )
 faltando = esperados - achados
 campos = set(CustomField.objects.values_list("name", flat=True))
-campos_faltando = {"palantir_collect", "credential_profile", "librenms_id", "netdisco_ip", "last_seen", "link_source"} - campos
+campos_faltando = {"palantir_collect", "credential_profile", "librenms_id", "netdisco_ip", "last_seen", "firmware_version", "link_source"} - campos
 if faltando or campos_faltando:
     print(f"SEED-FALHOU devices={sorted(faltando)} custom_fields={sorted(campos_faltando)}")
 else:

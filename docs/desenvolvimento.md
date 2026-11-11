@@ -394,7 +394,7 @@ O ponto mais sensível da mescla é casar a mesma interface vinda de fontes dife
 | Huawei | `XGE0/0/1`, `Vlanif 100`, `Loopback0` | `XGigabitEthernet0/0/1`, `Vlanif100`, `LoopBack0` |
 | Datacom DmOS | `gigabit-ethernet 1/1/8`, `Ten-Gigabit-Ethernet-1/1/3` | `gigabit-ethernet-1/1/8`, `ten-gigabit-ethernet-1/1/3` |
 
-A tabela completa vive em `internal/normalize/ifnames.go` e cresce com casos reais dos fixtures. Nome de device é comparado em maiúsculas e sem domínio (`normalize.DeviceKey`). O mesmo device em fontes diferentes é casado pelo IP de gerência ou pelo nome.
+A tabela completa vive em `internal/normalize/ifnames.go` e cresce com casos reais dos fixtures. Nome de device é comparado em maiúsculas e sem domínio (`normalize.DeviceKey`). **A identidade do device é o IP de gerência** (decisão de 2026-11-11): o mesmo IP, em qualquer fonte, é o mesmo device; IPs diferentes são devices diferentes, mesmo com o mesmo nome. O nome só junta registros em que um dos lados não tem IP, e nunca dois devices da mesma fonte. Nomes repetidos ganham o IP no nome (`MikroTik@192-0-2-10`) ou, sem IP, um número (`@n2`).
 
 O Netdisco identifica as portas das OLTs ZTE pelo `ifIndex` (nome numérico); a mescla casa essas portas com a de mesmo `ifIndex` em outra fonte.
 
@@ -409,7 +409,7 @@ A platform é deduzida do que a fonte informa (`normalize.Platform`): `os` do Li
 | Topologia | Netdisco | vizinho de cada porta, origem do enlace (`lldp`, `cdp`...), interface pai |
 | VLAN | Netdisco | modo da porta, VLAN nativa, VLANs tagged, nome da VLAN |
 | Estado | LibreNMS | admin/oper, velocidade, MTU, MAC, tipo, descrição, serial, versão, modelo, fabricante |
-| Identidade | nenhum (vale o mais recente) | nome, site, role, platform, IP de gerência, `ifIndex`, interface de um IP |
+| Identidade | nenhum (vale o mais recente; fontes lidas no mesmo ciclo, com menos de 1 minuto de diferença, desempatam pela ordem alfabética da fonte) | nome, site, role, platform, IP de gerência, ids nas ferramentas, `ifIndex`, prefixo e interface de um IP |
 
 Quando as fontes discordam, o valor escolhido entra na visão e a divergência é registrada (`Divergence`: campo, candidatos de cada fonte, escolhido e motivo). Vizinho divergente numa porta: fica o enlace da fonte vencedora, e o outro só aparece na divergência.
 

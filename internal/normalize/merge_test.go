@@ -537,18 +537,20 @@ func TestMergeFalhaUsaONomeDaVisao(t *testing.T) {
 	assert.Equal(t, []model.Failure{{Device: "SW-CORE", Error: "timeout"}}, v.Failures)
 }
 
-func TestR9_MesmoNomeComIPsDiferentesEDivergencia(t *testing.T) {
+func TestIdentidadeEOIPDeGerencia(t *testing.T) {
+	// Mesmo nome, IPs diferentes: devices diferentes (decisão de 2026-11-11).
 	ln := obs(model.OriginLibreNMS, t0, []model.Device{{Name: "sw-core", MgmtIP: netip.MustParseAddr("192.0.2.1")}}, nil)
 	nd := obs(model.OriginNetdisco, t1, []model.Device{{Name: "SW-CORE", MgmtIP: netip.MustParseAddr("192.0.2.101")}}, nil)
-
 	v := Merge(ln, nd)
+	require.Len(t, v.Devices, 2)
+	assert.ElementsMatch(t, []string{"SW-CORE@192-0-2-1", "SW-CORE@192-0-2-101"}, []string{v.Devices[0].Name, v.Devices[1].Name})
 
-	require.Len(t, v.Devices, 1, "nome único em cada fonte: o mesmo device")
-	require.NotNil(t, findDiv(v, "device", "SW-CORE", "mgmt_ip"))
-
-	mk := obs(model.OriginNetdisco, t1, []model.Device{{Name: "MikroTik", MgmtIP: netip.MustParseAddr("192.0.2.101")}}, nil)
-	ml := obs(model.OriginLibreNMS, t0, []model.Device{{Name: "MikroTik", MgmtIP: netip.MustParseAddr("192.0.2.1")}}, nil)
-	assert.Len(t, Merge(ml, mk).Devices, 2, "identidade de fábrica não casa com IPs diferentes")
+	// Mesmo IP, nomes diferentes: o mesmo device, com divergência de nome.
+	a := obs(model.OriginLibreNMS, t0, []model.Device{{Name: "sw-core", MgmtIP: netip.MustParseAddr("192.0.2.1")}}, nil)
+	b := obs(model.OriginNetdisco, t1, []model.Device{{Name: "SW-NUCLEO", MgmtIP: netip.MustParseAddr("192.0.2.1")}}, nil)
+	v = Merge(a, b)
+	require.Len(t, v.Devices, 1)
+	require.NotNil(t, findDiv(v, "device", v.Devices[0].Name, "name"))
 }
 
 func TestNameKeySoTiraOSufixoGerado(t *testing.T) {

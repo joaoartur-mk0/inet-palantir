@@ -30,6 +30,24 @@ type CheckResult struct {
 	OK        bool   `json:"ok"`
 	LatencyMS int64  `json:"latency_ms"`
 	Error     string `json:"error,omitempty"`
+	// Optional: a verificação aparece no JSON mas não derruba o status
+	// (ferramentas externas), a não ser com ?strict=1.
+	Optional bool `json:"optional,omitempty"`
+}
+
+// optionalChecker é uma verificação informativa (ver Optional).
+type optionalChecker struct{ Checker }
+
+func (optionalChecker) optional() bool { return true }
+
+// Optional marca c como informativa: falha dela não deixa o serviço "não
+// pronto". O deploy usa o /readyz e não pode reverter um binário saudável
+// porque uma ferramenta externa está fora do ar.
+func Optional(c Checker) Checker { return optionalChecker{c} }
+
+func isOptional(c Checker) bool {
+	o, ok := c.(interface{ optional() bool })
+	return ok && o.optional()
 }
 
 // ReadyResponse é o corpo do /readyz.
@@ -38,14 +56,16 @@ type ReadyResponse struct {
 	Checks map[string]CheckResult `json:"checks"`
 }
 
-// RegisterHealth registra /healthz (processo de pé) e /readyz (dependências
-// acessíveis). O /readyz responde 503 se qualquer verificação falhar.
+// RegisterHealth registra /healthz (processo de pé) e /readyz. O /readyz
+// responde 503 se uma verificação obrigatória falhar (banco e migrações);
+// as opcionais (ferramentas externas) só aparecem no JSON. Com ?strict=1,
+// qualquer falha dá 503 (para monitoramento).
 func RegisterHealth(r gin.IRoutes, checks []Checker) {
 	r.GET("/healthz", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
 	r.GET("/readyz", func(c *gin.Context) {
-		resp := runChecks(c.Request.Context(), checks)
+		resp := runChecks(c.Request.Context(), checks, c.Query("strict") == "1")
 		code := http.StatusOK
 		if resp.Status != "ok" {
 			code = http.StatusServiceUnavailable
@@ -55,7 +75,7 @@ func RegisterHealth(r gin.IRoutes, checks []Checker) {
 }
 
 // runChecks executa as verificações em paralelo, cada uma com checkTimeout.
-func runChecks(ctx context.Context, checks []Checker) ReadyResponse {
+func runChecks(ctx context.Context, checks []Checker, strict bool) ReadyResponse {
 	resp := ReadyResponse{Status: "ok", Checks: make(map[string]CheckResult, len(checks))}
 	var (
 		mu sync.Mutex
@@ -67,13 +87,13 @@ func runChecks(ctx context.Context, checks []Checker) ReadyResponse {
 			defer cancel()
 			start := time.Now()
 			err := ch.Check(cctx)
-			res := CheckResult{OK: err == nil, LatencyMS: time.Since(start).Milliseconds()}
+			res := CheckResult{OK: err == nil, LatencyMS: time.Since(start).Milliseconds(), Optional: isOptional(ch)}
 			if err != nil {
 				res.Error = err.Error()
 			}
 			mu.Lock()
 			resp.Checks[ch.Name()] = res
-			if err != nil {
+			if err != nil && (strict || !res.Optional) {
 				resp.Status = "fail"
 			}
 			mu.Unlock()

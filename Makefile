@@ -24,8 +24,11 @@ help: ## lista os alvos
 build: ## binário estático linux/amd64 em bin/palantir
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o bin/palantir ./cmd/palantir
 
+# -p 1: um pacote por vez. Os pacotes com banco sobem cada um um PostgreSQL
+# (testcontainers); em paralelo, o socket do Podman rootless trava e dá
+# timeout, e em série o total é até mais rápido.
 test: ## testes unitários
-	$(GO) test -race -count=1 ./...
+	$(GO) test -race -count=1 -p 1 ./...
 
 generate: $(SQLC) ## gera código (sqlc e clientes de API)
 	$(SQLC) generate

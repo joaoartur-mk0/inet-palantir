@@ -46,12 +46,16 @@ func subir(t *testing.T, cfg *config.Config) *servidor {
 	return s
 }
 
-func (s *servidor) readyz(t *testing.T) (int, api.ReadyResponse) {
+func (s *servidor) readyz(t *testing.T, query ...string) (int, api.ReadyResponse) {
 	t.Helper()
+	target := s.base + "/readyz"
+	if len(query) > 0 {
+		target += "?" + query[0]
+	}
 	var body api.ReadyResponse
 	var code int
 	require.Eventually(t, func() bool {
-		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, s.base+"/readyz", nil)
+		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, target, nil)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			return false
@@ -104,9 +108,13 @@ func TestServeReadyzComTudoDePeEDepoisFonteFora(t *testing.T) {
 
 	nd.Close()
 	code, body = s.readyz(t)
-	assert.Equal(t, http.StatusServiceUnavailable, code)
+	assert.Equal(t, http.StatusOK, code, "ferramenta externa fora não deixa o serviço não pronto")
 	assert.False(t, body.Checks["netdisco"].OK)
+	assert.True(t, body.Checks["netdisco"].Optional)
 	assert.True(t, body.Checks["database"].OK)
+
+	code, _ = s.readyz(t, "strict=1")
+	assert.Equal(t, http.StatusServiceUnavailable, code)
 }
 
 func TestServeReadyzFalhaComMigracaoPendente(t *testing.T) {

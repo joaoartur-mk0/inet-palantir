@@ -66,7 +66,7 @@ Os fakes servem os fixtures anonimizados de `testdata/netdisco` e `testdata/libr
 
 - Usuário de serviço `palantir` (R6) com a permissão `palantir-leitura` (`view` em devices, interfaces, cabos, IPs, VLANs, prefixos, cadastro base, custom fields e tags). Escrita só a partir da 0.3, nunca exclusão (R4).
 - Tags `monitorar` e `importado-v1`.
-- Custom fields de device `palantir_collect` (`off`, `api`, `ssh`; padrão `off`), `credential_profile`, `librenms_id`, `netdisco_ip` e `last_seen`; custom field de cabo `link_source`.
+- Custom fields de device `palantir_collect` (`off`, `api`, `ssh`; padrão `off`), `credential_profile`, `librenms_id`, `netdisco_ip`, `last_seen` e `firmware_version`; custom field de cabo `link_source`.
 - Site `POP-CENTRO`; fabricantes MikroTik, Huawei, ZTE e Datacom; roles RB, SW, OLT e PTP; as seis platforms (`routeros-v6`, `routeros-v7`, `huawei-vrp`, `zte-zxan`, `zte-titan`, `datacom-dmos`).
 - Devices `RB-CENTRO-01`, `SW-CENTRO-01`, `OLT-CENTRO-01` e `SW-CENTRO-02` (Datacom), ativos, com tag `monitorar`, interface de gerência e IP primário em `192.0.2.0/24`.
 - VLANs 100 (`gerencia`) e 200 (`clientes`); cabo `link_source: lldp` entre `SW-CENTRO-01 GigabitEthernet0/0/1` (tagged, nativa 100, tagged 200) e `RB-CENTRO-01 sfp-sfpplus1`.
@@ -83,7 +83,7 @@ Depois do seed, `deploy/docker/netbox-token.sh` (também disponível como `make 
 | `/readyz` | `database`, `netbox`, `netdisco` e `librenms` com `ok: true` (Netdisco e LibreNMS com leitura autenticada) |
 | `palantir migrate` de novo | nada aplicado (`atualizado: true`) |
 | `palantir --version` no contêiner | versão de `VERSION` |
-| Seed | quatro devices com `monitorar` e IP primário; seis custom fields |
+| Seed | quatro devices com `monitorar` e IP primário; sete custom fields |
 | `palantir collect` duas vezes | mesma saída, sem falhas por device (fakes) |
 | `palantir collect --source netbox` | os quatro devices do seed |
 

@@ -19,10 +19,6 @@ import (
 // ErrFieldNotAutomatic é a mudança num campo fora da lista da R5.
 var ErrFieldNotAutomatic = errors.New("campo fora da lista de campos automáticos (R5)")
 
-// errNoDestination é o campo automático sem lugar no NetBox: a mudança é
-// ignorada (ApplyResult.Skipped) sem bloquear as demais.
-var errNoDestination = errors.New("sem campo de destino no NetBox para a versão de firmware (decisão pendente)")
-
 // Apply grava no NetBox as mudanças automáticas (R5), um PATCH por device.
 // Em dry-run nada é enviado: registra a intenção e devolve o plano (R2).
 // Toda a lista é validada antes de qualquer gravação; um PATCH com os
@@ -33,17 +29,10 @@ func (s *Store) Apply(ctx context.Context, changes []model.Change, mode model.Mo
 		return res, err
 	}
 	changes = uniqueChanges(changes)
-	bodies, order, skipped, err := patchBodies(changes)
+	bodies, order, err := patchBodies(changes)
 	if err != nil {
 		return res, err
 	}
-	res.Skipped = skipped
-	for _, sk := range skipped {
-		s.log.WarnContext(ctx, "netbox: mudança ignorada", "device", sk.Change.Object, "campo", sk.Change.Field, "motivo", sk.Reason)
-	}
-	changes = slices.DeleteFunc(slices.Clone(changes), func(c model.Change) bool {
-		return slices.ContainsFunc(skipped, func(sk model.SkippedChange) bool { return sk.Change == c })
-	})
 
 	if mode == model.DryRun {
 		for _, c := range changes {
@@ -97,11 +86,9 @@ func uniqueChanges(cs []model.Change) []model.Change {
 }
 
 // patchBodies valida as mudanças e monta o corpo de cada PATCH, na ordem
-// dos ids. Mudança inválida é erro de todo o lote (nada é gravado); campo
-// automático sem destino no NetBox vai para skipped.
-func patchBodies(changes []model.Change) (map[int]nbapi.PatchedWritableDeviceRequest, []int, []model.SkippedChange, error) {
+// dos ids. Mudança inválida é erro de todo o lote (nada é gravado).
+func patchBodies(changes []model.Change) (map[int]nbapi.PatchedWritableDeviceRequest, []int, error) {
 	bodies := map[int]nbapi.PatchedWritableDeviceRequest{}
-	var skipped []model.SkippedChange
 	var errs []error
 	type fieldKey struct {
 		id    int
@@ -128,24 +115,21 @@ func patchBodies(changes []model.Change) (map[int]nbapi.PatchedWritableDeviceReq
 			continue
 		}
 		b := bodies[c.ObjectID]
-		if err := setField(&b, c); errors.Is(err, errNoDestination) {
-			skipped = append(skipped, model.SkippedChange{Change: c, Reason: err.Error()})
-			continue
-		} else if err != nil {
+		if err := setField(&b, c); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %s: %w", c.Object, c.Field, err))
 			continue
 		}
 		bodies[c.ObjectID] = b
 	}
 	if len(errs) > 0 {
-		return nil, nil, nil, errors.Join(errs...)
+		return nil, nil, errors.Join(errs...)
 	}
 	order := make([]int, 0, len(bodies))
 	for id := range bodies {
 		order = append(order, id)
 	}
 	slices.SortFunc(order, cmp.Compare)
-	return bodies, order, skipped, nil
+	return bodies, order, nil
 }
 
 func setField(b *nbapi.PatchedWritableDeviceRequest, c model.Change) error {
@@ -191,9 +175,12 @@ func setField(b *nbapi.PatchedWritableDeviceRequest, c model.Change) error {
 		}
 		cf("last_seen", t.UTC().Format(time.RFC3339))
 	case model.FieldFirmware:
-		// O NetBox não tem campo nativo de firmware e o cadastro base ainda
-		// não define um custom field para ele (decisão pendente).
-		return errNoDestination
+		// Custom field firmware_version do cadastro base (o NetBox não tem
+		// campo nativo; decisão de 2026-11-11). Vazio não apaga.
+		if strings.TrimSpace(c.To) == "" {
+			return errors.New("versão de firmware vazia não é gravada")
+		}
+		cf("firmware_version", strings.TrimSpace(c.To))
 	}
 	return nil
 }

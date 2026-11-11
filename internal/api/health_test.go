@@ -84,9 +84,31 @@ func TestRunChecksRespeitaTimeoutDeCadaVerificacao(t *testing.T) {
 	defer func() { checkTimeout = old }()
 	start := time.Now()
 	// Contexto pai sem prazo: só o prazo por verificação pode encerrar a lenta.
-	resp := runChecks(context.Background(), []Checker{slowCheck{}, fakeCheck{name: "rapido"}})
+	resp := runChecks(context.Background(), []Checker{slowCheck{}, fakeCheck{name: "rapido"}}, false)
 	assert.Less(t, time.Since(start), time.Second)
 	assert.Equal(t, "fail", resp.Status)
 	assert.False(t, resp.Checks["lento"].OK)
 	assert.True(t, resp.Checks["rapido"].OK)
+}
+
+func TestReadyzFerramentaForaNaoDerrubaSemStrict(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	RegisterHealth(r, []Checker{fakeCheck{name: "database"}, Optional(fakeCheck{name: "netdisco", err: errors.New("fora")})})
+
+	get := func(target string) (int, ReadyResponse) {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, target, nil))
+		var body ReadyResponse
+		_ = json.Unmarshal(w.Body.Bytes(), &body)
+		return w.Code, body
+	}
+	code, body := get("/readyz")
+	assert.Equal(t, http.StatusOK, code, "o deploy não reverte por ferramenta externa fora")
+	assert.False(t, body.Checks["netdisco"].OK)
+	assert.True(t, body.Checks["netdisco"].Optional)
+	assert.False(t, body.Checks["database"].Optional)
+
+	code, _ = get("/readyz?strict=1")
+	assert.Equal(t, http.StatusServiceUnavailable, code, "monitoramento vê a falha")
 }

@@ -156,8 +156,10 @@ var externalCheckTTL = 10 * time.Second
 func readinessChecks(pool *pgxpool.Pool, schema *store.SchemaChecker, c *sourceClients) []api.Checker {
 	return []api.Checker{
 		api.DBChecker{Pool: pool, Schema: schema},
-		api.NewCachedChecker(api.FuncChecker{CheckName: "netbox", Fn: c.netbox.Ping}, externalCheckTTL),
-		api.NewCachedChecker(api.FuncChecker{CheckName: "netdisco", Fn: c.netdisco.Ping}, externalCheckTTL),
-		api.NewCachedChecker(api.FuncChecker{CheckName: "librenms", Fn: c.librenms.Ping}, externalCheckTTL),
+		// Ferramentas externas: informativas no /readyz (decisão de
+		// 2026-11-11); só com ?strict=1 derrubam o status.
+		api.Optional(api.NewCachedChecker(api.FuncChecker{CheckName: "netbox", Fn: c.netbox.Ping}, externalCheckTTL)),
+		api.Optional(api.NewCachedChecker(api.FuncChecker{CheckName: "netdisco", Fn: c.netdisco.Ping}, externalCheckTTL)),
+		api.Optional(api.NewCachedChecker(api.FuncChecker{CheckName: "librenms", Fn: c.librenms.Ping}, externalCheckTTL)),
 	}
 }

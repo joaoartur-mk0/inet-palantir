@@ -65,6 +65,7 @@ custom_fields = [
     ("librenms_id", "ID no LibreNMS", "integer", None, None, device_type),
     ("netdisco_ip", "IP no Netdisco", "text", None, None, device_type),
     ("last_seen", "Visto pela última vez", "datetime", None, None, device_type),
+    ("firmware_version", "Versão de firmware", "text", None, None, device_type),
     ("link_source", "Origem do enlace", "select", link_choices, None, cable_type),
 ]
 for name, label, cf_type, choice_set, default, object_type in custom_fields:
