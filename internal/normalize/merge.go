@@ -60,13 +60,29 @@ func beats(a, b cand, t topic) (bool, string) {
 	if sp := specialist(t); sp != "" && (a.origin == sp) != (b.origin == sp) {
 		return a.origin == sp, reasonSpecialist
 	}
-	if !a.at.Equal(b.at) {
+	if d := a.at.Sub(b.at); d >= recencyResolution || d <= -recencyResolution {
 		return a.at.After(b.at), reasonRecent
 	}
 	if a.origin != b.origin {
 		return a.origin < b.origin, reasonOrder
 	}
 	return a.idx < b.idx, reasonOrder
+}
+
+// recencyResolution: observações com menos que isto de diferença são do
+// mesmo ciclo (ex.: as duas fontes lidas em paralelo pelo collect) e não
+// desempatam por "mais recente", que seria sorteio; vale a ordem das fontes.
+const recencyResolution = time.Minute
+
+// nameKey compara nomes de device entre fontes: DeviceKey sem o sufixo
+// "@ip" que uma fonte acrescenta quando tem dois devices com o mesmo nome
+// (sources.UniqueNames).
+func nameKey(n string) string {
+	k := DeviceKey(n)
+	if i := strings.LastIndex(k, "@"); i > 0 {
+		k = k[:i]
+	}
+	return k
 }
 
 type merger struct {
@@ -154,7 +170,16 @@ func Merge(observations ...*model.Observation) *model.View {
 	}
 
 	groups := groupDevices(obs)
+	nameDivs := map[*devGroup][]model.Divergence{}
 	for _, g := range groups {
+		nameDivs[g] = nameGroup(g)
+	}
+	dedupeNames(groups)
+	for _, g := range groups {
+		for _, d := range nameDivs[g] {
+			d.Key = g.name
+			m.div = append(m.div, d)
+		}
 		v.Devices = append(v.Devices, m.device(g))
 	}
 	idx := newIndex(obs, groups)
@@ -180,10 +205,11 @@ func Merge(observations ...*model.Observation) *model.View {
 // --- devices ----------------------------------------------------------------
 
 type devGroup struct {
-	members  []member[model.Device]
-	from     []*model.Observation // observação de cada membro
-	name     string               // nome final (DeviceKey do nome escolhido)
-	platform string
+	members    []member[model.Device]
+	from       []*model.Observation // observação de cada membro
+	name       string               // nome final (nameKey do nome escolhido)
+	nameOrigin model.Origin
+	platform   string
 }
 
 // deviceIndex resolve o device de uma observação pelo nome.
@@ -259,7 +285,7 @@ func groupDevices(obs []*model.Observation) []*devGroup {
 				byIP[k] = i
 			}
 		}
-		k := DeviceKey(n.d.Name)
+		k := nameKey(n.d.Name)
 		if k == "" {
 			continue
 		}
@@ -290,16 +316,38 @@ func groupDevices(obs []*model.Observation) []*devGroup {
 	return groups
 }
 
+// nameGroup escolhe o nome do device mesclado (sem o sufixo "@ip" de uma
+// fonte) e devolve a divergência de nome, se houver.
+func nameGroup(g *devGroup) []model.Divergence {
+	tmp := &merger{}
+	win, _ := tmp.pick("device", "", "name", identity, field(g.members, func(d model.Device) string { return nameKey(d.Name) }))
+	g.name, g.nameOrigin = win.key, win.origin
+	return tmp.div
+}
+
+// dedupeNames: dois devices diferentes com o mesmo nome final (ex.: dois
+// routers com a identidade padrão) ganham o IP de gerência no nome.
+func dedupeNames(groups []*devGroup) {
+	count := map[string]int{}
+	for _, g := range groups {
+		count[g.name]++
+	}
+	for _, g := range groups {
+		if count[g.name] < 2 {
+			continue
+		}
+		for _, mb := range g.members {
+			if mb.v.MgmtIP.IsValid() {
+				g.name += "@" + strings.ReplaceAll(mb.v.MgmtIP.String(), ".", "-")
+				break
+			}
+		}
+	}
+}
+
 func (m *merger) device(g *devGroup) model.Device {
 	ms := g.members
-	tmp := &merger{} // o nome final é a chave das demais divergências
-	nameWin, _ := tmp.pick("device", "", "name", identity, field(ms, func(d model.Device) string { return DeviceKey(d.Name) }))
-	g.name = nameWin.key
-	for _, d := range tmp.div {
-		d.Key = g.name
-		m.div = append(m.div, d)
-	}
-
+	nameWin := cand{origin: g.nameOrigin}
 	out := model.Device{Name: g.name, Origin: nameWin.origin, FieldOrigins: map[string]model.Origin{"name": nameWin.origin}}
 	// O valor gravado é o da fonte vencedora; a comparação usa a forma
 	// normalizada do campo (caixa, formato da versão), para não registrar
@@ -328,14 +376,24 @@ func (m *merger) device(g *devGroup) model.Device {
 	strNorm("model", state, func(d model.Device) string { return d.Model }, func(s string) { out.Model = s }, strings.ToLower)
 	strNorm("vendor", state, func(d model.Device) string { return d.Vendor }, func(s string) { out.Vendor = s }, strings.ToLower)
 
-	// Vínculos com as ferramentas: cada fonte informa o seu.
-	for _, mb := range ms {
-		out.IDs.NetBox = cmp.Or(out.IDs.NetBox, mb.v.IDs.NetBox)
-		out.IDs.LibreNMS = cmp.Or(out.IDs.LibreNMS, mb.v.IDs.LibreNMS)
-		if !out.IDs.NetdiscoIP.IsValid() {
-			out.IDs.NetdiscoIP = mb.v.IDs.NetdiscoIP
+	// Vínculos com as ferramentas: o mesmo device com dois ids numa fonte
+	// (cadastrado duas vezes) é divergência, não escolha silenciosa (R9).
+	idStr := func(n int) string {
+		if n > 0 {
+			return strconv.Itoa(n)
 		}
+		return ""
 	}
+	str("netbox_id", identity, func(d model.Device) string { return idStr(d.IDs.NetBox) },
+		func(s string) { out.IDs.NetBox, _ = strconv.Atoi(s) })
+	str("librenms_id", identity, func(d model.Device) string { return idStr(d.IDs.LibreNMS) },
+		func(s string) { out.IDs.LibreNMS, _ = strconv.Atoi(s) })
+	str("netdisco_ip", identity, func(d model.Device) string {
+		if d.IDs.NetdiscoIP.IsValid() {
+			return d.IDs.NetdiscoIP.String()
+		}
+		return ""
+	}, func(s string) { out.IDs.NetdiscoIP = netip.MustParseAddr(s) })
 	g.platform = out.Platform
 	return out
 }
@@ -489,6 +547,9 @@ func (m *merger) interfaces(obs []*model.Observation, idx *deviceIndex) []model.
 	for _, o := range obs {
 		for _, i := range o.Interfaces {
 			g := idx.resolve(o, i.Device)
+			if g == nil {
+				continue // interface sem device: não há a quem atribuir
+			}
 			mb := member[model.Interface]{origin: cmp.Or(i.Origin, o.Source), at: o.At, v: i}
 			name := strings.TrimSpace(i.Name)
 			if numeric(name) && mb.v.IfIndex == 0 {
@@ -616,7 +677,17 @@ func (m *merger) links(obs []*model.Observation, idx *deviceIndex) []model.Link 
 		}
 	}
 
-	var kept []linkReport
+	// Um enlace descartado por perder o desempate numa ponta cai também
+	// quando a mesma fonte o reporta pela outra ponta.
+	unordered := func(a, b model.IfRef) string {
+		x, y := refKey(a), refKey(b)
+		if y < x {
+			x, y = y, x
+		}
+		return x + "~" + y
+	}
+	dropped := map[string]bool{} // origem + par sem ordem
+	var candidates []linkReport
 	for _, local := range slices.Sorted(maps.Keys(byLocal)) {
 		rs := byLocal[local]
 		remotesBy := map[model.Origin]map[string]bool{}
@@ -627,7 +698,7 @@ func (m *merger) links(obs []*model.Observation, idx *deviceIndex) []model.Link 
 			remotesBy[r.origin][refKey(r.remote)] = true
 		}
 		if len(remotesBy) < 2 || sameSets(remotesBy) {
-			kept = append(kept, rs...)
+			candidates = append(candidates, rs...)
 			continue
 		}
 		cs := make([]cand, len(rs))
@@ -638,8 +709,16 @@ func (m *merger) links(obs []*model.Observation, idx *deviceIndex) []model.Link 
 		allowed := remotesBy[win.origin]
 		for _, r := range rs {
 			if allowed[refKey(r.remote)] {
-				kept = append(kept, r)
+				candidates = append(candidates, r)
+			} else {
+				dropped[string(r.origin)+"|"+unordered(r.local, r.remote)] = true
 			}
+		}
+	}
+	var kept []linkReport
+	for _, r := range candidates {
+		if !dropped[string(r.origin)+"|"+unordered(r.local, r.remote)] {
+			kept = append(kept, r)
 		}
 	}
 
@@ -790,6 +869,9 @@ func (m *merger) ips(obs []*model.Observation, idx *deviceIndex) []model.IPAddr 
 	for _, o := range obs {
 		for _, ip := range o.IPs {
 			g := idx.resolve(o, ip.Device)
+			if g == nil {
+				continue // IP sem device
+			}
 			k := ik{g, ip.Address.Addr()}
 			by[k] = append(by[k], member[model.IPAddr]{origin: cmp.Or(ip.Origin, o.Source), at: o.At, v: ip})
 		}

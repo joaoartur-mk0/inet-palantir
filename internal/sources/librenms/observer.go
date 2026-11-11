@@ -162,6 +162,9 @@ func convert(obs *model.Observation, r deviceData, names map[int64]string, platf
 	// Nomes já canônicos na fonte (normalize.CanonicalIfName).
 	portName := map[int64]string{}
 	for _, p := range r.ports {
+		if bool(p.Deleted) {
+			continue // porta removida: nem interface, nem ponta de enlace, nem pai
+		}
 		if n := cmp.Or(string(p.IfName), string(p.IfDescr)); n != "" {
 			portName[int64(p.ID)] = normalize.CanonicalIfName(dev.Platform, n)
 		}

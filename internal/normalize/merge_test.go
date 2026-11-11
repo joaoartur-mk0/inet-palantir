@@ -403,3 +403,67 @@ func TestMergeMesmoIPComPrefixosDiferentes(t *testing.T) {
 	assert.Equal(t, "192.0.2.1/24", v.IPs[0].Address.String(), "o mais recente")
 	require.NotNil(t, findDiv(v, "ip", "SW-01|192.0.2.1", "prefix"))
 }
+
+func TestR9_EnlacePerdedorCaiTambemPelaOutraPonta(t *testing.T) {
+	a1 := model.IfRef{Device: "SW-A", Interface: "p1"}
+	nd := &model.Observation{Source: model.OriginNetdisco, At: t0,
+		Links: []model.Link{{A: a1, B: model.IfRef{Device: "SW-B", Interface: "p2"}}}}
+	c3 := model.IfRef{Device: "SW-C", Interface: "p3"}
+	ln := &model.Observation{Source: model.OriginLibreNMS, At: t1,
+		Links: []model.Link{{A: a1, B: c3}, {A: c3, B: a1}}}
+
+	v := Merge(nd, ln)
+
+	require.Len(t, v.Links, 1, "só o vizinho escolhido fica")
+	assert.Equal(t, "SW-B", v.Links[0].B.Device)
+	require.NotNil(t, findDiv(v, "link", "SW-A|p1", "neighbor"))
+}
+
+func TestMergeNomesRepetidosGanhamIPEInterfacesNaoSeMisturam(t *testing.T) {
+	ln := &model.Observation{Source: model.OriginLibreNMS, At: t0,
+		Devices: []model.Device{
+			{Name: "MikroTik@192-0-2-10", MgmtIP: netip.MustParseAddr("192.0.2.10")},
+			{Name: "MikroTik@192-0-2-11", MgmtIP: netip.MustParseAddr("192.0.2.11")},
+		},
+		Interfaces: []model.Interface{{Device: "MikroTik@192-0-2-10", Name: "ether1"}, {Device: "MikroTik@192-0-2-11", Name: "ether2"}}}
+	nd := obs(model.OriginNetdisco, t1, []model.Device{{Name: "MikroTik", MgmtIP: netip.MustParseAddr("192.0.2.11")}}, nil)
+
+	v := Merge(ln, nd)
+
+	require.Len(t, v.Devices, 2)
+	assert.Equal(t, "MIKROTIK@192-0-2-10", v.Devices[0].Name)
+	assert.Equal(t, "MIKROTIK@192-0-2-11", v.Devices[1].Name)
+	assert.Empty(t, v.Divergences, "o sufixo de uma fonte não é divergência de nome")
+	findIf(t, v, "MIKROTIK@192-0-2-10", "ether1")
+	findIf(t, v, "MIKROTIK@192-0-2-11", "ether2")
+}
+
+func TestR9_IDsDiferentesDoMesmoDeviceSaoDivergencia(t *testing.T) {
+	ip := netip.MustParseAddr("192.0.2.5")
+	a := obs(model.OriginLibreNMS, t0, []model.Device{{Name: "SW-05", MgmtIP: ip, IDs: model.ExternalIDs{LibreNMS: 12}}}, nil)
+	b := obs(model.OriginLibreNMS, t1, []model.Device{{Name: "sw-05", MgmtIP: ip, IDs: model.ExternalIDs{LibreNMS: 57}}}, nil)
+
+	v := Merge(a, b)
+
+	require.Len(t, v.Devices, 1)
+	require.NotNil(t, findDiv(v, "device", "SW-05", "librenms_id"))
+}
+
+func TestR9_FontesDoMesmoCicloDesempatamPelaOrdemNaoPeloRelogio(t *testing.T) {
+	mk := func(ndAt, lnAt time.Time) *model.View {
+		return Merge(
+			obs(model.OriginNetdisco, ndAt, []model.Device{{Name: "SW-01", Site: "A"}}, nil),
+			obs(model.OriginLibreNMS, lnAt, []model.Device{{Name: "SW-01", Site: "B"}}, nil))
+	}
+	x := mk(t0, t0.Add(200*time.Millisecond))
+	y := mk(t0.Add(300*time.Millisecond), t0)
+	assert.Equal(t, x.Devices[0].Site, y.Devices[0].Site, "lidas em paralelo, sem sorteio")
+	assert.Equal(t, "ordem das fontes", findDiv(x, "device", "SW-01", "site").Reason)
+}
+
+func TestMergeInterfaceSemDeviceNaoDerruba(t *testing.T) {
+	o := &model.Observation{Source: model.OriginNetdisco, At: t0,
+		Interfaces: []model.Interface{{Device: " ", Name: "ether1"}},
+		IPs:        []model.IPAddr{{Device: "", Address: netip.MustParsePrefix("192.0.2.1/24")}}}
+	assert.NotPanics(t, func() { Merge(o) })
+}

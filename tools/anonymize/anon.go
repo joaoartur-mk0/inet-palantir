@@ -42,10 +42,11 @@ type Anonymizer struct {
 	names    map[string]string  // normalized real name -> fictitious base name
 	texts    map[string]string  // category|real text -> fictitious text
 	serials  map[string]string
-	original map[string]bool   // real IPs, MACs, names and serials replaced (strict leak scan)
-	freeText map[string]bool   // real free text replaced (leaks are only warnings)
-	ifNames  map[string]bool   // interface names seen (lowercase), see Learn
-	ifMapped map[string]string // free-form interface name -> if-N
+	original map[string]bool           // real IPs, MACs, names and serials replaced (strict leak scan)
+	freeText map[string]bool           // real free text replaced (leaks are only warnings)
+	ifNames  map[string]bool           // interface names seen (lowercase), see Learn
+	ifMapped map[string]string         // free-form interface name -> if-N
+	ipLeak   map[string]*regexp.Regexp // compiled once per real IP (Leaks)
 }
 
 // New returns an empty Anonymizer.
@@ -61,6 +62,7 @@ func New() *Anonymizer {
 		freeText: map[string]bool{},
 		ifNames:  map[string]bool{},
 		ifMapped: map[string]string{},
+		ipLeak:   map[string]*regexp.Regexp{},
 	}
 }
 
@@ -532,7 +534,11 @@ func (a *Anonymizer) Leaks(text string) []string {
 			continue
 		}
 		if _, err := netip.ParseAddr(o); err == nil {
-			re := regexp.MustCompile(`(^|[^0-9.])` + regexp.QuoteMeta(o) + `($|[^0-9])`)
+			re, ok := a.ipLeak[o]
+			if !ok {
+				re = regexp.MustCompile(`(^|[^0-9.])` + regexp.QuoteMeta(o) + `($|[^0-9])`)
+				a.ipLeak[o] = re
+			}
 			if re.MatchString(text) {
 				out = append(out, o)
 			}

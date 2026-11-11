@@ -60,7 +60,7 @@ func (f FuncChecker) Check(ctx context.Context) error { return f.Fn(ctx) }
 // CachedChecker guarda o resultado de outra verificação por TTL, para que
 // sondas frequentes no /readyz não virem uma requisição por chamada a cada
 // ferramenta externa. Erro causado pelo cancelamento da requisição de quem
-// perguntou não é guardado, e quem espera a verificação em andamento
+// perguntou não é guardado (timeout é), e quem espera a verificação em andamento
 // respeita o próprio prazo.
 type CachedChecker struct {
 	Checker
@@ -90,9 +90,11 @@ func (c *CachedChecker) Check(ctx context.Context) error {
 		return c.err
 	}
 	err := c.Checker.Check(ctx)
-	if ctx.Err() != nil {
-		return err // cancelado por quem perguntou: não diz nada sobre a ferramenta
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return err // quem perguntou desistiu: não diz nada sobre a ferramenta
 	}
+	// Prazo vencido é resultado: a ferramenta não respondeu a tempo, e é
+	// justamente o caso em que o cache poupa novas tentativas.
 	c.err, c.at, c.ok = err, c.now(), true
 	return err
 }

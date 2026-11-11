@@ -9,7 +9,9 @@ compose=(docker compose -f docker-compose.yml)
 
 atual=$(sed -n 's/^netbox_token: *"\{0,1\}\([^"]*\)"\{0,1\} *$/\1/p' "$secrets")
 if [[ "$atual" == nbt_* ]]; then
-  code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $atual" \
+  # Cabeçalho por descritor de arquivo (printf é builtin): o token não
+  # aparece na linha de comando do curl, visível no ps.
+  code=$(curl -s -o /dev/null -w '%{http_code}' -H @<(printf 'Authorization: Bearer %s\n' "$atual") \
     -H 'Accept: application/json' http://127.0.0.1:8000/api/status/)
   if [ "$code" = 200 ]; then
     echo "token do NetBox local já é válido"
@@ -27,7 +29,11 @@ fi
 
 tmp=$(mktemp "$secrets.XXXXXX")
 chmod 600 "$tmp"
-awk -v t="$novo" '/^netbox_token:/ { print "netbox_token: \"" t "\""; next } { print }' "$secrets" > "$tmp"
+# Valor pelo ambiente, não pela linha de comando do awk; acrescenta a chave
+# se o arquivo ainda não tiver.
+NOVO="$novo" awk '/^netbox_token:/ { print "netbox_token: \"" ENVIRON["NOVO"] "\""; done = 1; next }
+  { print } END { if (!done) print "netbox_token: \"" ENVIRON["NOVO"] "\"" }' "$secrets" > "$tmp"
+grep -q '^netbox_token: "nbt_' "$tmp" || { rm -f "$tmp"; echo "não foi possível gravar o token em $secrets"; exit 1; }
 mv "$tmp" "$secrets"
 echo "token v2 do usuário palantir gravado em $secrets"
 "${compose[@]}" restart palantir >/dev/null

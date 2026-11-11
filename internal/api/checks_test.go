@@ -83,3 +83,13 @@ func TestCachedCheckerNaoGuardaCancelamentoDeQuemPerguntou(t *testing.T) {
 	require.ErrorIs(t, c.Check(short), context.DeadlineExceeded)
 	<-c.lock
 }
+
+func TestCachedCheckerGuardaTimeoutDaFerramenta(t *testing.T) {
+	inner := &ctxCheck{}
+	c := NewCachedChecker(inner, time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
+	defer cancel()
+	require.ErrorIs(t, c.Check(ctx), context.DeadlineExceeded)
+	require.ErrorIs(t, c.Check(t.Context()), context.DeadlineExceeded, "vem do cache, sem nova espera")
+	assert.Equal(t, 1, inner.calls)
+}
