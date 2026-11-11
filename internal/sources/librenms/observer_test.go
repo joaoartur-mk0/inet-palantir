@@ -23,6 +23,7 @@ import (
 	"github.com/joaoartur-mk0/inet-palantir/internal/fakes"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/sources"
+	"github.com/joaoartur-mk0/inet-palantir/internal/sources/httpapi"
 )
 
 var update = flag.Bool("update", false, "regrava os arquivos-ouro")
@@ -250,4 +251,20 @@ func TestListaDeDevices404EErroDaFonte(t *testing.T) {
 	h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) })
 	_, err := newObserver(t, h).Observe(context.Background(), sources.Scope{})
 	require.Error(t, err, "URL base errada não pode parecer fonte vazia")
+}
+
+func TestEnlaceSemCampoActiveNaoEDescartado(t *testing.T) {
+	var l Link
+	require.NoError(t, json.Unmarshal([]byte(`{"local_port_id": 1, "remote_hostname": "SW-02", "remote_port": "ge1"}`), &l))
+	assert.Nil(t, l.Active)
+	obs := &model.Observation{}
+	convert(obs, deviceData{dev: Device{ID: 1, SysName: "SW-01"}, ports: []Port{{ID: 1, IfName: "ge0"}}, links: []Link{l}},
+		map[int64]string{1: "SW-01"}, map[int64]string{})
+	require.Len(t, obs.Links, 1)
+	inactive := httpapi.Bool(false)
+	l.Active = &inactive
+	obs = &model.Observation{}
+	convert(obs, deviceData{dev: Device{ID: 1, SysName: "SW-01"}, ports: []Port{{ID: 1, IfName: "ge0"}}, links: []Link{l}},
+		map[int64]string{1: "SW-01"}, map[int64]string{})
+	assert.Empty(t, obs.Links, "active: 0 é descartado")
 }

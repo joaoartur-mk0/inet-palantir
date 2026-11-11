@@ -88,12 +88,12 @@ type VLAN struct {
 
 // Link é um enlace de get_links.
 type Link struct {
-	LocalPortID    httpapi.Int  `json:"local_port_id"`
-	RemoteDeviceID httpapi.Int  `json:"remote_device_id"`
-	RemoteHostname httpapi.Str  `json:"remote_hostname"`
-	RemotePort     httpapi.Str  `json:"remote_port"`
-	Protocol       httpapi.Str  `json:"protocol"`
-	Active         httpapi.Bool `json:"active"`
+	LocalPortID    httpapi.Int   `json:"local_port_id"`
+	RemoteDeviceID httpapi.Int   `json:"remote_device_id"`
+	RemoteHostname httpapi.Str   `json:"remote_hostname"`
+	RemotePort     httpapi.Str   `json:"remote_port"`
+	Protocol       httpapi.Str   `json:"protocol"`
+	Active         *httpapi.Bool `json:"active"` // nil quando a versão não informa
 }
 
 // Address é um endereço de get_device_ip_addresses (IPv4 ou IPv6).

@@ -123,7 +123,7 @@ func UniqueNames[K comparable](names map[K]string, order []K, ip func(K) string)
 		key := normalize.DeviceKey(n)
 		seen[key]++
 		if c := seen[key]; c > 1 {
-			names[k] = n + "#" + strconv.Itoa(c)
+			names[k] = normalize.WithSuffix(n, "#"+strconv.Itoa(c))
 		}
 	}
 }
@@ -132,4 +132,24 @@ func UniqueNames[K comparable](names map[K]string, order []K, ip func(K) string)
 // nome único da observação (o que o collect mostra) ou pelo IP.
 func InScope(scope Scope, original, unique string, ip netip.Addr) bool {
 	return scope.Match(original, ip) || scope.Match(unique, ip)
+}
+
+// Concurrent roda leituras independentes de um mesmo device ao mesmo tempo;
+// o limite de requisições simultâneas continua no cliente HTTP (R12). Na
+// primeira falha, cancela as demais e devolve esse erro.
+func Concurrent(ctx context.Context, reads ...func(context.Context) error) error {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	var wg sync.WaitGroup
+	var once sync.Once
+	var first error
+	for _, read := range reads {
+		wg.Go(func() {
+			if err := read(ctx); err != nil {
+				once.Do(func() { first = err; cancel(err) })
+			}
+		})
+	}
+	wg.Wait()
+	return first
 }

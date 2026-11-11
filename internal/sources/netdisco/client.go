@@ -70,10 +70,25 @@ func (c *Client) Devices(ctx context.Context) ([]DeviceSummary, error) {
 		}
 		all = append(all, batch...)
 		if len(batch) < pageSize {
-			return all, nil
+			return dedupeByIP(all), nil
 		}
 	}
 	return nil, fmt.Errorf("netdisco: search/device passou de %d páginas", maxPages)
+}
+
+// dedupeByIP: a paginação de search/device não garante ordem entre
+// páginas, então o mesmo IP pode vir duas vezes; fica a primeira.
+func dedupeByIP(ds []DeviceSummary) []DeviceSummary {
+	seen := map[httpapi.Str]bool{}
+	out := ds[:0]
+	for _, d := range ds {
+		if d.IP == "" || seen[d.IP] {
+			continue
+		}
+		seen[d.IP] = true
+		out = append(out, d)
+	}
+	return out
 }
 
 // Device é o detalhe de um device (object/device/{ip}).

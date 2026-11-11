@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/normalize"
@@ -89,10 +90,35 @@ func TestUniqueNames(t *testing.T) {
 	}
 }
 
+func TestUniqueNamesNumeraAntesDoDominio(t *testing.T) {
+	names := map[int]string{1: "rb.inet.exemplo", 2: "rb.inet.exemplo"}
+	UniqueNames(names, []int{1, 2}, func(int) string { return "" })
+	assert.Equal(t, "rb#2.inet.exemplo", names[2])
+	assert.NotEqual(t, normalize.DeviceKey(names[1]), normalize.DeviceKey(names[2]))
+}
+
 func TestInScope(t *testing.T) {
 	ip := netip.MustParseAddr("192.0.2.10")
 	s := Scope{Devices: []string{"MikroTik@192-0-2-10"}}
 	assert.True(t, InScope(s, "MikroTik", "MikroTik@192-0-2-10", ip), "pelo nome único")
 	assert.True(t, InScope(Scope{Devices: []string{"mikrotik"}}, "MikroTik", "MikroTik@192-0-2-10", ip), "pelo original")
 	assert.False(t, InScope(s, "MikroTik", "MikroTik@192-0-2-11", netip.MustParseAddr("192.0.2.11")))
+}
+
+func TestConcurrentDevolveAPrimeiraFalhaECancelaAsOutras(t *testing.T) {
+	boom := errors.New("falhou")
+	var canceled atomic.Bool
+	err := Concurrent(context.Background(),
+		func(context.Context) error { return boom },
+		func(ctx context.Context) error {
+			select {
+			case <-ctx.Done():
+				canceled.Store(true)
+			case <-time.After(2 * time.Second):
+			}
+			return ctx.Err()
+		})
+	require.ErrorIs(t, err, boom)
+	assert.True(t, canceled.Load())
+	require.NoError(t, Concurrent(context.Background(), func(context.Context) error { return nil }))
 }

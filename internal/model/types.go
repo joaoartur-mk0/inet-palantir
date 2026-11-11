@@ -225,4 +225,13 @@ type View struct {
 	IPs         []IPAddr     `json:"ips"`
 	Divergences []Divergence `json:"divergences"`
 	Failures    []Failure    `json:"failures,omitempty"`
+	// Unavailable são as fontes que não responderam: a visão foi montada
+	// sem elas.
+	Unavailable []SourceError `json:"unavailable,omitempty"`
+}
+
+// SourceError é uma fonte inteira indisponível num ciclo.
+type SourceError struct {
+	Source Origin `json:"source"`
+	Error  string `json:"error"`
 }

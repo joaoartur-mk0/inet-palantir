@@ -119,6 +119,13 @@ func TestCollectFonteForaSaiComErroMasImprime(t *testing.T) {
 	broken := strings.Replace(string(raw), "librenms: { url: \"http://127.0.0.1", "librenms: { url: \"http://127.0.0.1:1#", 1)
 	require.NoError(t, os.WriteFile(cfg, []byte(broken), 0o600))
 
+	code, js, _ := runArgs(t, "collect", "--config", cfg, "--secrets", sec, "--format", "json")
+	assert.Equal(t, 1, code)
+	var v model.View
+	require.NoError(t, json.Unmarshal([]byte(js), &v))
+	require.Len(t, v.Unavailable, 1, "o JSON diz qual fonte faltou")
+	assert.Equal(t, model.OriginLibreNMS, v.Unavailable[0].Source)
+
 	code, out, errOut := runArgs(t, "collect", "--config", cfg, "--secrets", sec)
 	assert.Equal(t, 1, code)
 	assert.Contains(t, out, "Fontes: netdisco (3 devices)")

@@ -175,6 +175,7 @@ var (
 	macDotted  = regexp.MustCompile(`^(?i)[0-9a-f]{4}([.-])[0-9a-f]{4}[.-][0-9a-f]{4}$`)
 	macPlain   = regexp.MustCompile(`^(?i)[0-9a-f]{12}$`)
 	macInText  = regexp.MustCompile(`(?i)\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b`)
+	hexToken   = regexp.MustCompile(`(?i)[0-9a-f:][0-9a-f:.\-]{5,}[0-9a-f]`)
 	genericVLN = regexp.MustCompile(`^(?i)(default|vlan ?\d+|\d+)$`)
 )
 
@@ -341,6 +342,18 @@ func (a *Anonymizer) String(c Category, s string) any {
 // inText replaces IPs and colon MACs that appear inside a longer text.
 func (a *Anonymizer) inText(s string) string {
 	s = replaceIPv4InText(s, func(ip netip.Addr) string { return a.mapAddr(ip).String() })
+	// IPv6 e MACs em notação com hífen ou ponto, dentro de textos livres.
+	s = hexToken.ReplaceAllStringFunc(s, func(m string) string {
+		if strings.Contains(m, ":") {
+			if ip, err := netip.ParseAddr(m); err == nil && ip.Is6() {
+				return a.mapAddr(ip).String()
+			}
+		}
+		if r, ok := a.mac(m, false); ok {
+			return r
+		}
+		return m
+	})
 	return macInText.ReplaceAllStringFunc(s, func(m string) string {
 		r, _ := a.mac(m, false)
 		return r

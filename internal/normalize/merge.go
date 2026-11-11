@@ -184,6 +184,16 @@ func Merge(observations ...*model.Observation) *model.View {
 	}
 	idx := newIndex(obs, groups)
 	idx.learnIfIndexes(obs)
+	// Falhas com o nome do device na visão mesclada, não o da fonte.
+	v.Failures = nil
+	for _, o := range obs {
+		for _, f := range o.Failures {
+			if g := idx.resolve(o, f.Device); g != nil {
+				f.Device = g.name
+			}
+			v.Failures = append(v.Failures, f)
+		}
+	}
 	v.Interfaces = m.interfaces(obs, idx)
 	v.Links = m.links(obs, idx)
 	v.VLANs = m.vlans(obs, idx)

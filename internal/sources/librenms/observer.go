@@ -122,26 +122,16 @@ func (o *Observer) readDevice(ctx context.Context, d Device) (deviceData, error)
 	defer cancel()
 	id := int64(d.ID)
 	r := deviceData{dev: d}
-	var err error
-	if r.ports, err = o.client.Ports(ctx, id); err != nil {
-		return r, err
-	}
-	if r.vlans, err = o.client.VLANs(ctx, id); err != nil {
-		return r, err
-	}
-	if r.links, err = o.client.Links(ctx, id); err != nil {
-		return r, err
-	}
-	if r.addresses, err = o.client.Addresses(ctx, id); err != nil {
-		return r, err
-	}
-	if r.stack, err = o.client.PortStack(ctx, id); err != nil {
-		return r, err
-	}
-	if r.inventory, err = o.client.Inventory(ctx, id); err != nil {
-		return r, err
-	}
-	return r, nil
+	// Leituras independentes ao mesmo tempo, dentro do prazo do device.
+	err := sources.Concurrent(ctx,
+		func(ctx context.Context) (err error) { r.ports, err = o.client.Ports(ctx, id); return },
+		func(ctx context.Context) (err error) { r.vlans, err = o.client.VLANs(ctx, id); return },
+		func(ctx context.Context) (err error) { r.links, err = o.client.Links(ctx, id); return },
+		func(ctx context.Context) (err error) { r.addresses, err = o.client.Addresses(ctx, id); return },
+		func(ctx context.Context) (err error) { r.stack, err = o.client.PortStack(ctx, id); return },
+		func(ctx context.Context) (err error) { r.inventory, err = o.client.Inventory(ctx, id); return },
+	)
+	return r, err
 }
 
 func convert(obs *model.Observation, r deviceData, names map[int64]string, platforms map[int64]string) {
@@ -231,7 +221,8 @@ func convert(obs *model.Observation, r deviceData, names map[int64]string, platf
 		if remote == "" {
 			remote = strings.TrimSpace(string(l.RemoteHostname))
 		}
-		if !bool(l.Active) || local == "" || remote == "" {
+		inactive := l.Active != nil && !bool(*l.Active) // ausente não é inativo
+		if inactive || local == "" || remote == "" {
 			continue
 		}
 		obs.Links = append(obs.Links, model.Link{

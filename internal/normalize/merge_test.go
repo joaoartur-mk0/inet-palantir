@@ -525,3 +525,14 @@ func TestMergeVizinhoComNomeAmbiguoNaoEAtribuidoAoAcaso(t *testing.T) {
 		assert.NotEqual(t, "MIKROTIK", d.Name)
 	}
 }
+
+func TestMergeFalhaUsaONomeDaVisao(t *testing.T) {
+	nd := obs(model.OriginNetdisco, t0, []model.Device{swDevice("SW-CORE", "192.0.2.9")}, nil)
+	ln := &model.Observation{Source: model.OriginLibreNMS, At: t1,
+		Devices:  []model.Device{swDevice("sw-core.inet", "192.0.2.9")},
+		Failures: []model.Failure{{Device: "sw-core.inet", Error: "timeout"}}}
+
+	v := Merge(nd, ln)
+
+	assert.Equal(t, []model.Failure{{Device: "SW-CORE", Error: "timeout"}}, v.Failures)
+}

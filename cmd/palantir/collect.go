@@ -129,6 +129,11 @@ func runCollect(ctx context.Context, args []string, stdout io.Writer) error {
 		return printView(stdout, normalize.Merge(obs[0]), nil)
 	}
 	view := normalize.Merge(obs...)
+	for i, n := range names {
+		if errs[i] != nil {
+			view.Unavailable = append(view.Unavailable, model.SourceError{Source: model.Origin(n), Error: errs[i].Error()})
+		}
+	}
 	if *format == "json" {
 		err = writeJSON(stdout, view)
 	} else {

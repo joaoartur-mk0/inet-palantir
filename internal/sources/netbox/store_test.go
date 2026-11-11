@@ -349,3 +349,48 @@ func TestApplyRecusaMudancasConflitantes(t *testing.T) {
 	assert.Contains(t, err.Error(), "conflitantes")
 	assert.Zero(t, f.calls)
 }
+
+func TestR3_ApplyDuasVezesEnviaOMesmoPatch(t *testing.T) {
+	f := &fakeNetBox{t: t, allowW: true, patches: map[string][]byte{}}
+	s := newStore(t, f)
+	_, err := s.Apply(context.Background(), changes(), model.Apply)
+	require.NoError(t, err)
+	first := map[string]string{}
+	for k, v := range f.patches {
+		first[k] = string(v)
+	}
+	_, err = s.Apply(context.Background(), changes(), model.Apply)
+	require.NoError(t, err)
+	for k, v := range f.patches {
+		assert.JSONEq(t, first[k], string(v), "PATCH igual na segunda vez: %s", k)
+	}
+	assert.Len(t, f.patches, len(first), "nada a mais")
+}
+
+func TestR4_ApplyNuncaApagaNemSubstitui(t *testing.T) {
+	var methods []string
+	var mu sync.Mutex
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		methods = append(methods, r.Method)
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id": 1, "device_type": {}, "role": {}, "site": {}}`))
+	})
+	_, err := newStore(t, h).Apply(context.Background(), changes(), model.Apply)
+	require.NoError(t, err)
+	require.NotEmpty(t, methods)
+	for _, m := range methods {
+		assert.Equal(t, http.MethodPatch, m, "só PATCH: nunca DELETE nem PUT")
+	}
+}
+
+func TestSnapshotScopeCanonicalizaAPontaRemotaDoCabo(t *testing.T) {
+	s := newStore(t, &fakeNetBox{t: t})
+	in, err := s.SnapshotScope(context.Background(), sources.Scope{Devices: []string{"RB-CENTRO-01"}})
+	require.NoError(t, err)
+	require.Len(t, in.Links, 1)
+	full, err := s.Snapshot(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, full.Links, in.Links, "mesmo cabo, mesmos nomes, com ou sem escopo")
+}

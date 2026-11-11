@@ -155,3 +155,13 @@ func TestOIDNaoEConfundidoComIP(t *testing.T) {
 	assert.Equal(t, "enterprises.3709.1.2.137", a.String(Keep, "enterprises.3709.1.2.137"))
 	assert.Equal(t, "ip 192.0.2.9.", a.String(Keep, "ip 10.0.0.9."), "ponto final de frase não impede")
 }
+
+func TestIPv6EMACComHifenOuPontoNoTexto(t *testing.T) {
+	a := New()
+	out := a.String(Keep, "uplink 2804:abcd::1 via aabb.ccdd.ee01 e aa-bb-cc-dd-ee-02, versão 5.170, 12:07:33")
+	assert.NotContains(t, out, "2804:abcd")
+	assert.NotContains(t, out, "aabb.ccdd")
+	assert.NotContains(t, out, "aa-bb-cc")
+	assert.Contains(t, out, "2001:db8::")
+	assert.Contains(t, out, "versão 5.170, 12:07:33", "versões e horas ficam")
+}

@@ -236,3 +236,8 @@ func TestListaDeDevices404EErroDaFonte(t *testing.T) {
 	_, err := newObserver(t, h).Observe(context.Background(), sources.Scope{})
 	require.Error(t, err, "URL base errada não pode parecer fonte vazia")
 }
+
+func TestDevicesRepetidosEntrePaginasViramUm(t *testing.T) {
+	ds := dedupeByIP([]DeviceSummary{{IP: "192.0.2.1"}, {IP: "192.0.2.2"}, {IP: "192.0.2.1"}, {IP: ""}})
+	assert.Equal(t, []DeviceSummary{{IP: "192.0.2.1"}, {IP: "192.0.2.2"}}, ds)
+}

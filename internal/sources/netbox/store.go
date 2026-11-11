@@ -175,11 +175,12 @@ func (s *Store) SnapshotScope(ctx context.Context, scope sources.Scope) (*model.
 			s.log.WarnContext(ctx, "device sem nome no netbox ignorado", "id", deref(d.Id))
 			continue
 		}
-		if !scope.Match(md.Name, md.MgmtIP) {
-			continue
-		}
+		// A platform de todos os devices, não só dos do escopo: a ponta
+		// remota de um cabo também precisa do nome canônico.
 		platform[md.Name] = md.Platform
-		out.Devices = append(out.Devices, md)
+		if scope.Match(md.Name, md.MgmtIP) {
+			out.Devices = append(out.Devices, md)
+		}
 	}
 	// Filtro por device nas listas grandes; nil = sem filtro.
 	var only *[]string

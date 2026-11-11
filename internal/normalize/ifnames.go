@@ -113,8 +113,14 @@ func datacomName(n string) string {
 // porque DeviceKey descarta o que vem depois do primeiro ponto. nameKey
 // tira o sufixo de novo para comparar nomes entre fontes.
 func WithIPSuffix(name, ip string) string {
+	return WithSuffix(name, "@"+strings.ReplaceAll(ip, ".", "-"))
+}
+
+// WithSuffix acrescenta suffix ao nome antes do domínio, para que o
+// sufixo conte na comparação (DeviceKey descarta o domínio).
+func WithSuffix(name, suffix string) string {
 	base, domain, hasDomain := strings.Cut(name, ".")
-	out := base + "@" + strings.ReplaceAll(ip, ".", "-")
+	out := base + suffix
 	if hasDomain {
 		out += "." + domain
 	}

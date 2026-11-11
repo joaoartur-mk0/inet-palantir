@@ -108,26 +108,16 @@ func (o *Observer) readDevice(ctx context.Context, ip string) (deviceData, error
 	ctx, cancel := context.WithTimeout(ctx, o.perDevice)
 	defer cancel()
 	r := deviceData{ip: ip}
-	var err error
-	if r.dev, err = o.client.Device(ctx, ip); err != nil {
-		return r, err
-	}
-	if r.ports, err = o.client.Ports(ctx, ip); err != nil {
-		return r, err
-	}
-	if r.portVLANs, err = o.client.PortVLANs(ctx, ip); err != nil {
-		return r, err
-	}
-	if r.vlans, err = o.client.VLANs(ctx, ip); err != nil {
-		return r, err
-	}
-	if r.ips, err = o.client.DeviceIPs(ctx, ip); err != nil {
-		return r, err
-	}
-	if r.modules, err = o.client.Modules(ctx, ip); err != nil {
-		return r, err
-	}
-	return r, nil
+	// Leituras independentes ao mesmo tempo, dentro do prazo do device.
+	err := sources.Concurrent(ctx,
+		func(ctx context.Context) (err error) { r.dev, err = o.client.Device(ctx, ip); return },
+		func(ctx context.Context) (err error) { r.ports, err = o.client.Ports(ctx, ip); return },
+		func(ctx context.Context) (err error) { r.portVLANs, err = o.client.PortVLANs(ctx, ip); return },
+		func(ctx context.Context) (err error) { r.vlans, err = o.client.VLANs(ctx, ip); return },
+		func(ctx context.Context) (err error) { r.ips, err = o.client.DeviceIPs(ctx, ip); return },
+		func(ctx context.Context) (err error) { r.modules, err = o.client.Modules(ctx, ip); return },
+	)
+	return r, err
 }
 
 func (o *Observer) convert(obs *model.Observation, r *deviceData, names, platforms map[string]string) {
