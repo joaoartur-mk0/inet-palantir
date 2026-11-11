@@ -32,26 +32,38 @@ const (
 
 // Store lê o estado pretendido do NetBox e grava só os campos automáticos.
 type Store struct {
-	api *nbapi.ClientWithResponses
-	log *slog.Logger
-	now func() time.Time
+	api    *nbapi.ClientWithResponses
+	health *nbapi.ClientWithResponses // só para o Ping: não espera na fila das leituras
+	log    *slog.Logger
+	now    func() time.Time
 }
 
 var _ sources.IntendedStore = (*Store)(nil)
 
 // NewStore cria o store com o token v2 (Authorization: Bearer nbt_...).
 func NewStore(baseURL string, api config.API, token config.Secret, log *slog.Logger) (*Store, error) {
-	hc, err := httpapi.New("netbox", baseURL, api, func(h http.Header) {
-		h.Set("Authorization", "Bearer "+token.Reveal())
-	})
+	auth := func(h http.Header) { h.Set("Authorization", "Bearer "+token.Reveal()) }
+	newAPI := func(lim config.API) (*nbapi.ClientWithResponses, error) {
+		hc, err := httpapi.New("netbox", baseURL, lim, auth)
+		if err != nil {
+			return nil, err
+		}
+		c, err := nbapi.NewClientWithResponses(strings.TrimRight(baseURL, "/"), nbapi.WithHTTPClient(hc))
+		if err != nil {
+			return nil, fmt.Errorf("netbox: %w", err)
+		}
+		return c, nil
+	}
+	c, err := newAPI(api)
 	if err != nil {
 		return nil, err
 	}
-	c, err := nbapi.NewClientWithResponses(strings.TrimRight(baseURL, "/"), nbapi.WithHTTPClient(hc))
+	// O /readyz não espera na fila das leituras: cliente próprio.
+	h, err := newAPI(config.API{Concurrency: 1, Timeout: api.Timeout})
 	if err != nil {
-		return nil, fmt.Errorf("netbox: %w", err)
+		return nil, err
 	}
-	return &Store{api: c, log: log, now: time.Now}, nil
+	return &Store{api: c, health: h, log: log, now: time.Now}, nil
 }
 
 // statusError descreve uma resposta fora de 200 com o mesmo tipo de erro
@@ -71,7 +83,7 @@ func statusError(op string, code int, body []byte) error {
 
 // Ping faz uma leitura autenticada leve (GET /api/status/), para o /readyz.
 func (s *Store) Ping(ctx context.Context) error {
-	r, err := s.api.StatusRetrieveWithResponse(ctx, nil)
+	r, err := s.health.StatusRetrieveWithResponse(ctx, nil)
 	if err != nil {
 		return err
 	}
@@ -275,8 +287,8 @@ func (s *Store) SnapshotScope(ctx context.Context, scope sources.Scope) (*model.
 		}
 	}
 	for _, v := range vlans {
-		if v.Vid >= 1 && v.Vid <= 4094 {
-			out.VLANs = append(out.VLANs, model.VLAN{ID: uint16(v.Vid), Name: v.Name, Origin: model.OriginNetBox})
+		if vid, ok := sources.VLANID(int64(v.Vid)); ok {
+			out.VLANs = append(out.VLANs, model.VLAN{ID: vid, Name: v.Name, Origin: model.OriginNetBox})
 		}
 	}
 	sortIntended(out)
@@ -386,13 +398,15 @@ func iface(i nbapi.Interface, platform map[string]string) (model.Interface, bool
 	if i.Mode != nil && i.Mode.Value != nil {
 		mi.Mode = netboxMode[string(*i.Mode.Value)]
 	}
-	if i.UntaggedVlan != nil && i.UntaggedVlan.Vid >= 1 && i.UntaggedVlan.Vid <= 4094 {
-		mi.NativeVLAN = new(uint16(i.UntaggedVlan.Vid))
+	if i.UntaggedVlan != nil {
+		if vid, ok := sources.VLANID(int64(i.UntaggedVlan.Vid)); ok {
+			mi.NativeVLAN = &vid
+		}
 	}
 	if i.TaggedVlans != nil {
 		for _, v := range *i.TaggedVlans {
-			if v.Vid >= 1 && v.Vid <= 4094 {
-				mi.TaggedVLANs = append(mi.TaggedVLANs, uint16(v.Vid))
+			if vid, ok := sources.VLANID(int64(v.Vid)); ok {
+				mi.TaggedVLANs = append(mi.TaggedVLANs, vid)
 			}
 		}
 		slices.Sort(mi.TaggedVLANs)

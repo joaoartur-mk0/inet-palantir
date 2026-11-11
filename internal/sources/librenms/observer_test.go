@@ -268,3 +268,18 @@ func TestEnlaceSemCampoActiveNaoEDescartado(t *testing.T) {
 		map[int64]string{1: "SW-01"}, map[int64]string{})
 	assert.Empty(t, obs.Links, "active: 0 é descartado")
 }
+
+func TestDeviceDesativadoPedidoPeloNomeViraAviso(t *testing.T) {
+	inner := fake()
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v0/devices" {
+			inner.ServeHTTP(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"status": "ok", "devices": [{"device_id": 99, "sysName": "DESLIGADO", "ip": "192.0.2.99", "disabled": 1}]}`))
+	})
+	obs, err := newObserver(t, h).Observe(context.Background(), sources.Scope{Devices: []string{"desligado"}})
+	require.NoError(t, err)
+	require.Len(t, obs.Failures, 1)
+	assert.Contains(t, obs.Failures[0].Error, "desativado")
+}

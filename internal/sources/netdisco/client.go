@@ -14,33 +14,41 @@ import (
 // Rotas e campos: docs/apis/netdisco/README.md e respostas.md (Netdisco 2.117000).
 
 // pageSize é o tamanho da página de search/device; maxPages limita a
-// paginação para nunca virar laço sem fim (R12).
+// paginação para nunca virar laço sem fim (R12). O contrato não tem
+// parâmetro de ordenação, e páginas sem ordem podem repetir ou pular um
+// device; com 1000 por página, a rede inteira cabe numa página.
 const (
-	pageSize = 100
+	pageSize = 1000
 	maxPages = 100
 )
 
 // Client lê a API do Netdisco. Só GET: nada é gravado (R2).
 type Client struct {
-	api *httpapi.Client
+	api    *httpapi.Client
+	health *httpapi.Client // só para o Ping: não espera na fila das leituras
 }
 
 // NewClient cria o cliente com a chave de API (cabeçalho Authorization
 // sem prefixo, como o Netdisco exige).
 func NewClient(baseURL string, api config.API, token config.Secret) (*Client, error) {
-	c, err := httpapi.New("netdisco", baseURL, api, func(h http.Header) {
-		h.Set("Authorization", token.Reveal())
-	})
+	auth := func(h http.Header) { h.Set("Authorization", token.Reveal()) }
+	c, err := httpapi.New("netdisco", baseURL, api, auth)
 	if err != nil {
 		return nil, err
 	}
-	return &Client{api: c}, nil
+	// O /readyz não pode esperar na fila das leituras em andamento: cliente
+	// próprio, uma requisição por vez.
+	h, err := httpapi.New("netdisco", baseURL, config.API{Concurrency: 1, Timeout: api.Timeout}, auth)
+	if err != nil {
+		return nil, err
+	}
+	return &Client{api: c, health: h}, nil
 }
 
 // Ping faz uma leitura autenticada leve (GET /api/v1/statistics), para o /readyz.
 func (c *Client) Ping(ctx context.Context) error {
 	var v any
-	return c.api.Get(ctx, "/api/v1/statistics", nil, &v)
+	return c.health.Get(ctx, "/api/v1/statistics", nil, &v)
 }
 
 // DeviceSummary é uma linha de search/device.

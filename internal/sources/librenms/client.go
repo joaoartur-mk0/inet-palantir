@@ -22,24 +22,30 @@ const portColumns = "port_id,device_id,ifIndex,ifName,ifDescr,ifAlias,ifType,ifA
 // Client lê a API v0 do LibreNMS. Só GET nesta versão; as gravações do
 // MonitorRegistry (0.4) recebem Mode (R2).
 type Client struct {
-	api *httpapi.Client
+	api    *httpapi.Client
+	health *httpapi.Client // só para o Ping: não espera na fila das leituras
 }
 
 // NewClient cria o cliente com o token (Authorization: Bearer).
 func NewClient(baseURL string, api config.API, token config.Secret) (*Client, error) {
-	c, err := httpapi.New("librenms", baseURL, api, func(h http.Header) {
-		h.Set("Authorization", "Bearer "+token.Reveal())
-	})
+	auth := func(h http.Header) { h.Set("Authorization", "Bearer "+token.Reveal()) }
+	c, err := httpapi.New("librenms", baseURL, api, auth)
 	if err != nil {
 		return nil, err
 	}
-	return &Client{api: c}, nil
+	// O /readyz não pode esperar na fila das leituras em andamento: cliente
+	// próprio, uma requisição por vez.
+	h, err := httpapi.New("librenms", baseURL, config.API{Concurrency: 1, Timeout: api.Timeout}, auth)
+	if err != nil {
+		return nil, err
+	}
+	return &Client{api: c, health: h}, nil
 }
 
 // Ping faz uma leitura autenticada leve (GET /api/v0/ping), para o /readyz.
 func (c *Client) Ping(ctx context.Context) error {
 	var v struct{}
-	return c.api.Get(ctx, "/api/v0/ping", nil, &v)
+	return c.health.Get(ctx, "/api/v0/ping", nil, &v)
 }
 
 // Device é um device de list_devices.

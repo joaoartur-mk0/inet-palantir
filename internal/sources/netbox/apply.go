@@ -32,6 +32,7 @@ func (s *Store) Apply(ctx context.Context, changes []model.Change, mode model.Mo
 	if err := mode.Validate(); err != nil {
 		return res, err
 	}
+	changes = uniqueChanges(changes)
 	bodies, order, skipped, err := patchBodies(changes)
 	if err != nil {
 		return res, err
@@ -76,6 +77,25 @@ func (s *Store) Apply(ctx context.Context, changes []model.Change, mode model.Mo
 	return res, errors.Join(errs...)
 }
 
+// uniqueChanges tira mudanças repetidas (mesmo device, campo e valor), que
+// contariam duas vezes no resultado.
+func uniqueChanges(cs []model.Change) []model.Change {
+	type key struct {
+		id        int
+		field, to string
+	}
+	seen := map[key]bool{}
+	var out []model.Change
+	for _, c := range cs {
+		k := key{c.ObjectID, c.Field, c.To}
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // patchBodies valida as mudanças e monta o corpo de cada PATCH, na ordem
 // dos ids. Mudança inválida é erro de todo o lote (nada é gravado); campo
 // automático sem destino no NetBox vai para skipped.
@@ -92,9 +112,11 @@ func patchBodies(changes []model.Change) (map[int]nbapi.PatchedWritableDeviceReq
 		// Duas mudanças no mesmo campo com valores diferentes: não há como
 		// gravar as duas; a última não pode vencer em silêncio.
 		k := fieldKey{c.ObjectID, c.Field}
-		if prev, ok := seen[k]; ok && prev != c.To {
-			errs = append(errs, fmt.Errorf("%s: %s: mudanças conflitantes (%q e %q)", c.Object, c.Field, prev, c.To))
-			continue
+		if prev, ok := seen[k]; ok {
+			if prev != c.To {
+				errs = append(errs, fmt.Errorf("%s: %s: mudanças conflitantes (%q e %q)", c.Object, c.Field, prev, c.To))
+			}
+			continue // repetida e igual: conta uma vez só
 		}
 		seen[k] = c.To
 		if c.Kind != "device" || c.ObjectID <= 0 {

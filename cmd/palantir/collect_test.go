@@ -141,3 +141,9 @@ func TestCollectRecusaOpcaoInvalida(t *testing.T) {
 	assert.Equal(t, 2, code)
 	assert.Contains(t, errOut, "--format")
 }
+
+func TestCollectTimeoutInvalidoEErroDeUso(t *testing.T) {
+	code, _, errOut := runArgs(t, "collect", "--timeout", "0s")
+	assert.Equal(t, 2, code)
+	assert.Contains(t, errOut, "--timeout")
+}

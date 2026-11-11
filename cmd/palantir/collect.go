@@ -62,6 +62,9 @@ func runCollect(ctx context.Context, args []string, stdout io.Writer) error {
 	if !slices.Contains([]string{sourceAll, sourceNetdisco, sourceLibreNMS, sourceNetBox}, *source) {
 		return usageError{fmt.Errorf("--source %q inválida: use all, netdisco, librenms ou netbox", *source)}
 	}
+	if *timeout <= 0 {
+		return usageError{fmt.Errorf("--timeout %s inválido: deve ser maior que zero", *timeout)}
+	}
 	if *format != "text" && *format != "json" {
 		return usageError{fmt.Errorf("--format %q inválido: use text ou json", *format)}
 	}

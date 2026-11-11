@@ -75,10 +75,16 @@ func (o *Observer) Observe(ctx context.Context, scope sources.Scope) (*model.Obs
 	sources.UniqueNames(names, order, func(id int64) string { return ips[id] })
 	var todo []Device
 	for _, d := range list {
+		in := sources.InScope(scope, deviceName(d), names[int64(d.ID)], mgmtIP(d))
 		if bool(d.Disabled) {
+			// Pedido pelo nome (--device), o device desativado vira aviso, para
+			// não parecer que ele não existe.
+			if !scope.All() && in {
+				obs.Failures = append(obs.Failures, model.Failure{Device: names[int64(d.ID)], Error: "desativado no LibreNMS (não é consultado)"})
+			}
 			continue
 		}
-		if sources.InScope(scope, deviceName(d), names[int64(d.ID)], mgmtIP(d)) {
+		if in {
 			todo = append(todo, d)
 		}
 	}
@@ -87,7 +93,7 @@ func (o *Observer) Observe(ctx context.Context, scope sources.Scope) (*model.Obs
 	results, failures := sources.ReadDevices(ctx, todo, o.workers, label, o.readDevice, func(d Device, err error) {
 		o.log.WarnContext(ctx, "falha ao ler device do librenms", "device", label(d), "erro", err)
 	})
-	obs.Failures = failures
+	obs.Failures = append(obs.Failures, failures...)
 	for _, r := range results {
 		if r != nil {
 			convert(obs, *r, names, platforms)

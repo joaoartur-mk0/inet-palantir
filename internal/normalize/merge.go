@@ -78,12 +78,16 @@ const recencyResolution = time.Minute
 // "@ip" que uma fonte acrescenta quando tem dois devices com o mesmo nome
 // (sources.UniqueNames).
 func nameKey(n string) string {
-	k := DeviceKey(n)
-	if i := strings.LastIndex(k, "@"); i > 0 {
-		k = k[:i]
-	}
-	return k
+	return generatedSuffix.ReplaceAllString(DeviceKey(n), "")
 }
+
+// generatedSuffix é só o sufixo que o Palantir gera (@ip com hífens, ou
+// #n): um "@" que faz parte do nome real (cpe@cliente) fica.
+var generatedSuffix = regexp.MustCompile(`(@[0-9A-F]+(-[0-9A-F]+){3}|@[0-9A-F:]+:[0-9A-F:]*|#\d+)$`)
+
+// factoryNames são identidades de fábrica: não servem para casar devices
+// de fontes diferentes quando os IPs discordam.
+var factoryNames = map[string]bool{"MIKROTIK": true, "HUAWEI": true, "ZTE": true, "DATACOM": true, "ROUTER": true, "SWITCH": true}
 
 type merger struct {
 	div []model.Divergence
@@ -166,7 +170,6 @@ func Merge(observations ...*model.Observation) *model.View {
 	v := &model.View{}
 	for _, o := range obs {
 		v.Sources = append(v.Sources, model.SourceInfo{Source: o.Source, At: o.At, Devices: len(o.Devices)})
-		v.Failures = append(v.Failures, o.Failures...)
 	}
 
 	groups := groupDevices(obs)
@@ -301,14 +304,33 @@ func groupDevices(obs []*model.Observation) []*devGroup {
 			rootObs[keep][o] = true
 		}
 	}
+	// Nomes repetidos dentro de uma mesma fonte.
+	perObs := map[*model.Observation]map[string]int{}
+	repeated := map[string]bool{}
+	for _, n := range nodes {
+		k := nameKey(n.d.Name)
+		if perObs[n.o] == nil {
+			perObs[n.o] = map[string]int{}
+		}
+		perObs[n.o][k]++
+		if perObs[n.o][k] > 1 {
+			repeated[k] = true
+		}
+	}
 	canJoinByName := func(a, b int) bool {
 		ra, rb := find(a), find(b)
 		if ra == rb {
 			return false
 		}
+		// IPs diferentes com o mesmo nome: só é o mesmo device (com
+		// divergência de mgmt_ip) se o nome é único em cada fonte e não é
+		// identidade de fábrica; senão são devices diferentes.
 		ia, ib := rootIP[ra], rootIP[rb]
 		if ia.IsValid() && ib.IsValid() && ia != ib {
-			return false
+			k := nameKey(nodes[a].d.Name)
+			if factoryNames[k] || repeated[k] {
+				return false
+			}
 		}
 		for o := range rootObs[ra] {
 			if rootObs[rb][o] {

@@ -536,3 +536,23 @@ func TestMergeFalhaUsaONomeDaVisao(t *testing.T) {
 
 	assert.Equal(t, []model.Failure{{Device: "SW-CORE", Error: "timeout"}}, v.Failures)
 }
+
+func TestR9_MesmoNomeComIPsDiferentesEDivergencia(t *testing.T) {
+	ln := obs(model.OriginLibreNMS, t0, []model.Device{{Name: "sw-core", MgmtIP: netip.MustParseAddr("192.0.2.1")}}, nil)
+	nd := obs(model.OriginNetdisco, t1, []model.Device{{Name: "SW-CORE", MgmtIP: netip.MustParseAddr("192.0.2.101")}}, nil)
+
+	v := Merge(ln, nd)
+
+	require.Len(t, v.Devices, 1, "nome único em cada fonte: o mesmo device")
+	require.NotNil(t, findDiv(v, "device", "SW-CORE", "mgmt_ip"))
+
+	mk := obs(model.OriginNetdisco, t1, []model.Device{{Name: "MikroTik", MgmtIP: netip.MustParseAddr("192.0.2.101")}}, nil)
+	ml := obs(model.OriginLibreNMS, t0, []model.Device{{Name: "MikroTik", MgmtIP: netip.MustParseAddr("192.0.2.1")}}, nil)
+	assert.Len(t, Merge(ml, mk).Devices, 2, "identidade de fábrica não casa com IPs diferentes")
+}
+
+func TestNameKeySoTiraOSufixoGerado(t *testing.T) {
+	assert.Equal(t, "MIKROTIK", nameKey("MikroTik@192-0-2-10"))
+	assert.Equal(t, "SW", nameKey("sw#2.exemplo.net"))
+	assert.Equal(t, "CPE@CLIENTE", nameKey("cpe@cliente"), "@ do nome real fica")
+}

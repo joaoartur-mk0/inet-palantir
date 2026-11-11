@@ -394,3 +394,11 @@ func TestSnapshotScopeCanonicalizaAPontaRemotaDoCabo(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, full.Links, in.Links, "mesmo cabo, mesmos nomes, com ou sem escopo")
 }
+
+func TestApplyMudancaRepetidaContaUmaVez(t *testing.T) {
+	f := &fakeNetBox{t: t, allowW: true, patches: map[string][]byte{}}
+	c := changes()[0]
+	res, err := newStore(t, f).Apply(context.Background(), []model.Change{c, c}, model.Apply)
+	require.NoError(t, err)
+	assert.Len(t, res.Applied, 1)
+}

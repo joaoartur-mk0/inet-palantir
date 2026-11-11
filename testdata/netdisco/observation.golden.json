@@ -66,6 +66,7 @@
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
       "mode": "tagged",
+      "native_vlan": 1,
       "tagged_vlans": [
         2201
       ],
@@ -95,6 +96,7 @@
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
       "mode": "tagged",
+      "native_vlan": 1,
       "tagged_vlans": [
         1135,
         2513,
@@ -139,6 +141,7 @@
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
       "mode": "tagged",
+      "native_vlan": 1,
       "tagged_vlans": [
         10,
         11,
@@ -277,6 +280,7 @@
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
       "mode": "tagged",
+      "native_vlan": 1,
       "tagged_vlans": [
         19,
         20,
@@ -358,6 +362,7 @@
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
       "mode": "tagged",
+      "native_vlan": 1,
       "tagged_vlans": [
         20,
         34,
@@ -406,6 +411,7 @@
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
       "mode": "tagged",
+      "native_vlan": 1,
       "tagged_vlans": [
         1810
       ],
@@ -435,6 +441,7 @@
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
       "mode": "tagged",
+      "native_vlan": 1,
       "tagged_vlans": [
         2,
         90,
@@ -1316,6 +1323,7 @@
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
       "mode": "tagged",
+      "native_vlan": 1,
       "tagged_vlans": [
         11,
         18,
@@ -1349,6 +1357,7 @@
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
       "mode": "tagged",
+      "native_vlan": 1,
       "tagged_vlans": [
         489,
         1230,
@@ -1580,6 +1589,7 @@
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
       "mode": "tagged",
+      "native_vlan": 1,
       "tagged_vlans": [
         2,
         3,
@@ -1629,6 +1639,7 @@
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
       "mode": "tagged",
+      "native_vlan": 1,
       "tagged_vlans": [
         500,
         2132,
@@ -1662,6 +1673,7 @@
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
       "mode": "tagged",
+      "native_vlan": 1,
       "tagged_vlans": [
         11,
         90,
@@ -1694,6 +1706,7 @@
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
       "mode": "tagged",
+      "native_vlan": 1,
       "tagged_vlans": [
         2030,
         3024
@@ -1762,6 +1775,7 @@
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
       "mode": "tagged",
+      "native_vlan": 1,
       "tagged_vlans": [
         3716,
         3719,
@@ -1780,6 +1794,7 @@
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
       "mode": "tagged",
+      "native_vlan": 1,
       "tagged_vlans": [
         10,
         11,
@@ -1851,6 +1866,7 @@
       "mtu": 9216,
       "mac": "02:00:00:00:00:14",
       "mode": "tagged",
+      "native_vlan": 1,
       "tagged_vlans": [
         2125,
         2126,

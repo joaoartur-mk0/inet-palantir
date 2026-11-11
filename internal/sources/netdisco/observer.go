@@ -187,8 +187,9 @@ func (o *Observer) convert(obs *model.Observation, r *deviceData, names, platfor
 		}
 		if v, ok := native[port]; ok {
 			it.NativeVLAN = &v
-		} else if v, ok := sources.VLANID(int64(p.PVID)); ok && len(tagged[port]) == 0 {
-			// Sem linha nativa em port_vlans, o PVID da porta é a VLAN nativa.
+		} else if v, ok := sources.VLANID(int64(p.PVID)); ok {
+			// Sem linha nativa em port_vlans, o PVID é a VLAN nativa, também
+			// em trunk (no Huawei, a PVID sai sem tag).
 			it.NativeVLAN = &v
 		}
 		if t := tagged[port]; len(t) > 0 {
