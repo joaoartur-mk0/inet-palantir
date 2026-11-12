@@ -8,7 +8,7 @@
 | R2 | Toda gravação externa respeita `Mode` | — | — | 0.2 |
 | R3 | Idempotência | `store.Migrate`; `UpsertIDMap` (`ON CONFLICT`, nulos não apagam) | `TestR3_MigrateDuasVezesNaoMudaNada`, `TestR3_UpsertIDMapIdempotente` | 0.1 (banco), 0.3 (importação) |
 | R4 | O Palantir nunca apaga objeto do NetBox | — | — | 0.3 |
-| R5 | Observado só altera campos automáticos | — | — | 0.5 |
+| R5 | O observado vence, exceto nos campos protegidos (ADR 0006) | — | — | 0.3 (importação), 0.5 (reconciliação) |
 | R6 | Webhook do usuário de serviço é ignorado | — | — | 0.4 |
 | R7 | Pré-requisitos para provisionar | — | — | 0.4 |
 | R8 | Remoção só após carência | — | — | 0.4 |

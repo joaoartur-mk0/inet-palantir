@@ -10,7 +10,7 @@ Papéis das ferramentas integradas:
 
 | Ferramenta | Papel | O Palantir faz |
 | --- | --- | --- |
-| NetBox | Fonte da verdade (pretendido) | Lê tudo; grava só campos automáticos (R5) e o que for aprovado; nunca apaga (R4) |
+| NetBox | Documentação da rede | Lê tudo; cria e atualiza o que as fontes informam, sem tocar em nome, tags e agrupamentos (R5, ADR 0006); nunca apaga (R4) |
 | Netdisco | Topologia L2 e VLAN por porta | Lê; pede descoberta e cadastra enlaces manuais |
 | LibreNMS | Estado e monitoramento | Lê; cadastra, desativa e remove devices com carência (R8) |
 | Equipamentos | Leitura direta opcional | Só lê, com dupla habilitação (R1, R13) |

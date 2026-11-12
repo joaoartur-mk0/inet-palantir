@@ -273,8 +273,8 @@ O portal mostra em cada equipamento o nível de cobertura (`snmp` ou `snmp + api
 
 1. **Observar:** Netdisco, LibreNMS e coletores produzem `Observation`.
 2. **Normalizar e mesclar:** `normalize` padroniza nomes e junta as observações numa visão única, com a origem de cada dado.
-3. **Comparar:** `reconcile` compara a visão observada com o `Intended` (NetBox) e gera `Change` (automática, permitida pela tabela 3.4 da concepção) ou `PendingItem` (decisão humana).
-4. **Aplicar:** mudanças automáticas e pendências aprovadas vão para o NetBox, respeitando o modo (`dry-run` ou `apply`).
+3. **Comparar:** `reconcile` compara a visão observada com o `Intended` (NetBox) e gera `Change` para tudo que diverge, menos os campos protegidos (R5, ADR 0006). O que não consegue resolver (device sem regra de site, conflito sem desempate) vira `PendingItem` e entra na planilha de divergências.
+4. **Aplicar:** as mudanças vão para o NetBox sem revisão manual, respeitando o modo (`dry-run` ou `apply`).
 5. **Provisionar:** `provision` leva ao LibreNMS e ao Netdisco o que o NetBox diz que deve ser monitorado.
 6. **Calcular e publicar:** `vlanpath` calcula caminhos; `portal` regenera páginas e mapas; `notify` envia o resumo.
 
@@ -441,7 +441,7 @@ CREATE TABLE id_map (
     UNIQUE (kind, canonical_key)
 );
 
--- Pendências da reconciliação (decisão humana)
+-- Pendências: o que o Palantir não conseguiu resolver sozinho (ADR 0006)
 CREATE TABLE pending_items (
     id             bigserial PRIMARY KEY,
     kind           text   NOT NULL,             -- device_not_in_netbox, cable_missing, vlan_mismatch...
@@ -577,7 +577,7 @@ Estas regras valem para todo o código e são repetidas no guia do repositório 
 | R2 | Toda gravação externa respeita `Mode` | `dry-run` registra a intenção e não chama a API; teste com fake que falha se for chamado em `dry-run` |
 | R3 | Idempotência | Chaves naturais (nome + IP, `kind` + `object_key`); rodar duas vezes não muda o resultado |
 | R4 | O Palantir nunca apaga objeto do NetBox | Exclusão só por decisão humana no próprio NetBox |
-| R5 | Observado só escreve no NetBox nos campos automáticos | Lista fechada: `serial`, versão de firmware, `last_seen`, `librenms_id`, `netdisco_ip`; o resto vira pendência |
+| R5 | O observado vence no NetBox, exceto nos campos protegidos (ADR 0006) | Lista fechada de campos protegidos num objeto existente: nome principal, tags e agrupamentos (site, location, região, tenant, role e grupos); o resto segue a visão mesclada. O que não for resolvido vai para a planilha de divergências |
 | R6 | Sem laço de sincronização | Webhook com `username` do Palantir é ignorado; teste de ponta a ponta com fake do NetBox |
 | R7 | Só provisiona device ativo, com IP primário, platform e tag `monitorar` | Validação antes de chamar LibreNMS ou Netdisco; falha vira pendência, não erro silencioso |
 | R8 | Remoção do LibreNMS e Netdisco só após carência | `decommissioning` desativa na hora e remove após 7 dias (configurável) |
@@ -605,7 +605,7 @@ O executor compara o comando com a lista antes de enviar; qualquer outro texto �
 | --- | --- | --- |
 | Parsers | Saídas de RouterOS, Huawei e ZTE viram `Observation` correta | Testes de arquivo-ouro: entrada em `testdata/<fabricante>/*.txt`, saída esperada em `*.golden.json` |
 | Normalização | Nomes de interface, mescla de fontes, desempate (R9) | Tabelas de casos em Go |
-| Reconciliação | Mudanças automáticas x pendências (R5), idempotência (R3) | Fakes de `IntendedStore`, `Observer` e registradores |
+| Reconciliação | Mudanças automáticas x campos protegidos (R5), idempotência (R3) | Fakes de `IntendedStore`, `Observer` e registradores |
 | Caminho de VLAN | Caminho completo, quebrado, sem origem, múltiplas origens, laço | Grafos pequenos montados no teste |
 | Banco | Migrações e queries `sqlc` | `testcontainers-go` com PostgreSQL 16 |
 | Integração | Clientes NetBox, Netdisco e LibreNMS | Instâncias de laboratório, ativadas por `make test-integration` |
@@ -667,9 +667,9 @@ Cada tarefa abaixo é uma branch e um PR. A coluna de aceite é o que você conf
 
 | ID | Tarefa | Aceite |
 | --- | --- | --- |
-| M2.1 | Mapeamento observação → objetos NetBox (tabela 3.2 da concepção), Device Types da `devicetype-library` | Testes com fixtures para os três fabricantes |
-| M2.2 | `import --dry-run` gera relatório HTML e CSV do que seria criado ou atualizado | NOC consegue revisar device por device |
-| M2.3 | `import --apply` com tag `importado-v1` e `link_source` nos cabos | `TestR3_...`: segunda execução não muda nada; `TestR4_...`: nada é apagado |
+| M2.1 | Mapeamento observação → objetos NetBox (tabela 3.2 da concepção), Device Types da `devicetype-library`; regras de site, role e device type em `config.yaml` (ADR 0006) | Testes com fixtures para os três fabricantes; device sem regra não é criado e vai para a planilha |
+| M2.2 | Planilhas de divergências em CSV: cada conflito resolvido (valor de cada fonte, valor escolhido, regra usada) e cada item não resolvido | Servem para aprimorar as regras até a resolução ser 100% automática; duas execuções iguais geram CSVs iguais |
+| M2.3 | `import --apply` grava sem revisão manual: cria e atualiza o que as fontes informam, sem tocar nos campos protegidos (R5); tag `importado-v1` em objeto criado e `link_source` nos cabos | `TestR3_...`: segunda execução não muda nada; `TestR4_...`: nada é apagado; `TestR5_...`: nome, tags e agrupamentos de objeto existente não mudam |
 | M2.4 | `id_map` e custom fields `librenms_id` e `netdisco_ip` preenchidos | Cada device importado aponta para o mesmo equipamento nas três ferramentas |
 
 ### M3 · Provisionamento
@@ -686,7 +686,7 @@ Cada tarefa abaixo é uma branch e um PR. A coluna de aceite é o que você conf
 
 | ID | Tarefa | Aceite |
 | --- | --- | --- |
-| M4.1 | `reconcile`: observado x NetBox, mudanças automáticas (R5) e pendências | `TestR5_...`: só os campos da lista fechada mudam sozinhos |
+| M4.1 | `reconcile`: observado x NetBox, mudanças automáticas (R5) e pendências | `TestR5_...`: nenhum campo protegido muda sozinho |
 | M4.2 | Portal: autenticação via proxy, páginas de equipamento, pendências e mudanças | Viewer consulta; só approver vê os botões |
 | M4.3 | Aprovar e marcar exceção, com gravação no NetBox e auditoria | Aprovação aparece no changelog do NetBox com o usuário de serviço e o nome de quem aprovou no journal |
 | M4.4 | Mapa físico pelos cabos do NetBox com estado observado (Cytoscape.js) | NOC confere o mapa de 2 POPs |

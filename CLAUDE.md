@@ -108,7 +108,7 @@ R13 — Coleta direta (API RouterOS ou SSH) é desligada por padrão. Só conect
 R2 — Toda gravação no NetBox, LibreNMS ou Netdisco recebe Mode; em dry-run nada é enviado.
 R3 — Tudo é idempotente; rodar de novo não duplica nem apaga.
 R4 — O Palantir nunca apaga objeto do NetBox.
-R5 — O observado só altera no NetBox: serial, versão de firmware, last_seen, librenms_id e netdisco_ip. Todo o resto vira pendência.
+R5 — O observado vence no NetBox (ADR 0006): o Palantir cria e atualiza tudo que as fontes informam. Num objeto existente, nunca muda o nome principal, as tags nem os agrupamentos (site, location, região, tenant, role e grupos). O que não consegue resolver vai para a planilha de divergências.
 R6 — Webhooks cujo username é o usuário de serviço do Palantir são ignorados.
 R7 — Só provisiona device ativo, com IP primário, platform e tag monitorar.
 R8 — Remoção no LibreNMS e Netdisco só após o período de carência.

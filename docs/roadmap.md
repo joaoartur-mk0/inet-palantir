@@ -37,7 +37,8 @@ Primeiro valor real: popular o NetBox com o que já existe. Entra também o depl
 
 - Tarefas: M2.1 mapeamento para objetos NetBox; M2.2 `import --dry-run` com relatório; M2.3 `import --apply`; M2.4 `id_map` e custom fields; M0.5 `package`, `deploy` e `rollback`.
 - Regras cobertas: R3, R4.
-- Uso: no LXC, relatório de importação para revisão do NOC; gravação apenas no NetBox de laboratório.
+- Objetivo (ADR 0006): o Palantir coleta as fontes, resolve os conflitos e cadastra no NetBox sozinho, sem revisão manual. Planilhas CSV de divergências mostram o que foi resolvido e o que não foi, para aprimorar as regras até a resolução ser 100% automática.
+- Uso: no LXC; gravação apenas no NetBox de laboratório até a homologação.
 
 ## 0.4 · Provisionamento
 

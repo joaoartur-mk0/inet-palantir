@@ -28,6 +28,7 @@ Descreve o sistema como ele está implementado. Cada arquivo é atualizado no me
 
 | Arquivo | Conteúdo |
 | --- | --- |
+| [comandos.md](operacao/comandos.md) | Referência de todos os alvos do `make` e dos comandos do `palantir`, com exemplos |
 | [ambiente-local.md](operacao/ambiente-local.md) | Ambiente Docker: subir, carregar dados, roteiro de testes |
 | [deploy-lxc.md](operacao/deploy-lxc.md) | Instalação no LXC, deploy e rollback |
 | [runbook.md](operacao/runbook.md) | Operação diária, falhas comuns, backup e restauração |

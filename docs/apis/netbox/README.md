@@ -2,7 +2,7 @@
 
 > Fonte: `openapi.json` desta pasta (OpenAPI 3.0.3, compactado), exportado de `GET /api/schema/?format=json` do **NetBox 4.7.4** local (`netboxcommunity/netbox:v4.7.4-5.1.1`, a mesma versão da produção) em 2026-11-09. 322 rotas e 1111 schemas, com os modelos de requisição e resposta completos. O schema é genérico: não contém dados da instância.
 
-O NetBox é a fonte da verdade (estado pretendido). O Palantir lê dele o cadastro (0.2), grava o que foi revisado na importação (0.3), escreve no journal (0.4) e grava só os campos automáticos e as pendências aprovadas (0.5). **Nunca apaga objeto** (R4).
+O NetBox é a fonte da verdade (estado pretendido). O Palantir lê dele o cadastro (0.2), cria e atualiza na importação o que as fontes informam (0.3, ADR 0006), escreve no journal (0.4) e mantém tudo atualizado na reconciliação (0.5), sem tocar em nome, tags e agrupamentos. **Nunca apaga objeto** (R4).
 
 ## Autenticação
 
@@ -49,11 +49,11 @@ O NetBox é a fonte da verdade (estado pretendido). O Palantir lê dele o cadast
 
 | Versão | Uso | Rota |
 | --- | --- | --- |
-| 0.3 | Importação: criar devices, interfaces, IPs e cabos com tag `importado-v1` | `POST /api/dcim/devices/`, `/api/dcim/interfaces/`, `/api/ipam/ip-addresses/`, `/api/dcim/cables/` |
+| 0.3 | Importação: criar devices, interfaces, IPs, VLANs e cabos (tag `importado-v1` no que for criado) | `POST /api/dcim/devices/`, `/api/dcim/interfaces/`, `/api/ipam/ip-addresses/`, `/api/ipam/vlans/`, `/api/dcim/cables/` |
+| 0.3 | Atualizar objetos existentes conforme a visão mesclada (R5, ADR 0006): serial, firmware (`custom_fields.firmware_version`), modelo, interfaces (estado, descrição, VLANs, LAG), IPs, cabos; nunca nome, tags e agrupamentos | `PATCH` na rota do objeto |
 | 0.3 | Vínculos entre ferramentas | `PATCH /api/dcim/devices/{id}/` com `custom_fields.librenms_id` e `custom_fields.netdisco_ip` |
 | 0.4 | Registro no journal do device | `POST /api/extras/journal-entries/`: obrigatórios `assigned_object_type` (`dcim.device`), `assigned_object_id` e `comments`; opcional `kind` |
-| 0.5 | Campos automáticos (R5): serial, versão de firmware (`custom_fields.firmware_version`), `last_seen`, `librenms_id`, `netdisco_ip` | `PATCH /api/dcim/devices/{id}/` |
-| 0.5 | Pendência aprovada | `PATCH`/`POST` na rota do objeto, só após aprovação no portal |
+| 0.5 | Reconciliação periódica: as mesmas atualizações da 0.3, em ciclo, e `last_seen` | `PATCH` na rota do objeto |
 
 ### Webhook (0.4)
 

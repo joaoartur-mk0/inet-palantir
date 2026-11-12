@@ -6,9 +6,12 @@ O Palantir é um binário único com subcomandos. Uso geral:
 
 ```
 palantir <comando> [opções]
-palantir --help        # lista os comandos
-palantir --version     # versão e commit embutidos no build
+palantir --help        # lista os comandos (também: help, -h)
+palantir --version     # versão e commit embutidos no build (também: version, -v)
+palantir <comando> --help
 ```
+
+Referência rápida de todos os comandos, com os alvos do `make`, em [comandos.md](../operacao/comandos.md).
 
 ## Comandos
 
@@ -68,6 +71,14 @@ Lê as fontes e imprime a observação normalizada. **Só leitura**: nada é gra
 - `--format json`: a estrutura completa (`View`, `Observation` ou `Intended`, ver `internal/model`).
 - Concorrência e timeouts vêm da configuração (`<ferramenta>.concurrency`, `<ferramenta>.timeout`, `concurrency.per_device_timeout`; R12). `--timeout` limita a coleta inteira.
 - Se uma fonte não responde, o que foi lido das outras é impresso, a fonte aparece como "Fonte indisponível" e o comando sai com código 1.
+
+## fakeserver
+
+```
+palantir fakeserver [--netdisco :9000] [--librenms :9001] [--fixtures testdata]
+```
+
+Só ambiente local. Serve o Netdisco e o LibreNMS falsos a partir dos fixtures anonimizados de `--fixtures/netdisco` e `--fixtures/librenms` (na imagem Docker, `/usr/share/inet-palantir/fixtures`). Não lê `config.yaml` nem `secrets.yaml`.
 
 ## Códigos de saída
 
