@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
-# Espera o /readyz do Palantir local responder 200 (banco migrado, NetBox e
-# fakes de pé). Uso: wait-ready.sh [segundos]
+# Espera o ambiente local ficar de pé: /readyz do Palantir com 200 (banco
+# migrado) e o NetBox local respondendo por HTTP. Não exige o token do
+# NetBox, que só existe depois do make docker-seed; as checagens
+# autenticadas de cada ferramenta ficam no smoke.sh. Uso: wait-ready.sh [segundos]
 set -euo pipefail
 limite="${1:-300}"
 inicio=$(date +%s)
-until curl -sf -o /dev/null "http://127.0.0.1:8080/readyz?strict=1"; do
+
+netbox_up() {
+  local code
+  code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/login/ || true)
+  [[ "$code" =~ ^[23] ]]
+}
+
+until curl -sf -o /dev/null http://127.0.0.1:8080/readyz && netbox_up; do
   if (( $(date +%s) - inicio > limite )); then
-    echo "palantir não ficou pronto em ${limite}s; /readyz:"
-    curl -s "http://127.0.0.1:8080/readyz?strict=1" || true
+    echo "ambiente local não ficou pronto em ${limite}s; /readyz:"
+    curl -s http://127.0.0.1:8080/readyz || true
     echo
     exit 1
   fi

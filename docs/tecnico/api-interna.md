@@ -29,7 +29,7 @@ Responde `200` sempre que o processo está de pé, sem consultar dependências.
 
 ## GET /readyz
 
-Executa as verificações em paralelo, cada uma com limite de 5 s. Responde `200` se as obrigatórias passam (`database`) e `503` se alguma falha. As ferramentas externas (`netbox`, `netdisco`, `librenms`) aparecem no JSON com `"optional": true` e **não derrubam o status** (decisão de 2026-11-11): o `make deploy` usa este endpoint para decidir se mantém a versão nova e não pode reverter um binário saudável porque uma ferramenta está fora do ar. Com `?strict=1`, qualquer falha dá `503` (para monitoramento; o `wait-ready.sh` do ambiente local usa assim).
+Executa as verificações em paralelo, cada uma com limite de 5 s. Responde `200` se as obrigatórias passam (`database`) e `503` se alguma falha. As ferramentas externas (`netbox`, `netdisco`, `librenms`) aparecem no JSON com `"optional": true` e **não derrubam o status** (decisão de 2026-11-11): o `make deploy` usa este endpoint para decidir se mantém a versão nova e não pode reverter um binário saudável porque uma ferramenta está fora do ar. Com `?strict=1`, qualquer falha dá `503` (para monitoramento).
 
 | Verificação | O que confere |
 | --- | --- |
