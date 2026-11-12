@@ -41,7 +41,7 @@ func TestMigrateEmBancoVazioCriaTodasAsTabelas(t *testing.T) {
 	res, err := store.Migrate(ctx, pool)
 	require.NoError(t, err)
 	assert.NotEmpty(t, res.River, "migrações do river aplicadas")
-	assert.Equal(t, []int64{1}, res.Palantir)
+	assert.Equal(t, []int64{1, 2}, res.Palantir)
 
 	for _, tabela := range []string{
 		"observed_snapshots", "id_map", "pending_items", "vlan_paths",
@@ -110,13 +110,14 @@ func TestCheckSchemaReversaoRegistradaComoNaoAplicada(t *testing.T) {
 	_, err := store.Migrate(ctx, pool)
 	require.NoError(t, err)
 
-	// API antiga do goose: a reversão grava uma linha nova com is_applied = false.
-	_, err = pool.Exec(ctx, "INSERT INTO goose_db_version (version_id, is_applied) VALUES (1, false)")
+	// API antiga do goose: a reversão da última migração grava uma linha nova
+	// com is_applied = false.
+	_, err = pool.Exec(ctx, "INSERT INTO goose_db_version (version_id, is_applied) VALUES (2, false)")
 	require.NoError(t, err)
 
 	st, err := checkSchema(ctx, t, pool)
 	require.NoError(t, err)
-	assert.Equal(t, []int64{1}, st.PalantirMissing)
+	assert.Equal(t, []int64{2}, st.PalantirMissing)
 	assert.False(t, st.HasGap())
 }
 
@@ -209,4 +210,30 @@ func TestR3_UpsertIDMapIdempotente(t *testing.T) {
 	var linhas int
 	require.NoError(t, pool.QueryRow(ctx, "SELECT count(*) FROM id_map").Scan(&linhas))
 	assert.Equal(t, 1, linhas)
+}
+
+func TestHistoricoDeFindingsEPendencias(t *testing.T) {
+	ctx, pool := novoPool(t)
+	_, err := store.Migrate(ctx, pool)
+	require.NoError(t, err)
+
+	insFinding := "INSERT INTO findings (kind, severity, object_key, resolved_at) VALUES ('collect_failed', 'warning', 'RB-01', $1)"
+	_, err = pool.Exec(ctx, insFinding, time.Now())
+	require.NoError(t, err, "ocorrência resolvida")
+	_, err = pool.Exec(ctx, insFinding, nil)
+	require.NoError(t, err, "volta a acontecer: linha nova, o histórico fica")
+	_, err = pool.Exec(ctx, insFinding, nil)
+	require.Error(t, err, "só um aberto por chave")
+
+	insPending := "INSERT INTO pending_items (kind, object_key, source, status) VALUES ('cable_missing', 'SW-01|ge1', 'netdisco', $1)"
+	for _, st := range []string{"resolved", "applied", "open"} {
+		_, err = pool.Exec(ctx, insPending, st)
+		require.NoError(t, err, st)
+	}
+	_, err = pool.Exec(ctx, insPending, "exception")
+	require.Error(t, err, "exceção aceita conta como aberta")
+
+	var n int
+	require.NoError(t, pool.QueryRow(ctx, "SELECT count(*) FROM findings WHERE object_key = 'RB-01'").Scan(&n))
+	assert.Equal(t, 2, n)
 }
