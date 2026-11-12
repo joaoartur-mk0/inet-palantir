@@ -21,7 +21,7 @@ Detalhes em docs/desenvolvimento.md, seção 7, e docs/tecnico/regras.md.
 - R3. Tudo é idempotente; rodar de novo não duplica nem apaga.
 - R4. O Palantir nunca apaga objeto do NetBox.
 - R5. O observado vence no NetBox (ADR 0006). Num objeto existente, nunca muda
-  o nome principal, as tags nem os agrupamentos (site, location, região, tenant,
+  o nome principal, as tags (exceto porta-inativa) nem os agrupamentos (site, location, região, tenant,
   role e grupos). O que não resolver vai para a planilha de divergências.
 - R6. Webhooks cujo username é o usuário de serviço do Palantir são ignorados.
 - R7. Só provisiona device ativo, com IP primário, platform e tag monitorar.

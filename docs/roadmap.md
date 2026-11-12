@@ -12,7 +12,7 @@ Uma versão é lançada quando todas as tarefas dela estão prontas, `make check
 | 0.4 | Provisionamento | M3.1–M3.5 | planejada |
 | 0.5 | Reconciliação e portal | M4.1–M4.5 | planejada |
 | 0.6 | Coleta direta e caminhos de VLAN | M5.1–M5.5, M6.1–M6.4 | planejada |
-| 1.0 | Produção | M6.5, homologação, `1.0.0-rc.N` | planejada |
+| 1.0 | Produção | M6.5, device types detalhados, homologação, `1.0.0-rc.N` | planejada |
 
 ## 0.1 · Fundação
 
@@ -35,7 +35,8 @@ Leitura das três fontes e normalização; nada é gravado fora do Palantir.
 
 Primeiro valor real: popular o NetBox com o que já existe. Entra também o deploy no LXC, pois é a primeira versão que vale instalar.
 
-- Tarefas: M2.1 mapeamento para objetos NetBox; M2.2 `import --dry-run` com relatório; M2.3 `import --apply`; M2.4 `id_map` e custom fields; M0.5 `package`, `deploy` e `rollback`.
+- Tarefas: M2.1 mapeamento para objetos NetBox e regras de classificação; M2.2 planilhas CSV de divergências; M2.3 `import --apply` automático; M2.4 `id_map` e custom fields; M0.5 `package`, `deploy`, `rollback` e o instalador `palantir setup`.
+- Decisões (ADR 0006): VLAN única por VID, N:N com devices pelas portas; tag `porta-inativa` gerida pelo Palantir; device type mínimo (detalhado na 1.0); tipo de interface deduzido.
 - Regras cobertas: R3, R4.
 - Objetivo (ADR 0006): o Palantir coleta as fontes, resolve os conflitos e cadastra no NetBox sozinho, sem revisão manual. Planilhas CSV de divergências mostram o que foi resolvido e o que não foi, para aprimorar as regras até a resolução ser 100% automática.
 - Uso: no LXC; gravação apenas no NetBox de laboratório até a homologação.

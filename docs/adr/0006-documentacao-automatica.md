@@ -13,10 +13,14 @@ O objetivo do sistema é outro: documentação e topologia **automáticas**. Nin
 ## Decisão
 
 1. **O observado vence.** Para tudo que alguma fonte informa (devices, interfaces e seu estado, VLANs por porta, IPs, cabos/enlaces, modelo, serial, firmware), o Palantir cria e atualiza o NetBox para refletir a visão mesclada. Isso vale para objetos novos e para objetos que já existem.
-2. **Campos que o Palantir nunca muda num objeto existente:** o nome principal (usado para identificação), as tags e os agrupamentos (site, location, região, tenant, role e grupos). Eles são definidos na criação por regras da configuração e, depois, pertencem às pessoas.
+2. **Campos que o Palantir nunca muda num objeto existente:** o nome principal (usado para identificação), as tags (exceto `porta-inativa`, item 6) e os agrupamentos (site, location, região, tenant, role e grupos). Eles são definidos na criação por regras da configuração e, depois, pertencem às pessoas.
 3. **Criação sem revisão manual.** Site, role e device type, que nenhuma fonte informa, saem de regras em `config.yaml` (prefixo de nome ou sub-rede → site; platform/modelo → role; modelo → device type, criado automaticamente). Um device que não casa com nenhuma regra **não é criado**: vai para a planilha de divergências até a regra ser corrigida.
 4. **Planilhas de divergências (CSV), na 0.3.** Cada execução grava CSVs com cada conflito que o Palantir resolveu (valores de cada fonte, valor escolhido, regra usada) e o que ele não conseguiu resolver. Servem para aprimorar as regras até a resolução ser 100% automática; não são uma etapa de aprovação.
-5. **Mantidas:** R2 e ADR 0004 (`dry-run` continua o padrão do comando manual; o job agendado grava com `apply` na configuração), R3 (idempotência), R4 (nunca apaga objeto do NetBox; "desuso" e "VLAN retirada da porta" são atualizações, não exclusões), R9 (nenhuma divergência resolvida em silêncio: toda resolução vai para a planilha e para o banco).
+5. **VLANs (decisão de 2026-11-12):** a relação VLAN x device é N:N. Cada VLAN é um objeto único no NetBox, identificado pelo VID e sem site nem grupo por POP; os devices de uma VLAN são os que têm alguma porta com ela (nativa ou tagged). A lista de devices por VLAN sai da atribuição nas interfaces, que o Palantir mantém.
+6. **Porta inativa (decisão de 2026-11-12):** porta que deixa de ser usada nunca perde o cadastro. O `enabled` do NetBox espelha o estado administrativo, e a tag `porta-inativa` marca a porta com estado operacional desativado, como o LibreNMS separa portas ativas e inativas. É a única tag que o Palantir põe e tira; as outras tags continuam protegidas.
+7. **Device types:** na 0.3, tipo mínimo (fabricante e modelo, criados sob demanda). Dados detalhados (templates de portas, altura, imagens) ficam para a 1.0.
+8. **Tipo de interface:** deduzido do nome e da velocidade (`bond` → `lag`, `sfp-sfpplus` → `10gbase-x-sfpp`...); quando não dá, `other`, e o caso vai para a planilha.
+9. **Mantidas:** R2 e ADR 0004 (`dry-run` continua o padrão do comando manual; o job agendado grava com `apply` na configuração), R3 (idempotência), R4 (nunca apaga objeto do NetBox; "desuso" e "VLAN retirada da porta" são atualizações, não exclusões), R9 (nenhuma divergência resolvida em silêncio: toda resolução vai para a planilha e para o banco).
 
 ## Consequências
 

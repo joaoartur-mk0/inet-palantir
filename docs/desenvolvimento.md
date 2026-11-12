@@ -577,7 +577,7 @@ Estas regras valem para todo o código e são repetidas no guia do repositório 
 | R2 | Toda gravação externa respeita `Mode` | `dry-run` registra a intenção e não chama a API; teste com fake que falha se for chamado em `dry-run` |
 | R3 | Idempotência | Chaves naturais (nome + IP, `kind` + `object_key`); rodar duas vezes não muda o resultado |
 | R4 | O Palantir nunca apaga objeto do NetBox | Exclusão só por decisão humana no próprio NetBox |
-| R5 | O observado vence no NetBox, exceto nos campos protegidos (ADR 0006) | Lista fechada de campos protegidos num objeto existente: nome principal, tags e agrupamentos (site, location, região, tenant, role e grupos); o resto segue a visão mesclada. O que não for resolvido vai para a planilha de divergências |
+| R5 | O observado vence no NetBox, exceto nos campos protegidos (ADR 0006) | Lista fechada de campos protegidos num objeto existente: nome principal, tags (exceto `porta-inativa`, gerida pelo Palantir) e agrupamentos (site, location, região, tenant, role e grupos); o resto segue a visão mesclada. O que não for resolvido vai para a planilha de divergências |
 | R6 | Sem laço de sincronização | Webhook com `username` do Palantir é ignorado; teste de ponta a ponta com fake do NetBox |
 | R7 | Só provisiona device ativo, com IP primário, platform e tag `monitorar` | Validação antes de chamar LibreNMS ou Netdisco; falha vira pendência, não erro silencioso |
 | R8 | Remoção do LibreNMS e Netdisco só após carência | `decommissioning` desativa na hora e remove após 7 dias (configurável) |
@@ -650,7 +650,7 @@ Cada tarefa abaixo é uma branch e um PR. A coluna de aceite é o que você conf
 | M0.2 | Configuração e segredos (3.2 e 3.3), validação na inicialização, tipo `Secret`, chaves `collectors.*` desligadas por padrão | `TestR10_...` prova que segredo não aparece em log nem em erro; config vazia resulta em coleta direta desligada |
 | M0.3 | Migrações da seção 5 (embutidas no binário), migração do River, queries `sqlc` iniciais | `palantir migrate` funciona em banco vazio; teste com `testcontainers-go` |
 | M0.4 | `palantir serve` com `/healthz`, `/readyz`, River e logs JSON | `/readyz` falha quando o banco ou uma fonte está fora |
-| M0.5 | Makefile da seção 3.4 com `build`, `package`, `deploy` e `rollback` para o LXC | `make deploy HOST=<lxc-lab>` instala, migra e reinicia; deploy com falha volta sozinho à versão anterior |
+| M0.5 | Makefile da seção 3.4 com `build`, `package`, `deploy` e `rollback` para o LXC; `palantir setup`, instalador interativo que pergunta o perfil (produção ou testes) e os endereços do NetBox, Netdisco e LibreNMS e gera `config.yaml` e `secrets.yaml` | `make deploy HOST=<lxc-lab>` instala, migra e reinicia; deploy com falha volta sozinho à versão anterior; `setup` gera configuração que passa no `config.Validate` |
 | M0.6 | Ambiente Docker local (3.6): Dockerfile, compose, NetBox local, `fakeserver`, `docker-seed` | `make docker-up && make docker-seed` sobe tudo do zero na máquina do desenvolvedor |
 
 ### M1 · Fontes
