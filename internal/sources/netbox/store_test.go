@@ -269,8 +269,9 @@ func TestApplyGravaFirmwareNoCustomField(t *testing.T) {
 	assert.JSONEq(t, `{"serial": "SN00000003", "custom_fields": {"librenms_id": 4, "firmware_version": "V200R019C10SPC500"}}`,
 		string(f.patches["/api/dcim/devices/7/"]))
 
-	_, err = s.Apply(context.Background(), []model.Change{{Kind: "device", ObjectID: 7, Field: model.FieldFirmware, To: ""}}, model.DryRun)
-	require.Error(t, err, "vazio não apaga")
+	res, err = s.Apply(context.Background(), []model.Change{{Kind: "device", ObjectID: 7, Field: model.FieldFirmware, To: ""}}, model.DryRun)
+	require.NoError(t, err)
+	assert.Empty(t, res.Planned, "vazio não apaga")
 }
 
 func TestSnapshotScopeFiltraNoNetBox(t *testing.T) {
@@ -323,12 +324,15 @@ func TestRespostaNaoJSONEErroNaoListaVazia(t *testing.T) {
 }
 
 func TestApplyNaoApagaSerialELimpaComNull(t *testing.T) {
-	s := newStore(t, &fakeNetBox{t: t})
-	_, err := s.Apply(context.Background(), []model.Change{{Kind: "device", ObjectID: 1, Field: model.FieldSerial, From: "ABC", To: " "}}, model.DryRun)
-	require.Error(t, err)
+	f0 := &fakeNetBox{t: t, allowW: true, patches: map[string][]byte{}}
+	empty := model.Change{Kind: "device", ObjectID: 1, Field: model.FieldSerial, From: "ABC", To: " "}
+	res, err := newStore(t, f0).Apply(context.Background(), append(changes(), empty), model.Apply)
+	require.NoError(t, err, "serial vazio não trava as outras mudanças")
+	assert.Len(t, res.Applied, 4)
+	assert.NotContains(t, f0.patches, "/api/dcim/devices/1/", "nada apagado")
 
 	f := &fakeNetBox{t: t, allowW: true, patches: map[string][]byte{}}
-	s = newStore(t, f)
+	s := newStore(t, f)
 	_, err = s.Apply(context.Background(), []model.Change{{Kind: "device", ObjectID: 3, Field: model.FieldNetdiscoIP, From: "192.0.2.1", To: ""}}, model.Apply)
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"custom_fields": {"netdisco_ip": null}}`, string(f.patches["/api/dcim/devices/3/"]))

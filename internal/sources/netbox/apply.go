@@ -29,6 +29,16 @@ func (s *Store) Apply(ctx context.Context, changes []model.Change, mode model.Mo
 		return res, err
 	}
 	changes = uniqueChanges(changes)
+	// Valor observado vazio em serial ou firmware é "a fonte não informou":
+	// não é mudança, não apaga o cadastrado e não trava as demais.
+	changes = slices.DeleteFunc(changes, func(c model.Change) bool {
+		if noValue(c) {
+			s.log.WarnContext(ctx, "netbox: mudança sem valor ignorada (não apaga o cadastrado)",
+				"device", c.Object, "id", c.ObjectID, "campo", c.Field)
+			return true
+		}
+		return false
+	})
 	bodies, order, err := patchBodies(changes)
 	if err != nil {
 		return res, err
@@ -64,6 +74,14 @@ func (s *Store) Apply(ctx context.Context, changes []model.Change, mode model.Mo
 		res.Applied = append(res.Applied, byDevice[id]...)
 	}
 	return res, errors.Join(errs...)
+}
+
+// noValue: serial e firmware vazios de um device não são gravados (Apply
+// os descarta). Mudança em outro tipo de objeto continua indo para a
+// validação, que a recusa.
+func noValue(c model.Change) bool {
+	return c.Kind == "device" && c.ObjectID > 0 &&
+		(c.Field == model.FieldSerial || c.Field == model.FieldFirmware) && strings.TrimSpace(c.To) == ""
 }
 
 // uniqueChanges tira mudanças repetidas (mesmo device, campo e valor), que
@@ -141,11 +159,6 @@ func setField(b *nbapi.PatchedWritableDeviceRequest, c model.Change) error {
 	}
 	switch c.Field {
 	case model.FieldSerial:
-		// Serial vazio é "a fonte não informou", nunca motivo para apagar o
-		// cadastrado.
-		if strings.TrimSpace(c.To) == "" {
-			return errors.New("serial vazio não é gravado")
-		}
 		b.Serial = new(strings.TrimSpace(c.To))
 	case model.FieldLibreNMSID:
 		if c.To == "" {
@@ -176,10 +189,7 @@ func setField(b *nbapi.PatchedWritableDeviceRequest, c model.Change) error {
 		cf("last_seen", t.UTC().Format(time.RFC3339))
 	case model.FieldFirmware:
 		// Custom field firmware_version do cadastro base (o NetBox não tem
-		// campo nativo; decisão de 2026-11-11). Vazio não apaga.
-		if strings.TrimSpace(c.To) == "" {
-			return errors.New("versão de firmware vazia não é gravada")
-		}
+		// campo nativo; decisão de 2026-11-11).
 		cf("firmware_version", strings.TrimSpace(c.To))
 	}
 	return nil
