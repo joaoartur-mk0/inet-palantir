@@ -17,6 +17,12 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+## [0.2.0] - 2026-11-11
+
+Visão observada: leitura do Netdisco, do LibreNMS e do NetBox, mesclada num
+modelo único com a origem de cada dado e as divergências (R9). Só leitura:
+nada é gravado nas ferramentas. Tarefas M1.1–M1.5.
+
 ### Funcionalidades
 
 - Tipos normalizados em `internal/model` (device, interface, enlace, VLAN,
@@ -25,8 +31,9 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   TITAN, Datacom DmOS), `normalize.DeviceKey` e `normalize.Platform`, que
   deduz a platform do NetBox pelo que a fonte informa (M1.4).
 - `normalize.Merge`: mescla as observações com desempate R9 por campo,
-  origem de cada dado e registro de toda divergência; casa devices por IP
-  ou nome e portas do Netdisco identificadas só pelo `ifIndex` (M1.4, R9).
+  origem de cada dado e registro de toda divergência. A identidade do device
+  é o IP de gerência (mesmo IP em qualquer fonte é o mesmo device); portas do
+  Netdisco identificadas só pelo `ifIndex` são casadas pelo número (M1.4, R9).
 - Cliente e `Observer` do Netdisco: devices, portas, vizinhos, VLAN por porta,
   VLANs, IPs e módulos, só leitura (M1.2).
 - Cliente e `Observer` do LibreNMS: devices, portas com estado e VLANs,
@@ -34,17 +41,23 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 - Concorrência e timeout por ferramenta (`netbox`, `netdisco` e `librenms`:
   `concurrency` e `timeout`) e prazo por device nos observadores; falha num
   device vira `Failure` sem interromper a leitura dos demais (R11, R12).
-- `/readyz` confere o Netdisco e o LibreNMS com leitura autenticada
-  (`/api/v1/statistics` e `/api/v0/ping`).
+- `/readyz` confere o NetBox, o Netdisco e o LibreNMS com leitura autenticada
+  (`/api/status/`, `/api/v1/statistics` e `/api/v0/ping`), com cache de 10 s.
+  As ferramentas são informativas (`optional`): só banco e migrações deixam o
+  serviço não pronto, para o deploy não reverter por ferramenta fora;
+  `?strict=1` exige tudo.
 - Fakes do Netdisco e do LibreNMS servem os fixtures nas rotas reais, só
   leitura, nos testes e no ambiente local.
 - Cliente do NetBox gerado com `oapi-codegen`, filtrado para as rotas usadas;
   `IntendedStore.Snapshot` lê devices, interfaces, cabos, IPs e VLANs, e
   `Apply` grava só os campos automáticos, um PATCH por device, nada em
-  dry-run (M1.1, R2, R5). `/readyz` confere o NetBox com `/api/status/`.
+  dry-run e nunca DELETE ou PUT (M1.1, R2, R3, R4, R5). A versão de firmware
+  vai para o custom field `firmware_version` do device.
 - `palantir collect`: observação normalizada do Netdisco, do LibreNMS (cada
   um ou mesclados, com divergências) ou do estado pretendido do NetBox, em
   texto ou JSON, por device; só leitura (M1.5).
+- Migração 00002: `findings` e `pending_items` guardam histórico; só um item
+  aberto por `(kind, object_key)` (R3).
 
 ### Outros
 
@@ -55,7 +68,17 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   apontado para os fakes.
 - `make docker-seed` cria o token v2 do usuário `palantir` no NetBox local e a
   permissão de leitura dele; seed com fabricante Datacom, platform
-  `datacom-dmos` e o device `SW-CENTRO-02`.
+  `datacom-dmos`, o device `SW-CENTRO-02`, VLANs, um cabo e o custom field
+  `firmware_version`.
+- Toolchain fixado em go1.26.11 (correção da GO-2026-6859 no `net/http`).
+- `make test` roda um pacote por vez, sem os timeouts do Podman rootless.
+- `palantir migrate` lê só o `database_url`; erro de uso sai com código 2; um
+  segundo documento YAML na configuração é erro.
+
+### Correções
+
+- Anonimizador: nomes de interface livres, OIDs, IPv6 e MACs com hífen ou
+  ponto em texto livre.
 
 ## [0.1.0] - 2026-11-09
 
@@ -95,5 +118,6 @@ M0.1–M0.4 e M0.6; CI adiado para versão futura.
 - Estrutura inicial do repositório: `docs/`, `VERSION`, `CHANGELOG.md`,
   `CONTRIBUTING.md` e roadmap de versões 0.1 → 1.0.
 
-[Não lançado]: https://github.com/joaoartur-mk0/inet-palantir/compare/v0.1.0...HEAD
+[Não lançado]: https://github.com/joaoartur-mk0/inet-palantir/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/joaoartur-mk0/inet-palantir/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/joaoartur-mk0/inet-palantir/releases/tag/v0.1.0
