@@ -1,0 +1,9 @@
+# Proxy reverso do portal e da API (docs/operacao/deploy-lxc.md). TLS
+# automático e autenticação básica; o Palantir escuta só em 127.0.0.1:8080.
+# Gerar o hash da senha: caddy hash-password
+palantir.example.net {
+	basic_auth {
+		noc $2a$14$TROQUE.PELO.HASH.GERADO.PELO.caddy.hash-password
+	}
+	reverse_proxy 127.0.0.1:8080
+}

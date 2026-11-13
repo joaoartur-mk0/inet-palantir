@@ -1,7 +1,89 @@
 # Deploy no LXC
 
-> Estado: planejado (versão 0.3). Especificação: desenvolvimento.md, seções 3.4 e 3.5.
+> Especificação: desenvolvimento.md, seções 3.4 e 3.5. Arquivos: `deploy/lxc/`, alvos `package`, `deploy` e `rollback` do `Makefile`.
 
-Requisitos do LXC, primeira instalação, `make deploy`, `make rollback` e verificação pós-deploy.
+`make deploy` e `make rollback` só com pedido explícito, e nunca contra produção a partir do desenvolvimento (`CLAUDE.md`, seção 3). Até a homologação, a importação grava apenas no NetBox de laboratório.
 
-Este arquivo é preenchido na mesma tarefa que implementa o que ele descreve.
+## Requisitos do LXC
+
+- LXC não privilegiado com Debian 12, 2 vCPU, 4 GB de RAM e 20 GB de disco, na VLAN de gerência.
+- Acesso por SSH a partir da máquina que roda `make deploy` (usuário `root` por padrão; `SSH_USER=` troca).
+- Acesso HTTP do LXC ao NetBox, ao Netdisco e ao LibreNMS.
+- Proxy reverso com TLS e autenticação na frente do Palantir (exemplo do Caddy em `deploy/lxc/Caddyfile.example`). O Palantir escuta só em `127.0.0.1:8080`.
+
+## Layout
+
+| Caminho | Conteúdo | Dono e permissão |
+| --- | --- | --- |
+| `/usr/local/bin/palantir` | binário em uso | `root`, 0755 |
+| `/usr/local/bin/palantir.prev` | binário anterior (rollback) | `root`, 0755 |
+| `/etc/inet-palantir/config.yaml` | configuração | `root:palantir`, 0640 |
+| `/etc/inet-palantir/secrets.yaml` | tokens (R10) | `palantir:palantir`, 0600 |
+| `/var/lib/inet-palantir/import/` | planilhas de cada importação | `palantir`, 0750 |
+| `/var/lib/inet-palantir/portal/` | portal gerado (0.5) | `palantir`, 0750 |
+| `/etc/systemd/system/inet-palantir.service` | unit | `root`, 0644 |
+
+O banco é o PostgreSQL local, banco e papel `palantir`, com autenticação `peer` pelo socket: `database_url: "postgres:///palantir?host=/var/run/postgresql"`, sem senha em arquivo nenhum.
+
+## Primeira instalação
+
+Na máquina de desenvolvimento:
+
+```bash
+make package                                   # dist/inet-palantir-<versão>.tar.gz
+scp dist/inet-palantir-<versão>.tar.gz root@<lxc>:/tmp/
+```
+
+No LXC, como root:
+
+```bash
+cd /tmp && tar xzf inet-palantir-<versão>.tar.gz && cd inet-palantir-<versão>
+./install.sh
+```
+
+O `install.sh` é idempotente e:
+
+1. instala o PostgreSQL e o `curl` se faltarem;
+2. cria o usuário de sistema `palantir`, os diretórios e o papel e o banco `palantir`;
+3. instala o binário e a unit;
+4. sem `config.yaml`, roda o instalador interativo `palantir setup`, que pergunta o perfil (produção ou testes), os endereços do NetBox, do Netdisco e do LibreNMS e os tokens, sem eco na tela;
+5. acerta dono e permissão dos arquivos, roda `palantir migrate` como o usuário `palantir`, habilita e sobe o serviço e espera o `/readyz`.
+
+Depois da instalação:
+
+1. Preencha as regras `import.sites` e `import.roles` em `/etc/inet-palantir/config.yaml` ([configuracao.md](../tecnico/configuracao.md)).
+2. Rode `runuser -u palantir -- palantir import` (dry-run) e revise as planilhas em `/var/lib/inet-palantir/import/<data-hora>/`, principalmente `nao_resolvidos.csv`.
+3. Com as regras afinadas, `runuser -u palantir -- palantir import --apply`.
+
+## Atualização (`make deploy HOST=<lxc>`)
+
+1. `make package` gera o pacote da versão atual.
+2. O pacote vai por `scp` para `/tmp` do LXC e é extraído.
+3. `update.sh` guarda o binário em uso em `palantir.prev`, instala o novo e a unit, roda `palantir migrate`, reinicia o serviço e espera o `/readyz` responder 200 (até 60 s). O endereço vem do `listen` do `config.yaml` (escuta em todas as interfaces é consultada por `127.0.0.1`).
+4. Se a migração, o reinício ou o `/readyz` falharem, o binário e a unit anteriores voltam, o serviço é reiniciado e o comando sai com erro.
+
+O `/readyz` simples só depende do banco e das migrações; NetBox, Netdisco e LibreNMS fora do ar não derrubam um deploy (decisão de 2026-11-11). `/readyz?strict=1` mostra tudo.
+
+As migrações só avançam. Se uma migração já aplicada quebrar a versão anterior, voltar o binário não basta: a volta do banco é pelo backup.
+
+## Rollback (`make rollback HOST=<lxc>`)
+
+Copia `rollback.sh` para o LXC e troca `palantir` e a unit pelos `.prev`, guardando os atuais como os novos `.prev`: rodar de novo desfaz o rollback. Reinicia o serviço e espera o `/readyz`.
+
+## Verificação pós-deploy
+
+```bash
+systemctl status inet-palantir
+journalctl -u inet-palantir -n 50
+curl -s http://127.0.0.1:8080/readyz
+curl -s 'http://127.0.0.1:8080/readyz?strict=1'
+runuser -u palantir -- palantir version
+```
+
+## Isolamento do systemd
+
+A unit usa `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome` e `PrivateTmp`, com escrita só em `/var/lib/inet-palantir`. Em LXC não privilegiado, alguma dessas opções pode falhar; valide na primeira instalação e remova só a que falhar.
+
+## Teste dos scripts
+
+Os scripts aceitam caminhos e comandos por variáveis de ambiente (`PALANTIR_BIN`, `PALANTIR_ETC`, `PALANTIR_UNIT_DIR`, `PALANTIR_SYSTEMCTL`, `PALANTIR_READYZ`, `PALANTIR_READY_TIMEOUT`, `PALANTIR_AS_USER`), só para testá-los fora do LXC. Em 2026-11-12, `update.sh` e `rollback.sh` foram exercitados assim na máquina de desenvolvimento: atualização com `/readyz` ok, atualização com `/readyz` fora (voltou para a versão anterior) e rollback manual. A primeira instalação real num LXC de laboratório ainda está pendente.

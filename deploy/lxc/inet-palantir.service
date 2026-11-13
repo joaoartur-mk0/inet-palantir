@@ -1,0 +1,22 @@
+# Unit do INET Palantir no LXC (docs/desenvolvimento.md, seção 3.5).
+# Algumas opções de isolamento podem não funcionar em LXC não privilegiado:
+# validar na primeira instalação e remover só a que falhar.
+[Unit]
+Description=INET Palantir
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=palantir
+Group=palantir
+ExecStart=/usr/local/bin/palantir serve --config /etc/inet-palantir/config.yaml --secrets /etc/inet-palantir/secrets.yaml
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/inet-palantir
+
+[Install]
+WantedBy=multi-user.target

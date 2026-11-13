@@ -1,5 +1,5 @@
-# INET Palantir — alvos de build, teste e qualidade.
-# Alvos de banco, Docker e deploy entram nas fases que os implementam (docs/roadmap.md).
+# INET Palantir — alvos de build, teste, pacote, deploy no LXC e ambiente Docker.
+# Referência de todos os alvos: docs/operacao/comandos.md.
 
 SHELL        := /bin/bash
 GO           ?= go
@@ -96,6 +96,36 @@ docker-test: ## roteiro de ponta a ponta no ambiente local
 
 docker-down: ## derruba o ambiente local e apaga os volumes
 	$(COMPOSE) down -v
+
+# --- Pacote e deploy no LXC (docs/operacao/deploy-lxc.md) -------------------
+# make deploy e make rollback só com pedido explícito, nunca contra produção
+# a partir do desenvolvimento.
+
+PKG      := inet-palantir-$(VERSION)
+DIST     := dist/$(PKG).tar.gz
+SSH_USER ?= root
+REMOTE   := /tmp/$(PKG)
+
+.PHONY: package deploy rollback
+
+package: build ## pacote para o LXC em dist/ (binário, unit, scripts e exemplos)
+	rm -rf dist/$(PKG) && mkdir -p dist/$(PKG)/bin
+	cp bin/palantir dist/$(PKG)/bin/
+	cp deploy/lxc/inet-palantir.service deploy/lxc/*.sh deploy/lxc/Caddyfile.example deploy/secrets.example.yaml dist/$(PKG)/
+	echo "$(VERSION) $(COMMIT)" > dist/$(PKG)/VERSION
+	tar -C dist -czf $(DIST) $(PKG)
+	rm -rf dist/$(PKG)
+	@echo "pacote: $(DIST)"
+
+deploy: package ## instala no LXC: make deploy HOST=<lxc> (volta sozinho se o /readyz falhar)
+	@test -n "$(HOST)" || { echo "informe HOST=<lxc>"; exit 1; }
+	scp $(DIST) $(SSH_USER)@$(HOST):/tmp/
+	ssh $(SSH_USER)@$(HOST) 'rm -rf $(REMOTE) && tar -C /tmp -xzf /tmp/$(PKG).tar.gz && $(REMOTE)/update.sh'
+
+rollback: ## volta o LXC para o binário anterior: make rollback HOST=<lxc>
+	@test -n "$(HOST)" || { echo "informe HOST=<lxc>"; exit 1; }
+	scp deploy/lxc/rollback.sh deploy/lxc/lib.sh $(SSH_USER)@$(HOST):/tmp/
+	ssh $(SSH_USER)@$(HOST) '/tmp/rollback.sh'
 
 clean: ## remove binários e pacotes gerados
 	$(GO) clean
