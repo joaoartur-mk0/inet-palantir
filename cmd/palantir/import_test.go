@@ -1,0 +1,251 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/joaoartur-mk0/inet-palantir/internal/fakes"
+	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
+	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+	"github.com/joaoartur-mk0/inet-palantir/internal/store"
+)
+
+// fakeDB guarda o que a importação gravaria no banco.
+type fakeDB struct {
+	mu       sync.Mutex
+	idMap    []store.UpsertIDMapParams
+	pending  []store.UpsertPendingItemParams
+	findings []store.UpsertFindingParams
+	resolved int
+}
+
+func (f *fakeDB) UpsertIDMap(_ context.Context, a store.UpsertIDMapParams) (store.IDMap, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.idMap = append(f.idMap, a)
+	return store.IDMap{}, nil
+}
+
+func (f *fakeDB) UpsertPendingItem(_ context.Context, a store.UpsertPendingItemParams) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.pending = append(f.pending, a)
+	return nil
+}
+
+func (f *fakeDB) ResolveStalePendingItems(context.Context, store.ResolveStalePendingItemsParams) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.resolved++
+	return 0, nil
+}
+
+func (f *fakeDB) UpsertFinding(_ context.Context, a store.UpsertFindingParams) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.findings = append(f.findings, a)
+	return nil
+}
+
+func (f *fakeDB) ResolveStaleFindings(context.Context, store.ResolveStaleFindingsParams) (int64, error) {
+	return 0, nil
+}
+
+type importEnv struct {
+	cfg, sec string
+	writes   *[]string
+	db       *fakeDB
+	ndDown   func()
+}
+
+// ambienteImport sobe os fakes do Netdisco e do LibreNMS e um NetBox falso
+// que serve testdata/netbox e aceita POST e PATCH quando allowWrite.
+func ambienteImport(t *testing.T, allowWrite bool) importEnv {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	fixtures := os.DirFS("../../testdata")
+	nd := httptest.NewServer(fakes.NewNetdisco(fixtures))
+	ln := httptest.NewServer(fakes.NewLibreNMS(fixtures))
+	files := map[string]string{
+		"/api/status/": "status.json", "/api/dcim/devices/": "devices.json", "/api/dcim/interfaces/": "interfaces.json",
+		"/api/dcim/cables/": "cables.json", "/api/ipam/ip-addresses/": "ip-addresses.json", "/api/ipam/vlans/": "vlans.json", "/api/ipam/vlan-groups/": "vlan-groups.json",
+		"/api/dcim/sites/": "sites.json", "/api/dcim/device-roles/": "device-roles.json", "/api/dcim/manufacturers/": "manufacturers.json",
+		"/api/dcim/device-types/": "device-types.json", "/api/dcim/platforms/": "platforms.json", "/api/extras/tags/": "tags.json",
+	}
+	var mu sync.Mutex
+	var writes []string
+	next := 5000
+	nb := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			mu.Lock()
+			writes = append(writes, r.Method+" "+r.URL.Path)
+			next++
+			id := next
+			mu.Unlock()
+			if !allowWrite {
+				t.Errorf("gravação em dry-run: %s %s", r.Method, r.URL.Path)
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			if r.Method == http.MethodPost {
+				w.WriteHeader(http.StatusCreated)
+			}
+			_, _ = fmt.Fprintf(w, `{"id": %d}`, id)
+			return
+		}
+		file := files[r.URL.Path]
+		b, err := os.ReadFile(filepath.Join("../../testdata/netbox", file))
+		if err != nil {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(b)
+	}))
+	t.Cleanup(func() { nd.Close(); ln.Close(); nb.Close() })
+
+	dir := t.TempDir()
+	env := importEnv{cfg: filepath.Join(dir, "config.yaml"), sec: filepath.Join(dir, "secrets.yaml"), writes: &writes, db: &fakeDB{}, ndDown: nd.Close}
+	cfg := "env: local\ndatabase_url: \"postgres://palantir@localhost/palantir\"\n" +
+		"netbox: { url: \"" + nb.URL + "\", service_username: palantir }\n" +
+		"netdisco: { url: \"" + nd.URL + "\" }\nlibrenms: { url: \"" + ln.URL + "\" }\n" +
+		"import:\n  output_dir: \"" + filepath.Join(dir, "import") + "\"\n" +
+		"  sites:\n    - { site: pop-centro, subnets: [\"192.0.2.0/24\", \"198.51.100.0/24\"] }\n" +
+		"  roles:\n    - { role: rb, platforms: [routeros-v7] }\n    - { role: sw, platforms: [huawei-vrp, datacom-dmos] }\n" +
+		"    - { role: olt, platforms: [zte-zxan] }\n"
+	sec := "netbox_token: \"nbt_x.y\"\nnetbox_webhook_secret: \"x\"\nnetdisco_token: \"x\"\nlibrenms_token: \"x\"\n"
+	require.NoError(t, os.WriteFile(env.cfg, []byte(cfg), 0o600))
+	require.NoError(t, os.WriteFile(env.sec, []byte(sec), 0o600))
+
+	prev := openImportStore
+	openImportStore = func(context.Context, string) (importStore, func(), error) { return env.db, func() {}, nil }
+	t.Cleanup(func() { openImportStore = prev })
+	return env
+}
+
+func TestR2_ImportDryRunNaoChamaNetBox(t *testing.T) {
+	env := ambienteImport(t, false)
+	out := filepath.Join(t.TempDir(), "planilhas")
+	code, stdout, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", out)
+	require.Equal(t, 0, code, stderr)
+	assert.Empty(t, *env.writes)
+	assert.Empty(t, env.db.idMap, "dry-run não grava no banco")
+	assert.Contains(t, stdout, "Importação (dry-run)")
+	assert.Contains(t, stdout, "Dry-run: nada foi gravado")
+	assert.Contains(t, stdout, "device")
+	for _, f := range []string{"devices", "interfaces", "vlans", "ips", "enlaces", "nao_resolvidos"} {
+		_, err := os.Stat(filepath.Join(out, f+".csv"))
+		require.NoError(t, err, f)
+	}
+
+	// Duas simulações, mesmas planilhas (R3).
+	out2 := filepath.Join(t.TempDir(), "planilhas")
+	code, _, _ = runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", out2)
+	require.Equal(t, 0, code)
+	a, err := os.ReadFile(filepath.Join(out, "interfaces.csv"))
+	require.NoError(t, err)
+	b, err := os.ReadFile(filepath.Join(out2, "interfaces.csv"))
+	require.NoError(t, err)
+	assert.Equal(t, a, b)
+}
+
+func TestImportApplyGravaERegistraNoBanco(t *testing.T) {
+	env := ambienteImport(t, true)
+	code, stdout, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--apply")
+	require.Equal(t, 0, code, stderr)
+	assert.Contains(t, stdout, "Importação (apply)")
+	assert.Contains(t, stdout, "Não gravadas: 0")
+	require.NotEmpty(t, *env.writes)
+	for _, w := range *env.writes {
+		assert.True(t, strings.HasPrefix(w, "POST ") || strings.HasPrefix(w, "PATCH "), w)
+	}
+	assert.NotEmpty(t, env.db.idMap, "vínculos entre as ferramentas (M2.4)")
+	for _, m := range env.db.idMap {
+		require.NotNil(t, m.NetboxID, m.CanonicalKey)
+	}
+	assert.Equal(t, 1, env.db.resolved, "leitura completa fecha pendências antigas")
+	assert.Contains(t, stdout, "Planilhas: ")
+}
+
+func TestImportComUmaFonteForaContinuaESaiComErro(t *testing.T) {
+	env := ambienteImport(t, true)
+	env.ndDown()
+	code, stdout, _ := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--apply", "--out", t.TempDir())
+	assert.Equal(t, 1, code)
+	assert.Contains(t, stdout, "Fonte indisponível: netdisco")
+	assert.Zero(t, env.db.resolved, "leitura incompleta não fecha pendências")
+}
+
+func TestImportModoDaConfiguracaoEDryRunForcado(t *testing.T) {
+	env := ambienteImport(t, false)
+	raw, err := os.ReadFile(env.cfg)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(env.cfg, append(raw, []byte("modes:\n  import: apply\n")...), 0o600))
+	// modes.import: apply, mas --dry-run força a simulação.
+	code, stdout, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--dry-run", "--out", t.TempDir())
+	require.Equal(t, 0, code, stderr)
+	assert.Contains(t, stdout, "Importação (dry-run)")
+	assert.Empty(t, *env.writes)
+
+	code, _, stderr = runArgs(t, "import", "--apply", "--dry-run")
+	assert.Equal(t, 2, code)
+	assert.Contains(t, stderr, "juntos")
+}
+
+func TestImportModoApplyNaConfiguracaoGrava(t *testing.T) {
+	env := ambienteImport(t, true)
+	raw, err := os.ReadFile(env.cfg)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(env.cfg, append(raw, []byte("modes:\n  import: apply\n")...), 0o600))
+	code, stdout, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", t.TempDir())
+	require.Equal(t, 0, code, stderr)
+	assert.Contains(t, stdout, "Importação (apply)")
+	assert.NotEmpty(t, *env.writes)
+}
+
+func TestImportComDeviceLeONetBoxInteiro(t *testing.T) {
+	env := ambienteImport(t, false)
+	out := t.TempDir()
+	code, _, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--device", "dev-06", "--out", out)
+	require.Equal(t, 0, code, stderr)
+	dev, err := os.ReadFile(filepath.Join(out, "devices.csv"))
+	require.NoError(t, err)
+	assert.NotContains(t, string(dev), "não observado", "fora do escopo não é não observado")
+}
+
+func TestImportRecusaOpcaoInvalida(t *testing.T) {
+	code, _, stderr := runArgs(t, "import", "--timeout", "0s")
+	assert.Equal(t, 2, code)
+	assert.Contains(t, stderr, "--timeout")
+	code, _, _ = runArgs(t, "import", "solto")
+	assert.Equal(t, 2, code)
+}
+
+func TestR11_FalhaDeLeituraNaoFechaPendencias(t *testing.T) {
+	db := &fakeDB{}
+	view := &model.View{Failures: []model.Failure{{Device: "DEV-01", Error: "timeout"}}}
+	res := &importer.Result{Unresolved: []importer.Unresolved{{Kind: importer.UnresolvedNoSite, Key: "DEV-02"}}}
+	err := persist(context.Background(), db, slog.New(slog.DiscardHandler), view, &model.Intended{}, res, model.ApplyResult{}, true)
+	require.NoError(t, err)
+	assert.Zero(t, db.resolved, "device sem leitura: pendências antigas ficam abertas")
+	require.Len(t, db.findings, 1)
+	assert.Equal(t, "collect_failed", db.findings[0].Kind)
+	require.Len(t, db.pending, 1)
+
+	err = persist(context.Background(), db, slog.New(slog.DiscardHandler), &model.View{}, &model.Intended{}, res, model.ApplyResult{}, true)
+	require.NoError(t, err)
+	assert.Equal(t, 1, db.resolved)
+}

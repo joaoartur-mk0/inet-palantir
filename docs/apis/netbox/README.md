@@ -51,6 +51,7 @@ O NetBox é a fonte da verdade (estado pretendido). O Palantir lê dele o cadast
 | --- | --- | --- |
 | 0.3 | Importação: criar devices, interfaces, IPs, VLANs e cabos (tag `importado-v1` no que for criado) | `POST /api/dcim/devices/`, `/api/dcim/interfaces/`, `/api/ipam/ip-addresses/`, `/api/ipam/vlans/`, `/api/dcim/cables/` |
 | 0.3 | Atualizar objetos existentes conforme a visão mesclada (R5, ADR 0006): serial, firmware (`custom_fields.firmware_version`), modelo, interfaces (estado, descrição, VLANs, LAG), IPs, cabos; nunca nome, tags e agrupamentos | `PATCH` na rota do objeto |
+| 0.3 | Tags atuais de uma interface, relidas antes de gravar `porta-inativa` | `GET /api/dcim/interfaces/{id}/` |
 | 0.3 | Vínculos entre ferramentas | `PATCH /api/dcim/devices/{id}/` com `custom_fields.librenms_id` e `custom_fields.netdisco_ip` |
 | 0.4 | Registro no journal do device | `POST /api/extras/journal-entries/`: obrigatórios `assigned_object_type` (`dcim.device`), `assigned_object_id` e `comments`; opcional `kind` |
 | 0.5 | Reconciliação periódica: as mesmas atualizações da 0.3, em ciclo, e `last_seen` | `PATCH` na rota do objeto |

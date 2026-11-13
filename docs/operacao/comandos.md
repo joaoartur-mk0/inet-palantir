@@ -29,6 +29,16 @@ Pré-requisito: Go 1.26 no `PATH` (o `go.mod` fixa `toolchain go1.26.11`; com `G
 | `make fixtures` | Gera `testdata/netdisco` e `testdata/librenms` a partir das respostas brutas em `deploy/docker/.local/`, anonimizando com `tools/anonymize`. Usa `.local/anonymize-deny.txt` se existir e grava o relatório de vazamentos em `.local/anonymize-leaks.txt` | Ao capturar respostas novas das ferramentas; revise o diff antes de commitar (ver `testdata/README.md`) |
 | `make clean` | Remove `bin/palantir`, `dist/` e o cache de build do pacote | Para limpar artefatos |
 
+### Pacote e deploy no LXC
+
+Detalhes em [deploy-lxc.md](deploy-lxc.md). `make deploy` e `make rollback` só com pedido explícito.
+
+| Alvo | O que faz | Quando usar |
+| --- | --- | --- |
+| `make package` | `make build` e `dist/inet-palantir-<versão>.tar.gz` com o binário, a unit systemd, `install.sh`, `update.sh`, `rollback.sh`, `lib.sh`, o exemplo do Caddy e `secrets.example.yaml` | Para levar a versão ao LXC |
+| `make deploy HOST=<lxc>` | `package`, copia para o LXC por SSH (`SSH_USER`, padrão `root`) e roda `update.sh`: guarda o binário atual, instala o novo, migra, reinicia e confere o `/readyz`; se falhar, volta sozinho à versão anterior | Atualizar uma instalação existente |
+| `make rollback HOST=<lxc>` | Troca o binário atual pelo anterior e reinicia; rodar de novo desfaz | Voltar uma versão com problema |
+
 ### Ambiente Docker local
 
 | Alvo | O que faz | Quando usar |
@@ -45,14 +55,11 @@ Sequência típica do zero: `make docker-up && make docker-seed && make docker-t
 
 ### Previstos
 
-Citados no `CLAUDE.md` e ainda sem alvo no Makefile:
+Citado no `CLAUDE.md` e ainda sem alvo no Makefile:
 
 | Alvo | O que fará | Versão |
 | --- | --- | --- |
-| `make package` | Pacote para o LXC em `dist/` | 0.3 |
-| `make deploy HOST=...` | Instala no LXC, roda `palantir migrate` e reinicia o serviço; volta sozinho se o `/readyz` falhar. Só com pedido explícito | 0.3 |
-| `make rollback HOST=...` | Restaura a versão anterior no LXC. Só com pedido explícito | 0.3 |
-| `make test-integration` | Testes contra o laboratório (exige configuração de laboratório) | 0.3 |
+| `make test-integration` | Testes contra o laboratório (exige configuração de laboratório) | quando houver laboratório disponível |
 
 ## palantir
 
@@ -71,7 +78,8 @@ Os comandos que leem configuração aceitam `--config` (padrão `/etc/inet-palan
 | `migrate` | Migrações do River e do Palantir; idempotente. Lê só `database_url` do `config.yaml` | Não | 0.1 |
 | `collect` | Lê as fontes e imprime a visão normalizada | Não (só leitura) | 0.2 |
 | `fakeserver` | Fakes do Netdisco (`--netdisco :9000`) e do LibreNMS (`--librenms :9001`) a partir de `--fixtures` (padrão `testdata`). Só ambiente local | Não | 0.1 |
-| `import` | Importação para o NetBox | Sim (NetBox) | 0.3 |
+| `import` | Cadastra no NetBox o que as fontes observam, sem revisão manual; planilhas CSV de divergências. Simula sem `--apply`, salvo `modes.import: apply` | Só em apply (NetBox) | 0.3 |
+| `setup` | Instalador interativo: perfil produção ou testes, endereços e tokens; gera `config.yaml` e `secrets.yaml` | Não (só arquivos locais) | 0.3 |
 | `provision` | Provisiona um device no LibreNMS e no Netdisco | Sim | 0.4 |
 | `reconcile` | Um ciclo de reconciliação sob demanda | Sim (NetBox) | 0.5 |
 
@@ -101,6 +109,38 @@ palantir collect --source netbox --device SW-CENTRO-01
 
 Sai com código 1 se uma fonte não responder; o que foi lido das outras é impresso mesmo assim.
 
+### import
+
+```
+palantir import [--apply | --dry-run] [--device NOME|IP]... [--out DIR] [--timeout 30m]
+```
+
+| Opção | Padrão | Efeito |
+| --- | --- | --- |
+| `--apply` | `modes.import` (padrão `dry-run`) | Grava no NetBox e registra vínculos, pendências e findings no banco |
+| `--dry-run` | — | Força a simulação, mesmo com `modes.import: apply` |
+| `--device` | todos | Limita a importação; repetível ou separado por vírgula |
+| `--out` | `import.output_dir/<data-hora>` | Diretório das planilhas CSV |
+| `--timeout` | `30m` | Prazo da importação inteira |
+
+Exemplos:
+
+```bash
+palantir import                                  # simula e gera as planilhas
+palantir import --out /tmp/planilhas             # idem, em outro diretório
+palantir import --apply                          # cadastra no NetBox
+palantir import --apply --device SW-CENTRO-01    # só um device
+```
+
+### setup
+
+```bash
+palantir setup                                   # pergunta tudo; grava em /etc/inet-palantir
+palantir setup --dir /tmp/teste --profile testes # outro diretório, perfil de testes
+PALANTIR_NETBOX_TOKEN=... PALANTIR_NETDISCO_TOKEN=... PALANTIR_LIBRENMS_TOKEN=... \
+  palantir setup --non-interactive --netbox-url https://netbox... --netdisco-url https://netdisco... --librenms-url https://librenms...
+```
+
 ### Dentro do ambiente Docker
 
 No ambiente local, o binário está no contêiner `palantir` e já usa a configuração e os segredos do Compose (fakes ou laboratório, conforme o `make docker-up*` usado):
@@ -112,6 +152,8 @@ $COMPOSE exec -T palantir palantir version
 $COMPOSE exec -T palantir palantir collect
 $COMPOSE exec -T palantir palantir collect --source netbox
 $COMPOSE exec -T palantir palantir collect --format json > visao.json
+$COMPOSE exec -T palantir palantir import                  # dry-run com os fakes ou o laboratório
+$COMPOSE exec -T palantir palantir import --apply          # grava só no NetBox local
 $COMPOSE exec -T palantir palantir migrate
 $COMPOSE logs -f palantir                           # logs JSON do serve
 curl -s http://127.0.0.1:8080/readyz?strict=1      # estado de todas as dependências
@@ -119,9 +161,12 @@ curl -s http://127.0.0.1:8080/readyz?strict=1      # estado de todas as dependê
 
 ### Em produção (LXC)
 
-O `serve` vai rodar como unit systemd, com logs no journald; a unit e os comandos de operação entram com o deploy da 0.3 (ver [deploy-lxc.md](deploy-lxc.md)). Os outros comandos rodam no LXC com os caminhos padrão de configuração:
+O `serve` roda como a unit systemd `inet-palantir` (ver [deploy-lxc.md](deploy-lxc.md)). Os outros comandos rodam no LXC como o usuário do serviço, com os caminhos padrão de configuração:
 
 ```bash
-palantir version
-palantir collect --device SW-CENTRO-01
+runuser -u palantir -- palantir version
+runuser -u palantir -- palantir collect --device SW-CENTRO-01
+runuser -u palantir -- palantir import                       # planilhas em /var/lib/inet-palantir/import
+systemctl status inet-palantir
+journalctl -u inet-palantir -f
 ```

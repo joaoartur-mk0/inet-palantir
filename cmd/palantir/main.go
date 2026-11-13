@@ -34,9 +34,10 @@ func commands() []command {
 		{name: "serve", summary: "API, portal e workers", run: runServe},
 		{name: "migrate", summary: "migrações do Palantir e do River", run: runMigrate},
 		{name: "collect", summary: "coleta e imprime a observação normalizada", run: runCollect},
-		{name: "import", summary: "importação inicial para o NetBox (simulação por padrão)", run: notImplemented("0.3")},
+		{name: "import", summary: "cadastra no NetBox o que as fontes observam (dry-run por padrão)", run: runImport},
 		{name: "provision", summary: "provisiona um device no LibreNMS e no Netdisco", run: notImplemented("0.4")},
 		{name: "reconcile", summary: "um ciclo completo de reconciliação sob demanda", run: notImplemented("0.5")},
+		{name: "setup", summary: "instalador: gera config.yaml e secrets.yaml (produção ou testes)", run: runSetup},
 		{name: "fakeserver", summary: "simula Netdisco e LibreNMS (só ambiente local)", run: runFakeserver},
 	}
 }

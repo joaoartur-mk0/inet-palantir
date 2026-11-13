@@ -67,6 +67,20 @@ Interfaces das fontes (desenvolvimento.md, 4.3): `Observer` e `Scope` (devices p
 
 Os observadores já entregam os nomes de interface canônicos (`normalize.CanonicalIfName` com a platform do device) e deixam a descrição vazia quando ela só repete o nome da porta. `sources.ReadDevices` é o laço comum: lê até `<ferramenta>.concurrency` devices ao mesmo tempo, com `concurrency.per_device_timeout` para todas as leituras de cada device (R12). Falha num device vira `Failure` e o ciclo continua (R11); falha ao listar devices é erro da fonte. Endereços de loopback ficam de fora. Testes de arquivo-ouro em `testdata/<fonte>/observation.golden.json` (`go test ./internal/sources/<fonte> -update`).
 
+- `netbox`: `Store` (`IntendedStore`). `Snapshot`/`SnapshotScope` leem devices, interfaces, cabos, IPs e VLANs com os ids do NetBox, as tags das interfaces, se a interface tem cabo, a VRF e a atribuição dos IPs, e se a VLAN está restrita a um escopo (site ou grupo com escopo). `SnapshotForImport` é o snapshot completo mais o cadastro base (sites, roles, fabricantes, device types, platforms, tags), lidos ao mesmo tempo. `Apply(ctx, model.Plan, mode)` grava o plano: valida o lote inteiro antes (campo protegido de objeto existente é `ErrProtectedField`, R5), cria e atualiza em ordem de dependência (cadastro base, VLANs, devices, interfaces pela profundidade da cadeia de pais, IPs, IP primário num PATCH próprio, cabos), resolve as referências por chave natural, inclusive aos objetos criados na mesma gravação, e isola falhas: o que dependia de um objeto que falhou também falha, o resto segue (R11). Com o prazo estourado ou cancelamento, para e marca o resto como não tentado. Antes de gravar `porta-inativa`, relê as tags da interface (`GET /api/dcim/interfaces/{id}/`), para não desfazer tag posta durante a importação. Só POST e PATCH; o cliente gerado não tem rota de exclusão (`TestR4_ClienteSemRotaDeExclusao`). Em dry-run, nenhuma requisição (R2).
+
+### `internal/importer`
+
+Importação automática (ADR 0006). `Build(view, intended, rules)` é função pura (`BuildPartial` para `--device`: o NetBox vem inteiro e o que está fora do escopo não entra como não observado): compara a visão mesclada com o NetBox e devolve o `model.Plan`, as linhas das planilhas e os itens não resolvidos.
+
+- Device casa pelo IP de gerência; pelo nome só quando um dos lados não tem IP. Existente: o nome do NetBox vale (protegido). Novo: site e role pelas regras de `import.sites` e `import.roles`; sem regra, não é criado e vira item não resolvido. Fabricante pela platform, device type mínimo pelo modelo (`<fabricante>-generico` quando a fonte não informa ou devolve OID), platform criada se faltar. Se a platform observada é de outro fabricante que o device type cadastrado, o device type muda junto (o NetBox recusa a combinação); se só o modelo mudou, o novo tipo fica no fabricante já cadastrado. Modelos são comparados pela forma do slug (`CCR1036 8G 2S+` = `CCR1036-8G-2S+`); slug já usado por outro modelo ganha sufixo (`huawei-s5720-2`).
+- Interfaces: tipo deduzido do IF-MIB, do nome e da velocidade (`ifType`; `other` quando não dá); estado administrativo em `enabled`; tag `porta-inativa` pelo estado operacional, mantendo as outras tags; VLAN nativa e tagged só quando a fonte informa o modo da porta, e a VLAN que sumiu sai da porta; LAG em `lag` (o pai é LAG pelo próprio tipo ou nome: Eth-Trunk, bond, smartgroup; a porta existente que é LAG mas está cadastrada com outro tipo vira `lag`), interface pai de VLAN ou subinterface em `parent` (também quando o pai é um LAG, como `bond1.100`); porta física com pai que não é LAG fica sem relação, porque a pilha de interfaces das fontes pode vir invertida.
+- VLAN global, uma por VID, criada só quando uma porta passa a usá-la; a existente sem site e fora de grupo com escopo é reaproveitada (VLAN de site, ou de grupo restrito a site ou região, não serve a devices de outros lugares). Os grupos de VLAN vêm de `GET /api/ipam/vlan-groups/`.
+- IP: criado na interface ou reatribuído; o de gerência vira primário (num PATCH próprio, e só se o IP for cadastrado). IP que no NetBox está em outro device, em VM ou grupo FHRP, só numa VRF ou repetido na tabela global vira item não resolvido, sem mexer no existente (as fontes não informam a VRF). O primário só é agendado se o IP ficar numa interface do próprio device. Cabo só para enlace visto pelos dois lados, entre interfaces que aceitam cabo (não virtual, LAG, bridge nem sem fio: estes ficam na planilha como "sem cabo") e sem outro cabo nas pontas, de qualquer status ou para patch panel (senão, item não resolvido: o Palantir não apaga cabo, R4).
+- O que o NetBox tem e ninguém observou vai para a planilha como "não observado", sem mudança (R4).
+
+`WriteCSV(dir, result)` grava `devices.csv`, `interfaces.csv`, `vlans.csv`, `ips.csv`, `enlaces.csv` e `nao_resolvidos.csv` (colunas `objeto, campo, netbox, netdisco, librenms, escolhido, regra, acao`), sempre com cabeçalho e na mesma ordem; valores que uma planilha executaria como fórmula ganham `'` na frente. Arquivo-ouro do plano em `internal/importer/testdata/plan.golden.json` (`go test ./internal/importer -update`).
+
 ### `internal/normalize`
 
 `CanonicalIfName`, `DeviceKey`, `Platform` e `Merge` (mescla com desempate R9 e divergências; desenvolvimento.md, 4.4 e 4.5).
@@ -77,10 +91,8 @@ Os adaptadores de `internal/sources/` são escritos contra os contratos de [docs
 
 | Pacote | Responsabilidade | Versão |
 | --- | --- | --- |
-| `internal/sources/netbox` | `IntendedStore`: snapshot e gravação no NetBox | 0.2 |
 | `internal/sources/netdisco` | `TopologyRegistry` (o `Observer` já existe) | 0.4 |
 | `internal/sources/librenms` | `MonitorRegistry` (o `Observer` já existe) | 0.4 |
-| `internal/importer` | Importação inicial | 0.3 |
 | `internal/provision` | NetBox → LibreNMS e Netdisco (R7, R8) | 0.4 |
 | `internal/notify` | Telegram e notificador de log | 0.4 |
 | `internal/reconcile` | Observado x NetBox, mudanças automáticas (R5) e pendências | 0.5 |

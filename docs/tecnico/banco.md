@@ -46,6 +46,9 @@ O SQL é escrito à mão em `queries/` e o código Go é gerado em `internal/sto
 | --- | --- | --- |
 | `UpsertIDMap` | `queries/id_map.sql` | Grava o vínculo entre ferramentas. Idempotente (R3): repetir não cria linha nem altera `updated_at`; valores nulos não apagam os já conhecidos |
 | `GetIDMap` | `queries/id_map.sql` | Busca o vínculo por `(kind, canonical_key)` |
+| `UpsertPendingItem` | `queries/import.sql` | Registra um item que a importação não resolveu (`kind` `import_*`). Item aberto com a mesma chave só atualiza `observed_value` e `last_seen` (R3); item já resolvido vira histórico e o novo abre outra linha |
+| `ResolveStalePendingItems` | `queries/import.sql` | Fecha (`resolved`, `decided_by = palantir`) os itens abertos com o prefixo de `kind` que não apareceram na execução; só itens `open`, nunca os decididos por pessoas |
+| `UpsertFinding`, `ResolveStaleFindings` | `queries/import.sql` | Finding `collect_failed` por device (R11): abre ou atualiza; fecha os que não falharam mais, só os do mesmo fluxo (`detail->>'origem'`, `import` para a importação) |
 | `TableExists` | `queries/schema_status.sql` | Confere se uma tabela existe no schema corrente (mesmo critério do goose), sem criá-la |
 | `GooseAppliedVersions`, `RiverAppliedVersions` | `queries/schema_status.sql` | Versões aplicadas do Palantir e do River (linha `main`) |
 | `AcquireMigrationLock` | `queries/schema_status.sql` | Lock consultivo de `palantir migrate` |

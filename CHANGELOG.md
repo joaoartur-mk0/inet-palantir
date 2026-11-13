@@ -17,6 +17,43 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+### Funcionalidades
+
+- `palantir import`: lê o Netdisco e o LibreNMS, resolve os conflitos (R9) e
+  cadastra no NetBox, sem revisão manual, devices, interfaces, VLANs nas
+  portas, IPs, IP primário e cabos; dry-run por padrão, gravação com
+  `--apply` (ADR 0006; M2.1, M2.3).
+- Regras de site e role em `import.sites` e `import.roles`; device sem regra
+  não é criado e vai para a planilha de não resolvidos (M2.1).
+- Device type mínimo, fabricante e platform criados sob demanda; tipo de
+  interface deduzido do IF-MIB, do nome e da velocidade (M2.1).
+- VLAN global, uma por VID, N:N com devices pelas portas; VLAN que some da
+  porta sai da porta, e o objeto fica (R4) (M2.3).
+- Tag `porta-inativa` pelo estado operacional da porta, a única tag que o
+  Palantir altera; `enabled` pelo estado administrativo (M2.3).
+- Planilhas CSV de divergências por tipo de objeto, com o valor de cada fonte,
+  o do NetBox, o escolhido e a regra (M2.2).
+- `id_map`, `pending_items` (itens não resolvidos, fechados quando somem) e
+  finding `collect_failed` gravados pelo `import --apply` (M2.4, R11).
+- `IntendedStore.Apply` grava um `model.Plan` com criação e atualização em
+  ordem de dependência, isolando falhas por objeto; só POST e PATCH (R4).
+- `palantir setup`: instalador interativo com perfil de produção ou de testes;
+  tokens sem eco ou por variável de ambiente; configuração validada antes de
+  ser gravada (M0.5).
+- `make package`, `make deploy HOST=` e `make rollback HOST=`, com
+  `deploy/lxc/` (unit systemd, `install.sh`, `update.sh` com volta
+  automática se o `/readyz` falhar, `rollback.sh` e exemplo do Caddy) (M0.5).
+
+### Outros
+
+- ADR 0006: documentação automática; a R5 passa a ser a lista de campos
+  protegidos (nome, tags e agrupamentos) e o observado vence no resto.
+- Referência de todos os alvos do `make` e comandos do `palantir` em
+  `docs/operacao/comandos.md`; deploy no LXC em `docs/operacao/deploy-lxc.md`.
+- Seed do NetBox local: permissão de criar e alterar (sem excluir) para o
+  usuário `palantir` e a tag `porta-inativa`; `make docker-test` exercita a
+  importação (dry-run, apply e reaplicação sem mudanças).
+
 ## [0.2.0] - 2026-11-11
 
 Visão observada: leitura do Netdisco, do LibreNMS e do NetBox, mesclada num

@@ -20,3 +20,17 @@ telegram:
   mode: log
 portal:
   output_dir: "/var/lib/inet-palantir/portal"
+
+# Importação automática (ADR 0006). Troque pelas regras da rede real: site
+# por expressão no nome ou por sub-rede de gerência, role por platform. O
+# site e a role precisam existir no NetBox local (make docker-seed).
+import:
+  output_dir: "/var/lib/inet-palantir/import"
+  sites:
+    - site: pop-centro
+      name: "-CENTRO-"
+      subnets: ["192.0.2.0/24", "198.51.100.0/24"]
+  roles:
+    - { role: rb, platforms: [routeros-v6, routeros-v7] }
+    - { role: sw, platforms: [huawei-vrp, datacom-dmos] }
+    - { role: olt, platforms: [zte-zxan, zte-titan] }

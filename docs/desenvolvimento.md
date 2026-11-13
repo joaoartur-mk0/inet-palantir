@@ -559,8 +559,9 @@ Autenticação: delegada ao proxy reverso (LDAP ou OIDC da INET), que repassa us
 
 ```
 palantir serve                         API, portal e workers
-palantir import --dry-run              relatório da importação inicial (padrão)
-palantir import --apply                grava no NetBox o que foi revisado
+palantir import                        planilhas de divergências, nada gravado (padrão)
+palantir import --apply                cadastra no NetBox o que as fontes observam (ADR 0006)
+palantir setup                         instalador: config.yaml e secrets.yaml (produção ou testes)
 palantir reconcile [--apply]           um ciclo completo sob demanda
 palantir collect --device RB-CENTRO-01 coleta e imprime a observação normalizada
 palantir provision --device OLT-POP3-01 [--apply]

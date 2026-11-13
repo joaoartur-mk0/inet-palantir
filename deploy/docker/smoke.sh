@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Roteiro de ponta a ponta do ambiente local (make docker-test): saúde do
-# serviço, idempotência da migração, cadastro do seed e coleta (só leitura)
-# do Netdisco, do LibreNMS e do NetBox.
+# serviço, idempotência da migração, cadastro do seed, coleta (só leitura)
+# do Netdisco, do LibreNMS e do NetBox e importação automática no NetBox
+# local (dry-run, apply e reaplicação sem mudanças).
 set -euo pipefail
 cd "$(dirname "$0")"
 compose=(docker compose -f docker-compose.yml)
@@ -37,8 +38,26 @@ else
 fi
 echo "$c1" | grep -q "^Falhas: 0" && ok "collect sem falhas por device" || falha "collect: $(echo "$c1" | grep -A3 '^Falhas')"
 
-nb=$("${collect[@]}" --source netbox 2>&1)
-echo "$nb" | grep -q "NetBox: 4 devices" && ok "collect netbox: $(echo "$nb" | head -1)" || falha "collect netbox: $(echo "$nb" | head -3)"
+# Falha na leitura vira contagem vazia e aparece como FALHA, em vez de
+# encerrar o roteiro em silêncio (set -e).
+nb_devices() { { "${collect[@]}" --source netbox 2>/dev/null || true; } | sed -n 's/^NetBox: \([0-9]*\) devices.*/\1/p'; }
+antes=$(nb_devices)
+[ "${antes:-0}" -ge 4 ] && ok "collect netbox: $antes devices" || falha "collect netbox: '$antes' devices"
+
+# Importação (ADR 0006). Só no NetBox local; o perfil de laboratório lê as
+# fontes reais, mas grava apenas aqui.
+imp=("${compose[@]}" exec -T palantir palantir import --config /etc/inet-palantir/config.yaml --secrets /etc/inet-palantir/secrets.yaml)
+dry=$("${imp[@]}" 2>/dev/null) && echo "$dry" | grep -q "Dry-run: nada foi gravado" \
+  && ok "import dry-run" || falha "import dry-run: $(echo "$dry" | tail -5)"
+[ "$(nb_devices)" = "$antes" ] && ok "dry-run não gravou (R2)" || falha "dry-run mudou o NetBox"
+
+ap=$("${imp[@]}" --apply 2>/dev/null) && echo "$ap" | grep -q "Não gravadas: 0" \
+  && ok "import --apply: $(echo "$ap" | grep -c . ) linhas de resumo" || falha "import --apply: $(echo "$ap" | grep -A5 'Gravadas' | head -12)"
+depois=$(nb_devices)
+[ "${depois:-0}" -ge "$antes" ] && ok "nada apagado (R4): $antes -> $depois devices" || falha "devices caíram: $antes -> $depois"
+
+again=$("${imp[@]}" --apply 2>/dev/null) && echo "$again" | grep -q "nada a mudar" \
+  && ok "reimportar não muda nada (R3)" || falha "reimportar mudou: $(echo "$again" | sed -n '3,15p')"
 
 if (( falhas > 0 )); then
   echo "$falhas verificação(ões) falharam"

@@ -20,11 +20,11 @@ O objetivo do sistema é outro: documentação e topologia **automáticas**. Nin
 6. **Porta inativa (decisão de 2026-11-12):** porta que deixa de ser usada nunca perde o cadastro. O `enabled` do NetBox espelha o estado administrativo, e a tag `porta-inativa` marca a porta com estado operacional desativado, como o LibreNMS separa portas ativas e inativas. É a única tag que o Palantir põe e tira; as outras tags continuam protegidas.
 7. **Device types:** na 0.3, tipo mínimo (fabricante e modelo, criados sob demanda). Dados detalhados (templates de portas, altura, imagens) ficam para a 1.0.
 8. **Tipo de interface:** deduzido do nome e da velocidade (`bond` → `lag`, `sfp-sfpplus` → `10gbase-x-sfpp`...); quando não dá, `other`, e o caso vai para a planilha.
-9. **Mantidas:** R2 e ADR 0004 (`dry-run` continua o padrão do comando manual; o job agendado grava com `apply` na configuração), R3 (idempotência), R4 (nunca apaga objeto do NetBox; "desuso" e "VLAN retirada da porta" são atualizações, não exclusões), R9 (nenhuma divergência resolvida em silêncio: toda resolução vai para a planilha e para o banco).
+9. **Mantidas:** R2 e ADR 0004 (`dry-run` continua o padrão do comando manual; o job agendado grava com `apply` na configuração), R3 (idempotência), R4 (nunca apaga objeto do NetBox; "desuso" e "VLAN retirada da porta" são atualizações, não exclusões), R9 (nenhuma divergência resolvida em silêncio: toda resolução vai para a planilha, e o que não foi resolvido também para `pending_items`).
 
 ## Consequências
 
 - R5 muda de "lista fechada de campos automáticos" para "lista fechada de campos protegidos".
 - Pendências (`pending_items`) deixam de ser fila de aprovação e passam a registrar o que o Palantir não conseguiu resolver sozinho. As tarefas de aprovação no portal (M4.2, M4.3) serão revistas no plano da 0.5.
-- `model.AutomaticFields` e a validação de campos em `sources/netbox/apply.go` ainda seguem a lista antiga; mudam na 0.3, junto com os testes `TestR5_...`.
+- `model.AutomaticFields` deu lugar a `model.ProtectedFields` na 0.3; `sources/netbox/apply.go` recusa campo protegido de objeto existente (`TestR5_...`).
 - Um erro numa regra de desempate ou de mapeamento se espalha pelo NetBox. Mitigação: `dry-run` como padrão do comando manual, as planilhas de divergências, o laboratório antes da produção e o histórico de mudanças do próprio NetBox.

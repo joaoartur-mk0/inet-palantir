@@ -1,9 +1,15 @@
 package main
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"log/slog"
+	"sync"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
+	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+	"github.com/joaoartur-mk0/inet-palantir/internal/sources"
 	"github.com/joaoartur-mk0/inet-palantir/internal/sources/librenms"
 	"github.com/joaoartur-mk0/inet-palantir/internal/sources/netbox"
 	"github.com/joaoartur-mk0/inet-palantir/internal/sources/netdisco"
@@ -39,4 +45,44 @@ func (c *sourceClients) netdiscoObserver(cfg *config.Config, log *slog.Logger) *
 
 func (c *sourceClients) librenmsObserver(cfg *config.Config, log *slog.Logger) *librenms.Observer {
 	return librenms.NewObserver(c.librenms, cfg.LibreNMS.Concurrency, cfg.Concurrency.PerDeviceTimeout, log.With("source", "librenms"))
+}
+
+// observed é o resultado de observeSources: as observações das fontes que
+// responderam e as que falharam, na ordem pedida.
+type observed struct {
+	obs         []*model.Observation
+	failed      []error             // "<fonte>: <erro>"
+	unavailable []model.SourceError // as mesmas falhas, para View.Unavailable
+}
+
+// err junta as falhas das fontes (errSourceFailed), ou nil.
+func (o observed) err() error {
+	if len(o.failed) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%w: %w", errSourceFailed, errors.Join(o.failed...))
+}
+
+// observeSources lê as fontes pedidas ao mesmo tempo: são independentes e
+// cada uma tem seus limites (R12); o prazo do ctx vale para a mais lenta.
+func observeSources(ctx context.Context, names []string, observers map[string]sources.Observer, scope sources.Scope) observed {
+	results := make([]*model.Observation, len(names))
+	errs := make([]error, len(names))
+	var wg sync.WaitGroup
+	for i, n := range names {
+		wg.Go(func() {
+			results[i], errs[i] = observers[n].Observe(ctx, scope)
+		})
+	}
+	wg.Wait()
+	var out observed
+	for i, n := range names {
+		if errs[i] != nil {
+			out.failed = append(out.failed, fmt.Errorf("%s: %w", n, errs[i]))
+			out.unavailable = append(out.unavailable, model.SourceError{Source: model.Origin(n), Error: errs[i].Error()})
+			continue
+		}
+		out.obs = append(out.obs, results[i])
+	}
+	return out
 }

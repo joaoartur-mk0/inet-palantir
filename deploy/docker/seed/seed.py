@@ -29,8 +29,7 @@ if created:
     palantir_user.set_unusable_password()
     palantir_user.save()
 
-# Permissão do usuário de serviço: só leitura na 0.2 (IntendedStore.Snapshot).
-# A escrita dos objetos da importação entra na 0.3, sem exclusão (R4).
+# Permissão de leitura do usuário de serviço (IntendedStore.Snapshot).
 leitura = upsert(ObjectPermission, {"name": "palantir-leitura"}, actions=["view"], enabled=True,
                  description="Leitura do cadastro pelo Palantir")
 leitura.object_types.set([
@@ -43,11 +42,26 @@ leitura.object_types.set([
 ])
 leitura.users.add(palantir_user)
 
+# Escrita da importação automática (0.3, ADR 0006): criar e alterar, nunca
+# excluir (R4).
+escrita = upsert(ObjectPermission, {"name": "palantir-importacao"}, actions=["add", "change"], enabled=True,
+                 description="Importação automática do Palantir (sem exclusão)")
+escrita.object_types.set([
+    ObjectType.objects.get_by_natural_key(app, model) for app, model in [
+        ("dcim", "device"), ("dcim", "interface"), ("dcim", "cable"), ("dcim", "platform"),
+        ("dcim", "devicetype"), ("dcim", "manufacturer"), ("ipam", "ipaddress"), ("ipam", "vlan"),
+        ("extras", "tag"),
+    ]
+])
+escrita.users.add(palantir_user)
+
 # Tags.
 tag_monitorar = upsert(Tag, {"slug": "monitorar"}, name="monitorar", color="4caf50",
                        description="Provisionar no LibreNMS e no Netdisco (R7)")
 upsert(Tag, {"slug": "importado-v1"}, name="importado-v1", color="9e9e9e",
        description="Criado pela importação inicial do Palantir")
+upsert(Tag, {"slug": "porta-inativa"}, name="porta-inativa", color="ff9800",
+       description="Porta com estado operacional desativado; gerida pelo Palantir (ADR 0006)")
 
 # Custom fields.
 device_type = ObjectType.objects.get_for_model(Device)

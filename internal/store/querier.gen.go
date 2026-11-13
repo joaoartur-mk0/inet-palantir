@@ -17,14 +17,29 @@ type Querier interface {
 	// ao reverter, mas a API antiga registra a reversão com is_applied = false.
 	// A versão 0 é a linha inicial que o goose cria junto com a tabela.
 	GooseAppliedVersions(ctx context.Context) ([]int64, error)
+	// Fecha os findings abertos de @kind, abertos pelo fluxo @origin
+	// (detail->>'origem'), que não apareceram nesta execução. Findings de
+	// outros fluxos ficam como estão.
+	ResolveStaleFindings(ctx context.Context, arg ResolveStaleFindingsParams) (int64, error)
+	// Fecha os itens abertos da importação que não apareceram nesta execução:
+	// foram resolvidos (regra corrigida, device com IP...). Só itens com kind
+	// começando por @kind_prefix e sem decisão humana (status open).
+	ResolveStalePendingItems(ctx context.Context, arg ResolveStalePendingItemsParams) (int64, error)
 	RiverAppliedVersions(ctx context.Context) ([]int64, error)
 	// Só leitura: o /readyz nunca cria tabela. Resolve o nome pelo search_path,
 	// como os SELECT abaixo.
 	TableExists(ctx context.Context, name string) (bool, error)
+	// Registra uma inconsistência técnica, como collect_failed (R11).
+	UpsertFinding(ctx context.Context, arg UpsertFindingParams) error
 	// Grava o vínculo de um objeto entre as ferramentas. Idempotente (R3): repetir
 	// com os mesmos valores não cria linha nova; valores nulos não apagam os já
 	// conhecidos.
 	UpsertIDMap(ctx context.Context, arg UpsertIDMapParams) (IDMap, error)
+	// Registra o que a importação não resolveu sozinha (ADR 0006). Idempotente
+	// (R3): um item aberto com a mesma chave só atualiza last_seen e o valor
+	// observado; um item já resolvido vira histórico e o novo abre outra linha
+	// (migração 00002).
+	UpsertPendingItem(ctx context.Context, arg UpsertPendingItemParams) error
 }
 
 var _ Querier = (*Queries)(nil)

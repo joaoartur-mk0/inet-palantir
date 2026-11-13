@@ -17,3 +17,16 @@ telegram:
   mode: log
 portal:
   output_dir: "/var/lib/inet-palantir/portal"
+
+# Importação automática (ADR 0006). Regras para os devices dos fakes e do
+# seed (IPs de documentação); a planilha de cada execução vai para output_dir.
+import:
+  output_dir: "/var/lib/inet-palantir/import"
+  sites:
+    - site: pop-centro
+      name: "-CENTRO-"
+      subnets: ["192.0.2.0/24", "198.51.100.0/24"]
+  roles:
+    - { role: rb, platforms: [routeros-v6, routeros-v7] }
+    - { role: sw, platforms: [huawei-vrp, datacom-dmos] }
+    - { role: olt, platforms: [zte-zxan, zte-titan] }

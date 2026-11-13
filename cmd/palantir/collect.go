@@ -10,7 +10,6 @@ import (
 	"os"
 	"slices"
 	"strings"
-	"sync"
 	"text/tabwriter"
 	"time"
 
@@ -101,26 +100,8 @@ func runCollect(ctx context.Context, args []string, stdout io.Writer) error {
 	if *source == sourceAll {
 		names = []string{sourceLibreNMS, sourceNetdisco}
 	}
-	// As fontes são independentes e cada uma tem seus limites (R12): leem
-	// ao mesmo tempo, e o prazo total vale para a mais lenta.
-	results := make([]*model.Observation, len(names))
-	errs := make([]error, len(names))
-	var wg sync.WaitGroup
-	for i, n := range names {
-		wg.Go(func() {
-			results[i], errs[i] = observers[n].Observe(ctx, scope)
-		})
-	}
-	wg.Wait()
-	var obs []*model.Observation
-	var failed []error
-	for i, n := range names {
-		if errs[i] != nil {
-			failed = append(failed, fmt.Errorf("%s: %w", n, errs[i]))
-			continue
-		}
-		obs = append(obs, results[i])
-	}
+	o := observeSources(ctx, names, observers, scope)
+	obs, failed := o.obs, o.failed
 
 	if *source != sourceAll {
 		if len(obs) == 0 {
@@ -132,11 +113,7 @@ func runCollect(ctx context.Context, args []string, stdout io.Writer) error {
 		return printView(stdout, normalize.Merge(obs[0]), nil)
 	}
 	view := normalize.Merge(obs...)
-	for i, n := range names {
-		if errs[i] != nil {
-			view.Unavailable = append(view.Unavailable, model.SourceError{Source: model.Origin(n), Error: errs[i].Error()})
-		}
-	}
+	view.Unavailable = o.unavailable
 	if *format == "json" {
 		err = writeJSON(stdout, view)
 	} else {
@@ -145,10 +122,7 @@ func runCollect(ctx context.Context, args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if len(failed) > 0 {
-		return fmt.Errorf("%w: %w", errSourceFailed, errors.Join(failed...))
-	}
-	return nil
+	return o.err()
 }
 
 func writeJSON(w io.Writer, v any) error {

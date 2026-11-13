@@ -34,8 +34,30 @@ O Palantir lê dois arquivos na inicialização:
 | `telegram.chat_id` | — | |
 | `portal.base_url` | — | se preenchido, URL `http(s)://` |
 | `portal.output_dir` | `/var/lib/inet-palantir/portal` | obrigatório |
+| `import.output_dir` | `/var/lib/inet-palantir/import` | obrigatório; cada execução de `palantir import` grava as planilhas num subdiretório `<data-hora>` (UTC) |
+| `import.sites` | `[]` | regras de site, ver abaixo; `site` obrigatório e `name` ou `subnets` |
+| `import.roles` | `[]` | regras de role, ver abaixo; `role` obrigatório e `platforms`, `model` ou `name` |
 
 Todos os padrões são os mais seguros: simulação em todos os fluxos (inclusive `approve_pending`, que precisa ser ligado explicitamente com `apply`), coleta direta desligada e Telegram só no log.
+
+### Regras da importação (ADR 0006)
+
+Site e role não vêm de nenhuma fonte. A importação aplica as regras na ordem em que aparecem; a primeira que casar vale. Device sem regra de site ou de role **não é criado**: vai para `nao_resolvidos.csv` e para `pending_items` até a regra ser corrigida. O slug precisa existir no NetBox (o Palantir não cria site nem role).
+
+```yaml
+import:
+  output_dir: /var/lib/inet-palantir/import
+  sites:
+    - site: pop-centro            # slug do site no NetBox
+      name: "-CENTRO-"            # expressão regular no nome (sem caixa, sem domínio)
+      subnets: ["10.1.0.0/24"]    # ou sub-rede do IP de gerência
+  roles:
+    - { role: rb, platforms: [routeros-v6, routeros-v7] }
+    - { role: sw, platforms: [huawei-vrp, datacom-dmos] }
+    - { role: olt, platforms: [zte-zxan, zte-titan], model: "^C3" }   # todos os critérios preenchidos precisam casar
+```
+
+Expressão inválida, sub-rede inválida ou regra sem critério são erro na carga da configuração.
 
 ### Senha do banco
 

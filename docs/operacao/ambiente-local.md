@@ -83,9 +83,12 @@ Depois do seed, `deploy/docker/netbox-token.sh` (também disponível como `make 
 | `/readyz` | `database`, `netbox`, `netdisco` e `librenms` com `ok: true` (Netdisco e LibreNMS com leitura autenticada) |
 | `palantir migrate` de novo | nada aplicado (`atualizado: true`) |
 | `palantir --version` no contêiner | versão de `VERSION` |
-| Seed | quatro devices com `monitorar` e IP primário; sete custom fields |
+| Seed | quatro devices com `monitorar` e IP primário; sete custom fields; tags `monitorar`, `importado-v1` e `porta-inativa` |
 | `palantir collect` duas vezes | mesma saída, sem falhas por device (fakes) |
-| `palantir collect --source netbox` | os quatro devices do seed |
+| `palantir collect --source netbox` | pelo menos os quatro devices do seed |
+| `palantir import` (dry-run) | resumo com "Dry-run: nada foi gravado"; o NetBox continua com o mesmo número de devices (R2) |
+| `palantir import --apply` | "Não gravadas: 0"; o número de devices não cai (R4) |
+| `palantir import --apply` de novo | "nada a mudar" (R3) |
 
 ## Podman rootless
 
