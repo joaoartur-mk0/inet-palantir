@@ -16,3 +16,25 @@ output-options:
     - ipam_ip_addresses_list
     - ipam_vlans_list
     - extras_custom_fields_list
+    # Cadastro base (0.3): resolve site, role, fabricante, device type,
+    # platform e tags da importação.
+    - dcim_sites_list
+    - dcim_device_roles_list
+    - dcim_manufacturers_list
+    - dcim_device_types_list
+    - dcim_platforms_list
+    - extras_tags_list
+    - ipam_vlan_groups_list
+    # Gravação da importação (0.3, ADR 0006). Nenhuma rota de exclusão (R4).
+    - dcim_manufacturers_create
+    - dcim_device_types_create
+    - dcim_platforms_create
+    - extras_tags_create
+    - dcim_devices_create
+    - dcim_interfaces_create
+    - dcim_interfaces_partial_update
+    - dcim_interfaces_retrieve
+    - ipam_vlans_create
+    - ipam_ip_addresses_create
+    - ipam_ip_addresses_partial_update
+    - dcim_cables_create

@@ -43,6 +43,7 @@ type Config struct {
 	Netdisco    Endpoint    `yaml:"netdisco"`
 	LibreNMS    Endpoint    `yaml:"librenms"`
 	Modes       Modes       `yaml:"modes"`
+	Import      Import      `yaml:"import"`
 	Collectors  Collectors  `yaml:"collectors"`
 	Schedules   Schedules   `yaml:"schedules"`
 	Concurrency Concurrency `yaml:"concurrency"`
@@ -219,6 +220,7 @@ func Defaults() Config {
 		},
 		Telegram: Telegram{Mode: TelegramLog},
 		Portal:   Portal{OutputDir: "/var/lib/inet-palantir/portal"},
+		Import:   Import{OutputDir: "/var/lib/inet-palantir/import"},
 	}
 }
 
@@ -410,6 +412,10 @@ func (c *Config) Validate() error {
 	if c.Portal.OutputDir == "" {
 		add("portal.output_dir: obrigatório")
 	}
+	if c.Import.OutputDir == "" {
+		add("import.output_dir: obrigatório")
+	}
+	errs = append(errs, c.Import.compile()...)
 
 	errs = append(errs, c.Secrets.validate()...)
 	slices.SortFunc(errs, func(a, b error) int { return strings.Compare(a.Error(), b.Error()) })

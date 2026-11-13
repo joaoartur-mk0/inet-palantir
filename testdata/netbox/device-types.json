@@ -1,0 +1,27 @@
+{
+  "count": 2,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 1,
+      "model": "RB Exemplo",
+      "slug": "rb-exemplo",
+      "manufacturer": {
+        "id": 1,
+        "name": "MikroTik",
+        "slug": "mikrotik"
+      }
+    },
+    {
+      "id": 2,
+      "model": "SW Exemplo",
+      "slug": "sw-exemplo",
+      "manufacturer": {
+        "id": 2,
+        "name": "Huawei",
+        "slug": "huawei"
+      }
+    }
+  ]
+}

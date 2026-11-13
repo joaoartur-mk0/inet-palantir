@@ -93,6 +93,14 @@ type Interface struct {
 	Origin      Origin   `json:"origin,omitempty"`
 	// FieldOrigins guarda a origem de cada campo depois da mescla (R9).
 	FieldOrigins map[string]Origin `json:"field_origins,omitempty"`
+	// Só no NetBox: id, tags e se Parent é um LAG (e não a interface pai
+	// de uma subinterface).
+	NetBoxID  int      `json:"netbox_id,omitempty"`
+	Tags      []string `json:"tags,omitempty"`
+	ParentLAG bool     `json:"parent_lag,omitempty"`
+	// Cabled: a interface tem cabo no NetBox, de qualquer status e para
+	// qualquer ponta (interface, porta de patch panel, circuito).
+	Cabled bool `json:"cabled,omitempty"`
 }
 
 // IfRef aponta uma interface de um device.
@@ -121,6 +129,7 @@ type Link struct {
 	BothSides bool       `json:"both_sides"`
 	LastSeen  time.Time  `json:"last_seen,omitzero"`
 	Origins   []Origin   `json:"origins,omitempty"`
+	NetBoxID  int        `json:"netbox_id,omitempty"` // id do cabo, só no NetBox
 }
 
 // VLAN é uma VLAN conhecida num device.
@@ -129,6 +138,10 @@ type VLAN struct {
 	ID     uint16 `json:"id"`
 	Name   string `json:"name,omitempty"`
 	Origin Origin `json:"origin,omitempty"`
+	// Só no NetBox: id e se a VLAN pertence a um site ou grupo. A VLAN do
+	// Palantir é global, uma por VID (ADR 0006).
+	NetBoxID int  `json:"netbox_id,omitempty"`
+	Scoped   bool `json:"scoped,omitempty"`
 }
 
 // OriginKind é o tipo de origem de uma VLAN.
@@ -156,6 +169,12 @@ type IPAddr struct {
 	Interface string       `json:"interface,omitempty"`
 	Address   netip.Prefix `json:"address"`
 	Origin    Origin       `json:"origin,omitempty"`
+	NetBoxID  int          `json:"netbox_id,omitempty"` // só no NetBox
+	// AssignedTo é o tipo do objeto quando o IP do NetBox está atribuído a
+	// algo que não é interface de device (VM, grupo FHRP).
+	AssignedTo string `json:"assigned_to,omitempty"`
+	// VRF do IP no NetBox; vazio é a tabela global.
+	VRF string `json:"vrf,omitempty"`
 }
 
 // Failure é a falha de leitura de um device; vira finding collect_failed
@@ -186,6 +205,31 @@ type Intended struct {
 	Links      []Link      `json:"links"` // cabos
 	VLANs      []VLAN      `json:"vlans"`
 	IPs        []IPAddr    `json:"ips"`
+	// UnassignedIPs são os IPs do NetBox sem interface de device (livres ou
+	// de VM e FHRP, em AssignedTo): a importação reaproveita os livres em vez
+	// de criar outro com o mesmo endereço. Só no snapshot completo.
+	UnassignedIPs []IPAddr `json:"unassigned_ips,omitempty"`
+	// Catalog é o cadastro base, para resolver referências na gravação.
+	Catalog Catalog `json:"catalog,omitzero"`
+}
+
+// CatalogItem é um objeto do cadastro base do NetBox.
+type CatalogItem struct {
+	ID   int    `json:"id"`
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+	// Parent é o slug do fabricante, nos device types.
+	Parent string `json:"parent,omitempty"`
+}
+
+// Catalog é o cadastro base do NetBox.
+type Catalog struct {
+	Sites         []CatalogItem `json:"sites,omitempty"`
+	Roles         []CatalogItem `json:"roles,omitempty"`
+	Manufacturers []CatalogItem `json:"manufacturers,omitempty"`
+	DeviceTypes   []CatalogItem `json:"device_types,omitempty"`
+	Platforms     []CatalogItem `json:"platforms,omitempty"`
+	Tags          []CatalogItem `json:"tags,omitempty"`
 }
 
 // Candidate é um valor proposto por uma fonte para um campo.

@@ -1,0 +1,21 @@
+{
+  "count": 2,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 1,
+      "name": "INET",
+      "slug": "inet",
+      "scope_type": null,
+      "scope_id": null
+    },
+    {
+      "id": 2,
+      "name": "POP-CENTRO",
+      "slug": "pop-centro",
+      "scope_type": "dcim.site",
+      "scope_id": 1
+    }
+  ]
+}

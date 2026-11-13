@@ -10,6 +10,8 @@ Respostas do NetBox **local** (`make docker-up` + `make docker-seed`, NetBox 4.7
 | `cables.json` | `GET /api/dcim/cables/?limit=1000&offset=0` |
 | `ip-addresses.json` | `GET /api/ipam/ip-addresses/?limit=1000&offset=0` |
 | `vlans.json` | `GET /api/ipam/vlans/?limit=1000&offset=0` |
+| `vlan-groups.json` | `GET /api/ipam/vlan-groups/` (à mão: um grupo sem escopo e um restrito a um site) |
+| `sites.json`, `device-roles.json`, `manufacturers.json`, `device-types.json`, `platforms.json`, `tags.json` | Cadastro base (`GET` das rotas de mesmo nome), **escritos à mão** no formato da API, só com os campos que a importação lê |
 | `intended.golden.json` | Saída de `IntendedStore.Snapshot` (`go test ./internal/sources/netbox -update`) |
 
 Para recapturar depois de mudar o seed: suba o ambiente local, rode `make docker-seed` e repita os GET acima com o token de `deploy/docker/.local/secrets.yaml`, sem imprimir o token.

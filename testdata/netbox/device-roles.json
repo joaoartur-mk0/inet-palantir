@@ -1,0 +1,22 @@
+{
+  "count": 3,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 1,
+      "name": "RB",
+      "slug": "rb"
+    },
+    {
+      "id": 2,
+      "name": "SW",
+      "slug": "sw"
+    },
+    {
+      "id": 3,
+      "name": "OLT",
+      "slug": "olt"
+    }
+  ]
+}

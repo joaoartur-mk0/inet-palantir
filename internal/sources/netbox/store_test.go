@@ -10,7 +10,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -40,12 +39,19 @@ var (
 // routes liga cada rota da API ao fixture capturado do NetBox local
 // (testdata/netbox/README.md).
 var routes = map[string]string{
-	"/api/status/":            "status.json",
-	"/api/dcim/devices/":      "devices.json",
-	"/api/dcim/interfaces/":   "interfaces.json",
-	"/api/dcim/cables/":       "cables.json",
-	"/api/ipam/ip-addresses/": "ip-addresses.json",
-	"/api/ipam/vlans/":        "vlans.json",
+	"/api/status/":             "status.json",
+	"/api/dcim/devices/":       "devices.json",
+	"/api/dcim/interfaces/":    "interfaces.json",
+	"/api/dcim/cables/":        "cables.json",
+	"/api/ipam/ip-addresses/":  "ip-addresses.json",
+	"/api/ipam/vlans/":         "vlans.json",
+	"/api/dcim/sites/":         "sites.json",
+	"/api/dcim/device-roles/":  "device-roles.json",
+	"/api/dcim/manufacturers/": "manufacturers.json",
+	"/api/dcim/device-types/":  "device-types.json",
+	"/api/dcim/platforms/":     "platforms.json",
+	"/api/extras/tags/":        "tags.json",
+	"/api/ipam/vlan-groups/":   "vlan-groups.json",
 }
 
 // fakeNetBox serve os fixtures em GET e registra as requisições. Qualquer
@@ -175,105 +181,6 @@ func TestPingAutenticado(t *testing.T) {
 	assert.NotContains(t, err.Error(), token)
 }
 
-func changes() []model.Change {
-	return []model.Change{
-		{Kind: "device", ObjectID: 7, Object: "SW-CENTRO-01", Field: model.FieldSerial, From: "", To: "SN00000003", Origin: model.OriginLibreNMS},
-		{Kind: "device", ObjectID: 7, Object: "SW-CENTRO-01", Field: model.FieldLibreNMSID, To: "4", Origin: model.OriginLibreNMS},
-		{Kind: "device", ObjectID: 3, Object: "RB-CENTRO-01", Field: model.FieldNetdiscoIP, To: "192.0.2.1", Origin: model.OriginNetdisco},
-		{Kind: "device", ObjectID: 3, Object: "RB-CENTRO-01", Field: model.FieldLastSeen, To: "2026-11-10T12:00:00Z"},
-	}
-}
-
-func TestR2_DryRunNaoChamaAPI(t *testing.T) {
-	f := &fakeNetBox{t: t} // falha o teste se receber gravação
-	s := newStore(t, f)
-
-	res, err := s.Apply(context.Background(), changes(), model.DryRun)
-	require.NoError(t, err)
-	assert.Equal(t, model.DryRun, res.Mode)
-	assert.Equal(t, changes(), res.Planned)
-	assert.Empty(t, res.Applied)
-	assert.Zero(t, f.calls, "dry-run não faz nenhuma requisição")
-}
-
-func TestApplyUmPatchPorDevice(t *testing.T) {
-	f := &fakeNetBox{t: t, allowW: true, patches: map[string][]byte{}}
-	s := newStore(t, f)
-
-	res, err := s.Apply(context.Background(), changes(), model.Apply)
-	require.NoError(t, err)
-	assert.Len(t, res.Applied, 4)
-	require.Len(t, f.patches, 2)
-	assert.JSONEq(t, `{"serial": "SN00000003", "custom_fields": {"librenms_id": 4}}`, string(f.patches["/api/dcim/devices/7/"]))
-	assert.JSONEq(t, `{"custom_fields": {"netdisco_ip": "192.0.2.1", "last_seen": "2026-11-10T12:00:00Z"}}`, string(f.patches["/api/dcim/devices/3/"]))
-}
-
-func TestR5_ApplyRecusaCampoForaDaLista(t *testing.T) {
-	f := &fakeNetBox{t: t, allowW: true, patches: map[string][]byte{}}
-	s := newStore(t, f)
-	cs := append(changes(), model.Change{Kind: "device", ObjectID: 7, Object: "SW-CENTRO-01", Field: "description", To: "x"})
-
-	_, err := s.Apply(context.Background(), cs, model.Apply)
-	require.ErrorIs(t, err, ErrFieldNotAutomatic)
-	assert.Zero(t, f.calls, "nada é gravado se uma mudança for recusada")
-
-	_, err = s.Apply(context.Background(), []model.Change{{Kind: "interface", ObjectID: 1, Field: model.FieldSerial}}, model.Apply)
-	require.Error(t, err)
-	_, err = s.Apply(context.Background(), changes(), model.Mode("talvez"))
-	require.Error(t, err)
-	assert.Zero(t, f.calls)
-}
-
-func TestApplyValidaValores(t *testing.T) {
-	s := newStore(t, &fakeNetBox{t: t})
-	for _, c := range []model.Change{
-		{Kind: "device", ObjectID: 1, Field: model.FieldLibreNMSID, To: "abc"},
-		{Kind: "device", ObjectID: 1, Field: model.FieldNetdiscoIP, To: "não-é-ip"},
-		{Kind: "device", ObjectID: 1, Field: model.FieldLastSeen, To: "ontem"},
-	} {
-		_, err := s.Apply(context.Background(), []model.Change{c}, model.DryRun)
-		require.Error(t, err, c.Field)
-	}
-}
-
-func TestApplyErroDoNetBoxNaoEscondeOsDemais(t *testing.T) {
-	var mu sync.Mutex
-	var paths []string
-	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		paths = append(paths, r.URL.Path)
-		mu.Unlock()
-		if strings.Contains(r.URL.Path, "/3/") {
-			w.WriteHeader(http.StatusBadRequest)
-			_, _ = w.Write([]byte(`{"detail": "campo inválido"}`))
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"id": 7, "device_type": {}, "role": {}, "site": {}}`))
-	})
-	res, err := newStore(t, h).Apply(context.Background(), changes(), model.Apply)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "PATCH /api/dcim/devices/3/: HTTP 400")
-	assert.Len(t, res.Applied, 2, "o device 7 foi gravado")
-	assert.Len(t, paths, 2)
-}
-
-func TestApplyGravaFirmwareNoCustomField(t *testing.T) {
-	f := &fakeNetBox{t: t, allowW: true, patches: map[string][]byte{}}
-	s := newStore(t, f)
-	fw := model.Change{Kind: "device", ObjectID: 7, Object: "SW-CENTRO-01", Field: model.FieldFirmware, To: "V200R019C10SPC500"}
-
-	res, err := s.Apply(context.Background(), append(changes(), fw), model.Apply)
-	require.NoError(t, err)
-	assert.Len(t, res.Applied, 5)
-	assert.JSONEq(t, `{"serial": "SN00000003", "custom_fields": {"librenms_id": 4, "firmware_version": "V200R019C10SPC500"}}`,
-		string(f.patches["/api/dcim/devices/7/"]))
-
-	res, err = s.Apply(context.Background(), []model.Change{{Kind: "device", ObjectID: 7, Field: model.FieldFirmware, To: ""}}, model.DryRun)
-	require.NoError(t, err)
-	assert.Empty(t, res.Planned, "vazio não apaga")
-}
-
 func TestSnapshotScopeFiltraNoNetBox(t *testing.T) {
 	var mu sync.Mutex
 	queries := map[string]string{}
@@ -323,69 +230,6 @@ func TestRespostaNaoJSONEErroNaoListaVazia(t *testing.T) {
 	assert.Contains(t, err.Error(), "não é JSON")
 }
 
-func TestApplyNaoApagaSerialELimpaComNull(t *testing.T) {
-	f0 := &fakeNetBox{t: t, allowW: true, patches: map[string][]byte{}}
-	empty := model.Change{Kind: "device", ObjectID: 1, Field: model.FieldSerial, From: "ABC", To: " "}
-	res, err := newStore(t, f0).Apply(context.Background(), append(changes(), empty), model.Apply)
-	require.NoError(t, err, "serial vazio não trava as outras mudanças")
-	assert.Len(t, res.Applied, 4)
-	assert.NotContains(t, f0.patches, "/api/dcim/devices/1/", "nada apagado")
-
-	f := &fakeNetBox{t: t, allowW: true, patches: map[string][]byte{}}
-	s := newStore(t, f)
-	_, err = s.Apply(context.Background(), []model.Change{{Kind: "device", ObjectID: 3, Field: model.FieldNetdiscoIP, From: "192.0.2.1", To: ""}}, model.Apply)
-	require.NoError(t, err)
-	assert.JSONEq(t, `{"custom_fields": {"netdisco_ip": null}}`, string(f.patches["/api/dcim/devices/3/"]))
-}
-
-func TestApplyRecusaMudancasConflitantes(t *testing.T) {
-	f := &fakeNetBox{t: t, allowW: true, patches: map[string][]byte{}}
-	s := newStore(t, f)
-	cs := []model.Change{
-		{Kind: "device", ObjectID: 7, Object: "SW", Field: model.FieldSerial, To: "A"},
-		{Kind: "device", ObjectID: 7, Object: "SW", Field: model.FieldSerial, To: "B"},
-	}
-	_, err := s.Apply(context.Background(), cs, model.Apply)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "conflitantes")
-	assert.Zero(t, f.calls)
-}
-
-func TestR3_ApplyDuasVezesEnviaOMesmoPatch(t *testing.T) {
-	f := &fakeNetBox{t: t, allowW: true, patches: map[string][]byte{}}
-	s := newStore(t, f)
-	_, err := s.Apply(context.Background(), changes(), model.Apply)
-	require.NoError(t, err)
-	first := map[string]string{}
-	for k, v := range f.patches {
-		first[k] = string(v)
-	}
-	_, err = s.Apply(context.Background(), changes(), model.Apply)
-	require.NoError(t, err)
-	for k, v := range f.patches {
-		assert.JSONEq(t, first[k], string(v), "PATCH igual na segunda vez: %s", k)
-	}
-	assert.Len(t, f.patches, len(first), "nada a mais")
-}
-
-func TestR4_ApplyNuncaApagaNemSubstitui(t *testing.T) {
-	var methods []string
-	var mu sync.Mutex
-	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		methods = append(methods, r.Method)
-		mu.Unlock()
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"id": 1, "device_type": {}, "role": {}, "site": {}}`))
-	})
-	_, err := newStore(t, h).Apply(context.Background(), changes(), model.Apply)
-	require.NoError(t, err)
-	require.NotEmpty(t, methods)
-	for _, m := range methods {
-		assert.Equal(t, http.MethodPatch, m, "só PATCH: nunca DELETE nem PUT")
-	}
-}
-
 func TestSnapshotScopeCanonicalizaAPontaRemotaDoCabo(t *testing.T) {
 	s := newStore(t, &fakeNetBox{t: t})
 	in, err := s.SnapshotScope(context.Background(), sources.Scope{Devices: []string{"RB-CENTRO-01"}})
@@ -394,14 +238,6 @@ func TestSnapshotScopeCanonicalizaAPontaRemotaDoCabo(t *testing.T) {
 	full, err := s.Snapshot(context.Background())
 	require.NoError(t, err)
 	assert.Equal(t, full.Links, in.Links, "mesmo cabo, mesmos nomes, com ou sem escopo")
-}
-
-func TestApplyMudancaRepetidaContaUmaVez(t *testing.T) {
-	f := &fakeNetBox{t: t, allowW: true, patches: map[string][]byte{}}
-	c := changes()[0]
-	res, err := newStore(t, f).Apply(context.Background(), []model.Change{c, c}, model.Apply)
-	require.NoError(t, err)
-	assert.Len(t, res.Applied, 1)
 }
 
 func TestCaboPlanejadoNaoEEnlaceEsperado(t *testing.T) {

@@ -1,0 +1,17 @@
+{
+  "count": 2,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 2,
+      "name": "Huawei",
+      "slug": "huawei"
+    },
+    {
+      "id": 1,
+      "name": "MikroTik",
+      "slug": "mikrotik"
+    }
+  ]
+}

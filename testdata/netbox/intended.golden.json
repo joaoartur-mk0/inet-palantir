@@ -84,14 +84,16 @@
       "name": "mng1",
       "type": "virtual",
       "admin_up": true,
-      "origin": "netbox"
+      "origin": "netbox",
+      "netbox_id": 3
     },
     {
       "device": "RB-CENTRO-01",
       "name": "ether1",
       "type": "virtual",
       "admin_up": true,
-      "origin": "netbox"
+      "origin": "netbox",
+      "netbox_id": 1
     },
     {
       "device": "RB-CENTRO-01",
@@ -99,7 +101,9 @@
       "type": "10gbase-x-sfpp",
       "description": "uplink SW-CENTRO-01",
       "admin_up": true,
-      "origin": "netbox"
+      "origin": "netbox",
+      "netbox_id": 6,
+      "cabled": true
     },
     {
       "device": "SW-CENTRO-01",
@@ -112,21 +116,25 @@
       "tagged_vlans": [
         200
       ],
-      "origin": "netbox"
+      "origin": "netbox",
+      "netbox_id": 5,
+      "cabled": true
     },
     {
       "device": "SW-CENTRO-01",
       "name": "Vlanif100",
       "type": "virtual",
       "admin_up": true,
-      "origin": "netbox"
+      "origin": "netbox",
+      "netbox_id": 2
     },
     {
       "device": "SW-CENTRO-02",
       "name": "mgmt1",
       "type": "virtual",
       "admin_up": true,
-      "origin": "netbox"
+      "origin": "netbox",
+      "netbox_id": 4
     }
   ],
   "links": [
@@ -143,19 +151,22 @@
       "both_sides": true,
       "origins": [
         "netbox"
-      ]
+      ],
+      "netbox_id": 1
     }
   ],
   "vlans": [
     {
       "id": 100,
       "name": "gerencia",
-      "origin": "netbox"
+      "origin": "netbox",
+      "netbox_id": 1
     },
     {
       "id": 200,
       "name": "clientes",
-      "origin": "netbox"
+      "origin": "netbox",
+      "netbox_id": 2
     }
   ],
   "ips": [
@@ -163,25 +174,29 @@
       "device": "OLT-CENTRO-01",
       "interface": "mng1",
       "address": "192.0.2.3/24",
-      "origin": "netbox"
+      "origin": "netbox",
+      "netbox_id": 3
     },
     {
       "device": "RB-CENTRO-01",
       "interface": "ether1",
       "address": "192.0.2.1/24",
-      "origin": "netbox"
+      "origin": "netbox",
+      "netbox_id": 1
     },
     {
       "device": "SW-CENTRO-01",
       "interface": "Vlanif100",
       "address": "192.0.2.2/24",
-      "origin": "netbox"
+      "origin": "netbox",
+      "netbox_id": 2
     },
     {
       "device": "SW-CENTRO-02",
       "interface": "mgmt1",
       "address": "192.0.2.4/24",
-      "origin": "netbox"
+      "origin": "netbox",
+      "netbox_id": 4
     }
   ]
 }

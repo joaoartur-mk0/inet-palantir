@@ -1,0 +1,17 @@
+{
+  "count": 2,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 1,
+      "name": "RouterOS 7",
+      "slug": "routeros-v7"
+    },
+    {
+      "id": 2,
+      "name": "Huawei VRP",
+      "slug": "huawei-vrp"
+    }
+  ]
+}

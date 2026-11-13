@@ -36,7 +36,7 @@ func ambienteCollect(t *testing.T) (cfgPath, secPath string) {
 	ln := httptest.NewServer(somenteLeitura(fakes.NewLibreNMS(fixtures)))
 	files := map[string]string{
 		"/api/status/": "status.json", "/api/dcim/devices/": "devices.json", "/api/dcim/interfaces/": "interfaces.json",
-		"/api/dcim/cables/": "cables.json", "/api/ipam/ip-addresses/": "ip-addresses.json", "/api/ipam/vlans/": "vlans.json",
+		"/api/dcim/cables/": "cables.json", "/api/ipam/ip-addresses/": "ip-addresses.json", "/api/ipam/vlans/": "vlans.json", "/api/ipam/vlan-groups/": "vlan-groups.json",
 	}
 	nb := httptest.NewServer(somenteLeitura(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, err := os.ReadFile(filepath.Join("../../testdata/netbox", files[r.URL.Path]))

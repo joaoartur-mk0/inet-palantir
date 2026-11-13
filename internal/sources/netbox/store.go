@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -74,8 +75,40 @@ func statusError(op string, code int, body []byte) error {
 		Detail string `json:"detail"`
 	}
 	_ = json.Unmarshal(body, &m)
-	detail := httpapi.Truncate(m.Detail, 200)
+	detail := m.Detail
+	if detail == "" && code == http.StatusBadRequest {
+		detail = fieldErrors(body)
+	}
+	detail = httpapi.Truncate(detail, 300)
 	return &httpapi.StatusError{Tool: "netbox", Method: method, Path: path, Status: code, Message: detail}
+}
+
+// fieldErrors resume um erro de validação do NetBox ({"platform": ["..."]})
+// como "campo: mensagem", só com as mensagens do NetBox: nunca o corpo
+// inteiro, que pode ecoar valores enviados (nunca logar payload de API).
+func fieldErrors(body []byte) string {
+	var m map[string]any
+	if json.Unmarshal(body, &m) != nil {
+		return ""
+	}
+	var parts []string
+	for _, k := range slices.Sorted(maps.Keys(m)) {
+		var msgs []string
+		switch v := m[k].(type) {
+		case string:
+			msgs = append(msgs, v)
+		case []any:
+			for _, x := range v {
+				if s, ok := x.(string); ok {
+					msgs = append(msgs, s)
+				}
+			}
+		}
+		if len(msgs) > 0 {
+			parts = append(parts, k+": "+httpapi.Truncate(strings.Join(msgs, " "), 120))
+		}
+	}
+	return strings.Join(parts, "; ")
 }
 
 // Ping faz uma leitura autenticada leve (GET /api/status/), para o /readyz.
@@ -222,7 +255,9 @@ func (s *Store) SnapshotScope(ctx context.Context, scope sources.Scope) (*model.
 		cables                       []nbapi.Cable
 		ips                          []nbapi.IPAddress
 		vlans                        []nbapi.VLAN
+		groups                       []nbapi.VLANGroup
 		errIfs, errCab, errIP, errVL error
+		errVG                        error
 	)
 	wg.Go(func() {
 		ifs, errIfs = pages(ctx, "/api/dcim/interfaces/", func(ctx context.Context, limit, offset int) (listPage[nbapi.Interface], error) {
@@ -273,8 +308,21 @@ func (s *Store) SnapshotScope(ctx context.Context, scope sources.Scope) (*model.
 			return page(r.StatusCode(), r.Body, paginated(r.JSON200.Count, r.JSON200.Results)), nil
 		})
 	})
+	// Grupos de VLAN: só para saber se a VLAN está restrita a um escopo.
+	wg.Go(func() {
+		groups, errVG = pages(ctx, "/api/ipam/vlan-groups/", func(ctx context.Context, limit, offset int) (listPage[nbapi.VLANGroup], error) {
+			r, err := s.api.IpamVlanGroupsListWithResponse(ctx, &nbapi.IpamVlanGroupsListParams{Limit: &limit, Offset: &offset})
+			if err != nil {
+				return listPage[nbapi.VLANGroup]{}, err
+			}
+			if r.JSON200 == nil {
+				return page[nbapi.VLANGroup](r.StatusCode(), r.Body, nil), nil
+			}
+			return page(r.StatusCode(), r.Body, paginated(r.JSON200.Count, r.JSON200.Results)), nil
+		})
+	})
 	wg.Wait()
-	if err := errors.Join(errIfs, errCab, errIP, errVL); err != nil {
+	if err := errors.Join(errIfs, errCab, errIP, errVL, errVG); err != nil {
 		return nil, err
 	}
 
@@ -287,17 +335,36 @@ func (s *Store) SnapshotScope(ctx context.Context, scope sources.Scope) (*model.
 		out.Links = append(out.Links, cableLinks(c, platform)...)
 	}
 	for _, ip := range ips {
-		if mi, ok := ipAddr(ip, platform); ok {
+		mi, ok := ipAddr(ip, platform)
+		switch {
+		case !ok:
+		case mi.Device == "":
+			out.UnassignedIPs = append(out.UnassignedIPs, mi)
+		default:
 			out.IPs = append(out.IPs, mi)
 		}
 	}
+	// VLAN com site, ou num grupo com escopo (site, região, cluster...), só
+	// vale para aquele escopo; grupo sem escopo é como global.
+	scopedGroup := map[int64]bool{}
+	for _, g := range groups {
+		scopedGroup[deref(g.Id)] = deref(g.ScopeType) != ""
+	}
 	for _, v := range vlans {
 		if vid, ok := sources.VLANID(int64(v.Vid)); ok {
-			out.VLANs = append(out.VLANs, model.VLAN{ID: vid, Name: v.Name, Origin: model.OriginNetBox})
+			scoped := vlanScoped(v, scopedGroup)
+			out.VLANs = append(out.VLANs, model.VLAN{ID: vid, Name: v.Name, Origin: model.OriginNetBox,
+				NetBoxID: int(deref(v.Id)), Scoped: scoped})
 		}
 	}
 	sortIntended(out)
 	return out, nil
+}
+
+// vlanScoped diz se a VLAN só vale num escopo: tem site, ou está num grupo
+// com escopo.
+func vlanScoped(v nbapi.VLAN, scopedGroup map[int64]bool) bool {
+	return v.Site != nil || v.Group != nil && scopedGroup[deref(v.Group.Id)]
 }
 
 func deref[T any](p *T) T {
@@ -402,6 +469,14 @@ func iface(i nbapi.Interface, platform map[string]string) (model.Interface, bool
 		SpeedMbps:   deref(i.Speed) / 1000, // NetBox guarda em kbps
 		MTU:         deref(i.Mtu),
 		Origin:      model.OriginNetBox,
+		NetBoxID:    int(deref(i.Id)),
+		Cabled:      i.Cable != nil,
+	}
+	if i.Tags != nil {
+		for _, t := range *i.Tags {
+			mi.Tags = append(mi.Tags, t.Slug)
+		}
+		slices.Sort(mi.Tags)
 	}
 	if i.PrimaryMacAddress != nil {
 		mi.MAC = strings.ToLower(i.PrimaryMacAddress.MacAddress)
@@ -424,6 +499,7 @@ func iface(i nbapi.Interface, platform map[string]string) (model.Interface, bool
 	}
 	if i.Lag != nil {
 		mi.Parent = normalize.CanonicalIfName(p, i.Lag.Name)
+		mi.ParentLAG = true
 	} else if i.Parent != nil {
 		mi.Parent = normalize.CanonicalIfName(p, i.Parent.Name)
 	}
@@ -459,7 +535,8 @@ func cableLinks(c nbapi.Cable, platform map[string]string) []model.Link {
 		a, okA := termination(as[k], platform)
 		b, okB := termination(bs[k], platform)
 		if okA && okB {
-			out = append(out, model.Link{A: a, B: b, Source: source, BothSides: true, Origins: []model.Origin{model.OriginNetBox}})
+			out = append(out, model.Link{A: a, B: b, Source: source, BothSides: true, Origins: []model.Origin{model.OriginNetBox},
+				NetBoxID: int(deref(c.Id))})
 		}
 	}
 	return out
@@ -470,7 +547,13 @@ func ipAddr(ip nbapi.IPAddress, platform map[string]string) (model.IPAddr, bool)
 	if err != nil {
 		return model.IPAddr{}, false
 	}
-	out := model.IPAddr{Address: p, Origin: model.OriginNetBox}
+	out := model.IPAddr{Address: p, Origin: model.OriginNetBox, NetBoxID: int(deref(ip.Id))}
+	if ip.Vrf != nil {
+		out.VRF = ip.Vrf.Name
+	}
+	if t := deref(ip.AssignedObjectType); t != "" && t != "dcim.interface" {
+		out.AssignedTo = t
+	}
 	if deref(ip.AssignedObjectType) == "dcim.interface" {
 		obj, _ := ip.AssignedObject.(map[string]any)
 		name, _ := obj["name"].(string)
@@ -478,9 +561,8 @@ func ipAddr(ip nbapi.IPAddress, platform map[string]string) (model.IPAddr, bool)
 		dev, _ := devObj["name"].(string)
 		out.Device, out.Interface = dev, normalize.CanonicalIfName(platform[dev], name)
 	}
-	if out.Device == "" {
-		return model.IPAddr{}, false // IP sem device (de VM ou livre): fora da reconciliação de rede
-	}
+	// IP sem device (livre, de VM ou de FHRP): fora da visão de rede, mas
+	// a importação precisa saber que o endereço já existe.
 	return out, true
 }
 

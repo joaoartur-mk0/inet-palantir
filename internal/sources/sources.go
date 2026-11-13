@@ -18,11 +18,12 @@ type Observer interface {
 }
 
 // IntendedStore é o estado pretendido, no NetBox. Toda gravação recebe Mode
-// (R2) e só aceita os campos automáticos (R5). O registro no journal do
-// device entra com o provisionamento (0.4).
+// (R2), recusa campo protegido de objeto existente (R5, ADR 0006) e nunca
+// apaga (R4). O registro no journal do device entra com o provisionamento
+// (0.4).
 type IntendedStore interface {
 	Snapshot(ctx context.Context) (*model.Intended, error)
-	Apply(ctx context.Context, changes []model.Change, mode model.Mode) (model.ApplyResult, error)
+	Apply(ctx context.Context, plan model.Plan, mode model.Mode) (model.ApplyResult, error)
 }
 
 // Scope limita uma observação a alguns devices, por nome ou IP de gerência.

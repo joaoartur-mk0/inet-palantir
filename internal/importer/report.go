@@ -1,0 +1,71 @@
+package importer
+
+import (
+	"encoding/csv"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// Sheets são as planilhas, na ordem em que são gravadas.
+var Sheets = []string{SheetDevices, SheetInterfaces, SheetVLANs, SheetIPs, SheetLinks, SheetUnresolved}
+
+var header = []string{"objeto", "campo", "netbox", "netdisco", "librenms", "escolhido", "regra", "acao"}
+
+// WriteCSV grava uma planilha por tipo de objeto em dir (M2.2), sempre com
+// cabeçalho, mesmo vazia. Os mesmos dados dão os mesmos arquivos. Devolve
+// os caminhos gravados.
+func WriteCSV(dir string, res *Result) ([]string, error) {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return nil, fmt.Errorf("criar %s: %w", dir, err)
+	}
+	bySheet := map[string][][]string{}
+	for _, r := range res.Rows {
+		bySheet[r.Sheet] = append(bySheet[r.Sheet], []string{r.Object, r.Field, r.NetBox, r.Netdisco, r.LibreNMS, r.Chosen, r.Reason, r.Action})
+	}
+	var files []string
+	for _, s := range Sheets {
+		path := filepath.Join(dir, s+".csv")
+		if err := writeSheet(path, bySheet[s]); err != nil {
+			return files, err
+		}
+		files = append(files, path)
+	}
+	return files, nil
+}
+
+func writeSheet(path string, rows [][]string) (err error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640) //nolint:gosec // caminho vem da configuração ou da flag --out
+	if err != nil {
+		return fmt.Errorf("criar %s: %w", path, err)
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	w := csv.NewWriter(f)
+	if err := w.Write(header); err != nil {
+		return fmt.Errorf("gravar %s: %w", path, err)
+	}
+	for _, r := range rows {
+		for i := range r {
+			r[i] = cell(r[i])
+		}
+		if err := w.Write(r); err != nil {
+			return fmt.Errorf("gravar %s: %w", path, err)
+		}
+	}
+	w.Flush()
+	if err := w.Error(); err != nil {
+		return fmt.Errorf("gravar %s: %w", path, err)
+	}
+	return nil
+}
+
+// cell neutraliza valores que uma planilha executaria como fórmula
+// (descrições de porta vêm dos equipamentos).
+func cell(v string) string {
+	if v != "" && strings.ContainsAny(v[:1], "=+-@\t\r") {
+		return "'" + v
+	}
+	return v
+}
