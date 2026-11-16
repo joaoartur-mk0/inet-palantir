@@ -2,6 +2,7 @@ package netdisco
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -26,29 +27,76 @@ const (
 type Client struct {
 	api    *httpapi.Client
 	health *httpapi.Client // só para o Ping: não espera na fila das leituras
+	auth   authenticator
 }
 
-// NewClient cria o cliente com a chave de API (cabeçalho Authorization
-// sem prefixo, como o Netdisco exige).
-func NewClient(baseURL string, api config.API, token config.Secret) (*Client, error) {
-	auth := func(h http.Header) { h.Set("Authorization", token.Reveal()) }
-	c, err := httpapi.New("netdisco", baseURL, api, auth)
+// NewClient cria o cliente. A chave vai no cabeçalho Authorization sem
+// prefixo, como o Netdisco exige: a fixa de cred.Token ou, com
+// cred.Username, a obtida por login e renovada quando expira.
+func NewClient(baseURL string, api config.API, cred Credentials) (*Client, error) {
+	if cred.Username == "" && cred.Token.IsZero() {
+		return nil, errors.New("netdisco: informe a chave de API ou usuário e senha")
+	}
+	var auth authenticator = staticKey{cred.Token}
+	if cred.Username != "" {
+		l, err := newLoginKey(baseURL, api, cred.Username, cred.Password)
+		if err != nil {
+			return nil, err
+		}
+		auth = l
+	}
+	// A chave vem de get (a mesma que renew recebe numa recusa): toda
+	// leitura passa por get, que obtém a chave e devolve o erro do login.
+	header := func(r *http.Request) {
+		if k, _ := r.Context().Value(keyCtx{}).(string); k != "" {
+			r.Header.Set("Authorization", k)
+		}
+	}
+	c, err := httpapi.New("netdisco", baseURL, api, header)
 	if err != nil {
 		return nil, err
 	}
 	// O /readyz não pode esperar na fila das leituras em andamento: cliente
 	// próprio, uma requisição por vez.
-	h, err := httpapi.New("netdisco", baseURL, config.API{Concurrency: 1, Timeout: api.Timeout}, auth)
+	h, err := httpapi.New("netdisco", baseURL, config.API{Concurrency: 1, Timeout: api.Timeout}, header)
 	if err != nil {
 		return nil, err
 	}
-	return &Client{api: c, health: h}, nil
+	return &Client{api: c, health: h, auth: auth}, nil
 }
 
-// Ping faz uma leitura autenticada leve (GET /api/v1/statistics), para o /readyz.
+// get faz GET com a chave atual. Se o Netdisco recusar a chave (401) e
+// ela puder ser renovada (login), renova uma vez e repete; a segunda
+// recusa volta como erro, sem laço. Logins por recusa têm intervalo
+// mínimo (renewInterval), sem rajada (R12).
+func (c *Client) get(ctx context.Context, hc *httpapi.Client, path string, query url.Values, out any) error {
+	k, err := c.auth.key(ctx)
+	if err != nil {
+		return err
+	}
+	err = hc.Get(context.WithValue(ctx, keyCtx{}, k), path, query, out)
+	var se *httpapi.StatusError
+	if !errors.As(err, &se) || se.Status != http.StatusUnauthorized {
+		return err
+	}
+	fresh, ok, rerr := c.auth.renew(ctx, k)
+	if !ok {
+		return err
+	}
+	if errors.Is(rerr, errRenewTooSoon) {
+		return fmt.Errorf("%w (%w)", err, rerr)
+	}
+	if rerr != nil {
+		return fmt.Errorf("%w; renovar a chave: %w", err, rerr)
+	}
+	return hc.Get(context.WithValue(ctx, keyCtx{}, fresh), path, query, out)
+}
+
+// Ping faz uma leitura autenticada leve (GET /api/v1/statistics), para o
+// /readyz e o palantir check. Com login, confere também usuário e senha.
 func (c *Client) Ping(ctx context.Context) error {
 	var v any
-	return c.health.Get(ctx, "/api/v1/statistics", nil, &v)
+	return c.get(ctx, c.health, "/api/v1/statistics", nil, &v)
 }
 
 // DeviceSummary é uma linha de search/device.
@@ -73,7 +121,7 @@ func (c *Client) Devices(ctx context.Context) ([]DeviceSummary, error) {
 		}
 		var batch []DeviceSummary
 		// 404 aqui é URL base errada, não "nenhum device": erro da fonte.
-		if err := c.api.Get(ctx, "/api/v1/search/device", q, &batch); err != nil {
+		if err := c.get(ctx, c.api, "/api/v1/search/device", q, &batch); err != nil {
 			return nil, err
 		}
 		all = append(all, batch...)
@@ -163,7 +211,7 @@ type Module struct {
 // Device lê o detalhe do device.
 func (c *Client) Device(ctx context.Context, ip string) (*Device, error) {
 	var d Device
-	if err := c.api.Get(ctx, httpapi.Path("api", "v1", "object", "device", ip), nil, &d); err != nil {
+	if err := c.get(ctx, c.api, httpapi.Path("api", "v1", "object", "device", ip), nil, &d); err != nil {
 		return nil, err
 	}
 	return &d, nil
@@ -198,7 +246,7 @@ func (c *Client) Modules(ctx context.Context, ip string) ([]Module, error) {
 // "sem dado" (respostas.md).
 func list[T any](ctx context.Context, c *Client, ip, what string) ([]T, error) {
 	var out []T
-	err := c.api.Get(ctx, httpapi.Path("api", "v1", "object", "device", ip, what), nil, &out)
+	err := c.get(ctx, c.api, httpapi.Path("api", "v1", "object", "device", ip, what), nil, &out)
 	if httpapi.IsNotFound(err) {
 		return nil, nil
 	}

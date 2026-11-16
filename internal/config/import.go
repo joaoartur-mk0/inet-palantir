@@ -52,6 +52,27 @@ func compileRule(expr string) (*regexp.Regexp, error) {
 	return regexp.Compile("(?i)" + expr)
 }
 
+// parseSubnet aceita uma sub-rede em CIDR ou um IP sozinho, que vale como
+// /32 (IPv4) ou /128 (IPv6).
+func parseSubnet(s string) (netip.Prefix, bool) {
+	s = strings.TrimSpace(s)
+	if p, err := netip.ParsePrefix(s); err == nil {
+		if a := p.Addr(); a.Is4In6() {
+			if p.Bits() < 96 {
+				return netip.Prefix{}, false
+			}
+			p = netip.PrefixFrom(a.Unmap(), p.Bits()-96)
+		}
+		return p.Masked(), true
+	}
+	a, err := netip.ParseAddr(s)
+	if err != nil || a.Zone() != "" {
+		return netip.Prefix{}, false
+	}
+	a = a.Unmap()
+	return netip.PrefixFrom(a, a.BitLen()), true
+}
+
 // compile prepara as regras; devolve um erro por regra inválida.
 func (i *Import) compile() []error {
 	var errs []error
@@ -71,12 +92,12 @@ func (i *Import) compile() []error {
 		r.re = re
 		r.prefixes = r.prefixes[:0]
 		for _, s := range r.Subnets {
-			p, err := netip.ParsePrefix(s)
-			if err != nil {
-				errs = append(errs, fmt.Errorf("%s.subnets: %q inválida", where, s))
+			p, ok := parseSubnet(s)
+			if !ok {
+				errs = append(errs, fmt.Errorf("%s.subnets: %q inválida: use uma sub-rede em CIDR (10.0.0.0/24) ou um IP (10.0.0.1)", where, s))
 				continue
 			}
-			r.prefixes = append(r.prefixes, p.Masked())
+			r.prefixes = append(r.prefixes, p)
 		}
 	}
 	for k := range i.Roles {
@@ -110,6 +131,7 @@ func (i *Import) Prepare() error {
 // SiteFor devolve o site do device e a regra que o escolheu. As regras
 // precisam ter passado por Validate ou Prepare.
 func (i *Import) SiteFor(nameKey string, ip netip.Addr) (site, rule string, ok bool) {
+	ip = ip.Unmap() // IPv4 mapeado em IPv6 casa com a sub-rede IPv4
 	for k, r := range i.Sites {
 		if r.re != nil && r.re.MatchString(nameKey) {
 			return r.Site, fmt.Sprintf("import.sites[%d] (nome)", k), true

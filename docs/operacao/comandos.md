@@ -44,14 +44,23 @@ Detalhes em [deploy-lxc.md](deploy-lxc.md). `make deploy` e `make rollback` só 
 | Alvo | O que faz | Quando usar |
 | --- | --- | --- |
 | `make docker-build` | Gera a imagem `inet-palantir:dev` com a versão e o commit atuais | Raramente direto; `docker-up` já chama |
-| `make docker-up` | `docker-build`, cria credenciais locais em `deploy/docker/.local/` (`init-local.sh`, só na primeira vez), sobe o Compose com os **fakes** do Netdisco e do LibreNMS e espera o `/readyz` e o NetBox responderem (até 600 s) | Para subir ou atualizar o ambiente depois de mudar código |
+| `make docker-up` | `docker-build`, cria credenciais locais em `deploy/docker/.local/` (`init-local.sh`, só na primeira vez), sobe o Compose com os **fakes** do Netdisco e do LibreNMS, espera o `/readyz` e o NetBox responderem (até 600 s) e roda `docker-base`: o NetBox já sai com o usuário `palantir` e o token dele no `secrets.yaml` local | Para subir ou atualizar o ambiente depois de mudar código. Não apaga dados |
 | `make docker-up-lab` | Igual ao `docker-up`, mas com `deploy/docker/.local/config.lab.yaml`: o Palantir **lê** o Netdisco e o LibreNMS reais (somente leitura). Falha se o arquivo não existir | Para testar contra dados reais |
-| `make docker-seed` | Roda `seed/seed.py` no NetBox local (cadastro base, devices de exemplo, custom fields, permissão do usuário `palantir`) e depois `netbox-token.sh`. Idempotente | Depois do primeiro `docker-up` ou de um `docker-down` |
+| `make docker-base` | Roda `seed/base.py` no NetBox local (usuário `palantir` e permissões, tags, custom fields, fabricantes, roles e platforms; sem site nem device) e depois `netbox-token.sh`. Idempotente | Já roda no `docker-up`; direto, para refazer o cadastro base |
+| `make docker-seed` | `seed/base.py` mais `seed/seed.py` (site `pop-centro`, devices de exemplo, VLANs e um cabo, os mesmos dos fixtures) e `netbox-token.sh`. Idempotente | Para testar com os fakes; dispensável com `docker-up-lab`, em que o `import` traz a rede real |
 | `make docker-token` | Recria o token v2 do usuário `palantir` no NetBox local, grava em `.local/secrets.yaml` sem exibir e reinicia o Palantir. Não faz nada se o token atual autentica | Quando o `/readyz?strict=1` mostra o NetBox com 401 |
+| `make docker-secret KEY=<chave>` | Troca um segredo (ou vários: `KEY="netdisco_username netdisco_password"`) de `.local/secrets.yaml` com `palantir secret set`, num contêiner de uso único: pede o valor sem eco, valida e reinicia o Palantir. Com `docker-up-lab`, acrescente `PALANTIR_CONFIG=./.local/config.lab.yaml` | Token novo do Netdisco ou do LibreNMS, sem `docker-down` |
+| `make docker-palantir ARGS="..."` | Roda `palantir <ARGS>` no contêiner do Palantir em execução (`ARGS="check"`, `ARGS="secret list"`, `ARGS="import --apply"`) | Qualquer subcomando sem digitar o `docker compose exec` |
 | `make docker-test` | Roteiro de ponta a ponta (`smoke.sh`): `/healthz`, `/readyz` autenticado, `migrate` idempotente, `version`, seed, `collect` duas vezes com saída igual e sem falhas, leitura do NetBox | Para validar uma fase que toca integração |
 | `make docker-down` | Derruba o ambiente e **apaga os volumes** (bancos do NetBox e do Palantir). Mantém `deploy/docker/.local/` | Para recomeçar do zero |
 
-Sequência típica do zero: `make docker-up && make docker-seed && make docker-test`. Para credenciais novas: `make docker-down`, apague `deploy/docker/.local/` (os tokens do perfil de laboratório estão lá; guarde-os antes) e suba de novo.
+Sequência típica do zero: `make docker-up && make docker-seed && make docker-test`. Nada disso exige reset depois:
+
+- Trocar um token: `make docker-secret KEY=netdisco_token` e depois `make docker-palantir ARGS="check"`.
+- Device novo no Netdisco ou no LibreNMS: `make docker-palantir ARGS="import"` (dry-run) e `ARGS="import --apply"`.
+- Mudar `config.yaml` (regras de importação, URLs): os comandos avulsos leem o arquivo a cada execução; reinicie só o Palantir (`docker compose -f deploy/docker/docker-compose.yml restart palantir`) se o editor tiver trocado o arquivo por outro (o contêiner continua vendo o antigo) ou para o `serve` ler a mudança.
+
+`make docker-down` só para recomeçar do zero: apaga os bancos do NetBox e do Palantir.
 
 ### Previstos
 
@@ -70,7 +79,7 @@ palantir --version | version | -v   versão e commit
 palantir <comando> --help           opções do comando
 ```
 
-Os comandos que leem configuração aceitam `--config` (padrão `/etc/inet-palantir/config.yaml`) e `--secrets` (padrão `/etc/inet-palantir/secrets.yaml`, permissão 0600). Nenhum subcomando aceita argumento posicional.
+Os comandos que leem configuração aceitam `--config` (padrão `/etc/inet-palantir/config.yaml`) e `--secrets` (padrão `/etc/inet-palantir/secrets.yaml`, permissão 0600). Só `secret` aceita argumentos posicionais (a ação e a chave).
 
 | Comando | O que faz | Grava fora do Palantir? | Versão |
 | --- | --- | --- | --- |
@@ -78,6 +87,8 @@ Os comandos que leem configuração aceitam `--config` (padrão `/etc/inet-palan
 | `migrate` | Migrações do River e do Palantir; idempotente. Lê só `database_url` do `config.yaml` | Não | 0.1 |
 | `collect` | Lê as fontes e imprime a visão normalizada | Não (só leitura) | 0.2 |
 | `fakeserver` | Fakes do Netdisco (`--netdisco :9000`) e do LibreNMS (`--librenms :9001`) a partir de `--fixtures` (padrão `testdata`). Só ambiente local | Não | 0.1 |
+| `check` | Testa o acesso a cada ferramenta (leitura autenticada leve) e mostra `ok`, `credencial recusada`, `rota não encontrada` ou `inacessível` | Não (só leitura) | 0.3 |
+| `secret` | `secret list` mostra quais segredos estão definidos (nunca o valor); `secret set <chave>...` troca valores pedidos sem eco, valida e grava mantendo dono e permissão | Não (só o `secrets.yaml`) | 0.3 |
 | `import` | Cadastra no NetBox o que as fontes observam, sem revisão manual; planilhas CSV de divergências. Simula sem `--apply`, salvo `modes.import: apply` | Só em apply (NetBox) | 0.3 |
 | `setup` | Instalador interativo: perfil produção ou testes, endereços e tokens; gera `config.yaml` e `secrets.yaml` | Não (só arquivos locais) | 0.3 |
 | `provision` | Provisiona um device no LibreNMS e no Netdisco | Sim | 0.4 |
@@ -141,6 +152,15 @@ PALANTIR_NETBOX_TOKEN=... PALANTIR_NETDISCO_TOKEN=... PALANTIR_LIBRENMS_TOKEN=..
   palantir setup --non-interactive --netbox-url https://netbox... --netdisco-url https://netdisco... --librenms-url https://librenms...
 ```
 
+### secret e check
+
+```bash
+palantir secret list                              # o que está definido, sem valores
+palantir secret set netdisco_token                # pede o valor sem eco
+printf '%s\n' "$VALOR" | palantir secret set librenms_token   # sem terminal
+palantir check                                    # confere as três ferramentas
+```
+
 ### Dentro do ambiente Docker
 
 No ambiente local, o binário está no contêiner `palantir` e já usa a configuração e os segredos do Compose (fakes ou laboratório, conforme o `make docker-up*` usado):
@@ -148,6 +168,8 @@ No ambiente local, o binário está no contêiner `palantir` e já usa a configu
 ```bash
 COMPOSE="docker compose -f deploy/docker/docker-compose.yml"
 
+make docker-palantir ARGS="check"                   # atalho para o exec abaixo
+make docker-secret KEY=netdisco_token               # troca o token e reinicia o Palantir
 $COMPOSE exec -T palantir palantir version
 $COMPOSE exec -T palantir palantir collect
 $COMPOSE exec -T palantir palantir collect --source netbox
@@ -167,6 +189,9 @@ O `serve` roda como a unit systemd `inet-palantir` (ver [deploy-lxc.md](deploy-l
 runuser -u palantir -- palantir version
 runuser -u palantir -- palantir collect --device SW-CENTRO-01
 runuser -u palantir -- palantir import                       # planilhas em /var/lib/inet-palantir/import
+runuser -u palantir -- palantir secret set netdisco_password  # troca a senha; depois:
+systemctl restart inet-palantir
+runuser -u palantir -- palantir check
 systemctl status inet-palantir
 journalctl -u inet-palantir -f
 ```

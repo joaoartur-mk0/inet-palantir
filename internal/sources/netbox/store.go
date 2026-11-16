@@ -43,7 +43,7 @@ var _ sources.IntendedStore = (*Store)(nil)
 
 // NewStore cria o store com o token v2 (Authorization: Bearer nbt_...).
 func NewStore(baseURL string, api config.API, token config.Secret, log *slog.Logger) (*Store, error) {
-	auth := func(h http.Header) { h.Set("Authorization", "Bearer "+token.Reveal()) }
+	auth := func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+token.Reveal()) }
 	newAPI := func(lim config.API) (*nbapi.ClientWithResponses, error) {
 		hc, err := httpapi.New("netbox", baseURL, lim, auth)
 		if err != nil {

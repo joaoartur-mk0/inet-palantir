@@ -21,7 +21,7 @@ const segredo = "token-ficticio-que-nunca-pode-vazar"
 
 var limites = config.API{Concurrency: 2, Timeout: 5 * time.Second}
 
-func bearer(h http.Header) { h.Set("Authorization", "Bearer "+segredo) }
+func bearer(r *http.Request) { r.Header.Set("Authorization", "Bearer "+segredo) }
 
 func TestGetDecodificaEAutentica(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

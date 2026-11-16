@@ -27,14 +27,15 @@ type Client struct {
 	name string
 	base *url.URL
 	hc   *http.Client
-	auth func(http.Header)
+	auth func(*http.Request)
 	sem  chan struct{}
 	max  int64 // maior corpo aceito
 }
 
-// New cria o cliente da ferramenta name em baseURL. auth acrescenta o
-// cabeçalho de autenticação; o valor nunca aparece em erro nem em log.
-func New(name, baseURL string, api config.API, auth func(http.Header)) (*Client, error) {
+// New cria o cliente da ferramenta name em baseURL. auth acrescenta a
+// autenticação à requisição (cabeçalho; o contexto da requisição está
+// disponível); o valor nunca aparece em erro nem em log.
+func New(name, baseURL string, api config.API, auth func(*http.Request)) (*Client, error) {
 	u, err := url.Parse(strings.TrimRight(baseURL, "/"))
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return nil, fmt.Errorf("%s: URL base inválida", name)
@@ -54,6 +55,9 @@ func New(name, baseURL string, api config.API, auth func(http.Header)) (*Client,
 		max:  MaxBody,
 	}, nil
 }
+
+// BaseURL é a URL base da ferramenta, sem barra no fim.
+func (c *Client) BaseURL() string { return c.base.String() }
 
 // Name é o nome da ferramenta, usado nas mensagens de erro.
 func (c *Client) Name() string { return c.name }
@@ -116,7 +120,7 @@ func (c *Client) Get(ctx context.Context, path string, query url.Values, out any
 	}
 	req.Header.Set("Accept", "application/json")
 	if c.auth != nil {
-		c.auth(req.Header)
+		c.auth(req)
 	}
 
 	resp, err := c.hc.Do(req)
@@ -162,7 +166,7 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 	}
 	req.Header.Set("Accept", "application/json")
 	if c.auth != nil {
-		c.auth(req.Header)
+		c.auth(req)
 	}
 	resp, err := c.hc.Do(req) //nolint:gosec // URL conferida acima contra a base configurada
 	if err != nil {

@@ -13,19 +13,32 @@ Roda o sistema inteiro na máquina do desenvolvedor, sem tocar na rede nem nas f
 ## Uso
 
 ```bash
-make docker-up     # gera a imagem, cria credenciais locais, sobe tudo e espera o /readyz
-make docker-seed   # cadastro base, devices de exemplo e token do usuário palantir no NetBox local
+make docker-up     # gera a imagem, cria credenciais locais, sobe tudo, espera o /readyz,
+                   # cria o cadastro base e o token do usuário palantir no NetBox local
+make docker-seed   # site e devices de exemplo (os dos fixtures), para testar com os fakes
 make docker-test   # roteiro de ponta a ponta
-make docker-down   # derruba e apaga os volumes
+make docker-down   # derruba e apaga os volumes (só para recomeçar do zero)
 ```
+
+### Operação do dia a dia, sem reset
+
+```bash
+make docker-palantir ARGS="check"            # NetBox, Netdisco e LibreNMS respondem com as credenciais atuais?
+make docker-palantir ARGS="secret list"      # quais segredos estão definidos (nunca o valor)
+make docker-secret KEY=netdisco_token        # troca um segredo (pede sem eco) e reinicia o Palantir
+make docker-palantir ARGS="import"           # device novo nas fontes: simula
+make docker-palantir ARGS="import --apply"   # e grava no NetBox local
+```
+
+Com `docker-up-lab`, passe também `PALANTIR_CONFIG=./.local/config.lab.yaml` ao `make docker-secret`, para validar o valor novo contra a configuração em uso.
 
 ### Perfil de laboratório (`make docker-up-lab`)
 
 Igual ao `docker-up`, mas o Palantir lê o Netdisco e o LibreNMS reais em vez dos fakes (exceção registrada no `CLAUDE.md`, seção 3: só leitura, com tokens somente leitura).
 
 1. Copie `deploy/docker/palantir/config.lab.example.yaml` para `deploy/docker/.local/config.lab.yaml` e troque as URLs.
-2. Ponha os tokens de leitura em `deploy/docker/.local/secrets.yaml` (`netdisco_token`, `librenms_token`).
-3. `make docker-up-lab`. Para voltar aos fakes, `make docker-up`; o Compose recria os contêineres do Palantir com a configuração versionada.
+2. `make docker-up-lab`.
+3. Ponha as credenciais de leitura com `make docker-secret KEY=librenms_token PALANTIR_CONFIG=./.local/config.lab.yaml` (idem para `netdisco_token`) e confira com `make docker-palantir ARGS="check"`. Para o Netdisco, prefira login com um usuário de leitura: a chave temporária do Netdisco expira, e com login o Palantir pede outra sozinho. Grave os dois valores juntos com `make docker-secret KEY="netdisco_username netdisco_password" PALANTIR_CONFIG=./.local/config.lab.yaml`, troque `netdisco.auth` para `login` no `config.lab.yaml` e rode `make docker-up-lab` de novo (ou reinicie o Palantir). Para voltar aos fakes, `make docker-up`; o Compose recria os contêineres do Palantir com a configuração versionada.
 
 O arquivo versionado `deploy/docker/palantir/config.yaml` sempre aponta para os fakes; nunca o edite para apontar para outra instância. A troca é feita pela variável `PALANTIR_CONFIG` do Compose.
 
@@ -55,23 +68,33 @@ Os fakes servem os fixtures anonimizados de `testdata/netdisco` e `testdata/libr
 - `deploy/docker/palantir/config.yaml`: configuração do Palantir local (versionada, sem segredos).
 - `deploy/docker/.local/` (fora do Git, criado por `deploy/docker/init-local.sh` na primeira subida):
   - `netbox.env`, `netbox-db.env`, `netbox-redis.env`, `netbox-redis-cache.env`: senhas e chaves aleatórias do NetBox local.
-  - `secrets.yaml`: cópia de `deploy/secrets.example.yaml` (valores fictícios), com permissão 0600. O `netbox_token` é trocado pelo token v2 do usuário `palantir` no `make docker-seed`.
+  - `secrets.yaml`: cópia de `deploy/secrets.example.yaml` (valores fictícios), com permissão 0600. O `netbox_token` é trocado pelo token v2 do usuário `palantir` no `make docker-up` (alvo `docker-base`); os outros valores, com `make docker-secret`.
   - `config.lab.yaml`: configuração do perfil de laboratório (opcional).
 - Os contêineres do Palantir rodam como root **só no ambiente local**, para ler o `secrets.yaml` 0600 montado do host. A imagem roda como usuário `palantir` por padrão.
-- Para gerar credenciais novas: `make docker-down` e depois apague `deploy/docker/.local/`.
+- Para gerar credenciais novas do NetBox local: `make docker-down` e depois apague `deploy/docker/.local/` (guarde antes os tokens do perfil de laboratório). Para trocar um token das ferramentas, basta `make docker-secret`.
 
 ## Seed
 
-`make docker-seed` roda `deploy/docker/seed/seed.py` dentro do NetBox (`manage.py nbshell`). É idempotente e cria:
+Dois scripts, rodados dentro do NetBox (`manage.py nbshell`), ambos idempotentes:
+
+- `deploy/docker/seed/base.py` (`make docker-base`, que o `docker-up` já roda): o cadastro base, sem site nem device. Com ele o NetBox está pronto para o `palantir import` trazer a rede das fontes (perfil de laboratório).
+- `deploy/docker/seed/seed.py` (`make docker-seed`, junto com o `base.py`): site e devices de exemplo, os mesmos dos fixtures dos fakes.
+
+Cadastro base:
 
 - Usuário de serviço `palantir` (R6) com a permissão `palantir-leitura` (`view` em devices, interfaces, cabos, IPs, VLANs, prefixos, cadastro base, custom fields e tags). Escrita só a partir da 0.3, nunca exclusão (R4).
-- Tags `monitorar` e `importado-v1`.
+- Permissão `palantir-importacao` (`add` e `change`, sem exclusão) nos objetos que a importação grava.
+- Tags `monitorar`, `importado-v1` e `porta-inativa`.
 - Custom fields de device `palantir_collect` (`off`, `api`, `ssh`; padrão `off`), `credential_profile`, `librenms_id`, `netdisco_ip`, `last_seen` e `firmware_version`; custom field de cabo `link_source`.
-- Site `POP-CENTRO`; fabricantes MikroTik, Huawei, ZTE e Datacom; roles RB, SW, OLT e PTP; as seis platforms (`routeros-v6`, `routeros-v7`, `huawei-vrp`, `zte-zxan`, `zte-titan`, `datacom-dmos`).
+- Fabricantes MikroTik, Huawei, ZTE e Datacom; roles RB, SW, OLT e PTP; as seis platforms (`routeros-v6`, `routeros-v7`, `huawei-vrp`, `zte-zxan`, `zte-titan`, `datacom-dmos`).
+
+Exemplos (`seed.py`):
+
+- Site `POP-CENTRO` e um device type de exemplo por fabricante.
 - Devices `RB-CENTRO-01`, `SW-CENTRO-01`, `OLT-CENTRO-01` e `SW-CENTRO-02` (Datacom), ativos, com tag `monitorar`, interface de gerência e IP primário em `192.0.2.0/24`.
 - VLANs 100 (`gerencia`) e 200 (`clientes`); cabo `link_source: lldp` entre `SW-CENTRO-01 GigabitEthernet0/0/1` (tagged, nativa 100, tagged 200) e `RB-CENTRO-01 sfp-sfpplus1`.
 
-Depois do seed, `deploy/docker/netbox-token.sh` (também disponível como `make docker-token`) cria um token v2 do `palantir`, grava em `.local/secrets.yaml` sem exibir o valor e reinicia o Palantir. É idempotente: se o token atual autentica em `/api/status/`, não faz nada.
+Depois de cada um, `deploy/docker/netbox-token.sh` (também disponível como `make docker-token`) cria um token v2 do `palantir`, grava em `.local/secrets.yaml` sem exibir o valor e reinicia o Palantir. É idempotente: se o token atual autentica em `/api/status/`, não faz nada.
 
 É um seed mínimo; o cadastro base completo da concepção (seção 9.1) entra quando a concepção estiver em `docs/concepcao.md`.
 

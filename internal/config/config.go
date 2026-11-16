@@ -40,7 +40,7 @@ type Config struct {
 	Listen      string      `yaml:"listen"`
 	DatabaseURL string      `yaml:"database_url"`
 	NetBox      NetBox      `yaml:"netbox"`
-	Netdisco    Endpoint    `yaml:"netdisco"`
+	Netdisco    Netdisco    `yaml:"netdisco"`
 	LibreNMS    Endpoint    `yaml:"librenms"`
 	Modes       Modes       `yaml:"modes"`
 	Import      Import      `yaml:"import"`
@@ -67,6 +67,24 @@ type API struct {
 	// Timeout vale para cada requisição, da conexão ao fim da resposta.
 	Timeout time.Duration `yaml:"timeout"`
 }
+
+// Netdisco é a fonte de topologia L2. A autenticação pode ser por chave de
+// API fixa (netdisco_token) ou por login: o Palantir pede a chave em
+// POST /login com usuário e senha e pede outra quando ela expira.
+type Netdisco struct {
+	Endpoint `yaml:",inline"`
+	Auth     NetdiscoAuth `yaml:"auth"`
+}
+
+// NetdiscoAuth é a forma de autenticação no Netdisco.
+type NetdiscoAuth string
+
+const (
+	// NetdiscoAuthToken usa netdisco_token do secrets.yaml (padrão).
+	NetdiscoAuthToken NetdiscoAuth = "token"
+	// NetdiscoAuthLogin usa netdisco_username e netdisco_password.
+	NetdiscoAuthLogin NetdiscoAuth = "login"
+)
 
 // Limites aceitos para API (R12).
 const (
@@ -162,6 +180,8 @@ type Secrets struct {
 	NetBoxToken         Secret                       `yaml:"netbox_token"`
 	NetBoxWebhookSecret Secret                       `yaml:"netbox_webhook_secret"`
 	NetdiscoToken       Secret                       `yaml:"netdisco_token"`
+	NetdiscoUsername    Secret                       `yaml:"netdisco_username"`
+	NetdiscoPassword    Secret                       `yaml:"netdisco_password"`
 	LibreNMSToken       Secret                       `yaml:"librenms_token"`
 	TelegramBotToken    Secret                       `yaml:"telegram_bot_token"`
 	CredentialProfiles  map[string]CredentialProfile `yaml:"credential_profiles"`
@@ -212,7 +232,7 @@ func Defaults() Config {
 			DailySummary:    "08:00",
 		},
 		NetBox:   NetBox{API: API{Concurrency: 4, Timeout: 30 * time.Second}},
-		Netdisco: Endpoint{API: API{Concurrency: 2, Timeout: 30 * time.Second}},
+		Netdisco: Netdisco{Endpoint: Endpoint{API: API{Concurrency: 2, Timeout: 30 * time.Second}}, Auth: NetdiscoAuthToken},
 		LibreNMS: Endpoint{API: API{Concurrency: 2, Timeout: 30 * time.Second}},
 		Concurrency: Concurrency{
 			Collectors:       8,
@@ -249,6 +269,8 @@ func Load(configPath, secretsPath string) (*Config, error) {
 		return nil, fmt.Errorf("segredos %s: %w", secretsPath, sanitizeYAMLError(err))
 	}
 
+	// O usuário do Netdisco vai no HTTP Basic: sem espaços nas pontas.
+	cfg.Secrets.NetdiscoUsername = NewSecret(strings.TrimSpace(cfg.Secrets.NetdiscoUsername.Reveal()))
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -363,6 +385,21 @@ func (c *Config) Validate() error {
 			add("%s.timeout: deve ser maior que zero e no máximo %s (R12)", name, maxAPITimeout)
 		}
 	}
+	switch c.Netdisco.Auth {
+	case NetdiscoAuthToken:
+		if c.Secrets.NetdiscoToken.IsZero() {
+			add("netdisco_token: obrigatório em secrets.yaml com netdisco.auth: %s", NetdiscoAuthToken)
+		}
+	case NetdiscoAuthLogin:
+		if u := c.Secrets.NetdiscoUsername.Reveal(); strings.TrimSpace(u) == "" || strings.Contains(u, ":") {
+			add("netdisco_username: obrigatório em secrets.yaml com netdisco.auth: %s, sem \":\"", NetdiscoAuthLogin)
+		}
+		if c.Secrets.NetdiscoPassword.IsZero() {
+			add("netdisco_password: obrigatório em secrets.yaml com netdisco.auth: %s", NetdiscoAuthLogin)
+		}
+	default:
+		add("netdisco.auth: %q inválido (%s ou %s)", c.Netdisco.Auth, NetdiscoAuthToken, NetdiscoAuthLogin)
+	}
 	if c.NetBox.ServiceUsername == "" {
 		add("netbox.service_username: obrigatório (usado para ignorar os próprios webhooks, R6)")
 	}
@@ -431,7 +468,7 @@ type named[T any] struct {
 
 func (s *Secrets) validate() []error {
 	var errs []error
-	for _, e := range []named[Secret]{{"netbox_token", s.NetBoxToken}, {"netbox_webhook_secret", s.NetBoxWebhookSecret}, {"netdisco_token", s.NetdiscoToken}, {"librenms_token", s.LibreNMSToken}} {
+	for _, e := range []named[Secret]{{"netbox_token", s.NetBoxToken}, {"netbox_webhook_secret", s.NetBoxWebhookSecret}, {"librenms_token", s.LibreNMSToken}} {
 		name, v := e.name, e.v
 		if v.IsZero() {
 			errs = append(errs, fmt.Errorf("%s: obrigatório em secrets.yaml", name))

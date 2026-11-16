@@ -23,7 +23,12 @@ O Netdisco é o especialista em topologia L2 e VLAN por porta (R9). O Palantir l
 | Conta de serviço | `POST /api/v1/user` com `{"username": "palantir", "permanent": true}` cria o usuário só com token (sem senha) e emite a chave; idempotente. `permanent` exige `allow_permanent_tokens` na configuração do Netdisco; `token_acl` restringe as origens que podem usar o token |
 | Encerrar | `GET /logout` invalida a chave e a sessão |
 
-Para o Palantir: **conta de serviço `palantir` com token permanente**, criada uma vez pelo administrador do Netdisco (não pelo Palantir). O token vai em `secrets.yaml` (`netdisco_token`).
+Para o Palantir, duas opções (`netdisco.auth`, ver `docs/tecnico/configuracao.md`):
+
+- `token`: **conta de serviço `palantir` com token permanente**, criada uma vez pelo administrador do Netdisco (não pelo Palantir). O token vai em `secrets.yaml` (`netdisco_token`). Exige `allow_permanent_tokens`.
+- `login`: usuário **sem admin** com senha (`netdisco_username` e `netdisco_password`). O Palantir chama `POST /login` e, quando a chave expira (401 `invalid or expired token`), faz login de novo uma vez. Nunca chama `GET /logout`. Útil quando não é possível ligar `allow_permanent_tokens`; a senha vale mais que um token (também entra na interface web), por isso o usuário precisa ser só de leitura.
+
+> **A confirmar (login):** se cada `POST /login` gera uma chave nova e invalida a anterior do mesmo usuário. Se sim, dois processos do Palantir com o mesmo `netdisco_username` (o `serve` com jobs, a partir da 0.4, e um `palantir import`, `collect` ou `check` manual) derrubam a chave um do outro; cada um renova no máximo a cada 30 segundos, e leituras nesse meio-tempo falham. Na 0.3 o `serve` só lê o Netdisco no `/readyz?strict=1`. Conferir com o usuário de leitura real antes da 0.4; se confirmar, usar token permanente ou um usuário por processo.
 
 > **A confirmar:** quais rotas um usuário sem papel de administrador pode chamar. Os testes de 2026-11-09 usaram uma chave temporária de usuário **administrador**; a conta de serviço `palantir` deve ser criada sem `admin` e a leitura conferida com ela. `POST /api/v1/queue/jobs` (0.4) pode exigir `admin` ou `port_control` (campos de `GET /api/v1/users`).
 

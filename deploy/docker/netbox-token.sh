@@ -20,7 +20,7 @@ if [[ "$atual" == nbt_* ]]; then
 fi
 
 saida=$("${compose[@]}" exec -T netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py \
-  nbshell -c "$(cat seed/token.py)" 2>&1) || { echo "falha ao criar o token (rode make docker-seed antes)"; exit 1; }
+  nbshell -c "$(cat seed/token.py)" 2>&1) || { echo "falha ao criar o token (rode make docker-base antes)"; exit 1; }
 novo=$(sed -n 's/^PALANTIR-TOKEN=//p' <<<"$saida")
 if [[ "$novo" != nbt_* ]]; then
   echo "o NetBox não devolveu um token v2"

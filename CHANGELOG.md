@@ -40,6 +40,16 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 - `palantir setup`: instalador interativo com perfil de produção ou de testes;
   tokens sem eco ou por variável de ambiente; configuração validada antes de
   ser gravada (M0.5).
+- `palantir secret list` e `palantir secret set <chave>`: troca um segredo
+  pedido sem eco, valida e grava mantendo comentários, dono e permissão;
+  nunca exibe valores (M0.5, R10).
+- `palantir check`: leitura autenticada leve no NetBox, no Netdisco e no
+  LibreNMS, com o motivo de cada falha (credencial recusada, URL, rede) (M0.5).
+- Netdisco com `netdisco.auth: login`: usuário e senha de leitura; a chave é
+  obtida em `POST /login`, guardada só em memória e renovada uma vez quando
+  expira; senha recusada não é tentada de novo (M0.5, R10, R12).
+- `import.sites[].subnets` aceita IP sozinho (vale `/32`), e a mensagem de
+  sub-rede inválida diz o formato esperado (M2.1).
 - `make package`, `make deploy HOST=` e `make rollback HOST=`, com
   `deploy/lxc/` (unit systemd, `install.sh`, `update.sh` com volta
   automática se o `/readyz` falhar, `rollback.sh` e exemplo do Caddy) (M0.5).
@@ -53,6 +63,10 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 - Seed do NetBox local: permissão de criar e alterar (sem excluir) para o
   usuário `palantir` e a tag `porta-inativa`; `make docker-test` exercita a
   importação (dry-run, apply e reaplicação sem mudanças).
+- Ambiente local: `make docker-up` já cria o cadastro base e o token do
+  usuário `palantir` no NetBox local (`seed/base.py`, alvo `docker-base`);
+  `docker-seed` fica só com os exemplos. Novos alvos `docker-secret KEY=` e
+  `docker-palantir ARGS=`: trocar token ou importar device novo sem reset.
 
 ## [0.2.0] - 2026-11-11
 

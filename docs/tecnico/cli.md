@@ -23,6 +23,8 @@ Referência rápida de todos os comandos, com os alvos do `make`, em [comandos.m
 | `collect` | Coleta e imprime a observação normalizada | 0.2 (disponível) |
 | `import` | Cadastra no NetBox o que as fontes observam, sem revisão manual (dry-run por padrão) | 0.3 (disponível) |
 | `setup` | Instalador: gera `config.yaml` e `secrets.yaml` (produção ou testes) | 0.3 (disponível) |
+| `secret` | Lista e troca os segredos do `secrets.yaml` sem exibir os valores | 0.3 (disponível) |
+| `check` | Testa o acesso ao NetBox, ao Netdisco e ao LibreNMS com a configuração atual | 0.3 (disponível) |
 | `provision` | Provisiona um device no LibreNMS e no Netdisco | 0.4 |
 | `reconcile` | Um ciclo completo de reconciliação sob demanda | 0.5 |
 
@@ -96,16 +98,40 @@ Lê o Netdisco, o LibreNMS e o NetBox (com o cadastro base) ao mesmo tempo, mesc
 ```
 palantir setup [--dir /etc/inet-palantir] [--force] [--non-interactive] [--profile producao|testes]
                [--listen ...] [--database-url ...] [--netbox-url ...] [--netbox-user ...]
-               [--netdisco-url ...] [--librenms-url ...] [--import-dir ...] [--import-mode dry-run|apply]
+               [--netdisco-url ...] [--netdisco-auth token|login] [--librenms-url ...]
+               [--import-dir ...] [--import-mode dry-run|apply]
 ```
 
 Instalador. Pergunta o perfil (`producao` grava `env: prod`; `testes`, `env: lab`), os endereços do NetBox, Netdisco e LibreNMS, o banco e o modo padrão da importação (`modes.import`, usado por `palantir import` sem `--apply` nem `--dry-run`), e grava `config.yaml` (0640) e `secrets.yaml` (0600) em `--dir`. O que vier por flag não é perguntado.
 
-- Tokens nunca por flag (ficariam no histórico do shell, R10): pedidos sem eco no terminal ou lidos de `PALANTIR_NETBOX_TOKEN`, `PALANTIR_NETDISCO_TOKEN` e `PALANTIR_LIBRENMS_TOKEN`. O segredo do webhook do NetBox vem de `PALANTIR_NETBOX_WEBHOOK_SECRET` ou é gerado (64 caracteres hexadecimais).
-- Com `--force`, os segredos do `secrets.yaml` atual valem como padrão: Enter (ou `--non-interactive` sem a variável) mantém cada token, e o segredo do webhook não muda. Os arquivos novos herdam dono e grupo dos atuais (o serviço continua lendo).
+- Tokens nunca por flag (ficariam no histórico do shell, R10): pedidos sem eco no terminal ou lidos de `PALANTIR_NETBOX_TOKEN`, `PALANTIR_NETDISCO_TOKEN` e `PALANTIR_LIBRENMS_TOKEN`.
+- Netdisco: `--netdisco-auth token` (padrão) pede a chave fixa; `login` pede o usuário de leitura (ou `PALANTIR_NETDISCO_USERNAME`) e a senha sem eco (ou `PALANTIR_NETDISCO_PASSWORD`). Ver [configuracao.md](configuracao.md#netdisco). O segredo do webhook do NetBox vem de `PALANTIR_NETBOX_WEBHOOK_SECRET` ou é gerado (64 caracteres hexadecimais).
+- Com `--force`, os segredos do `secrets.yaml` atual valem como padrão: Enter (ou `--non-interactive` sem a variável) mantém cada token, e o segredo do webhook não muda. Só as chaves perguntadas são trocadas no arquivo atual: perfis de credencial, token do Telegram e comentários ficam; as credenciais do Netdisco da forma de autenticação que deixou de ser usada são removidas. Se o arquivo atual for ilegível (YAML inválido) ou tiver uma chave perguntada num formato que a edição por linha não troca (valor em bloco ou em várias linhas), o instalador para sem gravar nada; para recomeçar do zero, mova o arquivo para outro nome. Symlinks continuam valendo (o destino é atualizado). A forma de autenticação no Netdisco atual (`netdisco.auth`) é o padrão da pergunta. O `config.yaml` é gerado de novo (as regras `import.*` voltam vazias); para trocar só um segredo, use `palantir secret set`. Os arquivos novos herdam dono e grupo dos atuais (o serviço continua lendo).
 - Os arquivos são gravados com outro nome, validados com o mesmo carregador do `serve` e só então colocados no lugar: configuração inválida nunca substitui a atual. Arquivo existente só é sobrescrito com `--force`.
 - `--non-interactive`: usa as flags, os padrões e as variáveis; o que faltar é erro.
 - As regras `import.sites` e `import.roles` saem vazias, com exemplos comentados: sem elas, nenhum device novo é criado.
+
+## secret
+
+```
+palantir secret list [--secrets ...]
+palantir secret set <chave> [<chave>...] [--config ...] [--secrets ...]
+```
+
+Gerencia o `secrets.yaml` sem editar o arquivo à mão e sem exibir valores (R10).
+
+- `list`: para cada chave de texto (`netbox_token`, `netbox_webhook_secret`, `netdisco_token`, `netdisco_username`, `netdisco_password`, `librenms_token`, `telegram_bot_token`), mostra `definida`, `vazia` ou `ausente`; dos perfis de credencial, só os nomes.
+- `set <chave> [<chave>...]`: pede cada valor sem eco no terminal ou lê uma linha da entrada padrão por chave (`... | palantir secret set librenms_token`). Chaves que só valem juntas vão na mesma chamada, validadas uma vez: `palantir secret set netdisco_username netdisco_password`. Senhas (`*_password`) são gravadas como digitadas (só a quebra de linha sai); tokens e usuários perdem os espaços das pontas; valor só com espaços é recusado. A mesma regra vale para o `palantir setup`. As flags podem vir antes ou depois da ação. Nunca por flag ou argumento. Troca só a linha da chave (comentários e o resto do arquivo ficam iguais; chave ausente é acrescentada no fim; se `--secrets` for um symlink, o arquivo de destino é o atualizado), valida com o mesmo carregador do `serve` e só então substitui o arquivo, mantendo dono, grupo e permissão 0600. Se a validação falhar, nada é gravado.
+- Perfis de credencial (`credential_profiles`) e valores em várias linhas não são editados pelo comando.
+- O `serve` só lê o valor novo depois de reiniciar (`systemctl restart inet-palantir`; no Docker, `make docker-secret` já reinicia). Os demais comandos leem o arquivo a cada execução.
+
+## check
+
+```
+palantir check [--timeout 1m] [--config ...] [--secrets ...]
+```
+
+Faz uma leitura autenticada leve em cada ferramenta (as mesmas do `/readyz`: `GET /api/status/` no NetBox, `GET /api/v1/statistics` no Netdisco e `GET /api/v0/ping` no LibreNMS), ao mesmo tempo, e mostra uma linha por ferramenta: `ok`, `credencial recusada` (401 ou 403), `rota não encontrada, confira a URL` (404), `erro` (outro HTTP) ou `inacessível` (rede, DNS, timeout). Com `netdisco.auth: login`, confere também usuário e senha (faz um `POST /login`; ver a nota sobre chaves em `docs/apis/netdisco/README.md`). `--timeout` (padrão `1m`) limita o teste inteiro. Sai com código 1 se alguma falhar. Só lê.
 
 ## fakeserver
 
@@ -113,7 +139,7 @@ Instalador. Pergunta o perfil (`producao` grava `env: prod`; `testes`, `env: lab
 palantir fakeserver [--netdisco :9000] [--librenms :9001] [--fixtures testdata]
 ```
 
-Só ambiente local. Serve o Netdisco e o LibreNMS falsos a partir dos fixtures anonimizados de `--fixtures/netdisco` e `--fixtures/librenms` (na imagem Docker, `/usr/share/inet-palantir/fixtures`). Não lê `config.yaml` nem `secrets.yaml`.
+Só ambiente local. Serve o Netdisco e o LibreNMS falsos a partir dos fixtures anonimizados de `--fixtures/netdisco` e `--fixtures/librenms` (na imagem Docker, `/usr/share/inet-palantir/fixtures`). Não lê `config.yaml` nem `secrets.yaml`. O Netdisco falso aceita `POST /login` com qualquer usuário e senha (`netdisco.auth: login`).
 
 ## Códigos de saída
 
@@ -121,7 +147,7 @@ Só ambiente local. Serve o Netdisco e o LibreNMS falsos a partir dos fixtures a
 | --- | --- |
 | 0 | Sucesso (inclui `--help` e `--version`) |
 | 1 | O comando falhou ou ainda não foi implementado |
-| 2 | Uso incorreto: nenhum comando, comando desconhecido, flag inválida ou argumento solto (nenhum subcomando aceita argumentos posicionais) |
+| 2 | Uso incorreto: nenhum comando, comando desconhecido, flag inválida ou argumento solto (só `secret` aceita argumentos posicionais: a ação e a chave) |
 
 ## Versão
 

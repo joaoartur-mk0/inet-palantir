@@ -188,8 +188,10 @@ O arquivo de segredos nunca entra no Git; o repositório tem apenas `deploy/secr
 | `make deploy HOST=<lxc>` | Copia o pacote para o LXC, guarda o binário anterior, roda `palantir migrate`, reinicia o serviço e confere `/readyz`; se falhar, volta sozinho para a versão anterior |
 | `make rollback HOST=<lxc>` | Restaura o binário anterior e reinicia |
 | `make docker-build` | Gera a imagem local `inet-palantir:dev` |
-| `make docker-up` | Sobe o ambiente local completo (seção 3.6) |
-| `make docker-seed` | Carrega no NetBox local sites, roles, platforms, tags, custom fields e devices de exemplo |
+| `make docker-up` | Sobe o ambiente local completo (seção 3.6) e cria no NetBox local o cadastro base e o token do usuário `palantir` |
+| `make docker-seed` | Carrega no NetBox local site e devices de exemplo |
+| `make docker-secret KEY=<chave>` | Troca um segredo local com `palantir secret set` e reinicia o Palantir |
+| `make docker-palantir ARGS="..."` | Roda um subcomando no contêiner do Palantir |
 | `make docker-test` | Roda o roteiro de ponta a ponta no ambiente local |
 | `make docker-down` | Derruba o ambiente local e apaga os volumes |
 
@@ -243,7 +245,7 @@ No ambiente local:
 
 - O Telegram fica em `mode: log` (mensagens só aparecem no log).
 - Os coletores SSH apontam para um servidor SSH falso que responde com os fixtures de Huawei e ZTE, para testar parsers e a lista de comandos permitidos sem equipamento real.
-- `make docker-seed` cria no NetBox local o mesmo cadastro base da seção 9.1 da concepção e alguns devices de exemplo, para exercitar importação, provisionamento e reconciliação.
+- `make docker-up` cria no NetBox local o cadastro base (usuário `palantir`, permissões, tags, custom fields, roles e platforms) e o token; `make docker-seed` acrescenta site e devices de exemplo, para exercitar importação, provisionamento e reconciliação. Trocar um token ou importar um device novo não exige derrubar o ambiente.
 - Um perfil opcional `lab` troca os fakes pelas instâncias reais de laboratório (Netdisco e LibreNMS), mantendo o NetBox local.
 
 O `Dockerfile` usa build em duas etapas (compilação Go e imagem final Debian slim com Graphviz). A imagem não é publicada nem usada em produção.
@@ -562,6 +564,8 @@ palantir serve                         API, portal e workers
 palantir import                        planilhas de divergências, nada gravado (padrão)
 palantir import --apply                cadastra no NetBox o que as fontes observam (ADR 0006)
 palantir setup                         instalador: config.yaml e secrets.yaml (produção ou testes)
+palantir secret list | set <chave>     segredos do secrets.yaml, sem exibir valores
+palantir check                         testa o acesso ao NetBox, Netdisco e LibreNMS
 palantir reconcile [--apply]           um ciclo completo sob demanda
 palantir collect --device RB-CENTRO-01 coleta e imprime a observação normalizada
 palantir provision --device OLT-POP3-01 [--apply]

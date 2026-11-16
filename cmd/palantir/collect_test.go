@@ -19,20 +19,23 @@ import (
 
 // ambienteCollect sobe os fakes com os fixtures e um NetBox falso que serve
 // testdata/netbox, e escreve config.yaml e secrets.yaml apontando para eles.
-// Qualquer gravação nos fakes falha o teste: collect só lê.
+// Qualquer gravação nos fakes falha o teste: collect só lê (o login do
+// Netdisco, que não grava nada, é a exceção).
 func ambienteCollect(t *testing.T) (cfgPath, secPath string) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	fixtures := os.DirFS("../../testdata")
-	somenteLeitura := func(h http.Handler) http.Handler {
+	guard := func(h http.Handler, allowLogin bool) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Method != http.MethodGet {
+			// No Netdisco, POST /login só obtém a chave (netdisco.auth: login).
+			if r.Method != http.MethodGet && (!allowLogin || r.URL.Path != "/login") {
 				t.Errorf("collect gravou: %s %s", r.Method, r.URL.Path)
 			}
 			h.ServeHTTP(w, r)
 		})
 	}
-	nd := httptest.NewServer(somenteLeitura(fakes.NewNetdisco(fixtures)))
+	somenteLeitura := func(h http.Handler) http.Handler { return guard(h, false) }
+	nd := httptest.NewServer(guard(fakes.NewNetdisco(fixtures), true))
 	ln := httptest.NewServer(somenteLeitura(fakes.NewLibreNMS(fixtures)))
 	files := map[string]string{
 		"/api/status/": "status.json", "/api/dcim/devices/": "devices.json", "/api/dcim/interfaces/": "interfaces.json",

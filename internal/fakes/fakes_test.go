@@ -99,3 +99,20 @@ func TestLibreNMSFakeServeFixtures(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, get(t, h, http.MethodGet, "/api/v0/devices/9999/ports", true).Code)
 	assert.Equal(t, http.StatusNotFound, get(t, h, http.MethodGet, "/api/v0/devices/1/graphs", true).Code)
 }
+
+func TestNetdiscoFakeLogin(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h := NewNetdisco(fixtures)
+	assert.Equal(t, http.StatusUnauthorized, get(t, h, http.MethodPost, "/login", false).Code)
+
+	w := httptest.NewRecorder()
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/login", nil)
+	r.SetBasicAuth("leitura", "senha-ficticia")
+	h.ServeHTTP(w, r)
+	require.Equal(t, http.StatusOK, w.Code)
+	var out struct {
+		APIKey string `json:"api_key"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &out))
+	assert.NotEmpty(t, out.APIKey)
+}

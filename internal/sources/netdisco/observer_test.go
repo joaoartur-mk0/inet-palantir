@@ -39,7 +39,7 @@ func newObserver(t *testing.T, h http.Handler) *Observer {
 	t.Helper()
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
-	c, err := NewClient(srv.URL, limites, config.NewSecret(chave))
+	c, err := NewClient(srv.URL, limites, Credentials{Token: config.NewSecret(chave)})
 	require.NoError(t, err)
 	o := NewObserver(c, 2, 10*time.Second, slog.New(slog.DiscardHandler))
 	o.now = func() time.Time { return agora }
@@ -207,7 +207,7 @@ func TestAutenticaComAChaveSemPrefixo(t *testing.T) {
 	})
 	srv := httptest.NewServer(h)
 	defer srv.Close()
-	c, err := NewClient(srv.URL, limites, config.NewSecret(chave))
+	c, err := NewClient(srv.URL, limites, Credentials{Token: config.NewSecret(chave)})
 	require.NoError(t, err)
 	require.NoError(t, c.Ping(context.Background()))
 	assert.Equal(t, chave, got)

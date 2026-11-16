@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"path"
 	"slices"
+	"strconv"
+	"sync/atomic"
 
 	"github.com/gin-gonic/gin"
 )
@@ -43,6 +45,17 @@ func NewNetdisco(fixtures fs.FS) http.Handler {
 	slices.SortFunc(list, func(a, b summary) int { return cmp.Compare(a.IP, b.IP) })
 
 	bad := gin.H{"error": "Bad Device or Port", "return_url": "/"}
+	// Login (netdisco.auth: login): qualquer usuário e senha em HTTP Basic
+	// recebem uma chave nova. A chave não expira no fake; a renovação é
+	// testada em internal/sources/netdisco.
+	var logins atomic.Int64
+	r.POST("/login", func(c *gin.Context) {
+		if _, _, ok := c.Request.BasicAuth(); !ok {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Authentication failed"})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"api_key": "chave-do-fake-" + strconv.FormatInt(logins.Add(1), 10)})
+	})
 	api := r.Group("/api/v1", requireAuth(gin.H{"error": "Authentication required", "return_url": "/"}))
 	api.GET("/statistics", func(c *gin.Context) { serveFile(c, sub, "statistics.json", bad) })
 	api.GET("/search/device", func(c *gin.Context) { c.JSON(http.StatusOK, page(c, list)) })

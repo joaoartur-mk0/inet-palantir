@@ -35,7 +35,7 @@ Leitura das três fontes e normalização; nada é gravado fora do Palantir.
 
 Primeiro valor real: popular o NetBox com o que já existe. Entra também o deploy no LXC, pois é a primeira versão que vale instalar.
 
-- Tarefas: M2.1 mapeamento para objetos NetBox e regras de classificação; M2.2 planilhas CSV de divergências; M2.3 `import --apply` automático; M2.4 `id_map` e custom fields; M0.5 `package`, `deploy`, `rollback` e o instalador `palantir setup`.
+- Tarefas: M2.1 mapeamento para objetos NetBox e regras de classificação; M2.2 planilhas CSV de divergências; M2.3 `import --apply` automático; M2.4 `id_map` e custom fields; M0.5 `package`, `deploy`, `rollback`, o instalador `palantir setup` e os comandos de gerência `palantir secret` e `palantir check`.
 - Decisões (ADR 0006): VLAN única por VID, N:N com devices pelas portas; tag `porta-inativa` gerida pelo Palantir; device type mínimo (detalhado na 1.0); tipo de interface deduzido.
 - Regras cobertas: R3, R4.
 - Objetivo (ADR 0006): o Palantir coleta as fontes, resolve os conflitos e cadastra no NetBox sozinho, sem revisão manual. Planilhas CSV de divergências mostram o que foi resolvido e o que não foi, para aprimorar as regras até a resolução ser 100% automática.
@@ -53,7 +53,7 @@ O NetBox passa a comandar o LibreNMS e o Netdisco.
 
 Fecha o ciclo observado x pretendido, com o portal onde as pendências são decididas.
 
-- Tarefas: M4.1 `reconcile`; M4.2 portal e autenticação; M4.3 aprovação e exceção; M4.4 mapa físico; M4.5 resumo diário.
+- Tarefas: M4.1 `reconcile`; M4.2 portal e autenticação, com uma área de gerência (estado das fontes, teste de conexão e troca de credenciais, sobre a mesma lógica de `palantir check` e `palantir secret`); M4.3 aprovação e exceção; M4.4 mapa físico; M4.5 resumo diário.
 - Regras cobertas: R5.
 - Uso: pendências, aprovação com auditoria, mapa físico e resumo no Telegram.
 

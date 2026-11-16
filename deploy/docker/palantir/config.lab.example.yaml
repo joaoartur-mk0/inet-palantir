@@ -13,6 +13,11 @@ netbox:
   service_username: "palantir"
 netdisco:
   url: "http://netdisco.exemplo:5000"
+  # token: chave fixa (netdisco_token). Para usuário e senha de leitura,
+  # com a chave obtida e renovada sozinha: grave os dois com
+  #   make docker-secret KEY="netdisco_username netdisco_password" PALANTIR_CONFIG=./.local/config.lab.yaml
+  # e troque para auth: login.
+  auth: token
 librenms:
   url: "http://librenms.exemplo"
 

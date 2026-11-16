@@ -1,0 +1,87 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestCheckTodasAsFontesOK(t *testing.T) {
+	cfg, sec := ambienteCollect(t)
+	code, out, errOut := runArgs(t, "check", "--config", cfg, "--secrets", sec)
+	require.Equal(t, 0, code, errOut)
+	assert.Regexp(t, `netbox\s+ok`, out)
+	assert.Regexp(t, `netdisco\s+ok`, out)
+	assert.Regexp(t, `librenms\s+ok`, out)
+}
+
+func TestCheckClassificaFalhas(t *testing.T) {
+	cfg, sec := ambienteCollect(t)
+	recusa := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"error":"invalid or expired token"}`))
+	}))
+	t.Cleanup(recusa.Close)
+	semRota := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(semRota.Close)
+	morto := httptest.NewServer(http.NotFoundHandler())
+	mortoURL := morto.URL
+	morto.Close()
+
+	raw, err := os.ReadFile(cfg)
+	require.NoError(t, err)
+	lines := strings.Split(string(raw), "\n")
+	for i, l := range lines {
+		switch {
+		case strings.HasPrefix(l, "netdisco:"):
+			lines[i] = `netdisco: { url: "` + recusa.URL + `" }`
+		case strings.HasPrefix(l, "librenms:"):
+			lines[i] = `librenms: { url: "` + mortoURL + `", timeout: 2s }`
+		case strings.HasPrefix(l, "netbox:"):
+			lines[i] = `netbox: { url: "` + semRota.URL + `", service_username: palantir }`
+		}
+	}
+	require.NoError(t, os.WriteFile(cfg, []byte(strings.Join(lines, "\n")), 0o600))
+
+	code, out, errOut := runArgs(t, "check", "--config", cfg, "--secrets", sec)
+	assert.Equal(t, 1, code)
+	assert.Contains(t, errOut, "há ferramentas com problema")
+	assert.Regexp(t, `netdisco\s+credencial recusada: .*HTTP 401: invalid or expired token`, out)
+	assert.Regexp(t, `librenms\s+inacessível`, out)
+	assert.Regexp(t, `netbox\s+rota não encontrada`, out)
+	assert.NotContains(t, out, "nbt_x.y", "token nunca na saída (R10)")
+
+	code, _, _ = runArgs(t, "check", "extra")
+	assert.Equal(t, 2, code)
+}
+
+func TestCheckNetdiscoComLogin(t *testing.T) {
+	cfg, sec := ambienteCollect(t)
+	raw, err := os.ReadFile(cfg)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(cfg, []byte(strings.Replace(string(raw), `netdisco: { url: "`, `netdisco: { auth: login, url: "`, 1)), 0o600))
+	raw, err = os.ReadFile(sec)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(sec, []byte(strings.Replace(string(raw), `netdisco_token: "x"`, `netdisco_username: "leitura"`+"\n"+`netdisco_password: "senha-sentinela"`, 1)), 0o600))
+
+	code, out, errOut := runArgs(t, "check", "--config", cfg, "--secrets", sec)
+	require.Equal(t, 0, code, errOut+out)
+	assert.Regexp(t, `netdisco\s+ok`, out)
+	assert.NotContains(t, out+errOut, "senha-sentinela")
+
+	code, out, _ = runArgs(t, "collect", "--config", cfg, "--secrets", sec, "--source", "netdisco")
+	require.Equal(t, 0, code)
+	assert.NotEmpty(t, out)
+}
+
+func TestCheckTimeoutInvalido(t *testing.T) {
+	cfg, sec := ambienteCollect(t)
+	code, _, errOut := runArgs(t, "check", "--config", cfg, "--secrets", sec, "--timeout", "0s")
+	assert.Equal(t, 2, code)
+	assert.Contains(t, errOut, "--timeout")
+}

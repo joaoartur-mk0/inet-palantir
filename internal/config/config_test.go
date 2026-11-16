@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -379,4 +380,29 @@ func TestLoadDatabaseNaoExigeSegredos(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte("database_url: \"postgres://palantir@db/palantir\"\ncampo_errado: 1\n"), 0o600))
 	_, err = LoadDatabase(path)
 	require.Error(t, err, "campo desconhecido continua recusado")
+}
+
+func TestNetdiscoAuthLogin(t *testing.T) {
+	cfg, err := carregar(t, configMinima, segredosMinimos)
+	require.NoError(t, err)
+	assert.Equal(t, NetdiscoAuthToken, cfg.Netdisco.Auth, "padrão: chave fixa")
+
+	login := mesclar(configMinima, "netdisco: { auth: login }\n")
+	semToken := strings.Replace(segredosMinimos, `netdisco_token: "`+sentinela+`-nd"`, `netdisco_username: "palantir-leitura"
+netdisco_password: "`+sentinela+`-ndpw"`, 1)
+	cfg, err = carregar(t, login, semToken)
+	require.NoError(t, err)
+	assert.Equal(t, "palantir-leitura", cfg.Secrets.NetdiscoUsername.Reveal())
+	assert.Equal(t, sentinela+"-ndpw", cfg.Secrets.NetdiscoPassword.Reveal())
+	assert.NotContains(t, fmt.Sprintf("%+v", cfg), sentinela+"-ndpw", "senha redigida (R10)")
+
+	_, err = carregar(t, configMinima, semToken)
+	require.ErrorContains(t, err, "netdisco_token: obrigatório em secrets.yaml com netdisco.auth: token")
+	_, err = carregar(t, login, segredosMinimos)
+	require.ErrorContains(t, err, "netdisco_username: obrigatório")
+	require.ErrorContains(t, err, "netdisco_password: obrigatório")
+	_, err = carregar(t, login, strings.Replace(semToken, "palantir-leitura", "a:b", 1))
+	require.ErrorContains(t, err, "netdisco_username")
+	_, err = carregar(t, mesclar(configMinima, "netdisco: { auth: senha }\n"), segredosMinimos)
+	require.ErrorContains(t, err, `netdisco.auth: "senha" inválido`)
 }

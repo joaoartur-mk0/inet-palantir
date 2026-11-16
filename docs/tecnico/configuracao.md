@@ -21,6 +21,7 @@ O Palantir lê dois arquivos na inicialização:
 | `netbox.url`, `netdisco.url`, `librenms.url` | — (obrigatórios) | URL `http(s)://` completa, sem usuário ou senha |
 | `netbox.concurrency`, `netdisco.concurrency`, `librenms.concurrency` | `4`, `2`, `2` | Requisições simultâneas a cada ferramenta; de 1 a 32 (R12) |
 | `netbox.timeout`, `netdisco.timeout`, `librenms.timeout` | `30s` | Por requisição, da conexão ao fim da resposta; > 0 e até `5m` (R12) |
+| `netdisco.auth` | `token` | `token` (chave fixa `netdisco_token`) ou `login` (usuário e senha; ver [Netdisco](#netdisco)) |
 | `netbox.service_username` | — (obrigatório) | usuário do Palantir no NetBox; webhooks dele são ignorados (R6) |
 | `modes.import`, `modes.provision`, `modes.approve_pending` | `dry-run` | `dry-run` ou `apply` (R2) |
 | `collectors.enabled`, `collectors.routeros_api`, `collectors.ssh` | `false` | coleta direta (R13) |
@@ -50,14 +51,31 @@ import:
   sites:
     - site: pop-centro            # slug do site no NetBox
       name: "-CENTRO-"            # expressão regular no nome (sem caixa, sem domínio)
-      subnets: ["10.1.0.0/24"]    # ou sub-rede do IP de gerência
+      subnets: ["10.1.0.0/24", "10.2.0.7"]  # ou sub-rede do IP de gerência; IP sozinho vale /32
   roles:
     - { role: rb, platforms: [routeros-v6, routeros-v7] }
     - { role: sw, platforms: [huawei-vrp, datacom-dmos] }
     - { role: olt, platforms: [zte-zxan, zte-titan], model: "^C3" }   # todos os critérios preenchidos precisam casar
 ```
 
-Expressão inválida, sub-rede inválida ou regra sem critério são erro na carga da configuração.
+Expressão inválida, sub-rede inválida ou regra sem critério são erro na carga da configuração. Em `subnets`, um IP sem máscara vale como `/32` (IPv4) ou `/128` (IPv6); IPv4 escrito como IPv6 mapeado (`::ffff:10.0.0.0/120`) vale como o IPv4 equivalente.
+
+### Netdisco
+
+Duas formas de autenticação (`netdisco.auth`):
+
+- `token` (padrão): a chave fixa `netdisco_token` do `secrets.yaml`. Use com a conta de serviço de token permanente (`allow_permanent_tokens` no Netdisco; ver `docs/apis/netdisco/README.md`). Uma chave temporária expira e o Netdisco passa a responder 401.
+- `login`: `netdisco_username` e `netdisco_password` de um usuário **sem admin**, só leitura. O Palantir obtém a chave em `POST /login` (HTTP Basic) e a guarda só em memória (R10). Quando o Netdisco responde 401, faz login de novo uma vez e repete a requisição; uma segunda recusa vira erro, sem laço (R12). Requisições simultâneas compartilham um único login. Usuário ou senha recusados (401 ou 403 no `/login`) suspendem o login por 5 minutos, para não bloquear a conta; outra falha de login (5xx, rede, timeout), por 30 segundos. Logins por chave recusada acontecem no máximo um a cada 30 segundos: uma chave recusada antes disso (rota sem permissão para o usuário, ou outro processo com o mesmo usuário) não provoca outro login; aquela requisição falha e a chave continua valendo para as outras. Durante uma renovação, e se ela falhar, a chave atual continua sendo usada. Um login por vez: quem precisa de chave durante o login espera por ele só até o próprio prazo, e o login tem o prazo de `netdisco.timeout`. O Palantir nunca chama `GET /logout`.
+
+```yaml
+# config.yaml
+netdisco:
+  url: https://netdisco.example
+  auth: login
+# secrets.yaml
+netdisco_username: "palantir-leitura"
+netdisco_password: "..."
+```
 
 ### Senha do banco
 
@@ -69,7 +87,8 @@ Expressão inválida, sub-rede inválida ou regra sem critério são erro na car
 | --- | --- |
 | `netbox_token` | sim |
 | `netbox_webhook_secret` | sim |
-| `netdisco_token` | sim |
+| `netdisco_token` | com `netdisco.auth: token` (padrão) |
+| `netdisco_username`, `netdisco_password` | com `netdisco.auth: login`; o usuário não pode ter `:` e é usado sem espaços nas pontas. Grave os dois juntos: `palantir secret set netdisco_username netdisco_password` |
 | `librenms_token` | sim |
 | `telegram_bot_token` | só com `telegram.mode: send` |
 | `credential_profiles.<nome>` | não; cada perfil precisa de pelo menos uma credencial |
@@ -81,6 +100,8 @@ Perfil de credenciais (referenciado pelo custom field `credential_profile` do de
 | `snmp` | `version`, `community` | só `v2c` por enquanto; `community` obrigatória |
 | `routeros` | `user`, `password`, `transport` | `transport`: `api-ssl` ou `rest` |
 | `ssh` | `user`, `password` | ambos obrigatórios |
+
+Para trocar um valor sem editar o arquivo: `palantir secret set <chave>` (ver [cli.md](cli.md#secret)).
 
 ## Tipo `config.Secret` (R10)
 

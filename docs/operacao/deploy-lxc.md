@@ -55,6 +55,19 @@ Depois da instalação:
 2. Rode `runuser -u palantir -- palantir import` (dry-run) e revise as planilhas em `/var/lib/inet-palantir/import/<data-hora>/`, principalmente `nao_resolvidos.csv`.
 3. Com as regras afinadas, `runuser -u palantir -- palantir import --apply`.
 
+## Troca de credenciais
+
+Sem editar o `secrets.yaml` à mão e sem reinstalar:
+
+```bash
+runuser -u palantir -- palantir secret list                 # o que está definido, sem valores
+runuser -u palantir -- palantir secret set librenms_token   # pede o valor sem eco, valida e grava
+systemctl restart inet-palantir                             # o serve lê o valor novo
+runuser -u palantir -- palantir check                       # confere as três ferramentas
+```
+
+Para o Netdisco, `netdisco.auth: login` com um usuário de leitura (`netdisco_username` e `netdisco_password`) evita trocar a chave quando ela expira: o Palantir obtém outra sozinho ([configuracao.md](../tecnico/configuracao.md#netdisco)).
+
 ## Atualização (`make deploy HOST=<lxc>`)
 
 1. `make package` gera o pacote da versão atual.
@@ -78,6 +91,7 @@ journalctl -u inet-palantir -n 50
 curl -s http://127.0.0.1:8080/readyz
 curl -s 'http://127.0.0.1:8080/readyz?strict=1'
 runuser -u palantir -- palantir version
+runuser -u palantir -- palantir check
 ```
 
 ## Isolamento do systemd

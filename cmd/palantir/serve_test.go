@@ -84,6 +84,10 @@ func cfgTeste(dbURL, netbox, netdisco, librenms string) *config.Config {
 	cfg.NetBox.URL = netbox
 	cfg.Netdisco.URL = netdisco
 	cfg.LibreNMS.URL = librenms
+	// Sem config.Load: os segredos fictícios que ele exigiria.
+	cfg.Secrets.NetBoxToken = config.NewSecret("nbt_x.y")
+	cfg.Secrets.NetdiscoToken = config.NewSecret("chave-ficticia")
+	cfg.Secrets.LibreNMSToken = config.NewSecret("token-ficticio")
 	return &cfg
 }
 

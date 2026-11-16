@@ -1,6 +1,6 @@
 # Fixtures do NetBox
 
-Respostas do NetBox **local** (`make docker-up` + `make docker-seed`, NetBox 4.7.4), capturadas com o token do usuário `palantir`. Os dados são os do seed (`deploy/docker/seed/seed.py`): fictícios, com IPs em `192.0.2.0/24`; não vêm da produção.
+Respostas do NetBox **local** (`make docker-up` + `make docker-seed`, NetBox 4.7.4), capturadas com o token do usuário `palantir`. Os dados são os do seed (`deploy/docker/seed/base.py` e `seed.py`): fictícios, com IPs em `192.0.2.0/24`; não vêm da produção.
 
 | Arquivo | Rota |
 | --- | --- |

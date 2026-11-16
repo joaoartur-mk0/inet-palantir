@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Espera o ambiente local ficar de pé: /readyz do Palantir com 200 (banco
 # migrado) e o NetBox local respondendo por HTTP. Não exige o token do
-# NetBox, que só existe depois do make docker-seed; as checagens
+# NetBox, que só existe depois do make docker-base; as checagens
 # autenticadas de cada ferramenta ficam no smoke.sh. Uso: wait-ready.sh [segundos]
 set -euo pipefail
 limite="${1:-300}"

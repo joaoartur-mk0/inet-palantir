@@ -28,7 +28,7 @@ type Client struct {
 
 // NewClient cria o cliente com o token (Authorization: Bearer).
 func NewClient(baseURL string, api config.API, token config.Secret) (*Client, error) {
-	auth := func(h http.Header) { h.Set("Authorization", "Bearer "+token.Reveal()) }
+	auth := func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+token.Reveal()) }
 	c, err := httpapi.New("librenms", baseURL, api, auth)
 	if err != nil {
 		return nil, err

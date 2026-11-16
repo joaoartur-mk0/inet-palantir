@@ -28,7 +28,11 @@ func newSourceClients(cfg *config.Config, log *slog.Logger) (*sourceClients, err
 	if err != nil {
 		return nil, err
 	}
-	nd, err := netdisco.NewClient(cfg.Netdisco.URL, cfg.Netdisco.API, cfg.Secrets.NetdiscoToken)
+	cred := netdisco.Credentials{Token: cfg.Secrets.NetdiscoToken}
+	if cfg.Netdisco.Auth == config.NetdiscoAuthLogin {
+		cred = netdisco.Credentials{Username: cfg.Secrets.NetdiscoUsername.Reveal(), Password: cfg.Secrets.NetdiscoPassword}
+	}
+	nd, err := netdisco.NewClient(cfg.Netdisco.URL, cfg.Netdisco.API, cred)
 	if err != nil {
 		return nil, err
 	}

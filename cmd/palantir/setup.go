@@ -81,19 +81,21 @@ func readNoEcho(prompt string, out io.Writer) (string, error) {
 	if err != nil && !errors.Is(err, io.EOF) {
 		return "", err
 	}
-	return strings.TrimSpace(line), nil
+	return strings.TrimRight(line, "\r\n"), nil
 }
 
 type setupAnswers struct {
-	profile, listen, databaseURL, netboxURL, serviceUser, netdiscoURL, librenmsURL, importDir, importMode string
-	netboxToken, netdiscoToken, librenmsToken, webhookSecret                                              string
+	profile, listen, databaseURL, netboxURL, serviceUser, netdiscoURL, netdiscoAuth, librenmsURL, importDir, importMode string
+	netboxToken, netdiscoToken, netdiscoUser, netdiscoPassword, librenmsToken, webhookSecret                            string
 }
 
 // runSetup é o instalador: pergunta o perfil (produção ou testes) e os
 // endereços das ferramentas, e grava config.yaml e secrets.yaml (0600)
 // validados pelo config.Load. Tokens são pedidos sem eco ou lidos das
-// variáveis PALANTIR_NETBOX_TOKEN, PALANTIR_NETDISCO_TOKEN e
-// PALANTIR_LIBRENMS_TOKEN, nunca de flags (ficariam no histórico, R10).
+// variáveis PALANTIR_NETBOX_TOKEN, PALANTIR_NETDISCO_TOKEN (ou
+// PALANTIR_NETDISCO_USERNAME e PALANTIR_NETDISCO_PASSWORD, com
+// --netdisco-auth login) e PALANTIR_LIBRENMS_TOKEN, nunca de flags
+// (ficariam no histórico, R10).
 func runSetup(_ context.Context, args []string, stdout io.Writer) error {
 	fs := newFlagSet("setup", stdout)
 	dir := fs.String("dir", "/etc/inet-palantir", "diretório de config.yaml e secrets.yaml")
@@ -106,13 +108,15 @@ func runSetup(_ context.Context, args []string, stdout io.Writer) error {
 	fs.StringVar(&a.netboxURL, "netbox-url", "", "URL do NetBox")
 	fs.StringVar(&a.serviceUser, "netbox-user", "", "usuário de serviço do Palantir no NetBox (padrão palantir)")
 	fs.StringVar(&a.netdiscoURL, "netdisco-url", "", "URL do Netdisco")
+	fs.StringVar(&a.netdiscoAuth, "netdisco-auth", "", "autenticação no Netdisco: token (chave fixa) ou login (usuário e senha, chave renovada sozinha)")
 	fs.StringVar(&a.librenmsURL, "librenms-url", "", "URL do LibreNMS")
 	fs.StringVar(&a.importDir, "import-dir", "", "diretório das planilhas da importação")
 	fs.StringVar(&a.importMode, "import-mode", "", "modes.import: dry-run ou apply quando palantir import roda sem --apply/--dry-run (padrão dry-run)")
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
-	cfgPath, secPath := filepath.Join(*dir, "config.yaml"), filepath.Join(*dir, "secrets.yaml")
+	cfgPath := resolveTarget(filepath.Join(*dir, "config.yaml"))
+	secPath := resolveTarget(filepath.Join(*dir, "secrets.yaml"))
 	if !*force {
 		for _, p := range []string{cfgPath, secPath} {
 			if _, err := os.Stat(p); err == nil {
@@ -124,15 +128,37 @@ func runSetup(_ context.Context, args []string, stdout io.Writer) error {
 	// Com --force, os segredos atuais valem como padrão: trocar um endereço
 	// não pode girar o segredo do webhook nem exigir os tokens de novo.
 	var old setupAnswers
-	if raw, err := os.ReadFile(secPath); err == nil { //nolint:gosec // caminho do próprio secrets.yaml que será substituído
-		var cur struct {
-			NetBox   string `yaml:"netbox_token"`
-			Webhook  string `yaml:"netbox_webhook_secret"`
-			Netdisco string `yaml:"netdisco_token"`
-			LibreNMS string `yaml:"librenms_token"`
+	oldSecrets, err := os.ReadFile(secPath) //nolint:gosec // caminho do próprio secrets.yaml que será substituído
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		// Existe mas não dá para ler: regerar perderia o que o instalador
+		// não pergunta.
+		return fmt.Errorf("ler %s: %w", secPath, err)
+	}
+	if oldSecrets != nil {
+		if m, err := secretsMap(oldSecrets); err == nil {
+			for _, f := range setupSecretFields(&old) {
+				if v := mapValue(m, f.key); v != nil && v.Kind == yaml.ScalarNode && v.Tag != "!!null" {
+					*f.v = v.Value
+				}
+			}
+		} else {
+			// Regerar perderia o que o instalador não pergunta (perfis,
+			// Telegram, segredo do webhook).
+			return fmt.Errorf("%s: %w; corrija o arquivo, ou mova-o para outro nome para gerar um novo", secPath, err)
 		}
-		if yaml.Unmarshal(raw, &cur) == nil {
-			old = setupAnswers{netboxToken: cur.NetBox, webhookSecret: cur.Webhook, netdiscoToken: cur.Netdisco, librenmsToken: cur.LibreNMS}
+	}
+
+	// A forma de autenticação no Netdisco também vem do config.yaml atual:
+	// --force sem --netdisco-auth não pode trocar login por token.
+	oldAuth := string(config.NetdiscoAuthToken)
+	if raw, err := os.ReadFile(cfgPath); err == nil { //nolint:gosec // caminho do próprio config.yaml que será substituído
+		var cur struct {
+			Netdisco struct {
+				Auth string `yaml:"auth"`
+			} `yaml:"netdisco"`
+		}
+		if yaml.Unmarshal(raw, &cur) == nil && cur.Netdisco.Auth != "" {
+			oldAuth = cur.Netdisco.Auth
 		}
 	}
 
@@ -143,12 +169,21 @@ func runSetup(_ context.Context, args []string, stdout io.Writer) error {
 	ask.text(&a.netboxURL, "URL do NetBox", "")
 	ask.text(&a.serviceUser, "Usuário de serviço no NetBox", "palantir")
 	ask.text(&a.netdiscoURL, "URL do Netdisco", "")
+	ask.choice(&a.netdiscoAuth, "Autenticação no Netdisco (token ou login)", oldAuth, string(config.NetdiscoAuthToken), string(config.NetdiscoAuthLogin))
 	ask.text(&a.librenmsURL, "URL do LibreNMS", "")
 	ask.text(&a.importDir, "Diretório das planilhas da importação", "/var/lib/inet-palantir/import")
 	ask.choice(&a.importMode, "Modo padrão da importação (dry-run ou apply)", "dry-run", "dry-run", "apply")
-	ask.secret(&a.netboxToken, "Token v2 do NetBox (nbt_...)", "PALANTIR_NETBOX_TOKEN", old.netboxToken)
-	ask.secret(&a.netdiscoToken, "Chave da API do Netdisco", "PALANTIR_NETDISCO_TOKEN", old.netdiscoToken)
-	ask.secret(&a.librenmsToken, "Token da API do LibreNMS", "PALANTIR_LIBRENMS_TOKEN", old.librenmsToken)
+	ask.secret(&a.netboxToken, "netbox_token", "Token v2 do NetBox (nbt_...)", "PALANTIR_NETBOX_TOKEN", old.netboxToken)
+	if a.netdiscoAuth == string(config.NetdiscoAuthLogin) {
+		if u := strings.TrimSpace(os.Getenv("PALANTIR_NETDISCO_USERNAME")); u != "" {
+			a.netdiscoUser = u
+		}
+		ask.text(&a.netdiscoUser, "Usuário de leitura no Netdisco (sem admin)", old.netdiscoUser)
+		ask.secret(&a.netdiscoPassword, "netdisco_password", "Senha desse usuário no Netdisco", "PALANTIR_NETDISCO_PASSWORD", old.netdiscoPassword)
+	} else {
+		ask.secret(&a.netdiscoToken, "netdisco_token", "Chave da API do Netdisco", "PALANTIR_NETDISCO_TOKEN", old.netdiscoToken)
+	}
+	ask.secret(&a.librenmsToken, "librenms_token", "Token da API do LibreNMS", "PALANTIR_LIBRENMS_TOKEN", old.librenmsToken)
 	if ask.err != nil {
 		return ask.err
 	}
@@ -161,52 +196,49 @@ func runSetup(_ context.Context, args []string, stdout io.Writer) error {
 		a.webhookSecret = hex.EncodeToString(b) // configurar o mesmo no webhook do NetBox (0.4)
 	}
 
-	if err := os.MkdirAll(*dir, 0o750); err != nil {
-		return fmt.Errorf("criar %s: %w", *dir, err)
-	}
-	// Grava em arquivos temporários, valida com o mesmo carregador do
-	// serviço e só então troca: configuração inválida nunca fica no lugar.
-	tmpCfg, tmpSec := cfgPath+".novo", secPath+".novo"
-	defer func() { _ = os.Remove(tmpCfg); _ = os.Remove(tmpSec) }()
-	if err := os.WriteFile(tmpCfg, []byte(configYAML(a)), 0o640); err != nil { //nolint:gosec // config.yaml não tem segredo; o grupo palantir lê
-		return err
-	}
-	if err := os.WriteFile(tmpSec, []byte(secretsYAML(a)), 0o600); err != nil {
-		return err
-	}
-	if _, err := config.Load(tmpCfg, tmpSec); err != nil {
-		return fmt.Errorf("configuração gerada é inválida: %w", err)
-	}
-	// Com --force, os arquivos novos herdam dono e grupo dos atuais: o
-	// install.sh deixa secrets.yaml do usuário palantir e config.yaml do
-	// grupo palantir, e o serviço precisa continuar lendo os dois.
-	for _, f := range [][2]string{{tmpSec, secPath}, {tmpCfg, cfgPath}} {
-		if err := keepOwner(f[0], f[1]); err != nil {
-			return err
+	for _, d := range []string{*dir, filepath.Dir(cfgPath), filepath.Dir(secPath)} {
+		if err := os.MkdirAll(d, 0o750); err != nil {
+			return fmt.Errorf("criar %s: %w", d, err)
 		}
-		if err := os.Rename(f[0], f[1]); err != nil {
+	}
+	secrets := []byte(secretsYAML(a))
+	if oldSecrets != nil {
+		// --force: atualiza as chaves perguntadas no arquivo atual, sem
+		// perder o que o instalador não pergunta (perfis de credencial,
+		// token do Telegram, a outra forma de autenticação no Netdisco).
+		// Arquivo ilegível já foi descartado acima; legível mas fora do que
+		// a edição por linha aceita, o instalador para em vez de perder
+		// essas chaves.
+		merged, err := mergeSecrets(oldSecrets, a)
+		if err != nil {
+			return fmt.Errorf("%w; ajuste o secrets.yaml à mão ou use palantir secret set", err)
+		}
+		secrets = merged
+	}
+	// Temporários validados com o mesmo carregador do serviço antes de
+	// substituir os atuais.
+	tmpCfg, err := writeTemp(cfgPath, []byte(configYAML(a)), 0o640)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(tmpCfg) }()
+	tmpSec, err := writeTemp(secPath, secrets, 0o600)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(tmpSec) }()
+	if _, err := config.Load(tmpCfg, tmpSec); err != nil {
+		msg := strings.NewReplacer(tmpCfg, cfgPath, tmpSec, secPath).Replace(err.Error())
+		return fmt.Errorf("configuração gerada é inválida: %s", msg)
+	}
+	for _, f := range [][2]string{{tmpSec, secPath}, {tmpCfg, cfgPath}} {
+		if err := commitTemp(f[0], f[1]); err != nil {
 			return err
 		}
 	}
 	fmt.Fprintf(stdout, "\nGravados %s e %s (perfil %s).\n", cfgPath, secPath, a.profile)
 	fmt.Fprintln(stdout, "Próximos passos: preencha as regras import.sites e import.roles no config.yaml,")
 	fmt.Fprintln(stdout, "rode palantir migrate e depois palantir import (dry-run) para ver as planilhas.")
-	return nil
-}
-
-// keepOwner dá a tmp o dono e o grupo de current, se current existir.
-func keepOwner(tmp, current string) error {
-	st, err := os.Stat(current)
-	if err != nil {
-		return nil //nolint:nilerr // arquivo novo: fica com o dono de quem roda
-	}
-	sys, ok := st.Sys().(*syscall.Stat_t)
-	if !ok {
-		return nil
-	}
-	if err := os.Lchown(tmp, int(sys.Uid), int(sys.Gid)); err != nil {
-		return fmt.Errorf("manter dono de %s: %w", current, err)
-	}
 	return nil
 }
 
@@ -222,7 +254,10 @@ func newAsker(out io.Writer, interactive bool) *asker {
 	return &asker{out: out, interactive: interactive, in: bufio.NewReader(setupIO.in)}
 }
 
-func (a *asker) line(prompt string) string {
+func (a *asker) line(prompt string) string { return strings.TrimSpace(a.rawLine(prompt)) }
+
+// rawLine lê uma resposta sem a quebra de linha, com os espaços.
+func (a *asker) rawLine(prompt string) string {
 	fmt.Fprint(a.out, prompt)
 	s, err := a.in.ReadString('\n')
 	if err != nil && !errors.Is(err, io.EOF) {
@@ -231,7 +266,7 @@ func (a *asker) line(prompt string) string {
 	if errors.Is(err, io.EOF) && s == "" {
 		a.err = fmt.Errorf("entrada terminou antes de responder %q", strings.TrimSuffix(prompt, ": "))
 	}
-	return strings.TrimSpace(s)
+	return strings.TrimRight(s, "\r\n")
 }
 
 func (a *asker) text(v *string, label, def string) {
@@ -277,11 +312,12 @@ func (a *asker) choice(v *string, label, def string, options ...string) {
 // secret pede um token: da variável de ambiente, ou sem eco no terminal.
 // current é o valor do secrets.yaml existente (setup --force): Enter o
 // mantém, e sem terminal interativo ele é usado direto.
-func (a *asker) secret(v *string, label, env, current string) {
+func (a *asker) secret(v *string, key, label, env, current string) {
 	if a.err != nil {
 		return
 	}
-	if s := strings.TrimSpace(os.Getenv(env)); s != "" {
+	// Mesma normalização do palantir secret set (normalizeSecret).
+	if s := normalizeSecret(key, os.Getenv(env)); s != "" {
 		*v = s
 		return
 	}
@@ -305,9 +341,9 @@ func (a *asker) secret(v *string, label, env, current string) {
 				return
 			}
 		} else {
-			s = a.line(prompt + ": ")
+			s = a.rawLine(prompt + ": ")
 		}
-		*v = cmp.Or(s, current)
+		*v = cmp.Or(normalizeSecret(key, s), current)
 	}
 }
 
@@ -326,7 +362,7 @@ func configYAML(a setupAnswers) string {
 	fmt.Fprintf(&b, "# Gerado por palantir setup (perfil %s). Referência: docs/tecnico/configuracao.md.\n", a.profile)
 	fmt.Fprintf(&b, "env: %s\nlisten: %s\ndatabase_url: %s\n\n", env, q(a.listen), q(a.databaseURL))
 	fmt.Fprintf(&b, "netbox:\n  url: %s\n  service_username: %s\n", q(a.netboxURL), q(a.serviceUser))
-	fmt.Fprintf(&b, "netdisco:\n  url: %s\nlibrenms:\n  url: %s\n\n", q(a.netdiscoURL), q(a.librenmsURL))
+	fmt.Fprintf(&b, "netdisco:\n  url: %s\n  auth: %s\nlibrenms:\n  url: %s\n\n", q(a.netdiscoURL), a.netdiscoAuth, q(a.librenmsURL))
 	fmt.Fprintf(&b, "modes:\n  import: %s\n  provision: dry-run\n  approve_pending: dry-run\n\n", a.importMode)
 	b.WriteString("telegram:\n  mode: log\n\n")
 	fmt.Fprintf(&b, "# Importação automática (ADR 0006). Device sem regra de site ou de role\n")
@@ -337,10 +373,73 @@ func configYAML(a setupAnswers) string {
 	return b.String()
 }
 
+// setupSecretField liga uma chave do secrets.yaml a um campo das respostas.
+type setupSecretField struct {
+	key string
+	v   *string
+}
+
+// setupSecretFields são as chaves do secrets.yaml que o instalador conhece,
+// na ordem em que são gravadas: uma lista só para ler (--force) e gravar.
+func setupSecretFields(a *setupAnswers) []setupSecretField {
+	return []setupSecretField{
+		{"netbox_token", &a.netboxToken},
+		{"netbox_webhook_secret", &a.webhookSecret},
+		{"netdisco_token", &a.netdiscoToken},
+		{"netdisco_username", &a.netdiscoUser},
+		{"netdisco_password", &a.netdiscoPassword},
+		{"librenms_token", &a.librenmsToken},
+	}
+}
+
+// secretValues são as chaves que o instalador grava: as do Netdisco só da
+// forma de autenticação escolhida.
+func secretValues(a setupAnswers) [][2]string {
+	login := a.netdiscoAuth == string(config.NetdiscoAuthLogin)
+	var kv [][2]string
+	for _, f := range setupSecretFields(&a) {
+		switch f.key {
+		case "netdisco_token":
+			if login {
+				continue
+			}
+		case "netdisco_username", "netdisco_password":
+			if !login {
+				continue
+			}
+		}
+		kv = append(kv, [2]string{f.key, *f.v})
+	}
+	return kv
+}
+
+// mergeSecrets grava as respostas no secrets.yaml atual e tira as
+// credenciais do Netdisco da forma que deixou de ser usada (a senha vale
+// mais que um token e não deve ficar no disco sem uso).
+func mergeSecrets(raw []byte, a setupAnswers) ([]byte, error) {
+	var err error
+	for _, kv := range secretValues(a) {
+		if raw, err = updateSecretText(raw, kv[0], kv[1]); err != nil {
+			return nil, fmt.Errorf("atualizar o secrets.yaml atual: %w", err)
+		}
+	}
+	unused := []string{"netdisco_username", "netdisco_password"}
+	if a.netdiscoAuth == string(config.NetdiscoAuthLogin) {
+		unused = []string{"netdisco_token"}
+	}
+	for _, k := range unused {
+		if raw, err = removeSecretText(raw, k); err != nil {
+			return nil, fmt.Errorf("atualizar o secrets.yaml atual: %w", err)
+		}
+	}
+	return raw, nil
+}
+
 func secretsYAML(a setupAnswers) string {
 	var b strings.Builder
 	b.WriteString("# Gerado por palantir setup. Permissão 0600; nunca versionar (R10).\n")
-	fmt.Fprintf(&b, "netbox_token: %s\nnetbox_webhook_secret: %s\nnetdisco_token: %s\nlibrenms_token: %s\n",
-		q(a.netboxToken), q(a.webhookSecret), q(a.netdiscoToken), q(a.librenmsToken))
+	for _, kv := range secretValues(a) {
+		fmt.Fprintf(&b, "%s: %s\n", kv[0], q(kv[1]))
+	}
 	return b.String()
 }

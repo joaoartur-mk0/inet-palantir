@@ -133,8 +133,10 @@ make test              testes unitários
 make test-integration  testes contra o laboratório (exige config de lab)
 make check             gofmt, golangci-lint, govulncheck e testes
 make docker-build      imagem local inet-palantir:dev
-make docker-up         ambiente local completo (NetBox local, fakes, Palantir)
-make docker-seed       cadastro base e devices de exemplo no NetBox local
+make docker-up         ambiente local completo (NetBox local, fakes, Palantir), com cadastro base e token
+make docker-seed       site e devices de exemplo no NetBox local
+make docker-secret KEY=... troca um segredo local sem exibir e reinicia o Palantir
+make docker-palantir ARGS="..." roda um subcomando no contêiner do Palantir
 make docker-test       roteiro de ponta a ponta no ambiente local
 make docker-down       derruba o ambiente local e apaga volumes
 make package           pacote para o LXC em dist/

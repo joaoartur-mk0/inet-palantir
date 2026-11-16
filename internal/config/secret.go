@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"reflect"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -83,4 +85,21 @@ func (s *Secret) UnmarshalYAML(n *yaml.Node) error {
 	}
 	*s = NewSecret(v)
 	return nil
+}
+
+// SecretKeys devolve as chaves de primeiro nível do secrets.yaml que guardam
+// um texto (tokens, usuários e senhas), na ordem da struct Secrets. Os
+// perfis de credencial, aninhados, ficam de fora. Usada por palantir secret.
+func SecretKeys() []string {
+	t := reflect.TypeFor[Secrets]()
+	var keys []string
+	for f := range t.Fields() {
+		if f.Type != reflect.TypeFor[Secret]() && f.Type.Kind() != reflect.String {
+			continue
+		}
+		if name, _, _ := strings.Cut(f.Tag.Get("yaml"), ","); name != "" && name != "-" {
+			keys = append(keys, name)
+		}
+	}
+	return keys
 }
