@@ -419,9 +419,16 @@ func TestApplyPaiAntesDoFilhoPelaProfundidade(t *testing.T) {
 }
 
 func TestFieldErrorsSoAsMensagens(t *testing.T) {
-	assert.Equal(t, "name: Nome repetido.; platform: Só ZTE. Outra.",
+	assert.Equal(t, "custom_fields.serial: X; name: Nome repetido.; platform: Só ZTE. Outra.",
 		fieldErrors([]byte(`{"platform": ["Só ZTE.", "Outra."], "name": "Nome repetido.", "custom_fields": {"serial": "X"}}`)))
-	assert.Empty(t, fieldErrors([]byte("<html>")))
+	// Aninhados: lista de objetos (tags) e erro geral.
+	assert.Equal(t, "__all__: Nome e site repetidos.; tags.1.name: Não existe.",
+		fieldErrors([]byte(`{"tags": [{}, {"name": ["Não existe."]}], "__all__": ["Nome e site repetidos."]}`)))
+	assert.Equal(t, "erro: Falhou.", fieldErrors([]byte(`["Falhou."]`)))
+	assert.Contains(t, fieldErrors([]byte("<html>")), "não é JSON (6 bytes")
+	assert.Equal(t, "resposta sem corpo", fieldErrors(nil))
+	assert.Equal(t, "resposta sem mensagem de validação (2 bytes)", fieldErrors([]byte("{}")))
+	assert.True(t, strings.HasPrefix(errRef{"device", "SW-1"}.Error(), RefErrorPrefix))
 }
 
 func TestApplyTipoLAGAntesDasMembros(t *testing.T) {

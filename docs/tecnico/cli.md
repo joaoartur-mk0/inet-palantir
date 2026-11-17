@@ -91,6 +91,7 @@ Lê o Netdisco, o LibreNMS e o NetBox (com o cadastro base) ao mesmo tempo, mesc
 - `--device` limita a importação (nome sem caixa e sem domínio, ou IP de gerência). O NetBox é lido inteiro mesmo assim, para casar pelo IP e não duplicar IPs e cabos de devices fora do escopo. Com `--device` ou com uma fonte fora, pendências e findings antigos não são fechados: só uma leitura completa sabe o que sumiu.
 - Uma fonte fora: o que foi lido da outra é importado, a fonte aparece como "Fonte indisponível" e o comando sai com código 1. As duas fora: nada é feito.
 - Plano recusado inteiro na validação (nada gravado): as planilhas, os não resolvidos e as falhas de leitura são registrados mesmo assim, e o comando sai com código 1.
+- Mudanças não gravadas: uma linha por objeto que o NetBox recusou, com a mensagem dele (inclusive erros aninhados, como `tags.0.name: ...`); as que dependiam desses objetos (interfaces de um device não criado, IPs dessas interfaces) aparecem só como contagem por objeto de origem.
 - Código 1 também quando alguma mudança não foi gravada (o NetBox recusou ou dependia de um objeto que falhou); as demais são gravadas.
 
 ## setup

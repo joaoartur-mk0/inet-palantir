@@ -20,6 +20,7 @@ import (
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/normalize"
 	"github.com/joaoartur-mk0/inet-palantir/internal/sources"
+	"github.com/joaoartur-mk0/inet-palantir/internal/sources/netbox"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 )
 
@@ -276,9 +277,7 @@ func printImport(w io.Writer, mode model.Mode, dir string, files []string, res *
 		fmt.Fprintln(w, "\nDry-run: nada foi gravado. Use --apply para gravar.")
 	default:
 		fmt.Fprintf(w, "\nGravadas: %d mudanças. Não gravadas: %d.\n", len(applied.Applied), len(applied.Failed))
-		for _, f := range applied.Failed {
-			fmt.Fprintf(w, "  - %s %s %s: %s\n", f.Kind, f.Key, f.Field, f.Error)
-		}
+		printFailures(w, applied.Failed)
 	}
 	fmt.Fprintf(w, "Não resolvidos: %d\n", len(res.Unresolved))
 	for _, u := range res.Unresolved {
@@ -289,4 +288,69 @@ func printImport(w io.Writer, mode model.Mode, dir string, files []string, res *
 	}
 	fmt.Fprintf(w, "Planilhas: %s (%d arquivos)\n", dir, len(files))
 	return nil
+}
+
+// printFailures mostra uma linha por objeto e operação que o NetBox recusou,
+// com cada motivo diferente, e resume o resto: as falhas em cascata
+// (interfaces de um device que não foi criado, IPs dessas interfaces) numa
+// contagem por objeto de origem, e as não tentadas (prazo esgotado) num
+// total. Assim o erro real não se perde entre milhares de linhas.
+func printFailures(w io.Writer, failed []model.FailedChange) {
+	type obj struct{ kind, key, op string }
+	var roots []obj
+	rootErrs := map[obj][]string{}
+	byRef := map[string]map[obj]bool{}
+	notTried := map[obj]bool{}
+	for _, f := range failed {
+		o := obj{f.Kind, f.Key, string(f.Op)}
+		if _, ref, ok := strings.Cut(f.Error, netbox.RefErrorPrefix); ok {
+			if byRef[ref] == nil {
+				byRef[ref] = map[obj]bool{}
+			}
+			byRef[ref][o] = true
+			continue
+		}
+		if strings.HasPrefix(f.Error, netbox.NotTriedPrefix) {
+			notTried[o] = true
+			continue
+		}
+		if _, seen := rootErrs[o]; !seen {
+			roots = append(roots, o)
+		}
+		if !slices.Contains(rootErrs[o], f.Error) {
+			rootErrs[o] = append(rootErrs[o], f.Error)
+		}
+	}
+	for _, o := range roots {
+		fmt.Fprintf(w, "  - %s %s (%s): %s\n", o.kind, o.key, o.op, strings.Join(rootErrs[o], "; "))
+	}
+	// Dependente é quem não falhou por conta própria; cada um conta uma vez,
+	// na referência que apareceu primeiro em ordem alfabética.
+	counted := map[obj]bool{}
+	perRef := map[string]int{}
+	for _, ref := range slices.Sorted(maps.Keys(byRef)) {
+		for o := range byRef[ref] {
+			if _, isRoot := rootErrs[o]; isRoot || counted[o] {
+				continue
+			}
+			counted[o] = true
+			perRef[ref]++
+		}
+	}
+	if len(counted) > 0 {
+		fmt.Fprintf(w, "  Dependentes não gravados: %d objetos, por depender de um objeto que falhou:\n", len(counted))
+		refs := slices.Sorted(maps.Keys(perRef))
+		slices.SortStableFunc(refs, func(a, b string) int { return perRef[b] - perRef[a] })
+		const maxRefs = 10
+		for i, ref := range refs {
+			if i == maxRefs {
+				fmt.Fprintf(w, "    ... e mais %d\n", len(refs)-maxRefs)
+				break
+			}
+			fmt.Fprintf(w, "    %s: %d\n", ref, perRef[ref])
+		}
+	}
+	if len(notTried) > 0 {
+		fmt.Fprintf(w, "  Não tentados: %d objetos (o prazo acabou; aumente --timeout ou rode de novo)\n", len(notTried))
+	}
 }

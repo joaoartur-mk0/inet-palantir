@@ -249,3 +249,41 @@ func TestR11_FalhaDeLeituraNaoFechaPendencias(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, db.resolved)
 }
+
+func TestPrintFailuresMostraACausaEResumeACascata(t *testing.T) {
+	fail := func(kind, key, field, err string) model.FailedChange {
+		return model.FailedChange{Change: model.Change{Kind: kind, Key: key, Field: field}, Error: err}
+	}
+	var b strings.Builder
+	printFailures(&b, []model.FailedChange{
+		fail("device", "SW-1", "name", "netbox: POST /api/dcim/devices/: HTTP 400: name: Já existe."),
+		fail("device", "SW-1", "site", "netbox: POST /api/dcim/devices/: HTTP 400: name: Já existe."),
+		fail("interface", "SW-1|ge1", "device", `device: referência não resolvida: device "SW-1"`),
+		fail("interface", "SW-1|ge1", "name", `device: referência não resolvida: device "SW-1"`),
+		fail("interface", "SW-1|ge2", "device", `device: referência não resolvida: device "SW-1"`),
+		fail("ip", "10.0.0.1/24", "interface", `interface: referência não resolvida: interface "SW-1|ge1"`),
+	})
+	out := b.String()
+	assert.Equal(t, 1, strings.Count(out, "Já existe"), "uma linha por objeto")
+	assert.Contains(t, out, "  - device SW-1 (): netbox: POST /api/dcim/devices/: HTTP 400: name: Já existe.")
+	assert.Contains(t, out, "Dependentes não gravados: 3 objetos")
+	assert.Contains(t, out, `device "SW-1": 2`)
+	assert.Contains(t, out, `interface "SW-1|ge1": 1`)
+	assert.NotContains(t, out, "interface SW-1|ge1 name")
+
+	// Motivos diferentes no mesmo objeto aparecem juntos; quem falhou por
+	// conta própria não conta como dependente; não tentados viram total.
+	b.Reset()
+	printFailures(&b, []model.FailedChange{
+		fail("device", "RB", "name", "HTTP 400: name: Já existe."),
+		fail("device", "RB", "platform", "HTTP 400: platform: Só ZTE."),
+		fail("device", "RB", "tags", `tags: referência não resolvida: tag "x"`),
+		fail("interface", "RB|e1", "name", "não tentada: context deadline exceeded"),
+		fail("interface", "RB|e2", "name", "não tentada: context deadline exceeded"),
+	})
+	out = b.String()
+	assert.Contains(t, out, "  - device RB (): HTTP 400: name: Já existe.; HTTP 400: platform: Só ZTE.")
+	assert.NotContains(t, out, "Dependentes")
+	assert.Contains(t, out, "Não tentados: 2 objetos")
+	assert.NotContains(t, out, "RB|e1")
+}

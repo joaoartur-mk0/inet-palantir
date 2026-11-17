@@ -1,6 +1,7 @@
 package netbox
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -84,31 +85,62 @@ func statusError(op string, code int, body []byte) error {
 }
 
 // fieldErrors resume um erro de validação do NetBox ({"platform": ["..."]})
-// como "campo: mensagem", só com as mensagens do NetBox: nunca o corpo
-// inteiro, que pode ecoar valores enviados (nunca logar payload de API).
+// como "campo: mensagem", só com as mensagens do NetBox, também as
+// aninhadas ({"tags": [{"name": ["..."]}]} vira "tags.0.name: ..."), nunca
+// o corpo inteiro (nunca logar payload de API). Corpo que não é JSON vira
+// um aviso com o tamanho, para o 400 nunca chegar sem explicação.
 func fieldErrors(body []byte) string {
-	var m map[string]any
-	if json.Unmarshal(body, &m) != nil {
-		return ""
+	var v any
+	if json.Unmarshal(body, &v) != nil {
+		if len(bytes.TrimSpace(body)) == 0 {
+			return "resposta sem corpo"
+		}
+		return fmt.Sprintf("resposta não é JSON (%d bytes; proxy na frente do NetBox?)", len(body))
 	}
 	var parts []string
-	for _, k := range slices.Sorted(maps.Keys(m)) {
-		var msgs []string
-		switch v := m[k].(type) {
-		case string:
-			msgs = append(msgs, v)
-		case []any:
-			for _, x := range v {
-				if s, ok := x.(string); ok {
-					msgs = append(msgs, s)
-				}
-			}
-		}
-		if len(msgs) > 0 {
-			parts = append(parts, k+": "+httpapi.Truncate(strings.Join(msgs, " "), 120))
-		}
+	collectFieldErrors("", v, &parts)
+	if len(parts) == 0 {
+		return fmt.Sprintf("resposta sem mensagem de validação (%d bytes)", len(body))
 	}
 	return strings.Join(parts, "; ")
+}
+
+// collectFieldErrors junta as mensagens de v sob o caminho path.
+func collectFieldErrors(path string, v any, parts *[]string) {
+	add := func(msgs []string) {
+		if len(msgs) == 0 {
+			return
+		}
+		label := path
+		if label == "" {
+			label = "erro"
+		}
+		*parts = append(*parts, label+": "+httpapi.Truncate(strings.Join(msgs, " "), 120))
+	}
+	join := func(k string) string {
+		if path == "" {
+			return k
+		}
+		return path + "." + k
+	}
+	switch t := v.(type) {
+	case string:
+		add([]string{t})
+	case map[string]any:
+		for _, k := range slices.Sorted(maps.Keys(t)) {
+			collectFieldErrors(join(k), t[k], parts)
+		}
+	case []any:
+		var msgs []string
+		for i, x := range t {
+			if s, ok := x.(string); ok {
+				msgs = append(msgs, s)
+				continue
+			}
+			collectFieldErrors(join(strconv.Itoa(i)), x, parts)
+		}
+		add(msgs)
+	}
 }
 
 // Ping faz uma leitura autenticada leve (GET /api/status/), para o /readyz.

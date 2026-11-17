@@ -98,7 +98,7 @@ func (s *Store) Apply(ctx context.Context, plan model.Plan, mode model.Mode) (mo
 			s.log.ErrorContext(ctx, "netbox: gravação interrompida", "pendentes", len(groups)-i, "erro", err.Error())
 			for _, rest := range groups[i:] {
 				for _, c := range rest.changes {
-					res.Failed = append(res.Failed, model.FailedChange{Change: c, Error: "não tentada: " + err.Error()})
+					res.Failed = append(res.Failed, model.FailedChange{Change: c, Error: NotTriedPrefix + err.Error()})
 				}
 			}
 			break
@@ -289,12 +289,21 @@ func (w *writer) resolve(kind, key string) (int, bool) {
 	return id, ok && id > 0
 }
 
+// Prefixos das mensagens de FailedChange que não vêm do NetBox, para quem
+// mostra as falhas separar a causa das consequências.
+const (
+	// RefErrorPrefix: a mudança dependia de um objeto cuja gravação falhou.
+	RefErrorPrefix = "referência não resolvida: "
+	// NotTriedPrefix: o prazo acabou antes de a mudança ser enviada.
+	NotTriedPrefix = "não tentada: "
+)
+
 // errRef é a referência a um objeto que não existe nem foi criado (a
 // criação dele falhou nesta mesma gravação).
 type errRef struct{ kind, key string }
 
 func (e errRef) Error() string {
-	return fmt.Sprintf("referência não resolvida: %s %q", e.kind, e.key)
+	return fmt.Sprintf("%s%s %q", RefErrorPrefix, e.kind, e.key)
 }
 
 // body monta o corpo JSON do POST ou PATCH. resolve leva a chave natural de

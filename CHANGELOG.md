@@ -48,6 +48,9 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 - Netdisco com `netdisco.auth: login`: usuário e senha de leitura; a chave é
   obtida em `POST /login`, guardada só em memória e renovada uma vez quando
   expira; senha recusada não é tentada de novo (M0.5, R10, R12).
+- `palantir import` mostra a causa de cada objeto recusado pelo NetBox,
+  inclusive erros de validação aninhados, e resume as falhas em cascata
+  numa contagem por objeto de origem (M2.3).
 - `import.sites[].subnets` aceita IP sozinho (vale `/32`), e a mensagem de
   sub-rede inválida diz o formato esperado (M2.1).
 - `make package`, `make deploy HOST=` e `make rollback HOST=`, com
