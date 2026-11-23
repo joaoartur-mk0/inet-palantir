@@ -54,9 +54,10 @@ Para listagens grandes, sempre usar `columns` (a documentação recomenda isso e
 
 | Uso | Rota | Corpo | Arquivo |
 | --- | --- | --- | --- |
-| Cadastrar device (`Ensure`) | `POST /api/v0/devices` | `hostname` (IP primário do NetBox), `snmpver: "v2c"`, `community` (do `credential_profile`, `config.Secret`, R10), `display_template`, `location` | [Devices.md](Devices.md) `add_device` |
+| Achar o device (`Lookup`) | `GET /api/v0/devices/:hostname` com o `librenms_id` ou o IP; se não achar, `GET /api/v0/devices?type=ipv4&query=<ip>` (ou `ipv6`) | — (404 = não cadastrado) | [Devices.md](Devices.md) `get_device`, `list_devices` |
+| Cadastrar device (`Ensure`) | `POST /api/v0/devices` | `hostname` (IP primário do NetBox), `snmpver` (`v1` ou `v2c`, padrão `v2c`), `community` (do `credential_profile`, `config.Secret`, R10), `display_template` (nome do NetBox), `location` (site) e `override_sysLocation: true` | [Devices.md](Devices.md) `add_device` |
 | Pedir redescoberta | `GET /api/v0/devices/:hostname/discover` | — | [Devices.md](Devices.md) `discover_device` |
-| Desativar (`Disable`, decommissioning) | `PATCH /api/v0/devices/:hostname` | `{"field": "disabled", "data": 1}` | [Devices.md](Devices.md) `update_device_field` |
+| Desativar (`Disable`, decommissioning) e reativar (`Enable`) | `PATCH /api/v0/devices/:hostname` | `{"field": "disabled", "data": 1}` (ou `0`) | [Devices.md](Devices.md) `update_device_field` |
 | Remover após a carência (`Remove`, R8) | `DELETE /api/v0/devices/:hostname` | — | [Devices.md](Devices.md) `del_device` |
 
 > **A confirmar antes da 0.4:**

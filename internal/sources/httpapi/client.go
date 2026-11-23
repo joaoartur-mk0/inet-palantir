@@ -4,6 +4,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -103,47 +104,76 @@ func Path(segments ...string) string {
 // Get faz GET em path (já escapado, relativo à URL base) e decodifica a
 // resposta JSON em out.
 func (c *Client) Get(ctx context.Context, path string, query url.Values, out any) error {
+	return c.request(ctx, http.MethodGet, path, query, nil, out)
+}
+
+// Send faz uma requisição de gravação (POST, PATCH, DELETE) com in em JSON
+// (nil = sem corpo) e decodifica a resposta em out. Quem chama confere o
+// Mode antes (R2). O corpo enviado nunca aparece no erro (R10).
+func (c *Client) Send(ctx context.Context, method, path string, in, out any) error {
+	var body []byte
+	if in != nil {
+		var err error
+		if body, err = json.Marshal(in); err != nil {
+			return fmt.Errorf("%s: %s %s: corpo: %w", c.name, method, path, err)
+		}
+	}
+	return c.request(ctx, method, path, nil, body, out)
+}
+
+func (c *Client) request(ctx context.Context, method, path string, query url.Values, body []byte, out any) error {
 	select {
 	case c.sem <- struct{}{}:
 		defer func() { <-c.sem }()
 	case <-ctx.Done():
-		return fmt.Errorf("%s: GET %s: %w", c.name, path, ctx.Err())
+		return fmt.Errorf("%s: %s %s: %w", c.name, method, path, ctx.Err())
 	}
 
 	u := c.base.String() + path
 	if len(query) > 0 {
 		u += "?" + query.Encode()
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	var rd io.Reader
+	if body != nil {
+		rd = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u, rd)
 	if err != nil {
-		return fmt.Errorf("%s: GET %s: %w", c.name, path, err)
+		return fmt.Errorf("%s: %s %s: %w", c.name, method, path, err)
 	}
 	req.Header.Set("Accept", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	if c.auth != nil {
 		c.auth(req)
 	}
 
 	resp, err := c.hc.Do(req)
 	if err != nil {
-		return fmt.Errorf("%s: GET %s: %w", c.name, path, unwrapURL(err))
+		return fmt.Errorf("%s: %s %s: %w", c.name, method, path, unwrapURL(err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	body, err := io.ReadAll(io.LimitReader(resp.Body, c.max+1))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, c.max+1))
 	if err != nil {
-		return fmt.Errorf("%s: GET %s: ler resposta: %w", c.name, path, unwrapURL(err))
+		return fmt.Errorf("%s: %s %s: ler resposta: %w", c.name, method, path, unwrapURL(err))
 	}
-	if int64(len(body)) > c.max {
-		return fmt.Errorf("%s: GET %s: resposta maior que o limite de %d bytes", c.name, path, c.max)
+	if int64(len(raw)) > c.max {
+		return fmt.Errorf("%s: %s %s: resposta maior que o limite de %d bytes", c.name, method, path, c.max)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return &StatusError{Tool: c.name, Path: path, Status: resp.StatusCode, Message: shortMessage(body)}
+		se := &StatusError{Tool: c.name, Path: path, Status: resp.StatusCode, Message: shortMessage(raw)}
+		if method != http.MethodGet {
+			se.Method = method
+		}
+		return se
 	}
 	if out == nil {
 		return nil
 	}
-	if err := json.Unmarshal(body, out); err != nil {
-		return fmt.Errorf("%s: GET %s: resposta fora do contrato: %w", c.name, path, err)
+	if err := json.Unmarshal(raw, out); err != nil {
+		return fmt.Errorf("%s: %s %s: resposta fora do contrato: %w", c.name, method, path, err)
 	}
 	return nil
 }

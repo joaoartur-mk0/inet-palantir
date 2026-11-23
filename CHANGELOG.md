@@ -30,6 +30,10 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   (após `provision.removal_grace`, padrão 7 dias); device sem os
   pré-requisitos vira a pendência `provision_blocked`; toda ação vai para
   `provisioning_log`, também em dry-run (M3.2, R7, R8).
+- `MonitorRegistry` do LibreNMS: acha o device pelo `librenms_id` ou pelo
+  IP, cadastra (`add_device` sem `force_add`, com o nome do NetBox e o site
+  como localização), desativa, reativa e remove; a community nunca aparece
+  em erro (M3.3, R2, R10).
 
 ### Outros
 
