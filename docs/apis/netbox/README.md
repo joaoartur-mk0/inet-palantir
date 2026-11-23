@@ -9,7 +9,7 @@ O NetBox é a fonte da verdade (estado pretendido). O Palantir lê dele o cadast
 - **Só tokens v2** no NetBox 4.7: `Authorization: Bearer nbt_<key>.<token>`. O formato antigo (`Authorization: Token <token>`) foi descontinuado no 4.5 e removido no 4.7, embora a descrição do `tokenAuth` no schema ainda cite os dois.
 - O token pertence ao usuário de serviço `palantir` (`netbox.service_username`); webhooks cujo `username` é esse usuário são ignorados (R6).
 - Token em `secrets.yaml` (`netbox_token`, `config.Secret`, R10). O prefixo fixo `nbt_` facilita a detecção de segredos vazados.
-- Permissões: leitura para a 0.2; escrita nos objetos da importação a partir da 0.3, sem permissão de exclusão.
+- Permissões: leitura para a 0.2; escrita nos objetos da importação a partir da 0.3, sem permissão de exclusão. Lista completa em `docs/operacao/deploy-lxc.md`. O cadastro base (custom fields, choice sets, roles) é criado pelo `palantir netbox-init` com um token de administrador informado na hora, nunca pelo token de serviço.
 
 ## Convenções da API
 
@@ -43,7 +43,7 @@ O NetBox é a fonte da verdade (estado pretendido). O Palantir lê dele o cadast
 | VLANs e grupos | `GET /api/ipam/vlans/`, `GET /api/ipam/vlan-groups/` | `group_id`, `vid` |
 | Prefixos | `GET /api/ipam/prefixes/` | `site_id`, `vlan_id` |
 | Cadastro base | `GET /api/dcim/sites/`, `/api/dcim/device-roles/`, `/api/dcim/platforms/`, `/api/dcim/device-types/`, `/api/dcim/manufacturers/` | `brief=true` |
-| Custom fields e tags | `GET /api/extras/custom-fields/`, `GET /api/extras/tags/` | confere na inicialização que `palantir_collect`, `credential_profile`, `librenms_id`, `netdisco_ip`, `last_seen`, `firmware_version`, `link_source` e a tag `monitorar` existem |
+| Custom fields e tags | `GET /api/extras/custom-fields/`, `GET /api/extras/custom-field-choice-sets/`, `GET /api/extras/tags/` | confere na inicialização que `palantir_collect`, `credential_profile`, `librenms_id`, `netdisco_ip`, `last_seen`, `firmware_version`, `link_source` e a tag `monitorar` existem |
 
 ### Escrita (sempre com `Mode`, R2)
 
@@ -52,6 +52,7 @@ O NetBox é a fonte da verdade (estado pretendido). O Palantir lê dele o cadast
 | 0.3 | Importação: criar devices, interfaces, IPs, VLANs e cabos (tag `importado-v1` no que for criado) | `POST /api/dcim/devices/`, `/api/dcim/interfaces/`, `/api/ipam/ip-addresses/`, `/api/ipam/vlans/`, `/api/dcim/cables/` |
 | 0.3 | Atualizar objetos existentes conforme a visão mesclada (R5, ADR 0006): serial, firmware (`custom_fields.firmware_version`), modelo, interfaces (estado, descrição, VLANs, LAG), IPs, cabos; nunca nome, tags e agrupamentos | `PATCH` na rota do objeto |
 | 0.3 | Tags atuais de uma interface, relidas antes de gravar `porta-inativa` | `GET /api/dcim/interfaces/{id}/` |
+| 0.3 | `palantir netbox-init`: cadastro base, só criação, com token de administrador informado na hora (M2.5). Choice set: `name` e `extra_choices` (`[[valor, rótulo]]`); custom field: `name`, `type`, `object_types` (`["dcim.device"]`), `label`, `choice_set` (id) e `default`; role: `name`, `slug`, `color` | `POST /api/extras/custom-field-choice-sets/`, `/api/extras/custom-fields/`, `/api/extras/tags/`, `/api/dcim/manufacturers/`, `/api/dcim/platforms/`, `/api/dcim/device-roles/` |
 | 0.3 | Vínculos entre ferramentas | `PATCH /api/dcim/devices/{id}/` com `custom_fields.librenms_id` e `custom_fields.netdisco_ip` |
 | 0.4 | Registro no journal do device | `POST /api/extras/journal-entries/`: obrigatórios `assigned_object_type` (`dcim.device`), `assigned_object_id` e `comments`; opcional `kind` |
 | 0.5 | Reconciliação periódica: as mesmas atualizações da 0.3, em ciclo, e `last_seen` | `PATCH` na rota do objeto |

@@ -1,13 +1,38 @@
-# Devices de exemplo do NetBox local (make docker-seed). Roda depois de
-# base.py, no mesmo nbshell (o Makefile junta os dois): usa as tags, os
-# fabricantes, as roles e as platforms criados lá.
+# Devices de exemplo do NetBox local (make docker-seed). Usa as tags, os
+# fabricantes, as roles e as platforms que o palantir netbox-init cria no
+# make docker-base (o make docker-up já roda); sem eles, para com uma
+# mensagem.
 #
 # Idempotente: rodar de novo não duplica nada. Todos os dados são fictícios
 # (IPs da faixa de documentação 192.0.2.0/24): site, quatro devices, duas
 # VLANs e um cabo.
 
-from dcim.models import Cable, Device, DeviceType, Interface, Site
+from core.models import ObjectType
+from dcim.models import Cable, Device, DeviceRole, DeviceType, Interface, Manufacturer, Platform, Site
+from extras.models import CustomField, Tag
 from ipam.models import VLAN, IPAddress
+
+def upsert(cls, lookup, **defaults):
+    obj, _ = cls.objects.update_or_create(defaults=defaults, **lookup)
+    return obj
+
+
+# Cadastro criado pelo palantir netbox-init.
+usados = (
+    (Tag, "slug", ["monitorar"]),
+    (Manufacturer, "slug", ["mikrotik", "huawei", "zte", "datacom"]),
+    (DeviceRole, "slug", ["rb", "sw", "olt", "ptp"]),
+    (Platform, "slug", ["routeros-v7", "huawei-vrp", "zte-titan", "datacom-dmos"]),
+    (CustomField, "name", ["palantir_collect", "credential_profile", "link_source"]),
+)
+for model, campo, valores in usados:
+    faltando = [v for v in valores if not model.objects.filter(**{campo: v}).exists()]
+    if faltando:
+        raise SystemExit(f"{model.__name__} ausente no NetBox local: {', '.join(faltando)}; rode make docker-base")
+tag_monitorar = Tag.objects.get(slug="monitorar")
+mikrotik, huawei, zte, datacom = (Manufacturer.objects.get(slug=s) for s in ("mikrotik", "huawei", "zte", "datacom"))
+roles = {r.upper(): DeviceRole.objects.get(slug=r) for r in ("rb", "sw", "olt", "ptp")}
+platforms = {p.slug: p for p in Platform.objects.all()}
 
 site = upsert(Site, {"slug": "pop-centro"}, name="POP-CENTRO", status="active")
 

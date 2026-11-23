@@ -22,6 +22,16 @@ O objetivo do sistema é outro: documentação e topologia **automáticas**. Nin
 8. **Tipo de interface:** deduzido do nome e da velocidade (`bond` → `lag`, `sfp-sfpplus` → `10gbase-x-sfpp`...); quando não dá, `other`, e o caso vai para a planilha.
 9. **Mantidas:** R2 e ADR 0004 (`dry-run` continua o padrão do comando manual; o job agendado grava com `apply` na configuração), R3 (idempotência), R4 (nunca apaga objeto do NetBox; "desuso" e "VLAN retirada da porta" são atualizações, não exclusões), R9 (nenhuma divergência resolvida em silêncio: toda resolução vai para a planilha, e o que não foi resolvido também para `pending_items`).
 
+## Emenda de 2026-11-17: cadastro base criado pelo Palantir
+
+Criar à mão os custom fields, as tags, as platforms e as roles de que a importação precisa provou ser problemático. Decisão:
+
+- O comando `palantir netbox-init` cria o cadastro base: os choice sets e custom fields do Palantir, as tags `monitorar`, `importado-v1` e `porta-inativa`, os fabricantes e as platforms conhecidas, as roles padrão (`rb`, `sw`, `olt`, `ptp`) e toda role citada em `import.roles`. O nome de uma role nova é o slug em maiúsculas; pode ser trocado no NetBox.
+- Só cria. Um objeto que já existe e difere do esperado (por exemplo, um custom field de outro tipo) é apontado e nunca alterado; nada é apagado (R4). Simula por padrão (R2) e é idempotente (R3).
+- Continuam manuais: os **sites** (logística) e o **usuário de serviço `palantir`**, com suas permissões e o token.
+- A gravação usa um token de administrador do NetBox informado na hora (`PALANTIR_NETBOX_ADMIN_TOKEN` ou digitado sem eco), nunca gravado (R10). O token de serviço do Palantir segue sem permissão para criar custom field ou role.
+- O item 2 não muda: criar o objeto role não é mudar a role de um device existente.
+
 ## Consequências
 
 - R5 muda de "lista fechada de campos automáticos" para "lista fechada de campos protegidos".

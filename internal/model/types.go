@@ -2,6 +2,7 @@ package model
 
 import (
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 )
@@ -32,6 +33,57 @@ const (
 	PlatformZTETitan    = "zte-titan"
 	PlatformDatacomDmOS = "datacom-dmos"
 )
+
+// Vendor é o fabricante de uma platform no NetBox (slug e nome).
+type Vendor struct{ Slug, Name string }
+
+// platformVendors é o fabricante de cada platform conhecida: a importação
+// cria device types sob ele e o palantir netbox-init cria as platforms
+// ligadas a ele. Fixo por platform porque o vendor bruto das fontes varia
+// demais ("Zhongxing Telecom Co.,ltd. (abbr. ZTE)"). Só leitura, pelas
+// funções abaixo.
+var platformVendors = map[string]Vendor{
+	PlatformRouterOSv6:  {"mikrotik", "MikroTik"},
+	PlatformRouterOSv7:  {"mikrotik", "MikroTik"},
+	PlatformHuaweiVRP:   {"huawei", "Huawei"},
+	PlatformZTEZXAN:     {"zte", "ZTE"},
+	PlatformZTETitan:    {"zte", "ZTE"},
+	PlatformDatacomDmOS: {"datacom", "Datacom"},
+}
+
+// PlatformVendor devolve o fabricante da platform conhecida.
+func PlatformVendor(platform string) (Vendor, bool) {
+	v, ok := platformVendors[platform]
+	return v, ok
+}
+
+// KnownPlatforms são as platforms com fabricante conhecido, em ordem.
+func KnownPlatforms() []string {
+	out := make([]string, 0, len(platformVendors))
+	for p := range platformVendors {
+		out = append(out, p)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// BaseTag é uma tag do cadastro base do Palantir.
+// ByImport marca a tag que a importação cria se faltar, por gravá-la.
+type BaseTag struct {
+	Slug, Name, Color, Description string
+	ByImport                       bool
+}
+
+// BaseTags são as tags que o Palantir usa, criadas pelo palantir
+// netbox-init; as que a importação grava ela também cria, se faltarem, com
+// o mesmo nome, cor e descrição.
+func BaseTags() []BaseTag {
+	return []BaseTag{
+		{TagMonitor, TagMonitor, "4caf50", "Provisionar no LibreNMS e no Netdisco (R7)", false},
+		{TagImported, TagImported, "9e9e9e", "Criado pela importação inicial do Palantir", true},
+		{TagInactivePort, TagInactivePort, "ff9800", "Porta com estado operacional desativado; gerida pelo Palantir (ADR 0006)", true},
+	}
+}
 
 // ExternalIDs liga o mesmo device nas três ferramentas.
 type ExternalIDs struct {
@@ -218,7 +270,7 @@ type CatalogItem struct {
 	ID   int    `json:"id"`
 	Slug string `json:"slug"`
 	Name string `json:"name"`
-	// Parent é o slug do fabricante, nos device types.
+	// Parent é o slug do fabricante, nos device types e nas platforms.
 	Parent string `json:"parent,omitempty"`
 }
 

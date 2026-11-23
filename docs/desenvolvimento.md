@@ -245,7 +245,7 @@ No ambiente local:
 
 - O Telegram fica em `mode: log` (mensagens só aparecem no log).
 - Os coletores SSH apontam para um servidor SSH falso que responde com os fixtures de Huawei e ZTE, para testar parsers e a lista de comandos permitidos sem equipamento real.
-- `make docker-up` cria no NetBox local o cadastro base (usuário `palantir`, permissões, tags, custom fields, roles e platforms) e o token; `make docker-seed` acrescenta site e devices de exemplo, para exercitar importação, provisionamento e reconciliação. Trocar um token ou importar um device novo não exige derrubar o ambiente.
+- `make docker-up` cria no NetBox local o usuário `palantir`, as permissões e o token, e o cadastro base com o próprio `palantir netbox-init`; `make docker-seed` acrescenta site e devices de exemplo, para exercitar importação, provisionamento e reconciliação. Trocar um token ou importar um device novo não exige derrubar o ambiente.
 - Um perfil opcional `lab` troca os fakes pelas instâncias reais de laboratório (Netdisco e LibreNMS), mantendo o NetBox local.
 
 O `Dockerfile` usa build em duas etapas (compilação Go e imagem final Debian slim com Graphviz). A imagem não é publicada nem usada em produção.
@@ -566,6 +566,7 @@ palantir import --apply                cadastra no NetBox o que as fontes observ
 palantir setup                         instalador: config.yaml e secrets.yaml (produção ou testes)
 palantir secret list | set <chave>     segredos do secrets.yaml, sem exibir valores
 palantir check                         testa o acesso ao NetBox, Netdisco e LibreNMS
+palantir netbox-init [--apply]         cria no NetBox o cadastro base da importação
 palantir reconcile [--apply]           um ciclo completo sob demanda
 palantir collect --device RB-CENTRO-01 coleta e imprime a observação normalizada
 palantir provision --device OLT-POP3-01 [--apply]
@@ -676,6 +677,7 @@ Cada tarefa abaixo é uma branch e um PR. A coluna de aceite é o que você conf
 | M2.2 | Planilhas de divergências em CSV: cada conflito resolvido (valor de cada fonte, valor escolhido, regra usada) e cada item não resolvido | Servem para aprimorar as regras até a resolução ser 100% automática; duas execuções iguais geram CSVs iguais |
 | M2.3 | `import --apply` grava sem revisão manual: cria e atualiza o que as fontes informam, sem tocar nos campos protegidos (R5); tag `importado-v1` em objeto criado e `link_source` nos cabos | `TestR3_...`: segunda execução não muda nada; `TestR4_...`: nada é apagado; `TestR5_...`: nome, tags e agrupamentos de objeto existente não mudam |
 | M2.4 | `id_map` e custom fields `librenms_id` e `netdisco_ip` preenchidos | Cada device importado aponta para o mesmo equipamento nas três ferramentas |
+| M2.5 | `palantir netbox-init`: cria no NetBox o cadastro base da importação (choice sets, custom fields, tags, fabricantes, platforms e as roles de `import.roles`), com token de administrador informado na hora; sites e usuário `palantir` manuais (emenda ao ADR 0006) | Num NetBox só com sites e o usuário `palantir`, `netbox-init --apply` seguido de `import --apply` grava sem `import_role_inexistente` nem recusa por custom field ausente |
 
 ### M3 · Provisionamento
 

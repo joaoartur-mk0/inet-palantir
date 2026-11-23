@@ -43,7 +43,7 @@ Todos os padrões são os mais seguros: simulação em todos os fluxos (inclusiv
 
 ### Regras da importação (ADR 0006)
 
-Site e role não vêm de nenhuma fonte. A importação aplica as regras na ordem em que aparecem; a primeira que casar vale. Device sem regra de site ou de role **não é criado**: vai para `nao_resolvidos.csv` e para `pending_items` até a regra ser corrigida. O slug precisa existir no NetBox (o Palantir não cria site nem role).
+Site e role não vêm de nenhuma fonte. A importação aplica as regras na ordem em que aparecem; a primeira que casar vale. Device sem regra de site ou de role **não é criado**: vai para `nao_resolvidos.csv` e para `pending_items` até a regra ser corrigida. O slug precisa existir no NetBox. Os sites são criados à mão; as roles citadas aqui são criadas pelo `palantir netbox-init` ([cli.md](cli.md#netbox-init)).
 
 ```yaml
 import:
@@ -58,7 +58,7 @@ import:
     - { role: olt, platforms: [zte-zxan, zte-titan], model: "^C3" }   # todos os critérios preenchidos precisam casar
 ```
 
-Expressão inválida, sub-rede inválida ou regra sem critério são erro na carga da configuração. Em `subnets`, um IP sem máscara vale como `/32` (IPv4) ou `/128` (IPv6); IPv4 escrito como IPv6 mapeado (`::ffff:10.0.0.0/120`) vale como o IPv4 equivalente.
+Expressão inválida, sub-rede inválida, `site` ou `role` que não é slug do NetBox (letras, números, `-` e `_`) ou regra sem critério são erro na carga da configuração. Em `subnets`, um IP sem máscara vale como `/32` (IPv4) ou `/128` (IPv6); IPv4 escrito como IPv6 mapeado (`::ffff:10.0.0.0/120`) vale como o IPv4 equivalente.
 
 ### Netdisco
 

@@ -24,6 +24,7 @@ Referência rápida de todos os comandos, com os alvos do `make`, em [comandos.m
 | `import` | Cadastra no NetBox o que as fontes observam, sem revisão manual (dry-run por padrão) | 0.3 (disponível) |
 | `setup` | Instalador: gera `config.yaml` e `secrets.yaml` (produção ou testes) | 0.3 (disponível) |
 | `secret` | Lista e troca os segredos do `secrets.yaml` sem exibir os valores | 0.3 (disponível) |
+| `netbox-init` | Cria no NetBox o cadastro base da importação (custom fields, tags, platforms, roles) | 0.3 (disponível) |
 | `check` | Testa o acesso ao NetBox, ao Netdisco e ao LibreNMS com a configuração atual | 0.3 (disponível) |
 | `provision` | Provisiona um device no LibreNMS e no Netdisco | 0.4 |
 | `reconcile` | Um ciclo completo de reconciliação sob demanda | 0.5 |
@@ -125,6 +126,36 @@ Gerencia o `secrets.yaml` sem editar o arquivo à mão e sem exibir valores (R10
 - `set <chave> [<chave>...]`: pede cada valor sem eco no terminal ou lê uma linha da entrada padrão por chave (`... | palantir secret set librenms_token`). Chaves que só valem juntas vão na mesma chamada, validadas uma vez: `palantir secret set netdisco_username netdisco_password`. Senhas (`*_password`) são gravadas como digitadas (só a quebra de linha sai); tokens e usuários perdem os espaços das pontas; valor só com espaços é recusado. A mesma regra vale para o `palantir setup`. As flags podem vir antes ou depois da ação. Nunca por flag ou argumento. Troca só a linha da chave (comentários e o resto do arquivo ficam iguais; chave ausente é acrescentada no fim; se `--secrets` for um symlink, o arquivo de destino é o atualizado), valida com o mesmo carregador do `serve` e só então substitui o arquivo, mantendo dono, grupo e permissão 0600. Se a validação falhar, nada é gravado.
 - Perfis de credencial (`credential_profiles`) e valores em várias linhas não são editados pelo comando.
 - O `serve` só lê o valor novo depois de reiniciar (`systemctl restart inet-palantir`; no Docker, `make docker-secret` já reinicia). Os demais comandos leem o arquivo a cada execução.
+
+## netbox-init
+
+```
+palantir netbox-init [--apply] [--timeout 5m] [--config ...] [--secrets ...]
+```
+
+Deixa o NetBox pronto para a importação (emenda de 2026-11-17 ao ADR 0006). Compara o cadastro base com o NetBox e cria o que falta, nesta ordem:
+
+| Objeto | O que é criado |
+| --- | --- |
+| Choice sets | `palantir_collect` (`off`, `api`, `ssh`) e `link_source` (`lldp`, `cdp`, `mndp`, `descricao`, `manual`) |
+| Custom fields | de device: `palantir_collect`, `credential_profile`, `librenms_id`, `netdisco_ip`, `last_seen`, `firmware_version`; de cabo: `link_source` |
+| Tags | `monitorar`, `importado-v1`, `porta-inativa` |
+| Fabricantes e platforms | MikroTik, Huawei, ZTE e Datacom; `routeros-v6`, `routeros-v7`, `huawei-vrp`, `zte-zxan`, `zte-titan`, `datacom-dmos`, cada uma ligada ao seu fabricante |
+| Roles | `rb`, `sw`, `olt`, `ptp` e toda role citada em `import.roles` (nome = slug em maiúsculas) |
+
+- **Só cria** (R4): o que já existe não é alterado. Um custom field existente com outro tipo, outro objeto ou outro choice set aparece em "Diferentes do esperado", para você ajustar no NetBox.
+- **Sites** de `import.sites` que não existem são só listados: crie-os à mão, pelo slug. O usuário `palantir`, as permissões e o token dele também são manuais.
+- Com `--apply`, exige um token v2 de administrador do NetBox, lido de `PALANTIR_NETBOX_ADMIN_TOKEN` ou pedido sem eco no terminal. Esse token não é gravado nem exibido (R10).
+- Sem `--apply`, simula (R2) sem perguntar nada: lê com o token de `PALANTIR_NETBOX_ADMIN_TOKEN`, se houver, ou com o token de serviço do `secrets.yaml`, que precisa de `view` em custom fields, choice sets, tags, fabricantes, platforms, roles e sites.
+- Também aponta, sem alterar: custom field com outro padrão (o `palantir_collect` precisa nascer `off`, R13), choice set sem algum valor esperado, platform sem fabricante ou ligada a outro, objeto com o nome esperado mas outro slug (a importação procura pelo slug: troque o slug no NetBox ou, numa role, use o slug existente em `import.roles`) e role de `import.roles` com slug inválido.
+- Os objetos são criados com o token de administrador, então aparecem no histórico do NetBox com o usuário dele. Os webhooks que o Palantir trata (devices, a partir da 0.4) não incluem objetos de catálogo, e a R6 não precisa filtrá-los.
+- Idempotente (R3): rodar de novo não cria nada. Uma falha não interrompe o resto; quem depende do objeto que falhou (a platform do fabricante recusado) também não é criado. Sai com código 1 se algo não foi criado ou se há objeto diferente do esperado: nesse caso a importação pode ser recusada, e o ajuste é no NetBox.
+
+```bash
+palantir netbox-init                                      # o que seria criado
+palantir netbox-init --apply                              # num terminal, pede o token sem eco
+read -rs PALANTIR_NETBOX_ADMIN_TOKEN && export PALANTIR_NETBOX_ADMIN_TOKEN   # sem terminal: nunca na linha de comando
+```
 
 ## check
 

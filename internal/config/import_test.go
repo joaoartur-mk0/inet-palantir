@@ -99,3 +99,16 @@ func TestImportRegrasSemPrepareNaoCasam(t *testing.T) {
 	_, _, ok = i.RoleFor("X", "", "")
 	assert.False(t, ok)
 }
+
+func TestImportSlugInvalido(t *testing.T) {
+	i := Import{
+		Sites: []SiteRule{{Site: "pop inet", Name: "X"}},
+		Roles: []RoleRule{{Role: "rb ", Name: "X"}},
+	}
+	var msgs []string
+	for _, e := range i.compile() {
+		msgs = append(msgs, e.Error())
+	}
+	assert.Contains(t, msgs, `import.sites[0].site: "pop inet" não é um slug do NetBox (use letras, números, - e _)`)
+	assert.Contains(t, msgs, `import.roles[0].role: "rb " não é um slug do NetBox (use letras, números, - e _)`)
+}

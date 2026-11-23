@@ -446,7 +446,7 @@ func device(d nbapi.Device) (model.Device, bool) {
 	}
 	cf := deref(d.CustomFields)
 	md.CredentialProfile = cfString(cf["credential_profile"])
-	md.Version = cfString(cf["firmware_version"])
+	md.Version = cfString(cf[model.CustomFieldFirmware])
 	md.Collect = cfString(cf["palantir_collect"])
 	md.IDs.LibreNMS = cfInt(cf["librenms_id"])
 	if a, err := netip.ParseAddr(cfString(cf["netdisco_ip"])); err == nil {
@@ -561,7 +561,7 @@ func cableLinks(c nbapi.Cable, platform map[string]string) []model.Link {
 		return nil
 	}
 	as, bs := deref(c.ATerminations), deref(c.BTerminations)
-	source := model.LinkSource(cfString(deref(c.CustomFields)["link_source"]))
+	source := model.LinkSource(cfString(deref(c.CustomFields)[model.FieldLinkSource]))
 	var out []model.Link
 	for k := range min(len(as), len(bs)) {
 		a, okA := termination(as[k], platform)

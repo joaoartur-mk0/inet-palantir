@@ -26,7 +26,7 @@ func (s *Store) SnapshotForImport(ctx context.Context) (*model.Intended, error) 
 		errCat  error
 	)
 	wg.Go(func() { out, errSnap = s.Snapshot(ctx) })
-	wg.Go(func() { cat, errCat = s.catalog(ctx) })
+	wg.Go(func() { cat, errCat = s.catalog(ctx, true) })
 	wg.Wait()
 	if err := errors.Join(errSnap, errCat); err != nil {
 		return nil, err
@@ -37,7 +37,8 @@ func (s *Store) SnapshotForImport(ctx context.Context) (*model.Intended, error) 
 
 // catalog lê as listas do cadastro base ao mesmo tempo, dentro do limite de
 // requisições do cliente (netbox.concurrency, R12).
-func (s *Store) catalog(ctx context.Context) (model.Catalog, error) {
+// Sem withDeviceTypes (netbox-init), a lista de device types não é lida.
+func (s *Store) catalog(ctx context.Context, withDeviceTypes bool) (model.Catalog, error) {
 	var (
 		wg   sync.WaitGroup
 		cat  model.Catalog
@@ -86,6 +87,9 @@ func (s *Store) catalog(ctx context.Context) (model.Catalog, error) {
 		})
 	})
 	wg.Go(func() {
+		if !withDeviceTypes {
+			return
+		}
 		cat.DeviceTypes, errs[3] = catalogList(ctx, "/api/dcim/device-types/", func(ctx context.Context, limit, offset int) (listPage[nbapi.DeviceType], error) {
 			r, err := s.api.DcimDeviceTypesListWithResponse(ctx, &nbapi.DcimDeviceTypesListParams{Limit: &limit, Offset: &offset})
 			if err != nil {
@@ -110,7 +114,11 @@ func (s *Store) catalog(ctx context.Context) (model.Catalog, error) {
 			}
 			return page(r.StatusCode(), r.Body, paginated(r.JSON200.Count, r.JSON200.Results)), nil
 		}, func(v nbapi.Platform) model.CatalogItem {
-			return model.CatalogItem{ID: int(deref(v.Id)), Slug: v.Slug, Name: v.Name}
+			it := model.CatalogItem{ID: int(deref(v.Id)), Slug: v.Slug, Name: v.Name}
+			if v.Manufacturer != nil {
+				it.Parent = v.Manufacturer.Slug // fabricante da platform
+			}
+			return it
 		})
 	})
 	wg.Go(func() {

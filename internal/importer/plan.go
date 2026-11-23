@@ -283,24 +283,14 @@ func (p *planner) createBase(kind, slug string, fields map[string]string) {
 	p.res.Rows = append(p.res.Rows, Row{Sheet: SheetDevices, Object: kind + ":" + slug, Field: model.FieldName, Chosen: fields[model.FieldName], Reason: "cadastro base criado sob demanda", Action: ActionCreate})
 }
 
+// tags cria, se faltarem, as tags que a importação grava (as outras do
+// cadastro base vêm do palantir netbox-init).
 func (p *planner) tags() {
-	for _, t := range []struct{ slug, name, color string }{
-		{model.TagImported, "importado-v1", "9e9e9e"},
-		{model.TagInactivePort, "porta-inativa", "ff9800"},
-	} {
-		p.createBase(model.KindTag, t.slug, map[string]string{model.FieldName: t.name, "color": t.color})
+	for _, t := range model.BaseTags() {
+		if t.ByImport {
+			p.createBase(model.KindTag, t.Slug, map[string]string{model.FieldName: t.Name, "color": t.Color, model.FieldDescription: t.Description})
+		}
 	}
-}
-
-// manufacturers por platform: o vendor bruto das fontes varia demais
-// ("Zhongxing Telecom Co.,ltd. (abbr. ZTE)").
-var platformVendor = map[string][2]string{
-	model.PlatformRouterOSv6:  {"mikrotik", "MikroTik"},
-	model.PlatformRouterOSv7:  {"mikrotik", "MikroTik"},
-	model.PlatformHuaweiVRP:   {"huawei", "Huawei"},
-	model.PlatformZTEZXAN:     {"zte", "ZTE"},
-	model.PlatformZTETitan:    {"zte", "ZTE"},
-	model.PlatformDatacomDmOS: {"datacom", "Datacom"},
 }
 
 var reSlug = regexp.MustCompile(`[^a-z0-9]+`)
@@ -318,8 +308,8 @@ func modelKey(m string) string {
 // manufacturer devolve o slug do fabricante do device, criando-o se faltar.
 func (p *planner) manufacturer(d *model.Device) string {
 	slug, name := "", ""
-	if v, ok := platformVendor[d.Platform]; ok {
-		slug, name = v[0], v[1]
+	if v, ok := model.PlatformVendor(d.Platform); ok {
+		slug, name = v.Slug, v.Name
 	} else if d.Vendor != "" {
 		slug, name = slugify(d.Vendor), d.Vendor
 	}
@@ -420,7 +410,7 @@ func (p *planner) platform(d *model.Device) string {
 	}
 	if !p.has(model.KindPlatform, d.Platform) {
 		fields := map[string]string{model.FieldName: d.Platform}
-		if _, ok := platformVendor[d.Platform]; ok {
+		if _, ok := model.PlatformVendor(d.Platform); ok {
 			fields[model.FieldManufacturer] = p.manufacturer(d)
 		}
 		p.createBase(model.KindPlatform, d.Platform, fields)
@@ -529,7 +519,7 @@ func (p *planner) updateDevice(d, nb *model.Device) {
 // otherVendor diz se o fabricante do device observado (pela platform) é
 // outro que o do device type cadastrado no NetBox.
 func (p *planner) otherVendor(d, nb *model.Device) bool {
-	if _, known := platformVendor[d.Platform]; !known {
+	if _, known := model.PlatformVendor(d.Platform); !known {
 		return false
 	}
 	if nb.Vendor == "" {
@@ -541,7 +531,8 @@ func (p *planner) otherVendor(d, nb *model.Device) bool {
 			return m.Slug != mfr
 		}
 	}
-	return !strings.EqualFold(platformVendor[d.Platform][1], nb.Vendor)
+	v, _ := model.PlatformVendor(d.Platform)
+	return !strings.EqualFold(v.Name, nb.Vendor)
 }
 
 // idStr: número positivo como texto; zero é "não informado".
@@ -577,7 +568,7 @@ func (p *planner) createDevice(d *model.Device) {
 		p.unresolved(UnresolvedNoSite, d.Name, "nenhuma regra de import.sites casa com o nome ou o IP "+addrStr(d.MgmtIP))
 		ok = false
 	case !p.has(model.FieldSite, site):
-		p.unresolved(UnresolvedUnknownSite, d.Name, fmt.Sprintf("site %q da regra %s não existe no NetBox", site, siteRule))
+		p.unresolved(UnresolvedUnknownSite, d.Name, fmt.Sprintf("site %q da regra %s não existe no NetBox (crie o site à mão, pelo slug)", site, siteRule))
 		ok = false
 	}
 	switch {
@@ -585,7 +576,7 @@ func (p *planner) createDevice(d *model.Device) {
 		p.unresolved(UnresolvedNoRole, d.Name, fmt.Sprintf("nenhuma regra de import.roles casa (platform %q, modelo %q)", d.Platform, d.Model))
 		ok = false
 	case !p.has(model.FieldRole, role):
-		p.unresolved(UnresolvedUnknownRole, d.Name, fmt.Sprintf("role %q da regra %s não existe no NetBox", role, roleRule))
+		p.unresolved(UnresolvedUnknownRole, d.Name, fmt.Sprintf("role %q da regra %s não existe no NetBox (rode palantir netbox-init --apply)", role, roleRule))
 		ok = false
 	}
 	if !ok {

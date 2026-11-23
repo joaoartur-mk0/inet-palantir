@@ -390,7 +390,7 @@ func (w *writer) setField(g *group, f, v string, b, cf map[string]any, ref func(
 		b["serial"] = strings.TrimSpace(v)
 	case f == model.FieldFirmware:
 		// Custom field firmware_version do cadastro base (decisão de 2026-11-11).
-		cf["firmware_version"] = strings.TrimSpace(v)
+		cf[model.CustomFieldFirmware] = strings.TrimSpace(v)
 	case f == model.FieldLibreNMSID:
 		if v == "" {
 			cf["librenms_id"] = nil
@@ -417,7 +417,7 @@ func (w *writer) setField(g *group, f, v string, b, cf map[string]any, ref func(
 		}
 		cf["last_seen"] = t.UTC().Format(time.RFC3339)
 	case f == model.FieldLinkSource:
-		cf["link_source"] = v
+		cf[model.FieldLinkSource] = v
 	case f == model.FieldSite || f == model.FieldRole:
 		return setRef(f, f, v)
 	case f == model.FieldDeviceType:
@@ -618,8 +618,6 @@ func (w *writer) write(ctx context.Context, g *group) error {
 	if err != nil {
 		return err
 	}
-	const ct = "application/json"
-
 	if g.op == model.OpUpdate {
 		id := g.id
 		if id == 0 {
@@ -632,7 +630,7 @@ func (w *writer) write(ctx context.Context, g *group) error {
 		if !ok {
 			return fmt.Errorf("atualizar %s: %w", g.kind, ErrInvalidChange)
 		}
-		status, resp, err := send(rt.fn(ctx, int64(id), ct, bytes.NewReader(raw))) //nolint:bodyclose // send fecha o corpo
+		status, resp, err := send(rt.fn(ctx, int64(id), jsonContentType, bytes.NewReader(raw))) //nolint:bodyclose // send fecha o corpo
 		if err != nil {
 			return err
 		}
@@ -646,20 +644,32 @@ func (w *writer) write(ctx context.Context, g *group) error {
 	if !ok {
 		return fmt.Errorf("criar %s: %w", g.kind, ErrInvalidChange)
 	}
-	status, resp, err := send(rt.fn(ctx, ct, bytes.NewReader(raw))) //nolint:bodyclose // send fecha o corpo
+	id, err := postCreate(ctx, rt, raw)
 	if err != nil {
 		return err
 	}
+	w.ids[model.RefKey(g.kind, g.key)] = id
+	w.created[model.RefKey(g.kind, g.key)] = id
+	return nil
+}
+
+// jsonContentType é o tipo dos corpos enviados ao NetBox.
+const jsonContentType = "application/json"
+
+// postCreate envia o POST de criação e devolve o id do objeto criado.
+func postCreate(ctx context.Context, rt route[createFn], raw []byte) (int, error) {
+	status, resp, err := send(rt.fn(ctx, jsonContentType, bytes.NewReader(raw))) //nolint:bodyclose // send fecha o corpo
+	if err != nil {
+		return 0, err
+	}
 	if status != http.StatusCreated {
-		return statusError("POST "+rt.path, status, resp)
+		return 0, statusError("POST "+rt.path, status, resp)
 	}
 	var created struct {
 		ID int `json:"id"`
 	}
 	if err := json.Unmarshal(resp, &created); err != nil || created.ID <= 0 {
-		return fmt.Errorf("netbox: POST %s: resposta sem id", rt.path)
+		return 0, fmt.Errorf("netbox: POST %s: resposta sem id", rt.path)
 	}
-	w.ids[model.RefKey(g.kind, g.key)] = created.ID
-	w.created[model.RefKey(g.kind, g.key)] = created.ID
-	return nil
+	return created.ID, nil
 }

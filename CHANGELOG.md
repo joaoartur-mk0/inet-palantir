@@ -43,6 +43,11 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 - `palantir secret list` e `palantir secret set <chave>`: troca um segredo
   pedido sem eco, valida e grava mantendo comentários, dono e permissão;
   nunca exibe valores (M0.5, R10).
+- `palantir netbox-init`: cria no NetBox o cadastro base da importação
+  (custom fields, tags, fabricantes, platforms e as roles de `import.roles`)
+  com um token de administrador informado na hora e nunca gravado; só
+  cria, e sites e o usuário `palantir` continuam manuais (M2.5, emenda ao
+  ADR 0006).
 - `palantir check`: leitura autenticada leve no NetBox, no Netdisco e no
   LibreNMS, com o motivo de cada falha (credencial recusada, URL, rede) (M0.5).
 - Netdisco com `netdisco.auth: login`: usuário e senha de leitura; a chave é
@@ -68,8 +73,11 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   importação (dry-run, apply e reaplicação sem mudanças).
 - Ambiente local: `make docker-up` já cria o cadastro base e o token do
   usuário `palantir` no NetBox local (`seed/base.py`, alvo `docker-base`);
-  `docker-seed` fica só com os exemplos. Novos alvos `docker-secret KEY=` e
-  `docker-palantir ARGS=`: trocar token ou importar device novo sem reset.
+  `docker-seed` fica só com os exemplos. O cadastro base local é criado
+  pelo próprio `palantir netbox-init`, com um token de administrador de uso
+  único; `seed/base.py` cria só o usuário `palantir` e as permissões.
+  Novos alvos `docker-secret KEY=` e `docker-palantir ARGS=`: trocar token
+  ou importar device novo sem reset.
 
 ## [0.2.0] - 2026-11-11
 

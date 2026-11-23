@@ -67,6 +67,9 @@ const (
 	FieldA            = "a"
 	FieldB            = "b"
 	FieldLinkSource   = "link_source"
+	// CustomFieldFirmware é o custom field de device onde vai FieldFirmware
+	// (decisão de 2026-11-11).
+	CustomFieldFirmware = "firmware_version"
 )
 
 // Tags que o Palantir usa.
@@ -74,6 +77,8 @@ const (
 	// TagInactivePort marca porta com estado operacional desativado. É a
 	// única tag que o Palantir põe e tira de um objeto existente (ADR 0006).
 	TagInactivePort = "porta-inativa"
+	// TagMonitor marca o device a provisionar no LibreNMS e no Netdisco (R7).
+	TagMonitor = "monitorar"
 	// TagImported vai em todo objeto criado pela importação.
 	TagImported = "importado-v1"
 )

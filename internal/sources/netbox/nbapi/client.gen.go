@@ -855,6 +855,102 @@ func (e CustomFieldUiVisibleValue) Valid() bool {
 	}
 }
 
+// Defines values for CustomFieldChoiceSetBaseChoicesLabel.
+const (
+	IATAAirportCodes      CustomFieldChoiceSetBaseChoicesLabel = "IATA (Airport codes)"
+	ISO3166CountryCodes   CustomFieldChoiceSetBaseChoicesLabel = "ISO 3166 (Country codes)"
+	UNLOCODELocationCodes CustomFieldChoiceSetBaseChoicesLabel = "UN/LOCODE (Location codes)"
+)
+
+// Valid indicates whether the value is a known member of the CustomFieldChoiceSetBaseChoicesLabel enum.
+func (e CustomFieldChoiceSetBaseChoicesLabel) Valid() bool {
+	switch e {
+	case IATAAirportCodes:
+		return true
+	case ISO3166CountryCodes:
+		return true
+	case UNLOCODELocationCodes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CustomFieldChoiceSetBaseChoicesValue.
+const (
+	CustomFieldChoiceSetBaseChoicesValueIATA        CustomFieldChoiceSetBaseChoicesValue = "IATA"
+	CustomFieldChoiceSetBaseChoicesValueISO3166     CustomFieldChoiceSetBaseChoicesValue = "ISO_3166"
+	CustomFieldChoiceSetBaseChoicesValueLessThannil CustomFieldChoiceSetBaseChoicesValue = "<nil>"
+	CustomFieldChoiceSetBaseChoicesValueUNLOCODE    CustomFieldChoiceSetBaseChoicesValue = "UN_LOCODE"
+)
+
+// Valid indicates whether the value is a known member of the CustomFieldChoiceSetBaseChoicesValue enum.
+func (e CustomFieldChoiceSetBaseChoicesValue) Valid() bool {
+	switch e {
+	case CustomFieldChoiceSetBaseChoicesValueIATA:
+		return true
+	case CustomFieldChoiceSetBaseChoicesValueISO3166:
+		return true
+	case CustomFieldChoiceSetBaseChoicesValueLessThannil:
+		return true
+	case CustomFieldChoiceSetBaseChoicesValueUNLOCODE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CustomFieldChoiceSetChoiceColors.
+const (
+	CustomFieldChoiceSetChoiceColorsBlack  CustomFieldChoiceSetChoiceColors = "black"
+	CustomFieldChoiceSetChoiceColorsBlue   CustomFieldChoiceSetChoiceColors = "blue"
+	CustomFieldChoiceSetChoiceColorsCyan   CustomFieldChoiceSetChoiceColors = "cyan"
+	CustomFieldChoiceSetChoiceColorsGray   CustomFieldChoiceSetChoiceColors = "gray"
+	CustomFieldChoiceSetChoiceColorsGreen  CustomFieldChoiceSetChoiceColors = "green"
+	CustomFieldChoiceSetChoiceColorsIndigo CustomFieldChoiceSetChoiceColors = "indigo"
+	CustomFieldChoiceSetChoiceColorsOrange CustomFieldChoiceSetChoiceColors = "orange"
+	CustomFieldChoiceSetChoiceColorsPink   CustomFieldChoiceSetChoiceColors = "pink"
+	CustomFieldChoiceSetChoiceColorsPurple CustomFieldChoiceSetChoiceColors = "purple"
+	CustomFieldChoiceSetChoiceColorsRed    CustomFieldChoiceSetChoiceColors = "red"
+	CustomFieldChoiceSetChoiceColorsTeal   CustomFieldChoiceSetChoiceColors = "teal"
+	CustomFieldChoiceSetChoiceColorsWhite  CustomFieldChoiceSetChoiceColors = "white"
+	CustomFieldChoiceSetChoiceColorsYellow CustomFieldChoiceSetChoiceColors = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the CustomFieldChoiceSetChoiceColors enum.
+func (e CustomFieldChoiceSetChoiceColors) Valid() bool {
+	switch e {
+	case CustomFieldChoiceSetChoiceColorsBlack:
+		return true
+	case CustomFieldChoiceSetChoiceColorsBlue:
+		return true
+	case CustomFieldChoiceSetChoiceColorsCyan:
+		return true
+	case CustomFieldChoiceSetChoiceColorsGray:
+		return true
+	case CustomFieldChoiceSetChoiceColorsGreen:
+		return true
+	case CustomFieldChoiceSetChoiceColorsIndigo:
+		return true
+	case CustomFieldChoiceSetChoiceColorsOrange:
+		return true
+	case CustomFieldChoiceSetChoiceColorsPink:
+		return true
+	case CustomFieldChoiceSetChoiceColorsPurple:
+		return true
+	case CustomFieldChoiceSetChoiceColorsRed:
+		return true
+	case CustomFieldChoiceSetChoiceColorsTeal:
+		return true
+	case CustomFieldChoiceSetChoiceColorsWhite:
+		return true
+	case CustomFieldChoiceSetChoiceColorsYellow:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeviceAirflowLabel.
 const (
 	DeviceAirflowLabelBottomToTop DeviceAirflowLabel = "Bottom to top"
@@ -6474,6 +6570,198 @@ func (e WritableCableRequestType) Valid() bool {
 	}
 }
 
+// Defines values for WritableCustomFieldChoiceSetRequestBaseChoices.
+const (
+	WritableCustomFieldChoiceSetRequestBaseChoicesEmpty       WritableCustomFieldChoiceSetRequestBaseChoices = ""
+	WritableCustomFieldChoiceSetRequestBaseChoicesIATA        WritableCustomFieldChoiceSetRequestBaseChoices = "IATA"
+	WritableCustomFieldChoiceSetRequestBaseChoicesISO3166     WritableCustomFieldChoiceSetRequestBaseChoices = "ISO_3166"
+	WritableCustomFieldChoiceSetRequestBaseChoicesLessThannil WritableCustomFieldChoiceSetRequestBaseChoices = "<nil>"
+	WritableCustomFieldChoiceSetRequestBaseChoicesUNLOCODE    WritableCustomFieldChoiceSetRequestBaseChoices = "UN_LOCODE"
+)
+
+// Valid indicates whether the value is a known member of the WritableCustomFieldChoiceSetRequestBaseChoices enum.
+func (e WritableCustomFieldChoiceSetRequestBaseChoices) Valid() bool {
+	switch e {
+	case WritableCustomFieldChoiceSetRequestBaseChoicesEmpty:
+		return true
+	case WritableCustomFieldChoiceSetRequestBaseChoicesIATA:
+		return true
+	case WritableCustomFieldChoiceSetRequestBaseChoicesISO3166:
+		return true
+	case WritableCustomFieldChoiceSetRequestBaseChoicesLessThannil:
+		return true
+	case WritableCustomFieldChoiceSetRequestBaseChoicesUNLOCODE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WritableCustomFieldChoiceSetRequestChoiceColors.
+const (
+	WritableCustomFieldChoiceSetRequestChoiceColorsBlack  WritableCustomFieldChoiceSetRequestChoiceColors = "black"
+	WritableCustomFieldChoiceSetRequestChoiceColorsBlue   WritableCustomFieldChoiceSetRequestChoiceColors = "blue"
+	WritableCustomFieldChoiceSetRequestChoiceColorsCyan   WritableCustomFieldChoiceSetRequestChoiceColors = "cyan"
+	WritableCustomFieldChoiceSetRequestChoiceColorsGray   WritableCustomFieldChoiceSetRequestChoiceColors = "gray"
+	WritableCustomFieldChoiceSetRequestChoiceColorsGreen  WritableCustomFieldChoiceSetRequestChoiceColors = "green"
+	WritableCustomFieldChoiceSetRequestChoiceColorsIndigo WritableCustomFieldChoiceSetRequestChoiceColors = "indigo"
+	WritableCustomFieldChoiceSetRequestChoiceColorsOrange WritableCustomFieldChoiceSetRequestChoiceColors = "orange"
+	WritableCustomFieldChoiceSetRequestChoiceColorsPink   WritableCustomFieldChoiceSetRequestChoiceColors = "pink"
+	WritableCustomFieldChoiceSetRequestChoiceColorsPurple WritableCustomFieldChoiceSetRequestChoiceColors = "purple"
+	WritableCustomFieldChoiceSetRequestChoiceColorsRed    WritableCustomFieldChoiceSetRequestChoiceColors = "red"
+	WritableCustomFieldChoiceSetRequestChoiceColorsTeal   WritableCustomFieldChoiceSetRequestChoiceColors = "teal"
+	WritableCustomFieldChoiceSetRequestChoiceColorsWhite  WritableCustomFieldChoiceSetRequestChoiceColors = "white"
+	WritableCustomFieldChoiceSetRequestChoiceColorsYellow WritableCustomFieldChoiceSetRequestChoiceColors = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the WritableCustomFieldChoiceSetRequestChoiceColors enum.
+func (e WritableCustomFieldChoiceSetRequestChoiceColors) Valid() bool {
+	switch e {
+	case WritableCustomFieldChoiceSetRequestChoiceColorsBlack:
+		return true
+	case WritableCustomFieldChoiceSetRequestChoiceColorsBlue:
+		return true
+	case WritableCustomFieldChoiceSetRequestChoiceColorsCyan:
+		return true
+	case WritableCustomFieldChoiceSetRequestChoiceColorsGray:
+		return true
+	case WritableCustomFieldChoiceSetRequestChoiceColorsGreen:
+		return true
+	case WritableCustomFieldChoiceSetRequestChoiceColorsIndigo:
+		return true
+	case WritableCustomFieldChoiceSetRequestChoiceColorsOrange:
+		return true
+	case WritableCustomFieldChoiceSetRequestChoiceColorsPink:
+		return true
+	case WritableCustomFieldChoiceSetRequestChoiceColorsPurple:
+		return true
+	case WritableCustomFieldChoiceSetRequestChoiceColorsRed:
+		return true
+	case WritableCustomFieldChoiceSetRequestChoiceColorsTeal:
+		return true
+	case WritableCustomFieldChoiceSetRequestChoiceColorsWhite:
+		return true
+	case WritableCustomFieldChoiceSetRequestChoiceColorsYellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WritableCustomFieldRequestFilterLogic.
+const (
+	WritableCustomFieldRequestFilterLogicDisabled WritableCustomFieldRequestFilterLogic = "disabled"
+	WritableCustomFieldRequestFilterLogicExact    WritableCustomFieldRequestFilterLogic = "exact"
+	WritableCustomFieldRequestFilterLogicLoose    WritableCustomFieldRequestFilterLogic = "loose"
+)
+
+// Valid indicates whether the value is a known member of the WritableCustomFieldRequestFilterLogic enum.
+func (e WritableCustomFieldRequestFilterLogic) Valid() bool {
+	switch e {
+	case WritableCustomFieldRequestFilterLogicDisabled:
+		return true
+	case WritableCustomFieldRequestFilterLogicExact:
+		return true
+	case WritableCustomFieldRequestFilterLogicLoose:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WritableCustomFieldRequestType.
+const (
+	WritableCustomFieldRequestTypeBoolean     WritableCustomFieldRequestType = "boolean"
+	WritableCustomFieldRequestTypeDate        WritableCustomFieldRequestType = "date"
+	WritableCustomFieldRequestTypeDatetime    WritableCustomFieldRequestType = "datetime"
+	WritableCustomFieldRequestTypeDecimal     WritableCustomFieldRequestType = "decimal"
+	WritableCustomFieldRequestTypeInteger     WritableCustomFieldRequestType = "integer"
+	WritableCustomFieldRequestTypeJson        WritableCustomFieldRequestType = "json"
+	WritableCustomFieldRequestTypeLongtext    WritableCustomFieldRequestType = "longtext"
+	WritableCustomFieldRequestTypeMultiobject WritableCustomFieldRequestType = "multiobject"
+	WritableCustomFieldRequestTypeMultiselect WritableCustomFieldRequestType = "multiselect"
+	WritableCustomFieldRequestTypeObject      WritableCustomFieldRequestType = "object"
+	WritableCustomFieldRequestTypeSelect      WritableCustomFieldRequestType = "select"
+	WritableCustomFieldRequestTypeText        WritableCustomFieldRequestType = "text"
+	WritableCustomFieldRequestTypeUrl         WritableCustomFieldRequestType = "url"
+)
+
+// Valid indicates whether the value is a known member of the WritableCustomFieldRequestType enum.
+func (e WritableCustomFieldRequestType) Valid() bool {
+	switch e {
+	case WritableCustomFieldRequestTypeBoolean:
+		return true
+	case WritableCustomFieldRequestTypeDate:
+		return true
+	case WritableCustomFieldRequestTypeDatetime:
+		return true
+	case WritableCustomFieldRequestTypeDecimal:
+		return true
+	case WritableCustomFieldRequestTypeInteger:
+		return true
+	case WritableCustomFieldRequestTypeJson:
+		return true
+	case WritableCustomFieldRequestTypeLongtext:
+		return true
+	case WritableCustomFieldRequestTypeMultiobject:
+		return true
+	case WritableCustomFieldRequestTypeMultiselect:
+		return true
+	case WritableCustomFieldRequestTypeObject:
+		return true
+	case WritableCustomFieldRequestTypeSelect:
+		return true
+	case WritableCustomFieldRequestTypeText:
+		return true
+	case WritableCustomFieldRequestTypeUrl:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WritableCustomFieldRequestUiEditable.
+const (
+	WritableCustomFieldRequestUiEditableHidden WritableCustomFieldRequestUiEditable = "hidden"
+	WritableCustomFieldRequestUiEditableNo     WritableCustomFieldRequestUiEditable = "no"
+	WritableCustomFieldRequestUiEditableYes    WritableCustomFieldRequestUiEditable = "yes"
+)
+
+// Valid indicates whether the value is a known member of the WritableCustomFieldRequestUiEditable enum.
+func (e WritableCustomFieldRequestUiEditable) Valid() bool {
+	switch e {
+	case WritableCustomFieldRequestUiEditableHidden:
+		return true
+	case WritableCustomFieldRequestUiEditableNo:
+		return true
+	case WritableCustomFieldRequestUiEditableYes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WritableCustomFieldRequestUiVisible.
+const (
+	WritableCustomFieldRequestUiVisibleAlways WritableCustomFieldRequestUiVisible = "always"
+	WritableCustomFieldRequestUiVisibleHidden WritableCustomFieldRequestUiVisible = "hidden"
+	WritableCustomFieldRequestUiVisibleIfSet  WritableCustomFieldRequestUiVisible = "if-set"
+)
+
+// Valid indicates whether the value is a known member of the WritableCustomFieldRequestUiVisible enum.
+func (e WritableCustomFieldRequestUiVisible) Valid() bool {
+	switch e {
+	case WritableCustomFieldRequestUiVisibleAlways:
+		return true
+	case WritableCustomFieldRequestUiVisibleHidden:
+		return true
+	case WritableCustomFieldRequestUiVisibleIfSet:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WritableDeviceRequestAirflow.
 const (
 	WritableDeviceRequestAirflowBottomToTop WritableDeviceRequestAirflow = "bottom-to-top"
@@ -8850,6 +9138,54 @@ func (e DcimInterfacesListParamsCableEndN) Valid() bool {
 	}
 }
 
+// Defines values for ExtrasCustomFieldChoiceSetsListParamsBaseChoices.
+const (
+	ExtrasCustomFieldChoiceSetsListParamsBaseChoicesIATA     ExtrasCustomFieldChoiceSetsListParamsBaseChoices = "IATA"
+	ExtrasCustomFieldChoiceSetsListParamsBaseChoicesISO3166  ExtrasCustomFieldChoiceSetsListParamsBaseChoices = "ISO_3166"
+	ExtrasCustomFieldChoiceSetsListParamsBaseChoicesNull     ExtrasCustomFieldChoiceSetsListParamsBaseChoices = "null"
+	ExtrasCustomFieldChoiceSetsListParamsBaseChoicesUNLOCODE ExtrasCustomFieldChoiceSetsListParamsBaseChoices = "UN_LOCODE"
+)
+
+// Valid indicates whether the value is a known member of the ExtrasCustomFieldChoiceSetsListParamsBaseChoices enum.
+func (e ExtrasCustomFieldChoiceSetsListParamsBaseChoices) Valid() bool {
+	switch e {
+	case ExtrasCustomFieldChoiceSetsListParamsBaseChoicesIATA:
+		return true
+	case ExtrasCustomFieldChoiceSetsListParamsBaseChoicesISO3166:
+		return true
+	case ExtrasCustomFieldChoiceSetsListParamsBaseChoicesNull:
+		return true
+	case ExtrasCustomFieldChoiceSetsListParamsBaseChoicesUNLOCODE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtrasCustomFieldChoiceSetsListParamsBaseChoicesN.
+const (
+	ExtrasCustomFieldChoiceSetsListParamsBaseChoicesNIATA     ExtrasCustomFieldChoiceSetsListParamsBaseChoicesN = "IATA"
+	ExtrasCustomFieldChoiceSetsListParamsBaseChoicesNISO3166  ExtrasCustomFieldChoiceSetsListParamsBaseChoicesN = "ISO_3166"
+	ExtrasCustomFieldChoiceSetsListParamsBaseChoicesNNull     ExtrasCustomFieldChoiceSetsListParamsBaseChoicesN = "null"
+	ExtrasCustomFieldChoiceSetsListParamsBaseChoicesNUNLOCODE ExtrasCustomFieldChoiceSetsListParamsBaseChoicesN = "UN_LOCODE"
+)
+
+// Valid indicates whether the value is a known member of the ExtrasCustomFieldChoiceSetsListParamsBaseChoicesN enum.
+func (e ExtrasCustomFieldChoiceSetsListParamsBaseChoicesN) Valid() bool {
+	switch e {
+	case ExtrasCustomFieldChoiceSetsListParamsBaseChoicesNIATA:
+		return true
+	case ExtrasCustomFieldChoiceSetsListParamsBaseChoicesNISO3166:
+		return true
+	case ExtrasCustomFieldChoiceSetsListParamsBaseChoicesNNull:
+		return true
+	case ExtrasCustomFieldChoiceSetsListParamsBaseChoicesNUNLOCODE:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExtrasCustomFieldsListParamsFilterLogic.
 const (
 	ExtrasCustomFieldsListParamsFilterLogicDisabled ExtrasCustomFieldsListParamsFilterLogic = "disabled"
@@ -9114,6 +9450,12 @@ type BriefCustomFieldChoiceSet struct {
 	Id           *int64  `json:"id,omitempty"`
 	Name         string  `json:"name"`
 	Url          *string `json:"url,omitempty"`
+}
+
+// BriefCustomFieldChoiceSetRequest Adds an `owner` field for models which have a ForeignKey to users.Owner.
+type BriefCustomFieldChoiceSetRequest struct {
+	Description *string `json:"description,omitempty"`
+	Name        string  `json:"name"`
 }
 
 // BriefDevice Base serializer class for models inheriting from PrimaryModel.
@@ -10028,6 +10370,56 @@ type CustomFieldUiVisibleLabel string
 // * `if-set` - If set
 // * `hidden` - Hidden
 type CustomFieldUiVisibleValue string
+
+// CustomFieldChoiceSet Adds an `owner` field for models which have a ForeignKey to users.Owner.
+type CustomFieldChoiceSet struct {
+	BaseChoices *struct {
+		Label *CustomFieldChoiceSetBaseChoicesLabel `json:"label,omitempty"`
+
+		// Value * `IATA` - IATA (Airport codes)
+		// * `ISO_3166` - ISO 3166 (Country codes)
+		// * `UN_LOCODE` - UN/LOCODE (Location codes)
+		Value *CustomFieldChoiceSetBaseChoicesValue `json:"value,omitempty"`
+	} `json:"base_choices,omitempty"`
+	ChoiceColors *map[string]CustomFieldChoiceSetChoiceColors `json:"choice_colors,omitempty"`
+	ChoicesCount *int                                         `json:"choices_count,omitempty"`
+	Created      *time.Time                                   `json:"created,omitempty"`
+	Description  *string                                      `json:"description,omitempty"`
+	Display      *string                                      `json:"display,omitempty"`
+	DisplayUrl   *string                                      `json:"display_url,omitempty"`
+	ExtraChoices [][]interface{}                              `json:"extra_choices"`
+	Id           *int64                                       `json:"id,omitempty"`
+	LastUpdated  *time.Time                                   `json:"last_updated,omitempty"`
+	Name         string                                       `json:"name"`
+
+	// OrderAlphabetically Choices are automatically ordered alphabetically
+	OrderAlphabetically *bool       `json:"order_alphabetically,omitempty"`
+	Owner               *BriefOwner `json:"owner,omitempty"`
+	Url                 *string     `json:"url,omitempty"`
+}
+
+// CustomFieldChoiceSetBaseChoicesLabel defines model for CustomFieldChoiceSet.BaseChoices.Label.
+type CustomFieldChoiceSetBaseChoicesLabel string
+
+// CustomFieldChoiceSetBaseChoicesValue * `IATA` - IATA (Airport codes)
+// * `ISO_3166` - ISO 3166 (Country codes)
+// * `UN_LOCODE` - UN/LOCODE (Location codes)
+type CustomFieldChoiceSetBaseChoicesValue string
+
+// CustomFieldChoiceSetChoiceColors * `blue` - Blue
+// * `indigo` - Indigo
+// * `purple` - Purple
+// * `pink` - Pink
+// * `red` - Red
+// * `orange` - Orange
+// * `yellow` - Yellow
+// * `green` - Green
+// * `teal` - Teal
+// * `cyan` - Cyan
+// * `gray` - Gray
+// * `black` - Black
+// * `white` - White
+type CustomFieldChoiceSetChoiceColors string
 
 // Device Base serializer class for models inheriting from PrimaryModel.
 type Device struct {
@@ -11699,6 +12091,19 @@ type PaginatedCableList struct {
 	// Previous Example: http://api.example.org/accounts/?offset=200&limit=100
 	Previous *string `json:"previous,omitempty"`
 	Results  []Cable `json:"results"`
+}
+
+// PaginatedCustomFieldChoiceSetList defines model for PaginatedCustomFieldChoiceSetList.
+type PaginatedCustomFieldChoiceSetList struct {
+	// Count Example: 123
+	Count int `json:"count"`
+
+	// Next Example: http://api.example.org/accounts/?offset=400&limit=100
+	Next *string `json:"next,omitempty"`
+
+	// Previous Example: http://api.example.org/accounts/?offset=200&limit=100
+	Previous *string                `json:"previous,omitempty"`
+	Results  []CustomFieldChoiceSet `json:"results"`
 }
 
 // PaginatedCustomFieldList defines model for PaginatedCustomFieldList.
@@ -13710,6 +14115,220 @@ type WritableCableRequest_Tenant struct {
 // * `usb` - USB
 type WritableCableRequestType string
 
+// WritableCustomFieldChoiceSetRequest Adds an `owner` field for models which have a ForeignKey to users.Owner.
+type WritableCustomFieldChoiceSetRequest struct {
+	// BaseChoices Base set of predefined choices (optional)
+	//
+	// * `IATA` - IATA (Airport codes)
+	// * `ISO_3166` - ISO 3166 (Country codes)
+	// * `UN_LOCODE` - UN/LOCODE (Location codes)
+	BaseChoices  *WritableCustomFieldChoiceSetRequestBaseChoices             `json:"base_choices,omitempty"`
+	ChoiceColors *map[string]WritableCustomFieldChoiceSetRequestChoiceColors `json:"choice_colors,omitempty"`
+	Description  *string                                                     `json:"description,omitempty"`
+	ExtraChoices [][]interface{}                                             `json:"extra_choices"`
+	Name         string                                                      `json:"name"`
+
+	// OrderAlphabetically Choices are automatically ordered alphabetically
+	OrderAlphabetically *bool                                      `json:"order_alphabetically,omitempty"`
+	Owner               *WritableCustomFieldChoiceSetRequest_Owner `json:"owner,omitempty"`
+}
+
+// WritableCustomFieldChoiceSetRequestBaseChoices Base set of predefined choices (optional)
+//
+// * `IATA` - IATA (Airport codes)
+// * `ISO_3166` - ISO 3166 (Country codes)
+// * `UN_LOCODE` - UN/LOCODE (Location codes)
+type WritableCustomFieldChoiceSetRequestBaseChoices string
+
+// WritableCustomFieldChoiceSetRequestChoiceColors * `blue` - Blue
+// * `indigo` - Indigo
+// * `purple` - Purple
+// * `pink` - Pink
+// * `red` - Red
+// * `orange` - Orange
+// * `yellow` - Yellow
+// * `green` - Green
+// * `teal` - Teal
+// * `cyan` - Cyan
+// * `gray` - Gray
+// * `black` - Black
+// * `white` - White
+type WritableCustomFieldChoiceSetRequestChoiceColors string
+
+// WritableCustomFieldChoiceSetRequestOwner0 defines model for WritableCustomFieldChoiceSetRequest.Owner.0.
+type WritableCustomFieldChoiceSetRequestOwner0 = int64
+
+// WritableCustomFieldChoiceSetRequestOwner1 Extends the built-in ModelSerializer to enforce calling full_clean() on a copy of the associated instance during
+// validation. (DRF does not do this by default; see https://github.com/encode/django-rest-framework/issues/3144)
+//
+// Serializers may declare `model_clean_fields` in Meta, naming scalar model fields whose clean()-normalized values
+// must reach the database. DRF builds a fresh instance from the validated data on create, discarding what clean()
+// wrote.
+type WritableCustomFieldChoiceSetRequestOwner1 = BriefOwnerRequest
+
+// WritableCustomFieldChoiceSetRequest_Owner defines model for WritableCustomFieldChoiceSetRequest.Owner.
+type WritableCustomFieldChoiceSetRequest_Owner struct {
+	union json.RawMessage
+}
+
+// WritableCustomFieldRequest Adds an `owner` field for models which have a ForeignKey to users.Owner.
+type WritableCustomFieldRequest struct {
+	ChoiceSet *WritableCustomFieldRequest_ChoiceSet `json:"choice_set,omitempty"`
+	Comments  *string                               `json:"comments,omitempty"`
+
+	// Default Default value for the field (must be a JSON value). Encapsulate strings with double quotes (e.g. "Foo").
+	Default     interface{} `json:"default,omitempty"`
+	Description *string     `json:"description,omitempty"`
+
+	// FilterLogic Loose matches any instance of a given string; exact matches the entire field.
+	//
+	// * `disabled` - Disabled
+	// * `loose` - Loose
+	// * `exact` - Exact
+	FilterLogic *WritableCustomFieldRequestFilterLogic `json:"filter_logic,omitempty"`
+
+	// GroupName Custom fields within the same group will be displayed together
+	GroupName *string `json:"group_name,omitempty"`
+
+	// IsCloneable Replicate this value when cloning objects
+	IsCloneable *bool `json:"is_cloneable,omitempty"`
+
+	// Label Name of the field as displayed to users (if not provided, 'the field's name will be used)
+	Label *string `json:"label,omitempty"`
+
+	// Name Internal field name
+	Name string `json:"name"`
+
+	// NullsFirst Sort null values before non-null values when ordering by this field
+	NullsFirst  *bool                             `json:"nulls_first,omitempty"`
+	ObjectTypes []string                          `json:"object_types"`
+	Owner       *WritableCustomFieldRequest_Owner `json:"owner,omitempty"`
+
+	// RelatedObjectFilter Filter the object selection choices using a query_params dict (must be a JSON value).Encapsulate strings with double quotes (e.g. "Foo").
+	RelatedObjectFilter interface{} `json:"related_object_filter,omitempty"`
+	RelatedObjectType   *string     `json:"related_object_type,omitempty"`
+
+	// Required This field is required when creating new objects or editing an existing object.
+	Required *bool `json:"required,omitempty"`
+
+	// SearchWeight Weighting for search. Lower values are considered more important. Fields with a search weight of zero will be ignored.
+	SearchWeight *int `json:"search_weight,omitempty"`
+
+	// Type The type of data this custom field holds
+	//
+	// * `text` - Text
+	// * `longtext` - Text (long)
+	// * `integer` - Integer
+	// * `decimal` - Decimal
+	// * `boolean` - Boolean
+	// * `date` - Date
+	// * `datetime` - Date & time
+	// * `url` - URL
+	// * `json` - JSON
+	// * `select` - Selection
+	// * `multiselect` - Multiple selection
+	// * `object` - Object
+	// * `multiobject` - Multiple objects
+	Type *WritableCustomFieldRequestType `json:"type,omitempty"`
+
+	// UiEditable Specifies whether the custom field value can be edited in the UI
+	//
+	// * `yes` - Yes
+	// * `no` - No
+	// * `hidden` - Hidden
+	UiEditable *WritableCustomFieldRequestUiEditable `json:"ui_editable,omitempty"`
+
+	// UiVisible Specifies whether the custom field is displayed in the UI
+	//
+	// * `always` - Always
+	// * `if-set` - If set
+	// * `hidden` - Hidden
+	UiVisible *WritableCustomFieldRequestUiVisible `json:"ui_visible,omitempty"`
+
+	// Unique The value of this field must be unique for the assigned object
+	Unique *bool `json:"unique,omitempty"`
+
+	// ValidationMaximum Maximum allowed value (for numeric fields)
+	ValidationMaximum *float64 `json:"validation_maximum,omitempty"`
+
+	// ValidationMinimum Minimum allowed value (for numeric fields)
+	ValidationMinimum *float64 `json:"validation_minimum,omitempty"`
+
+	// ValidationRegex Regular expression to enforce on text field values. Use ^ and $ to force matching of entire string. For example, <code>^[A-Z]{3}$</code> will limit values to exactly three uppercase letters.
+	ValidationRegex *string `json:"validation_regex,omitempty"`
+
+	// ValidationSchema A JSON schema definition for validating the custom field value
+	ValidationSchema interface{} `json:"validation_schema,omitempty"`
+
+	// Weight Fields with higher weights appear lower in a form.
+	Weight *int `json:"weight,omitempty"`
+}
+
+// WritableCustomFieldRequestChoiceSet0 defines model for WritableCustomFieldRequest.ChoiceSet.0.
+type WritableCustomFieldRequestChoiceSet0 = int64
+
+// WritableCustomFieldRequestChoiceSet1 Adds an `owner` field for models which have a ForeignKey to users.Owner.
+type WritableCustomFieldRequestChoiceSet1 = BriefCustomFieldChoiceSetRequest
+
+// WritableCustomFieldRequest_ChoiceSet defines model for WritableCustomFieldRequest.ChoiceSet.
+type WritableCustomFieldRequest_ChoiceSet struct {
+	union json.RawMessage
+}
+
+// WritableCustomFieldRequestFilterLogic Loose matches any instance of a given string; exact matches the entire field.
+//
+// * `disabled` - Disabled
+// * `loose` - Loose
+// * `exact` - Exact
+type WritableCustomFieldRequestFilterLogic string
+
+// WritableCustomFieldRequestOwner0 defines model for WritableCustomFieldRequest.Owner.0.
+type WritableCustomFieldRequestOwner0 = int64
+
+// WritableCustomFieldRequestOwner1 Extends the built-in ModelSerializer to enforce calling full_clean() on a copy of the associated instance during
+// validation. (DRF does not do this by default; see https://github.com/encode/django-rest-framework/issues/3144)
+//
+// Serializers may declare `model_clean_fields` in Meta, naming scalar model fields whose clean()-normalized values
+// must reach the database. DRF builds a fresh instance from the validated data on create, discarding what clean()
+// wrote.
+type WritableCustomFieldRequestOwner1 = BriefOwnerRequest
+
+// WritableCustomFieldRequest_Owner defines model for WritableCustomFieldRequest.Owner.
+type WritableCustomFieldRequest_Owner struct {
+	union json.RawMessage
+}
+
+// WritableCustomFieldRequestType The type of data this custom field holds
+//
+// * `text` - Text
+// * `longtext` - Text (long)
+// * `integer` - Integer
+// * `decimal` - Decimal
+// * `boolean` - Boolean
+// * `date` - Date
+// * `datetime` - Date & time
+// * `url` - URL
+// * `json` - JSON
+// * `select` - Selection
+// * `multiselect` - Multiple selection
+// * `object` - Object
+// * `multiobject` - Multiple objects
+type WritableCustomFieldRequestType string
+
+// WritableCustomFieldRequestUiEditable Specifies whether the custom field value can be edited in the UI
+//
+// * `yes` - Yes
+// * `no` - No
+// * `hidden` - Hidden
+type WritableCustomFieldRequestUiEditable string
+
+// WritableCustomFieldRequestUiVisible Specifies whether the custom field is displayed in the UI
+//
+// * `always` - Always
+// * `if-set` - If set
+// * `hidden` - Hidden
+type WritableCustomFieldRequestUiVisible string
+
 // WritableDeviceRequest Base serializer class for models inheriting from PrimaryModel.
 type WritableDeviceRequest struct {
 	// Airflow * `front-to-rear` - Front to rear
@@ -13961,6 +14580,50 @@ type WritableDeviceRequestVirtualChassis1 = BriefVirtualChassisRequest
 
 // WritableDeviceRequest_VirtualChassis defines model for WritableDeviceRequest.VirtualChassis.
 type WritableDeviceRequest_VirtualChassis struct {
+	union json.RawMessage
+}
+
+// WritableDeviceRoleRequest Base serializer class for models inheriting from NestedGroupModel.
+type WritableDeviceRoleRequest struct {
+	Color          *string                                   `json:"color,omitempty"`
+	Comments       *string                                   `json:"comments,omitempty"`
+	ConfigTemplate *WritableDeviceRoleRequest_ConfigTemplate `json:"config_template,omitempty"`
+	CustomFields   *map[string]interface{}                   `json:"custom_fields,omitempty"`
+	Description    *string                                   `json:"description,omitempty"`
+	Name           string                                    `json:"name"`
+	Owner          *WritableDeviceRoleRequest_Owner          `json:"owner,omitempty"`
+	Parent         *int64                                    `json:"parent,omitempty"`
+	Slug           string                                    `json:"slug"`
+	Tags           *[]NestedTagRequest                       `json:"tags,omitempty"`
+
+	// VmRole Virtual machines may be assigned to this role
+	VmRole *bool `json:"vm_role,omitempty"`
+}
+
+// WritableDeviceRoleRequestConfigTemplate0 defines model for WritableDeviceRoleRequest.ConfigTemplate.0.
+type WritableDeviceRoleRequestConfigTemplate0 = int64
+
+// WritableDeviceRoleRequestConfigTemplate1 Adds an `owner` field for models which have a ForeignKey to users.Owner.
+type WritableDeviceRoleRequestConfigTemplate1 = BriefConfigTemplateRequest
+
+// WritableDeviceRoleRequest_ConfigTemplate defines model for WritableDeviceRoleRequest.ConfigTemplate.
+type WritableDeviceRoleRequest_ConfigTemplate struct {
+	union json.RawMessage
+}
+
+// WritableDeviceRoleRequestOwner0 defines model for WritableDeviceRoleRequest.Owner.0.
+type WritableDeviceRoleRequestOwner0 = int64
+
+// WritableDeviceRoleRequestOwner1 Extends the built-in ModelSerializer to enforce calling full_clean() on a copy of the associated instance during
+// validation. (DRF does not do this by default; see https://github.com/encode/django-rest-framework/issues/3144)
+//
+// Serializers may declare `model_clean_fields` in Meta, naming scalar model fields whose clean()-normalized values
+// must reach the database. DRF builds a fresh instance from the validated data on create, discarding what clean()
+// wrote.
+type WritableDeviceRoleRequestOwner1 = BriefOwnerRequest
+
+// WritableDeviceRoleRequest_Owner defines model for WritableDeviceRoleRequest.Owner.
+type WritableDeviceRoleRequest_Owner struct {
 	union json.RawMessage
 }
 
@@ -15870,6 +16533,30 @@ type DcimDeviceRolesListParams struct {
 	TagIdN           *[]int64            `form:"tag_id__n,omitempty" json:"tag_id__n,omitempty"`
 	UpdatedByRequest *openapi_types.UUID `form:"updated_by_request,omitempty" json:"updated_by_request,omitempty"`
 	VmRole           *bool               `form:"vm_role,omitempty" json:"vm_role,omitempty"`
+}
+
+// DcimDeviceRolesCreateJSONBody defines parameters for DcimDeviceRolesCreate.
+type DcimDeviceRolesCreateJSONBody struct {
+	union json.RawMessage
+}
+
+// DcimDeviceRolesCreateMultipartBody defines parameters for DcimDeviceRolesCreate.
+type DcimDeviceRolesCreateMultipartBody struct {
+	union json.RawMessage
+}
+
+// DcimDeviceRolesCreateJSONBody1 defines parameters for DcimDeviceRolesCreate.
+type DcimDeviceRolesCreateJSONBody1 = []WritableDeviceRoleRequest
+
+// DcimDeviceRolesCreateMultipartBody1 defines parameters for DcimDeviceRolesCreate.
+type DcimDeviceRolesCreateMultipartBody1 = []WritableDeviceRoleRequest
+
+// DcimDeviceRolesCreate400JSONResponseBody0 defines parameters for DcimDeviceRolesCreate.
+type DcimDeviceRolesCreate400JSONResponseBody0 map[string]interface{}
+
+// DcimDeviceRolesCreate400JSONResponseBody defines parameters for DcimDeviceRolesCreate.
+type DcimDeviceRolesCreate400JSONResponseBody struct {
+	union json.RawMessage
 }
 
 // DcimDeviceTypesListParams defines parameters for DcimDeviceTypesList.
@@ -18235,6 +18922,167 @@ type DcimSitesListParams struct {
 	UpdatedByRequest *openapi_types.UUID `form:"updated_by_request,omitempty" json:"updated_by_request,omitempty"`
 }
 
+// ExtrasCustomFieldChoiceSetsListParams defines parameters for ExtrasCustomFieldChoiceSetsList.
+type ExtrasCustomFieldChoiceSetsListParams struct {
+	// BaseChoices Base set of predefined choices (optional)
+	//
+	// * `IATA` - IATA (Airport codes)
+	// * `ISO_3166` - ISO 3166 (Country codes)
+	// * `UN_LOCODE` - UN/LOCODE (Location codes)
+	BaseChoices       *ExtrasCustomFieldChoiceSetsListParamsBaseChoices `form:"base_choices,omitempty" json:"base_choices,omitempty"`
+	BaseChoicesEmpty  *bool                                             `form:"base_choices__empty,omitempty" json:"base_choices__empty,omitempty"`
+	BaseChoicesIc     *[]string                                         `form:"base_choices__ic,omitempty" json:"base_choices__ic,omitempty"`
+	BaseChoicesIe     *[]string                                         `form:"base_choices__ie,omitempty" json:"base_choices__ie,omitempty"`
+	BaseChoicesIew    *[]string                                         `form:"base_choices__iew,omitempty" json:"base_choices__iew,omitempty"`
+	BaseChoicesIregex *[]string                                         `form:"base_choices__iregex,omitempty" json:"base_choices__iregex,omitempty"`
+	BaseChoicesIsw    *[]string                                         `form:"base_choices__isw,omitempty" json:"base_choices__isw,omitempty"`
+
+	// BaseChoicesN Base set of predefined choices (optional)
+	//
+	// * `IATA` - IATA (Airport codes)
+	// * `ISO_3166` - ISO 3166 (Country codes)
+	// * `UN_LOCODE` - UN/LOCODE (Location codes)
+	BaseChoicesN     *ExtrasCustomFieldChoiceSetsListParamsBaseChoicesN `form:"base_choices__n,omitempty" json:"base_choices__n,omitempty"`
+	BaseChoicesNic   *[]string                                          `form:"base_choices__nic,omitempty" json:"base_choices__nic,omitempty"`
+	BaseChoicesNie   *[]string                                          `form:"base_choices__nie,omitempty" json:"base_choices__nie,omitempty"`
+	BaseChoicesNiew  *[]string                                          `form:"base_choices__niew,omitempty" json:"base_choices__niew,omitempty"`
+	BaseChoicesNisw  *[]string                                          `form:"base_choices__nisw,omitempty" json:"base_choices__nisw,omitempty"`
+	BaseChoicesRegex *[]string                                          `form:"base_choices__regex,omitempty" json:"base_choices__regex,omitempty"`
+
+	// Brief Return only brief fields for each object.
+	Brief  *bool     `form:"brief,omitempty" json:"brief,omitempty"`
+	Choice *[]string `form:"choice,omitempty" json:"choice,omitempty"`
+
+	// ChoiceColors Choice colors
+	ChoiceColors      *[]interface{}      `form:"choice_colors,omitempty" json:"choice_colors,omitempty"`
+	Created           *[]time.Time        `form:"created,omitempty" json:"created,omitempty"`
+	CreatedEmpty      *bool               `form:"created__empty,omitempty" json:"created__empty,omitempty"`
+	CreatedGt         *[]time.Time        `form:"created__gt,omitempty" json:"created__gt,omitempty"`
+	CreatedGte        *[]time.Time        `form:"created__gte,omitempty" json:"created__gte,omitempty"`
+	CreatedLt         *[]time.Time        `form:"created__lt,omitempty" json:"created__lt,omitempty"`
+	CreatedLte        *[]time.Time        `form:"created__lte,omitempty" json:"created__lte,omitempty"`
+	CreatedN          *[]time.Time        `form:"created__n,omitempty" json:"created__n,omitempty"`
+	CreatedByRequest  *openapi_types.UUID `form:"created_by_request,omitempty" json:"created_by_request,omitempty"`
+	Description       *[]string           `form:"description,omitempty" json:"description,omitempty"`
+	DescriptionEmpty  *bool               `form:"description__empty,omitempty" json:"description__empty,omitempty"`
+	DescriptionIc     *[]string           `form:"description__ic,omitempty" json:"description__ic,omitempty"`
+	DescriptionIe     *[]string           `form:"description__ie,omitempty" json:"description__ie,omitempty"`
+	DescriptionIew    *[]string           `form:"description__iew,omitempty" json:"description__iew,omitempty"`
+	DescriptionIregex *[]string           `form:"description__iregex,omitempty" json:"description__iregex,omitempty"`
+	DescriptionIsw    *[]string           `form:"description__isw,omitempty" json:"description__isw,omitempty"`
+	DescriptionN      *[]string           `form:"description__n,omitempty" json:"description__n,omitempty"`
+	DescriptionNic    *[]string           `form:"description__nic,omitempty" json:"description__nic,omitempty"`
+	DescriptionNie    *[]string           `form:"description__nie,omitempty" json:"description__nie,omitempty"`
+	DescriptionNiew   *[]string           `form:"description__niew,omitempty" json:"description__niew,omitempty"`
+	DescriptionNisw   *[]string           `form:"description__nisw,omitempty" json:"description__nisw,omitempty"`
+	DescriptionRegex  *[]string           `form:"description__regex,omitempty" json:"description__regex,omitempty"`
+
+	// Fields Comma-separated list of fields to include in the response. Example: `fields=id,name`.
+	Fields           *string      `form:"fields,omitempty" json:"fields,omitempty"`
+	Id               *[]int64     `form:"id,omitempty" json:"id,omitempty"`
+	IdEmpty          *bool        `form:"id__empty,omitempty" json:"id__empty,omitempty"`
+	IdGt             *[]int64     `form:"id__gt,omitempty" json:"id__gt,omitempty"`
+	IdGte            *[]int64     `form:"id__gte,omitempty" json:"id__gte,omitempty"`
+	IdLt             *[]int64     `form:"id__lt,omitempty" json:"id__lt,omitempty"`
+	IdLte            *[]int64     `form:"id__lte,omitempty" json:"id__lte,omitempty"`
+	IdN              *[]int64     `form:"id__n,omitempty" json:"id__n,omitempty"`
+	LastUpdated      *[]time.Time `form:"last_updated,omitempty" json:"last_updated,omitempty"`
+	LastUpdatedEmpty *bool        `form:"last_updated__empty,omitempty" json:"last_updated__empty,omitempty"`
+	LastUpdatedGt    *[]time.Time `form:"last_updated__gt,omitempty" json:"last_updated__gt,omitempty"`
+	LastUpdatedGte   *[]time.Time `form:"last_updated__gte,omitempty" json:"last_updated__gte,omitempty"`
+	LastUpdatedLt    *[]time.Time `form:"last_updated__lt,omitempty" json:"last_updated__lt,omitempty"`
+	LastUpdatedLte   *[]time.Time `form:"last_updated__lte,omitempty" json:"last_updated__lte,omitempty"`
+	LastUpdatedN     *[]time.Time `form:"last_updated__n,omitempty" json:"last_updated__n,omitempty"`
+
+	// Limit Number of results to return per page.
+	Limit             *int                `form:"limit,omitempty" json:"limit,omitempty"`
+	ModifiedByRequest *openapi_types.UUID `form:"modified_by_request,omitempty" json:"modified_by_request,omitempty"`
+	Name              *[]string           `form:"name,omitempty" json:"name,omitempty"`
+	NameEmpty         *bool               `form:"name__empty,omitempty" json:"name__empty,omitempty"`
+	NameIc            *[]string           `form:"name__ic,omitempty" json:"name__ic,omitempty"`
+	NameIe            *[]string           `form:"name__ie,omitempty" json:"name__ie,omitempty"`
+	NameIew           *[]string           `form:"name__iew,omitempty" json:"name__iew,omitempty"`
+	NameIregex        *[]string           `form:"name__iregex,omitempty" json:"name__iregex,omitempty"`
+	NameIsw           *[]string           `form:"name__isw,omitempty" json:"name__isw,omitempty"`
+	NameN             *[]string           `form:"name__n,omitempty" json:"name__n,omitempty"`
+	NameNic           *[]string           `form:"name__nic,omitempty" json:"name__nic,omitempty"`
+	NameNie           *[]string           `form:"name__nie,omitempty" json:"name__nie,omitempty"`
+	NameNiew          *[]string           `form:"name__niew,omitempty" json:"name__niew,omitempty"`
+	NameNisw          *[]string           `form:"name__nisw,omitempty" json:"name__nisw,omitempty"`
+	NameRegex         *[]string           `form:"name__regex,omitempty" json:"name__regex,omitempty"`
+
+	// Offset The initial index from which to return the results.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// Omit Comma-separated list of fields to exclude from the response. Example: `omit=description,tags`.
+	Omit                *string `form:"omit,omitempty" json:"omit,omitempty"`
+	OrderAlphabetically *bool   `form:"order_alphabetically,omitempty" json:"order_alphabetically,omitempty"`
+
+	// Ordering Which field to use when ordering the results.
+	Ordering *string `form:"ordering,omitempty" json:"ordering,omitempty"`
+
+	// Owner Owner (name)
+	Owner *[]string `form:"owner,omitempty" json:"owner,omitempty"`
+
+	// OwnerN Owner (name)
+	OwnerN *[]string `form:"owner__n,omitempty" json:"owner__n,omitempty"`
+
+	// OwnerGroup Owner Group (name)
+	OwnerGroup *[]string `form:"owner_group,omitempty" json:"owner_group,omitempty"`
+
+	// OwnerGroupN Owner Group (name)
+	OwnerGroupN *[]string `form:"owner_group__n,omitempty" json:"owner_group__n,omitempty"`
+
+	// OwnerGroupId Owner Group (ID)
+	OwnerGroupId *[]int64 `form:"owner_group_id,omitempty" json:"owner_group_id,omitempty"`
+
+	// OwnerGroupIdN Owner Group (ID)
+	OwnerGroupIdN *[]int64 `form:"owner_group_id__n,omitempty" json:"owner_group_id__n,omitempty"`
+
+	// OwnerId Owner (ID)
+	OwnerId *[]*int64 `form:"owner_id,omitempty" json:"owner_id,omitempty"`
+
+	// OwnerIdN Owner (ID)
+	OwnerIdN *[]*int64 `form:"owner_id__n,omitempty" json:"owner_id__n,omitempty"`
+
+	// Q Search
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Start Cursor-based pagination: return results with pk >= start, ordered by pk. Mutually exclusive with offset.
+	Start            *int                `form:"start,omitempty" json:"start,omitempty"`
+	UpdatedByRequest *openapi_types.UUID `form:"updated_by_request,omitempty" json:"updated_by_request,omitempty"`
+}
+
+// ExtrasCustomFieldChoiceSetsListParamsBaseChoices defines parameters for ExtrasCustomFieldChoiceSetsList.
+type ExtrasCustomFieldChoiceSetsListParamsBaseChoices string
+
+// ExtrasCustomFieldChoiceSetsListParamsBaseChoicesN defines parameters for ExtrasCustomFieldChoiceSetsList.
+type ExtrasCustomFieldChoiceSetsListParamsBaseChoicesN string
+
+// ExtrasCustomFieldChoiceSetsCreateJSONBody defines parameters for ExtrasCustomFieldChoiceSetsCreate.
+type ExtrasCustomFieldChoiceSetsCreateJSONBody struct {
+	union json.RawMessage
+}
+
+// ExtrasCustomFieldChoiceSetsCreateMultipartBody defines parameters for ExtrasCustomFieldChoiceSetsCreate.
+type ExtrasCustomFieldChoiceSetsCreateMultipartBody struct {
+	union json.RawMessage
+}
+
+// ExtrasCustomFieldChoiceSetsCreateJSONBody1 defines parameters for ExtrasCustomFieldChoiceSetsCreate.
+type ExtrasCustomFieldChoiceSetsCreateJSONBody1 = []WritableCustomFieldChoiceSetRequest
+
+// ExtrasCustomFieldChoiceSetsCreateMultipartBody1 defines parameters for ExtrasCustomFieldChoiceSetsCreate.
+type ExtrasCustomFieldChoiceSetsCreateMultipartBody1 = []WritableCustomFieldChoiceSetRequest
+
+// ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody0 defines parameters for ExtrasCustomFieldChoiceSetsCreate.
+type ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody0 map[string]interface{}
+
+// ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody defines parameters for ExtrasCustomFieldChoiceSetsCreate.
+type ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody struct {
+	union json.RawMessage
+}
+
 // ExtrasCustomFieldsListParams defines parameters for ExtrasCustomFieldsList.
 type ExtrasCustomFieldsListParams struct {
 	// Brief Return only brief fields for each object.
@@ -18589,6 +19437,30 @@ type ExtrasCustomFieldsListParamsUiVisible string
 
 // ExtrasCustomFieldsListParamsUiVisibleN defines parameters for ExtrasCustomFieldsList.
 type ExtrasCustomFieldsListParamsUiVisibleN string
+
+// ExtrasCustomFieldsCreateJSONBody defines parameters for ExtrasCustomFieldsCreate.
+type ExtrasCustomFieldsCreateJSONBody struct {
+	union json.RawMessage
+}
+
+// ExtrasCustomFieldsCreateMultipartBody defines parameters for ExtrasCustomFieldsCreate.
+type ExtrasCustomFieldsCreateMultipartBody struct {
+	union json.RawMessage
+}
+
+// ExtrasCustomFieldsCreateJSONBody1 defines parameters for ExtrasCustomFieldsCreate.
+type ExtrasCustomFieldsCreateJSONBody1 = []WritableCustomFieldRequest
+
+// ExtrasCustomFieldsCreateMultipartBody1 defines parameters for ExtrasCustomFieldsCreate.
+type ExtrasCustomFieldsCreateMultipartBody1 = []WritableCustomFieldRequest
+
+// ExtrasCustomFieldsCreate400JSONResponseBody0 defines parameters for ExtrasCustomFieldsCreate.
+type ExtrasCustomFieldsCreate400JSONResponseBody0 map[string]interface{}
+
+// ExtrasCustomFieldsCreate400JSONResponseBody defines parameters for ExtrasCustomFieldsCreate.
+type ExtrasCustomFieldsCreate400JSONResponseBody struct {
+	union json.RawMessage
+}
 
 // ExtrasTagsListParams defines parameters for ExtrasTagsList.
 type ExtrasTagsListParams struct {
@@ -19601,6 +20473,12 @@ type DcimCablesCreateJSONRequestBody DcimCablesCreateJSONBody
 // DcimCablesCreateMultipartRequestBody defines body for DcimCablesCreate for multipart/form-data ContentType.
 type DcimCablesCreateMultipartRequestBody DcimCablesCreateMultipartBody
 
+// DcimDeviceRolesCreateJSONRequestBody defines body for DcimDeviceRolesCreate for application/json ContentType.
+type DcimDeviceRolesCreateJSONRequestBody DcimDeviceRolesCreateJSONBody
+
+// DcimDeviceRolesCreateMultipartRequestBody defines body for DcimDeviceRolesCreate for multipart/form-data ContentType.
+type DcimDeviceRolesCreateMultipartRequestBody DcimDeviceRolesCreateMultipartBody
+
 // DcimDeviceTypesCreateJSONRequestBody defines body for DcimDeviceTypesCreate for application/json ContentType.
 type DcimDeviceTypesCreateJSONRequestBody DcimDeviceTypesCreateJSONBody
 
@@ -19642,6 +20520,18 @@ type DcimPlatformsCreateJSONRequestBody DcimPlatformsCreateJSONBody
 
 // DcimPlatformsCreateMultipartRequestBody defines body for DcimPlatformsCreate for multipart/form-data ContentType.
 type DcimPlatformsCreateMultipartRequestBody DcimPlatformsCreateMultipartBody
+
+// ExtrasCustomFieldChoiceSetsCreateJSONRequestBody defines body for ExtrasCustomFieldChoiceSetsCreate for application/json ContentType.
+type ExtrasCustomFieldChoiceSetsCreateJSONRequestBody ExtrasCustomFieldChoiceSetsCreateJSONBody
+
+// ExtrasCustomFieldChoiceSetsCreateMultipartRequestBody defines body for ExtrasCustomFieldChoiceSetsCreate for multipart/form-data ContentType.
+type ExtrasCustomFieldChoiceSetsCreateMultipartRequestBody ExtrasCustomFieldChoiceSetsCreateMultipartBody
+
+// ExtrasCustomFieldsCreateJSONRequestBody defines body for ExtrasCustomFieldsCreate for application/json ContentType.
+type ExtrasCustomFieldsCreateJSONRequestBody ExtrasCustomFieldsCreateJSONBody
+
+// ExtrasCustomFieldsCreateMultipartRequestBody defines body for ExtrasCustomFieldsCreate for multipart/form-data ContentType.
+type ExtrasCustomFieldsCreateMultipartRequestBody ExtrasCustomFieldsCreateMultipartBody
 
 // ExtrasTagsCreateJSONRequestBody defines body for ExtrasTagsCreate for application/json ContentType.
 type ExtrasTagsCreateJSONRequestBody ExtrasTagsCreateJSONBody
@@ -21961,6 +22851,192 @@ func (t *WritableCableRequest_Tenant) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsWritableCustomFieldChoiceSetRequestOwner0 returns the union data inside the WritableCustomFieldChoiceSetRequest_Owner as a WritableCustomFieldChoiceSetRequestOwner0
+func (t WritableCustomFieldChoiceSetRequest_Owner) AsWritableCustomFieldChoiceSetRequestOwner0() (WritableCustomFieldChoiceSetRequestOwner0, error) {
+	var body WritableCustomFieldChoiceSetRequestOwner0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableCustomFieldChoiceSetRequestOwner0 overwrites any union data inside the WritableCustomFieldChoiceSetRequest_Owner as the provided WritableCustomFieldChoiceSetRequestOwner0
+func (t *WritableCustomFieldChoiceSetRequest_Owner) FromWritableCustomFieldChoiceSetRequestOwner0(v WritableCustomFieldChoiceSetRequestOwner0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableCustomFieldChoiceSetRequestOwner0 performs a merge with any union data inside the WritableCustomFieldChoiceSetRequest_Owner, using the provided WritableCustomFieldChoiceSetRequestOwner0
+func (t *WritableCustomFieldChoiceSetRequest_Owner) MergeWritableCustomFieldChoiceSetRequestOwner0(v WritableCustomFieldChoiceSetRequestOwner0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWritableCustomFieldChoiceSetRequestOwner1 returns the union data inside the WritableCustomFieldChoiceSetRequest_Owner as a WritableCustomFieldChoiceSetRequestOwner1
+func (t WritableCustomFieldChoiceSetRequest_Owner) AsWritableCustomFieldChoiceSetRequestOwner1() (WritableCustomFieldChoiceSetRequestOwner1, error) {
+	var body WritableCustomFieldChoiceSetRequestOwner1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableCustomFieldChoiceSetRequestOwner1 overwrites any union data inside the WritableCustomFieldChoiceSetRequest_Owner as the provided WritableCustomFieldChoiceSetRequestOwner1
+func (t *WritableCustomFieldChoiceSetRequest_Owner) FromWritableCustomFieldChoiceSetRequestOwner1(v WritableCustomFieldChoiceSetRequestOwner1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableCustomFieldChoiceSetRequestOwner1 performs a merge with any union data inside the WritableCustomFieldChoiceSetRequest_Owner, using the provided WritableCustomFieldChoiceSetRequestOwner1
+func (t *WritableCustomFieldChoiceSetRequest_Owner) MergeWritableCustomFieldChoiceSetRequestOwner1(v WritableCustomFieldChoiceSetRequestOwner1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t WritableCustomFieldChoiceSetRequest_Owner) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *WritableCustomFieldChoiceSetRequest_Owner) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsWritableCustomFieldRequestChoiceSet0 returns the union data inside the WritableCustomFieldRequest_ChoiceSet as a WritableCustomFieldRequestChoiceSet0
+func (t WritableCustomFieldRequest_ChoiceSet) AsWritableCustomFieldRequestChoiceSet0() (WritableCustomFieldRequestChoiceSet0, error) {
+	var body WritableCustomFieldRequestChoiceSet0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableCustomFieldRequestChoiceSet0 overwrites any union data inside the WritableCustomFieldRequest_ChoiceSet as the provided WritableCustomFieldRequestChoiceSet0
+func (t *WritableCustomFieldRequest_ChoiceSet) FromWritableCustomFieldRequestChoiceSet0(v WritableCustomFieldRequestChoiceSet0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableCustomFieldRequestChoiceSet0 performs a merge with any union data inside the WritableCustomFieldRequest_ChoiceSet, using the provided WritableCustomFieldRequestChoiceSet0
+func (t *WritableCustomFieldRequest_ChoiceSet) MergeWritableCustomFieldRequestChoiceSet0(v WritableCustomFieldRequestChoiceSet0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWritableCustomFieldRequestChoiceSet1 returns the union data inside the WritableCustomFieldRequest_ChoiceSet as a WritableCustomFieldRequestChoiceSet1
+func (t WritableCustomFieldRequest_ChoiceSet) AsWritableCustomFieldRequestChoiceSet1() (WritableCustomFieldRequestChoiceSet1, error) {
+	var body WritableCustomFieldRequestChoiceSet1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableCustomFieldRequestChoiceSet1 overwrites any union data inside the WritableCustomFieldRequest_ChoiceSet as the provided WritableCustomFieldRequestChoiceSet1
+func (t *WritableCustomFieldRequest_ChoiceSet) FromWritableCustomFieldRequestChoiceSet1(v WritableCustomFieldRequestChoiceSet1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableCustomFieldRequestChoiceSet1 performs a merge with any union data inside the WritableCustomFieldRequest_ChoiceSet, using the provided WritableCustomFieldRequestChoiceSet1
+func (t *WritableCustomFieldRequest_ChoiceSet) MergeWritableCustomFieldRequestChoiceSet1(v WritableCustomFieldRequestChoiceSet1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t WritableCustomFieldRequest_ChoiceSet) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *WritableCustomFieldRequest_ChoiceSet) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsWritableCustomFieldRequestOwner0 returns the union data inside the WritableCustomFieldRequest_Owner as a WritableCustomFieldRequestOwner0
+func (t WritableCustomFieldRequest_Owner) AsWritableCustomFieldRequestOwner0() (WritableCustomFieldRequestOwner0, error) {
+	var body WritableCustomFieldRequestOwner0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableCustomFieldRequestOwner0 overwrites any union data inside the WritableCustomFieldRequest_Owner as the provided WritableCustomFieldRequestOwner0
+func (t *WritableCustomFieldRequest_Owner) FromWritableCustomFieldRequestOwner0(v WritableCustomFieldRequestOwner0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableCustomFieldRequestOwner0 performs a merge with any union data inside the WritableCustomFieldRequest_Owner, using the provided WritableCustomFieldRequestOwner0
+func (t *WritableCustomFieldRequest_Owner) MergeWritableCustomFieldRequestOwner0(v WritableCustomFieldRequestOwner0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWritableCustomFieldRequestOwner1 returns the union data inside the WritableCustomFieldRequest_Owner as a WritableCustomFieldRequestOwner1
+func (t WritableCustomFieldRequest_Owner) AsWritableCustomFieldRequestOwner1() (WritableCustomFieldRequestOwner1, error) {
+	var body WritableCustomFieldRequestOwner1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableCustomFieldRequestOwner1 overwrites any union data inside the WritableCustomFieldRequest_Owner as the provided WritableCustomFieldRequestOwner1
+func (t *WritableCustomFieldRequest_Owner) FromWritableCustomFieldRequestOwner1(v WritableCustomFieldRequestOwner1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableCustomFieldRequestOwner1 performs a merge with any union data inside the WritableCustomFieldRequest_Owner, using the provided WritableCustomFieldRequestOwner1
+func (t *WritableCustomFieldRequest_Owner) MergeWritableCustomFieldRequestOwner1(v WritableCustomFieldRequestOwner1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t WritableCustomFieldRequest_Owner) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *WritableCustomFieldRequest_Owner) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsWritableDeviceRequestCluster0 returns the union data inside the WritableDeviceRequest_Cluster as a WritableDeviceRequestCluster0
 func (t WritableDeviceRequest_Cluster) AsWritableDeviceRequestCluster0() (WritableDeviceRequestCluster0, error) {
 	var body WritableDeviceRequestCluster0
@@ -22825,6 +23901,130 @@ func (t WritableDeviceRequest_VirtualChassis) MarshalJSON() ([]byte, error) {
 }
 
 func (t *WritableDeviceRequest_VirtualChassis) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsWritableDeviceRoleRequestConfigTemplate0 returns the union data inside the WritableDeviceRoleRequest_ConfigTemplate as a WritableDeviceRoleRequestConfigTemplate0
+func (t WritableDeviceRoleRequest_ConfigTemplate) AsWritableDeviceRoleRequestConfigTemplate0() (WritableDeviceRoleRequestConfigTemplate0, error) {
+	var body WritableDeviceRoleRequestConfigTemplate0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableDeviceRoleRequestConfigTemplate0 overwrites any union data inside the WritableDeviceRoleRequest_ConfigTemplate as the provided WritableDeviceRoleRequestConfigTemplate0
+func (t *WritableDeviceRoleRequest_ConfigTemplate) FromWritableDeviceRoleRequestConfigTemplate0(v WritableDeviceRoleRequestConfigTemplate0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableDeviceRoleRequestConfigTemplate0 performs a merge with any union data inside the WritableDeviceRoleRequest_ConfigTemplate, using the provided WritableDeviceRoleRequestConfigTemplate0
+func (t *WritableDeviceRoleRequest_ConfigTemplate) MergeWritableDeviceRoleRequestConfigTemplate0(v WritableDeviceRoleRequestConfigTemplate0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWritableDeviceRoleRequestConfigTemplate1 returns the union data inside the WritableDeviceRoleRequest_ConfigTemplate as a WritableDeviceRoleRequestConfigTemplate1
+func (t WritableDeviceRoleRequest_ConfigTemplate) AsWritableDeviceRoleRequestConfigTemplate1() (WritableDeviceRoleRequestConfigTemplate1, error) {
+	var body WritableDeviceRoleRequestConfigTemplate1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableDeviceRoleRequestConfigTemplate1 overwrites any union data inside the WritableDeviceRoleRequest_ConfigTemplate as the provided WritableDeviceRoleRequestConfigTemplate1
+func (t *WritableDeviceRoleRequest_ConfigTemplate) FromWritableDeviceRoleRequestConfigTemplate1(v WritableDeviceRoleRequestConfigTemplate1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableDeviceRoleRequestConfigTemplate1 performs a merge with any union data inside the WritableDeviceRoleRequest_ConfigTemplate, using the provided WritableDeviceRoleRequestConfigTemplate1
+func (t *WritableDeviceRoleRequest_ConfigTemplate) MergeWritableDeviceRoleRequestConfigTemplate1(v WritableDeviceRoleRequestConfigTemplate1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t WritableDeviceRoleRequest_ConfigTemplate) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *WritableDeviceRoleRequest_ConfigTemplate) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsWritableDeviceRoleRequestOwner0 returns the union data inside the WritableDeviceRoleRequest_Owner as a WritableDeviceRoleRequestOwner0
+func (t WritableDeviceRoleRequest_Owner) AsWritableDeviceRoleRequestOwner0() (WritableDeviceRoleRequestOwner0, error) {
+	var body WritableDeviceRoleRequestOwner0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableDeviceRoleRequestOwner0 overwrites any union data inside the WritableDeviceRoleRequest_Owner as the provided WritableDeviceRoleRequestOwner0
+func (t *WritableDeviceRoleRequest_Owner) FromWritableDeviceRoleRequestOwner0(v WritableDeviceRoleRequestOwner0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableDeviceRoleRequestOwner0 performs a merge with any union data inside the WritableDeviceRoleRequest_Owner, using the provided WritableDeviceRoleRequestOwner0
+func (t *WritableDeviceRoleRequest_Owner) MergeWritableDeviceRoleRequestOwner0(v WritableDeviceRoleRequestOwner0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWritableDeviceRoleRequestOwner1 returns the union data inside the WritableDeviceRoleRequest_Owner as a WritableDeviceRoleRequestOwner1
+func (t WritableDeviceRoleRequest_Owner) AsWritableDeviceRoleRequestOwner1() (WritableDeviceRoleRequestOwner1, error) {
+	var body WritableDeviceRoleRequestOwner1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableDeviceRoleRequestOwner1 overwrites any union data inside the WritableDeviceRoleRequest_Owner as the provided WritableDeviceRoleRequestOwner1
+func (t *WritableDeviceRoleRequest_Owner) FromWritableDeviceRoleRequestOwner1(v WritableDeviceRoleRequestOwner1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableDeviceRoleRequestOwner1 performs a merge with any union data inside the WritableDeviceRoleRequest_Owner, using the provided WritableDeviceRoleRequestOwner1
+func (t *WritableDeviceRoleRequest_Owner) MergeWritableDeviceRoleRequestOwner1(v WritableDeviceRoleRequestOwner1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t WritableDeviceRoleRequest_Owner) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *WritableDeviceRoleRequest_Owner) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -24441,6 +25641,192 @@ func (t *DcimCablesCreate400JSONResponseBody) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsWritableDeviceRoleRequest returns the union data inside the DcimDeviceRolesCreateJSONBody as a WritableDeviceRoleRequest
+func (t DcimDeviceRolesCreateJSONBody) AsWritableDeviceRoleRequest() (WritableDeviceRoleRequest, error) {
+	var body WritableDeviceRoleRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableDeviceRoleRequest overwrites any union data inside the DcimDeviceRolesCreateJSONBody as the provided WritableDeviceRoleRequest
+func (t *DcimDeviceRolesCreateJSONBody) FromWritableDeviceRoleRequest(v WritableDeviceRoleRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableDeviceRoleRequest performs a merge with any union data inside the DcimDeviceRolesCreateJSONBody, using the provided WritableDeviceRoleRequest
+func (t *DcimDeviceRolesCreateJSONBody) MergeWritableDeviceRoleRequest(v WritableDeviceRoleRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsDcimDeviceRolesCreateJSONBody1 returns the union data inside the DcimDeviceRolesCreateJSONBody as a DcimDeviceRolesCreateJSONBody1
+func (t DcimDeviceRolesCreateJSONBody) AsDcimDeviceRolesCreateJSONBody1() (DcimDeviceRolesCreateJSONBody1, error) {
+	var body DcimDeviceRolesCreateJSONBody1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDcimDeviceRolesCreateJSONBody1 overwrites any union data inside the DcimDeviceRolesCreateJSONBody as the provided DcimDeviceRolesCreateJSONBody1
+func (t *DcimDeviceRolesCreateJSONBody) FromDcimDeviceRolesCreateJSONBody1(v DcimDeviceRolesCreateJSONBody1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeDcimDeviceRolesCreateJSONBody1 performs a merge with any union data inside the DcimDeviceRolesCreateJSONBody, using the provided DcimDeviceRolesCreateJSONBody1
+func (t *DcimDeviceRolesCreateJSONBody) MergeDcimDeviceRolesCreateJSONBody1(v DcimDeviceRolesCreateJSONBody1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t DcimDeviceRolesCreateJSONBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *DcimDeviceRolesCreateJSONBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsWritableDeviceRoleRequest returns the union data inside the DcimDeviceRolesCreateMultipartBody as a WritableDeviceRoleRequest
+func (t DcimDeviceRolesCreateMultipartBody) AsWritableDeviceRoleRequest() (WritableDeviceRoleRequest, error) {
+	var body WritableDeviceRoleRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableDeviceRoleRequest overwrites any union data inside the DcimDeviceRolesCreateMultipartBody as the provided WritableDeviceRoleRequest
+func (t *DcimDeviceRolesCreateMultipartBody) FromWritableDeviceRoleRequest(v WritableDeviceRoleRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableDeviceRoleRequest performs a merge with any union data inside the DcimDeviceRolesCreateMultipartBody, using the provided WritableDeviceRoleRequest
+func (t *DcimDeviceRolesCreateMultipartBody) MergeWritableDeviceRoleRequest(v WritableDeviceRoleRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsDcimDeviceRolesCreateMultipartBody1 returns the union data inside the DcimDeviceRolesCreateMultipartBody as a DcimDeviceRolesCreateMultipartBody1
+func (t DcimDeviceRolesCreateMultipartBody) AsDcimDeviceRolesCreateMultipartBody1() (DcimDeviceRolesCreateMultipartBody1, error) {
+	var body DcimDeviceRolesCreateMultipartBody1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDcimDeviceRolesCreateMultipartBody1 overwrites any union data inside the DcimDeviceRolesCreateMultipartBody as the provided DcimDeviceRolesCreateMultipartBody1
+func (t *DcimDeviceRolesCreateMultipartBody) FromDcimDeviceRolesCreateMultipartBody1(v DcimDeviceRolesCreateMultipartBody1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeDcimDeviceRolesCreateMultipartBody1 performs a merge with any union data inside the DcimDeviceRolesCreateMultipartBody, using the provided DcimDeviceRolesCreateMultipartBody1
+func (t *DcimDeviceRolesCreateMultipartBody) MergeDcimDeviceRolesCreateMultipartBody1(v DcimDeviceRolesCreateMultipartBody1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t DcimDeviceRolesCreateMultipartBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *DcimDeviceRolesCreateMultipartBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsDcimDeviceRolesCreate400JSONResponseBody0 returns the union data inside the DcimDeviceRolesCreate400JSONResponseBody as a DcimDeviceRolesCreate400JSONResponseBody0
+func (t DcimDeviceRolesCreate400JSONResponseBody) AsDcimDeviceRolesCreate400JSONResponseBody0() (DcimDeviceRolesCreate400JSONResponseBody0, error) {
+	var body DcimDeviceRolesCreate400JSONResponseBody0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDcimDeviceRolesCreate400JSONResponseBody0 overwrites any union data inside the DcimDeviceRolesCreate400JSONResponseBody as the provided DcimDeviceRolesCreate400JSONResponseBody0
+func (t *DcimDeviceRolesCreate400JSONResponseBody) FromDcimDeviceRolesCreate400JSONResponseBody0(v DcimDeviceRolesCreate400JSONResponseBody0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeDcimDeviceRolesCreate400JSONResponseBody0 performs a merge with any union data inside the DcimDeviceRolesCreate400JSONResponseBody, using the provided DcimDeviceRolesCreate400JSONResponseBody0
+func (t *DcimDeviceRolesCreate400JSONResponseBody) MergeDcimDeviceRolesCreate400JSONResponseBody0(v DcimDeviceRolesCreate400JSONResponseBody0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBulkOperationError returns the union data inside the DcimDeviceRolesCreate400JSONResponseBody as a BulkOperationError
+func (t DcimDeviceRolesCreate400JSONResponseBody) AsBulkOperationError() (BulkOperationError, error) {
+	var body BulkOperationError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBulkOperationError overwrites any union data inside the DcimDeviceRolesCreate400JSONResponseBody as the provided BulkOperationError
+func (t *DcimDeviceRolesCreate400JSONResponseBody) FromBulkOperationError(v BulkOperationError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBulkOperationError performs a merge with any union data inside the DcimDeviceRolesCreate400JSONResponseBody, using the provided BulkOperationError
+func (t *DcimDeviceRolesCreate400JSONResponseBody) MergeBulkOperationError(v BulkOperationError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t DcimDeviceRolesCreate400JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *DcimDeviceRolesCreate400JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsWritableDeviceTypeRequest returns the union data inside the DcimDeviceTypesCreateJSONBody as a WritableDeviceTypeRequest
 func (t DcimDeviceTypesCreateJSONBody) AsWritableDeviceTypeRequest() (WritableDeviceTypeRequest, error) {
 	var body WritableDeviceTypeRequest
@@ -25371,6 +26757,378 @@ func (t *DcimPlatformsCreate400JSONResponseBody) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsWritableCustomFieldChoiceSetRequest returns the union data inside the ExtrasCustomFieldChoiceSetsCreateJSONBody as a WritableCustomFieldChoiceSetRequest
+func (t ExtrasCustomFieldChoiceSetsCreateJSONBody) AsWritableCustomFieldChoiceSetRequest() (WritableCustomFieldChoiceSetRequest, error) {
+	var body WritableCustomFieldChoiceSetRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableCustomFieldChoiceSetRequest overwrites any union data inside the ExtrasCustomFieldChoiceSetsCreateJSONBody as the provided WritableCustomFieldChoiceSetRequest
+func (t *ExtrasCustomFieldChoiceSetsCreateJSONBody) FromWritableCustomFieldChoiceSetRequest(v WritableCustomFieldChoiceSetRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableCustomFieldChoiceSetRequest performs a merge with any union data inside the ExtrasCustomFieldChoiceSetsCreateJSONBody, using the provided WritableCustomFieldChoiceSetRequest
+func (t *ExtrasCustomFieldChoiceSetsCreateJSONBody) MergeWritableCustomFieldChoiceSetRequest(v WritableCustomFieldChoiceSetRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsExtrasCustomFieldChoiceSetsCreateJSONBody1 returns the union data inside the ExtrasCustomFieldChoiceSetsCreateJSONBody as a ExtrasCustomFieldChoiceSetsCreateJSONBody1
+func (t ExtrasCustomFieldChoiceSetsCreateJSONBody) AsExtrasCustomFieldChoiceSetsCreateJSONBody1() (ExtrasCustomFieldChoiceSetsCreateJSONBody1, error) {
+	var body ExtrasCustomFieldChoiceSetsCreateJSONBody1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExtrasCustomFieldChoiceSetsCreateJSONBody1 overwrites any union data inside the ExtrasCustomFieldChoiceSetsCreateJSONBody as the provided ExtrasCustomFieldChoiceSetsCreateJSONBody1
+func (t *ExtrasCustomFieldChoiceSetsCreateJSONBody) FromExtrasCustomFieldChoiceSetsCreateJSONBody1(v ExtrasCustomFieldChoiceSetsCreateJSONBody1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExtrasCustomFieldChoiceSetsCreateJSONBody1 performs a merge with any union data inside the ExtrasCustomFieldChoiceSetsCreateJSONBody, using the provided ExtrasCustomFieldChoiceSetsCreateJSONBody1
+func (t *ExtrasCustomFieldChoiceSetsCreateJSONBody) MergeExtrasCustomFieldChoiceSetsCreateJSONBody1(v ExtrasCustomFieldChoiceSetsCreateJSONBody1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ExtrasCustomFieldChoiceSetsCreateJSONBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ExtrasCustomFieldChoiceSetsCreateJSONBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsWritableCustomFieldChoiceSetRequest returns the union data inside the ExtrasCustomFieldChoiceSetsCreateMultipartBody as a WritableCustomFieldChoiceSetRequest
+func (t ExtrasCustomFieldChoiceSetsCreateMultipartBody) AsWritableCustomFieldChoiceSetRequest() (WritableCustomFieldChoiceSetRequest, error) {
+	var body WritableCustomFieldChoiceSetRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableCustomFieldChoiceSetRequest overwrites any union data inside the ExtrasCustomFieldChoiceSetsCreateMultipartBody as the provided WritableCustomFieldChoiceSetRequest
+func (t *ExtrasCustomFieldChoiceSetsCreateMultipartBody) FromWritableCustomFieldChoiceSetRequest(v WritableCustomFieldChoiceSetRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableCustomFieldChoiceSetRequest performs a merge with any union data inside the ExtrasCustomFieldChoiceSetsCreateMultipartBody, using the provided WritableCustomFieldChoiceSetRequest
+func (t *ExtrasCustomFieldChoiceSetsCreateMultipartBody) MergeWritableCustomFieldChoiceSetRequest(v WritableCustomFieldChoiceSetRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsExtrasCustomFieldChoiceSetsCreateMultipartBody1 returns the union data inside the ExtrasCustomFieldChoiceSetsCreateMultipartBody as a ExtrasCustomFieldChoiceSetsCreateMultipartBody1
+func (t ExtrasCustomFieldChoiceSetsCreateMultipartBody) AsExtrasCustomFieldChoiceSetsCreateMultipartBody1() (ExtrasCustomFieldChoiceSetsCreateMultipartBody1, error) {
+	var body ExtrasCustomFieldChoiceSetsCreateMultipartBody1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExtrasCustomFieldChoiceSetsCreateMultipartBody1 overwrites any union data inside the ExtrasCustomFieldChoiceSetsCreateMultipartBody as the provided ExtrasCustomFieldChoiceSetsCreateMultipartBody1
+func (t *ExtrasCustomFieldChoiceSetsCreateMultipartBody) FromExtrasCustomFieldChoiceSetsCreateMultipartBody1(v ExtrasCustomFieldChoiceSetsCreateMultipartBody1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExtrasCustomFieldChoiceSetsCreateMultipartBody1 performs a merge with any union data inside the ExtrasCustomFieldChoiceSetsCreateMultipartBody, using the provided ExtrasCustomFieldChoiceSetsCreateMultipartBody1
+func (t *ExtrasCustomFieldChoiceSetsCreateMultipartBody) MergeExtrasCustomFieldChoiceSetsCreateMultipartBody1(v ExtrasCustomFieldChoiceSetsCreateMultipartBody1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ExtrasCustomFieldChoiceSetsCreateMultipartBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ExtrasCustomFieldChoiceSetsCreateMultipartBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsExtrasCustomFieldChoiceSetsCreate400JSONResponseBody0 returns the union data inside the ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody as a ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody0
+func (t ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody) AsExtrasCustomFieldChoiceSetsCreate400JSONResponseBody0() (ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody0, error) {
+	var body ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExtrasCustomFieldChoiceSetsCreate400JSONResponseBody0 overwrites any union data inside the ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody as the provided ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody0
+func (t *ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody) FromExtrasCustomFieldChoiceSetsCreate400JSONResponseBody0(v ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExtrasCustomFieldChoiceSetsCreate400JSONResponseBody0 performs a merge with any union data inside the ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody, using the provided ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody0
+func (t *ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody) MergeExtrasCustomFieldChoiceSetsCreate400JSONResponseBody0(v ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBulkOperationError returns the union data inside the ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody as a BulkOperationError
+func (t ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody) AsBulkOperationError() (BulkOperationError, error) {
+	var body BulkOperationError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBulkOperationError overwrites any union data inside the ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody as the provided BulkOperationError
+func (t *ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody) FromBulkOperationError(v BulkOperationError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBulkOperationError performs a merge with any union data inside the ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody, using the provided BulkOperationError
+func (t *ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody) MergeBulkOperationError(v BulkOperationError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsWritableCustomFieldRequest returns the union data inside the ExtrasCustomFieldsCreateJSONBody as a WritableCustomFieldRequest
+func (t ExtrasCustomFieldsCreateJSONBody) AsWritableCustomFieldRequest() (WritableCustomFieldRequest, error) {
+	var body WritableCustomFieldRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableCustomFieldRequest overwrites any union data inside the ExtrasCustomFieldsCreateJSONBody as the provided WritableCustomFieldRequest
+func (t *ExtrasCustomFieldsCreateJSONBody) FromWritableCustomFieldRequest(v WritableCustomFieldRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableCustomFieldRequest performs a merge with any union data inside the ExtrasCustomFieldsCreateJSONBody, using the provided WritableCustomFieldRequest
+func (t *ExtrasCustomFieldsCreateJSONBody) MergeWritableCustomFieldRequest(v WritableCustomFieldRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsExtrasCustomFieldsCreateJSONBody1 returns the union data inside the ExtrasCustomFieldsCreateJSONBody as a ExtrasCustomFieldsCreateJSONBody1
+func (t ExtrasCustomFieldsCreateJSONBody) AsExtrasCustomFieldsCreateJSONBody1() (ExtrasCustomFieldsCreateJSONBody1, error) {
+	var body ExtrasCustomFieldsCreateJSONBody1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExtrasCustomFieldsCreateJSONBody1 overwrites any union data inside the ExtrasCustomFieldsCreateJSONBody as the provided ExtrasCustomFieldsCreateJSONBody1
+func (t *ExtrasCustomFieldsCreateJSONBody) FromExtrasCustomFieldsCreateJSONBody1(v ExtrasCustomFieldsCreateJSONBody1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExtrasCustomFieldsCreateJSONBody1 performs a merge with any union data inside the ExtrasCustomFieldsCreateJSONBody, using the provided ExtrasCustomFieldsCreateJSONBody1
+func (t *ExtrasCustomFieldsCreateJSONBody) MergeExtrasCustomFieldsCreateJSONBody1(v ExtrasCustomFieldsCreateJSONBody1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ExtrasCustomFieldsCreateJSONBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ExtrasCustomFieldsCreateJSONBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsWritableCustomFieldRequest returns the union data inside the ExtrasCustomFieldsCreateMultipartBody as a WritableCustomFieldRequest
+func (t ExtrasCustomFieldsCreateMultipartBody) AsWritableCustomFieldRequest() (WritableCustomFieldRequest, error) {
+	var body WritableCustomFieldRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableCustomFieldRequest overwrites any union data inside the ExtrasCustomFieldsCreateMultipartBody as the provided WritableCustomFieldRequest
+func (t *ExtrasCustomFieldsCreateMultipartBody) FromWritableCustomFieldRequest(v WritableCustomFieldRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableCustomFieldRequest performs a merge with any union data inside the ExtrasCustomFieldsCreateMultipartBody, using the provided WritableCustomFieldRequest
+func (t *ExtrasCustomFieldsCreateMultipartBody) MergeWritableCustomFieldRequest(v WritableCustomFieldRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsExtrasCustomFieldsCreateMultipartBody1 returns the union data inside the ExtrasCustomFieldsCreateMultipartBody as a ExtrasCustomFieldsCreateMultipartBody1
+func (t ExtrasCustomFieldsCreateMultipartBody) AsExtrasCustomFieldsCreateMultipartBody1() (ExtrasCustomFieldsCreateMultipartBody1, error) {
+	var body ExtrasCustomFieldsCreateMultipartBody1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExtrasCustomFieldsCreateMultipartBody1 overwrites any union data inside the ExtrasCustomFieldsCreateMultipartBody as the provided ExtrasCustomFieldsCreateMultipartBody1
+func (t *ExtrasCustomFieldsCreateMultipartBody) FromExtrasCustomFieldsCreateMultipartBody1(v ExtrasCustomFieldsCreateMultipartBody1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExtrasCustomFieldsCreateMultipartBody1 performs a merge with any union data inside the ExtrasCustomFieldsCreateMultipartBody, using the provided ExtrasCustomFieldsCreateMultipartBody1
+func (t *ExtrasCustomFieldsCreateMultipartBody) MergeExtrasCustomFieldsCreateMultipartBody1(v ExtrasCustomFieldsCreateMultipartBody1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ExtrasCustomFieldsCreateMultipartBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ExtrasCustomFieldsCreateMultipartBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsExtrasCustomFieldsCreate400JSONResponseBody0 returns the union data inside the ExtrasCustomFieldsCreate400JSONResponseBody as a ExtrasCustomFieldsCreate400JSONResponseBody0
+func (t ExtrasCustomFieldsCreate400JSONResponseBody) AsExtrasCustomFieldsCreate400JSONResponseBody0() (ExtrasCustomFieldsCreate400JSONResponseBody0, error) {
+	var body ExtrasCustomFieldsCreate400JSONResponseBody0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExtrasCustomFieldsCreate400JSONResponseBody0 overwrites any union data inside the ExtrasCustomFieldsCreate400JSONResponseBody as the provided ExtrasCustomFieldsCreate400JSONResponseBody0
+func (t *ExtrasCustomFieldsCreate400JSONResponseBody) FromExtrasCustomFieldsCreate400JSONResponseBody0(v ExtrasCustomFieldsCreate400JSONResponseBody0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExtrasCustomFieldsCreate400JSONResponseBody0 performs a merge with any union data inside the ExtrasCustomFieldsCreate400JSONResponseBody, using the provided ExtrasCustomFieldsCreate400JSONResponseBody0
+func (t *ExtrasCustomFieldsCreate400JSONResponseBody) MergeExtrasCustomFieldsCreate400JSONResponseBody0(v ExtrasCustomFieldsCreate400JSONResponseBody0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBulkOperationError returns the union data inside the ExtrasCustomFieldsCreate400JSONResponseBody as a BulkOperationError
+func (t ExtrasCustomFieldsCreate400JSONResponseBody) AsBulkOperationError() (BulkOperationError, error) {
+	var body BulkOperationError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBulkOperationError overwrites any union data inside the ExtrasCustomFieldsCreate400JSONResponseBody as the provided BulkOperationError
+func (t *ExtrasCustomFieldsCreate400JSONResponseBody) FromBulkOperationError(v BulkOperationError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBulkOperationError performs a merge with any union data inside the ExtrasCustomFieldsCreate400JSONResponseBody, using the provided BulkOperationError
+func (t *ExtrasCustomFieldsCreate400JSONResponseBody) MergeBulkOperationError(v BulkOperationError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ExtrasCustomFieldsCreate400JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ExtrasCustomFieldsCreate400JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsTagRequest returns the union data inside the ExtrasTagsCreateJSONBody as a TagRequest
 func (t ExtrasTagsCreateJSONBody) AsTagRequest() (TagRequest, error) {
 	var body TagRequest
@@ -26025,6 +27783,18 @@ type ClientInterface interface {
 	// Get a list of device role objects.
 	DcimDeviceRolesList(ctx context.Context, params *DcimDeviceRolesListParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DcimDeviceRolesCreateWithBody performs a POST /api/dcim/device-roles/ (the `DcimDeviceRolesCreate` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Post a list of device role objects.
+	DcimDeviceRolesCreateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DcimDeviceRolesCreate performs a POST /api/dcim/device-roles/ (the `DcimDeviceRolesCreate` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Post a list of device role objects.
+	DcimDeviceRolesCreate(ctx context.Context, body DcimDeviceRolesCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DcimDeviceTypesList performs a GET /api/dcim/device-types/ (the `DcimDeviceTypesList` operationId) request.
 	//
 	// Get a list of device type objects.
@@ -26144,10 +27914,39 @@ type ClientInterface interface {
 	// Get a list of site objects.
 	DcimSitesList(ctx context.Context, params *DcimSitesListParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ExtrasCustomFieldChoiceSetsList performs a GET /api/extras/custom-field-choice-sets/ (the `ExtrasCustomFieldChoiceSetsList` operationId) request.
+	//
+	// Get a list of custom field choice set objects.
+	ExtrasCustomFieldChoiceSetsList(ctx context.Context, params *ExtrasCustomFieldChoiceSetsListParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExtrasCustomFieldChoiceSetsCreateWithBody performs a POST /api/extras/custom-field-choice-sets/ (the `ExtrasCustomFieldChoiceSetsCreate` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Post a list of custom field choice set objects.
+	ExtrasCustomFieldChoiceSetsCreateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExtrasCustomFieldChoiceSetsCreate performs a POST /api/extras/custom-field-choice-sets/ (the `ExtrasCustomFieldChoiceSetsCreate` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Post a list of custom field choice set objects.
+	ExtrasCustomFieldChoiceSetsCreate(ctx context.Context, body ExtrasCustomFieldChoiceSetsCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ExtrasCustomFieldsList performs a GET /api/extras/custom-fields/ (the `ExtrasCustomFieldsList` operationId) request.
 	//
 	// Get a list of custom field objects.
 	ExtrasCustomFieldsList(ctx context.Context, params *ExtrasCustomFieldsListParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExtrasCustomFieldsCreateWithBody performs a POST /api/extras/custom-fields/ (the `ExtrasCustomFieldsCreate` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Post a list of custom field objects.
+	ExtrasCustomFieldsCreateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExtrasCustomFieldsCreate performs a POST /api/extras/custom-fields/ (the `ExtrasCustomFieldsCreate` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Post a list of custom field objects.
+	ExtrasCustomFieldsCreate(ctx context.Context, body ExtrasCustomFieldsCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ExtrasTagsList performs a GET /api/extras/tags/ (the `ExtrasTagsList` operationId) request.
 	//
@@ -26275,6 +28074,38 @@ func (c *Client) DcimCablesCreate(ctx context.Context, body DcimCablesCreateJSON
 // Get a list of device role objects.
 func (c *Client) DcimDeviceRolesList(ctx context.Context, params *DcimDeviceRolesListParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDcimDeviceRolesListRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DcimDeviceRolesCreateWithBody performs a POST /api/dcim/device-roles/ (the `DcimDeviceRolesCreate` operationId) request,
+// with any type of body and a specified content type.
+//
+// Post a list of device role objects.
+func (c *Client) DcimDeviceRolesCreateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDcimDeviceRolesCreateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DcimDeviceRolesCreate performs a POST /api/dcim/device-roles/ (the `DcimDeviceRolesCreate` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Post a list of device role objects.
+func (c *Client) DcimDeviceRolesCreate(ctx context.Context, body DcimDeviceRolesCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDcimDeviceRolesCreateRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -26614,11 +28445,90 @@ func (c *Client) DcimSitesList(ctx context.Context, params *DcimSitesListParams,
 	return c.Client.Do(req)
 }
 
+// ExtrasCustomFieldChoiceSetsList performs a GET /api/extras/custom-field-choice-sets/ (the `ExtrasCustomFieldChoiceSetsList` operationId) request.
+//
+// Get a list of custom field choice set objects.
+func (c *Client) ExtrasCustomFieldChoiceSetsList(ctx context.Context, params *ExtrasCustomFieldChoiceSetsListParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExtrasCustomFieldChoiceSetsListRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExtrasCustomFieldChoiceSetsCreateWithBody performs a POST /api/extras/custom-field-choice-sets/ (the `ExtrasCustomFieldChoiceSetsCreate` operationId) request,
+// with any type of body and a specified content type.
+//
+// Post a list of custom field choice set objects.
+func (c *Client) ExtrasCustomFieldChoiceSetsCreateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExtrasCustomFieldChoiceSetsCreateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExtrasCustomFieldChoiceSetsCreate performs a POST /api/extras/custom-field-choice-sets/ (the `ExtrasCustomFieldChoiceSetsCreate` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Post a list of custom field choice set objects.
+func (c *Client) ExtrasCustomFieldChoiceSetsCreate(ctx context.Context, body ExtrasCustomFieldChoiceSetsCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExtrasCustomFieldChoiceSetsCreateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ExtrasCustomFieldsList performs a GET /api/extras/custom-fields/ (the `ExtrasCustomFieldsList` operationId) request.
 //
 // Get a list of custom field objects.
 func (c *Client) ExtrasCustomFieldsList(ctx context.Context, params *ExtrasCustomFieldsListParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewExtrasCustomFieldsListRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExtrasCustomFieldsCreateWithBody performs a POST /api/extras/custom-fields/ (the `ExtrasCustomFieldsCreate` operationId) request,
+// with any type of body and a specified content type.
+//
+// Post a list of custom field objects.
+func (c *Client) ExtrasCustomFieldsCreateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExtrasCustomFieldsCreateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExtrasCustomFieldsCreate performs a POST /api/extras/custom-fields/ (the `ExtrasCustomFieldsCreate` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Post a list of custom field objects.
+func (c *Client) ExtrasCustomFieldsCreate(ctx context.Context, body ExtrasCustomFieldsCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExtrasCustomFieldsCreateRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -30420,6 +32330,46 @@ func NewDcimDeviceRolesListRequest(server string, params *DcimDeviceRolesListPar
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewDcimDeviceRolesCreateRequest calls the generic DcimDeviceRolesCreate builder with application/json body
+func NewDcimDeviceRolesCreateRequest(server string, body DcimDeviceRolesCreateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDcimDeviceRolesCreateRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewDcimDeviceRolesCreateRequestWithBody constructs an http.Request for the DcimDeviceRolesCreate method, with any body, and a specified content type
+func NewDcimDeviceRolesCreateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/dcim/device-roles/")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -47627,6 +49577,1072 @@ func NewDcimSitesListRequest(server string, params *DcimSitesListParams) (*http.
 	return req, nil
 }
 
+// NewExtrasCustomFieldChoiceSetsListRequest constructs an http.Request for the ExtrasCustomFieldChoiceSetsList method
+func NewExtrasCustomFieldChoiceSetsListRequest(server string, params *ExtrasCustomFieldChoiceSetsListParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/extras/custom-field-choice-sets/")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.BaseChoices != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "base_choices", *params.BaseChoices, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BaseChoicesEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "base_choices__empty", *params.BaseChoicesEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BaseChoicesIc != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "base_choices__ic", *params.BaseChoicesIc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BaseChoicesIe != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "base_choices__ie", *params.BaseChoicesIe, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BaseChoicesIew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "base_choices__iew", *params.BaseChoicesIew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BaseChoicesIregex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "base_choices__iregex", *params.BaseChoicesIregex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BaseChoicesIsw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "base_choices__isw", *params.BaseChoicesIsw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BaseChoicesN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "base_choices__n", *params.BaseChoicesN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BaseChoicesNic != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "base_choices__nic", *params.BaseChoicesNic, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BaseChoicesNie != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "base_choices__nie", *params.BaseChoicesNie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BaseChoicesNiew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "base_choices__niew", *params.BaseChoicesNiew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BaseChoicesNisw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "base_choices__nisw", *params.BaseChoicesNisw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BaseChoicesRegex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "base_choices__regex", *params.BaseChoicesRegex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Brief != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "brief", *params.Brief, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Choice != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "choice", *params.Choice, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ChoiceColors != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "choice_colors", *params.ChoiceColors, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Created != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created", *params.Created, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created__empty", *params.CreatedEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedGt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created__gt", *params.CreatedGt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedGte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created__gte", *params.CreatedGte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedLt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created__lt", *params.CreatedLt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedLte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created__lte", *params.CreatedLte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created__n", *params.CreatedN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedByRequest != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created_by_request", *params.CreatedByRequest, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Description != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description", *params.Description, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__empty", *params.DescriptionEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionIc != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__ic", *params.DescriptionIc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionIe != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__ie", *params.DescriptionIe, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionIew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__iew", *params.DescriptionIew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionIregex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__iregex", *params.DescriptionIregex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionIsw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__isw", *params.DescriptionIsw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__n", *params.DescriptionN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionNic != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__nic", *params.DescriptionNic, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionNie != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__nie", *params.DescriptionNie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionNiew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__niew", *params.DescriptionNiew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionNisw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__nisw", *params.DescriptionNisw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionRegex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__regex", *params.DescriptionRegex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Id != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id", *params.Id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id__empty", *params.IdEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdGt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id__gt", *params.IdGt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdGte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id__gte", *params.IdGte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdLt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id__lt", *params.IdLt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdLte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id__lte", *params.IdLte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id__n", *params.IdN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdated != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated", *params.LastUpdated, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdatedEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated__empty", *params.LastUpdatedEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdatedGt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated__gt", *params.LastUpdatedGt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdatedGte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated__gte", *params.LastUpdatedGte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdatedLt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated__lt", *params.LastUpdatedLt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdatedLte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated__lte", *params.LastUpdatedLte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdatedN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated__n", *params.LastUpdatedN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ModifiedByRequest != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "modified_by_request", *params.ModifiedByRequest, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Name != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name", *params.Name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__empty", *params.NameEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameIc != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__ic", *params.NameIc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameIe != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__ie", *params.NameIe, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameIew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__iew", *params.NameIew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameIregex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__iregex", *params.NameIregex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameIsw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__isw", *params.NameIsw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__n", *params.NameN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameNic != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__nic", *params.NameNic, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameNie != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__nie", *params.NameNie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameNiew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__niew", *params.NameNiew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameNisw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__nisw", *params.NameNisw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameRegex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__regex", *params.NameRegex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Omit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "omit", *params.Omit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OrderAlphabetically != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "order_alphabetically", *params.OrderAlphabetically, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Ordering != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ordering", *params.Ordering, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Owner != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner", *params.Owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner__n", *params.OwnerN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerGroup != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_group", *params.OwnerGroup, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerGroupN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_group__n", *params.OwnerGroupN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerGroupId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_group_id", *params.OwnerGroupId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerGroupIdN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_group_id__n", *params.OwnerGroupIdN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_id", *params.OwnerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerIdN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_id__n", *params.OwnerIdN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Start != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "start", *params.Start, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.UpdatedByRequest != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "updated_by_request", *params.UpdatedByRequest, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewExtrasCustomFieldChoiceSetsCreateRequest calls the generic ExtrasCustomFieldChoiceSetsCreate builder with application/json body
+func NewExtrasCustomFieldChoiceSetsCreateRequest(server string, body ExtrasCustomFieldChoiceSetsCreateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewExtrasCustomFieldChoiceSetsCreateRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewExtrasCustomFieldChoiceSetsCreateRequestWithBody constructs an http.Request for the ExtrasCustomFieldChoiceSetsCreate method, with any body, and a specified content type
+func NewExtrasCustomFieldChoiceSetsCreateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/extras/custom-field-choice-sets/")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewExtrasCustomFieldsListRequest constructs an http.Request for the ExtrasCustomFieldsList method
 func NewExtrasCustomFieldsListRequest(server string, params *ExtrasCustomFieldsListParams) (*http.Request, error) {
 	var err error
@@ -50353,6 +53369,46 @@ func NewExtrasCustomFieldsListRequest(server string, params *ExtrasCustomFieldsL
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewExtrasCustomFieldsCreateRequest calls the generic ExtrasCustomFieldsCreate builder with application/json body
+func NewExtrasCustomFieldsCreateRequest(server string, body ExtrasCustomFieldsCreateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewExtrasCustomFieldsCreateRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewExtrasCustomFieldsCreateRequestWithBody constructs an http.Request for the ExtrasCustomFieldsCreate method, with any body, and a specified content type
+func NewExtrasCustomFieldsCreateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/extras/custom-fields/")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -57190,6 +60246,20 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	DcimDeviceRolesListWithResponse(ctx context.Context, params *DcimDeviceRolesListParams, reqEditors ...RequestEditorFn) (*DcimDeviceRolesListResponse, error)
 
+	// DcimDeviceRolesCreateWithBodyWithResponse performs a POST /api/dcim/device-roles/ (the `DcimDeviceRolesCreate` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Post a list of device role objects.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DcimDeviceRolesCreateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DcimDeviceRolesCreateResponse, error)
+
+	// DcimDeviceRolesCreateWithResponse performs a POST /api/dcim/device-roles/ (the `DcimDeviceRolesCreate` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Post a list of device role objects.
+	DcimDeviceRolesCreateWithResponse(ctx context.Context, body DcimDeviceRolesCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*DcimDeviceRolesCreateResponse, error)
+
 	// DcimDeviceTypesListWithResponse performs a GET /api/dcim/device-types/ (the `DcimDeviceTypesList` operationId) request.
 	//
 	// Get a list of device type objects.
@@ -57337,12 +60407,47 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	DcimSitesListWithResponse(ctx context.Context, params *DcimSitesListParams, reqEditors ...RequestEditorFn) (*DcimSitesListResponse, error)
 
+	// ExtrasCustomFieldChoiceSetsListWithResponse performs a GET /api/extras/custom-field-choice-sets/ (the `ExtrasCustomFieldChoiceSetsList` operationId) request.
+	//
+	// Get a list of custom field choice set objects.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ExtrasCustomFieldChoiceSetsListWithResponse(ctx context.Context, params *ExtrasCustomFieldChoiceSetsListParams, reqEditors ...RequestEditorFn) (*ExtrasCustomFieldChoiceSetsListResponse, error)
+
+	// ExtrasCustomFieldChoiceSetsCreateWithBodyWithResponse performs a POST /api/extras/custom-field-choice-sets/ (the `ExtrasCustomFieldChoiceSetsCreate` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Post a list of custom field choice set objects.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ExtrasCustomFieldChoiceSetsCreateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExtrasCustomFieldChoiceSetsCreateResponse, error)
+
+	// ExtrasCustomFieldChoiceSetsCreateWithResponse performs a POST /api/extras/custom-field-choice-sets/ (the `ExtrasCustomFieldChoiceSetsCreate` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Post a list of custom field choice set objects.
+	ExtrasCustomFieldChoiceSetsCreateWithResponse(ctx context.Context, body ExtrasCustomFieldChoiceSetsCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*ExtrasCustomFieldChoiceSetsCreateResponse, error)
+
 	// ExtrasCustomFieldsListWithResponse performs a GET /api/extras/custom-fields/ (the `ExtrasCustomFieldsList` operationId) request.
 	//
 	// Get a list of custom field objects.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	ExtrasCustomFieldsListWithResponse(ctx context.Context, params *ExtrasCustomFieldsListParams, reqEditors ...RequestEditorFn) (*ExtrasCustomFieldsListResponse, error)
+
+	// ExtrasCustomFieldsCreateWithBodyWithResponse performs a POST /api/extras/custom-fields/ (the `ExtrasCustomFieldsCreate` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Post a list of custom field objects.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ExtrasCustomFieldsCreateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExtrasCustomFieldsCreateResponse, error)
+
+	// ExtrasCustomFieldsCreateWithResponse performs a POST /api/extras/custom-fields/ (the `ExtrasCustomFieldsCreate` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Post a list of custom field objects.
+	ExtrasCustomFieldsCreateWithResponse(ctx context.Context, body ExtrasCustomFieldsCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*ExtrasCustomFieldsCreateResponse, error)
 
 	// ExtrasTagsListWithResponse performs a GET /api/extras/tags/ (the `ExtrasTagsList` operationId) request.
 	//
@@ -57567,6 +60672,61 @@ func (r DcimDeviceRolesListResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DcimDeviceRolesListResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DcimDeviceRolesCreateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *DeviceRole
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *DcimDeviceRolesCreate400JSONResponseBody
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *BulkOperationError
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r DcimDeviceRolesCreateResponse) GetJSON201() *DeviceRole {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DcimDeviceRolesCreateResponse) GetJSON400() *DcimDeviceRolesCreate400JSONResponseBody {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DcimDeviceRolesCreateResponse) GetJSON403() *BulkOperationError {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r DcimDeviceRolesCreateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DcimDeviceRolesCreateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DcimDeviceRolesCreateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DcimDeviceRolesCreateResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -58217,6 +61377,102 @@ func (r DcimSitesListResponse) ContentType() string {
 	return ""
 }
 
+type ExtrasCustomFieldChoiceSetsListResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PaginatedCustomFieldChoiceSetList
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ExtrasCustomFieldChoiceSetsListResponse) GetJSON200() *PaginatedCustomFieldChoiceSetList {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r ExtrasCustomFieldChoiceSetsListResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ExtrasCustomFieldChoiceSetsListResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ExtrasCustomFieldChoiceSetsListResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ExtrasCustomFieldChoiceSetsListResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ExtrasCustomFieldChoiceSetsCreateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CustomFieldChoiceSet
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *BulkOperationError
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ExtrasCustomFieldChoiceSetsCreateResponse) GetJSON201() *CustomFieldChoiceSet {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ExtrasCustomFieldChoiceSetsCreateResponse) GetJSON400() *ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ExtrasCustomFieldChoiceSetsCreateResponse) GetJSON403() *BulkOperationError {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r ExtrasCustomFieldChoiceSetsCreateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ExtrasCustomFieldChoiceSetsCreateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ExtrasCustomFieldChoiceSetsCreateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ExtrasCustomFieldChoiceSetsCreateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ExtrasCustomFieldsListResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -58252,6 +61508,61 @@ func (r ExtrasCustomFieldsListResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ExtrasCustomFieldsListResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ExtrasCustomFieldsCreateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CustomField
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ExtrasCustomFieldsCreate400JSONResponseBody
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *BulkOperationError
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ExtrasCustomFieldsCreateResponse) GetJSON201() *CustomField {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ExtrasCustomFieldsCreateResponse) GetJSON400() *ExtrasCustomFieldsCreate400JSONResponseBody {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ExtrasCustomFieldsCreateResponse) GetJSON403() *BulkOperationError {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r ExtrasCustomFieldsCreateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ExtrasCustomFieldsCreateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ExtrasCustomFieldsCreateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ExtrasCustomFieldsCreateResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -58721,6 +62032,32 @@ func (c *ClientWithResponses) DcimDeviceRolesListWithResponse(ctx context.Contex
 	return ParseDcimDeviceRolesListResponse(rsp)
 }
 
+// DcimDeviceRolesCreateWithBodyWithResponse performs a POST /api/dcim/device-roles/ (the `DcimDeviceRolesCreate` operationId) request,
+// with any type of body and a specified content type.
+//
+// Post a list of device role objects.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DcimDeviceRolesCreateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DcimDeviceRolesCreateResponse, error) {
+	rsp, err := c.DcimDeviceRolesCreateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDcimDeviceRolesCreateResponse(rsp)
+}
+
+// DcimDeviceRolesCreateWithResponse performs a POST /api/dcim/device-roles/ (the `DcimDeviceRolesCreate` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Post a list of device role objects.
+func (c *ClientWithResponses) DcimDeviceRolesCreateWithResponse(ctx context.Context, body DcimDeviceRolesCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*DcimDeviceRolesCreateResponse, error) {
+	rsp, err := c.DcimDeviceRolesCreate(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDcimDeviceRolesCreateResponse(rsp)
+}
+
 // DcimDeviceTypesListWithResponse performs a GET /api/dcim/device-types/ (the `DcimDeviceTypesList` operationId) request.
 //
 // Get a list of device type objects.
@@ -58994,6 +62331,45 @@ func (c *ClientWithResponses) DcimSitesListWithResponse(ctx context.Context, par
 	return ParseDcimSitesListResponse(rsp)
 }
 
+// ExtrasCustomFieldChoiceSetsListWithResponse performs a GET /api/extras/custom-field-choice-sets/ (the `ExtrasCustomFieldChoiceSetsList` operationId) request.
+//
+// Get a list of custom field choice set objects.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ExtrasCustomFieldChoiceSetsListWithResponse(ctx context.Context, params *ExtrasCustomFieldChoiceSetsListParams, reqEditors ...RequestEditorFn) (*ExtrasCustomFieldChoiceSetsListResponse, error) {
+	rsp, err := c.ExtrasCustomFieldChoiceSetsList(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExtrasCustomFieldChoiceSetsListResponse(rsp)
+}
+
+// ExtrasCustomFieldChoiceSetsCreateWithBodyWithResponse performs a POST /api/extras/custom-field-choice-sets/ (the `ExtrasCustomFieldChoiceSetsCreate` operationId) request,
+// with any type of body and a specified content type.
+//
+// Post a list of custom field choice set objects.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ExtrasCustomFieldChoiceSetsCreateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExtrasCustomFieldChoiceSetsCreateResponse, error) {
+	rsp, err := c.ExtrasCustomFieldChoiceSetsCreateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExtrasCustomFieldChoiceSetsCreateResponse(rsp)
+}
+
+// ExtrasCustomFieldChoiceSetsCreateWithResponse performs a POST /api/extras/custom-field-choice-sets/ (the `ExtrasCustomFieldChoiceSetsCreate` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Post a list of custom field choice set objects.
+func (c *ClientWithResponses) ExtrasCustomFieldChoiceSetsCreateWithResponse(ctx context.Context, body ExtrasCustomFieldChoiceSetsCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*ExtrasCustomFieldChoiceSetsCreateResponse, error) {
+	rsp, err := c.ExtrasCustomFieldChoiceSetsCreate(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExtrasCustomFieldChoiceSetsCreateResponse(rsp)
+}
+
 // ExtrasCustomFieldsListWithResponse performs a GET /api/extras/custom-fields/ (the `ExtrasCustomFieldsList` operationId) request.
 //
 // Get a list of custom field objects.
@@ -59005,6 +62381,32 @@ func (c *ClientWithResponses) ExtrasCustomFieldsListWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParseExtrasCustomFieldsListResponse(rsp)
+}
+
+// ExtrasCustomFieldsCreateWithBodyWithResponse performs a POST /api/extras/custom-fields/ (the `ExtrasCustomFieldsCreate` operationId) request,
+// with any type of body and a specified content type.
+//
+// Post a list of custom field objects.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ExtrasCustomFieldsCreateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExtrasCustomFieldsCreateResponse, error) {
+	rsp, err := c.ExtrasCustomFieldsCreateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExtrasCustomFieldsCreateResponse(rsp)
+}
+
+// ExtrasCustomFieldsCreateWithResponse performs a POST /api/extras/custom-fields/ (the `ExtrasCustomFieldsCreate` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Post a list of custom field objects.
+func (c *ClientWithResponses) ExtrasCustomFieldsCreateWithResponse(ctx context.Context, body ExtrasCustomFieldsCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*ExtrasCustomFieldsCreateResponse, error) {
+	rsp, err := c.ExtrasCustomFieldsCreate(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExtrasCustomFieldsCreateResponse(rsp)
 }
 
 // ExtrasTagsListWithResponse performs a GET /api/extras/tags/ (the `ExtrasTagsList` operationId) request.
@@ -59262,6 +62664,46 @@ func ParseDcimDeviceRolesListResponse(rsp *http.Response) (*DcimDeviceRolesListR
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDcimDeviceRolesCreateResponse parses an HTTP response from a DcimDeviceRolesCreateWithResponse call
+func ParseDcimDeviceRolesCreateResponse(rsp *http.Response) (*DcimDeviceRolesCreateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DcimDeviceRolesCreateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest DeviceRole
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest DcimDeviceRolesCreate400JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest BulkOperationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	}
 
@@ -59702,6 +63144,72 @@ func ParseDcimSitesListResponse(rsp *http.Response) (*DcimSitesListResponse, err
 	return response, nil
 }
 
+// ParseExtrasCustomFieldChoiceSetsListResponse parses an HTTP response from a ExtrasCustomFieldChoiceSetsListWithResponse call
+func ParseExtrasCustomFieldChoiceSetsListResponse(rsp *http.Response) (*ExtrasCustomFieldChoiceSetsListResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ExtrasCustomFieldChoiceSetsListResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PaginatedCustomFieldChoiceSetList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseExtrasCustomFieldChoiceSetsCreateResponse parses an HTTP response from a ExtrasCustomFieldChoiceSetsCreateWithResponse call
+func ParseExtrasCustomFieldChoiceSetsCreateResponse(rsp *http.Response) (*ExtrasCustomFieldChoiceSetsCreateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ExtrasCustomFieldChoiceSetsCreateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CustomFieldChoiceSet
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ExtrasCustomFieldChoiceSetsCreate400JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest BulkOperationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseExtrasCustomFieldsListResponse parses an HTTP response from a ExtrasCustomFieldsListWithResponse call
 func ParseExtrasCustomFieldsListResponse(rsp *http.Response) (*ExtrasCustomFieldsListResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -59722,6 +63230,46 @@ func ParseExtrasCustomFieldsListResponse(rsp *http.Response) (*ExtrasCustomField
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseExtrasCustomFieldsCreateResponse parses an HTTP response from a ExtrasCustomFieldsCreateWithResponse call
+func ParseExtrasCustomFieldsCreateResponse(rsp *http.Response) (*ExtrasCustomFieldsCreateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ExtrasCustomFieldsCreateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CustomField
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ExtrasCustomFieldsCreate400JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest BulkOperationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	}
 

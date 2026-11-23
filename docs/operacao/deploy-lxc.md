@@ -11,6 +11,17 @@
 - Acesso HTTP do LXC ao NetBox, ao Netdisco e ao LibreNMS.
 - Proxy reverso com TLS e autenticação na frente do Palantir (exemplo do Caddy em `deploy/lxc/Caddyfile.example`). O Palantir escuta só em `127.0.0.1:8080`.
 
+## No NetBox, antes da instalação (manual)
+
+Usuário de serviço `palantir`, sem senha, com um token v2 (vai no `palantir setup`) e duas permissões (Admin → Permissions), as mesmas que o ambiente local cria em `deploy/docker/seed/base.py`:
+
+| Permissão | Ações | Objetos |
+| --- | --- | --- |
+| leitura | `view` | DCIM: device, interface, cable, site, device role, platform, device type, manufacturer; IPAM: IP address, VLAN, VLAN group, prefix; Extras: custom field, custom field choice set, tag |
+| importação | `add`, `change` (nunca `delete`, R4) | DCIM: device, interface, cable, platform, device type, manufacturer; IPAM: IP address, VLAN; Extras: tag |
+
+Os **sites** também são manuais. O resto do cadastro base (custom fields, tags, fabricantes, platforms e roles) é criado pelo `palantir netbox-init` depois da instalação, com um token de administrador que não é gravado.
+
 ## Layout
 
 | Caminho | Conteúdo | Dono e permissão |
@@ -51,9 +62,20 @@ O `install.sh` é idempotente e:
 
 Depois da instalação:
 
-1. Preencha as regras `import.sites` e `import.roles` em `/etc/inet-palantir/config.yaml` ([configuracao.md](../tecnico/configuracao.md)).
-2. Rode `runuser -u palantir -- palantir import` (dry-run) e revise as planilhas em `/var/lib/inet-palantir/import/<data-hora>/`, principalmente `nao_resolvidos.csv`.
-3. Com as regras afinadas, `runuser -u palantir -- palantir import --apply`.
+1. Preencha as regras `import.sites` e `import.roles` em `/etc/inet-palantir/config.yaml` ([configuracao.md](../tecnico/configuracao.md)) e crie no NetBox os sites citados.
+2. Crie o cadastro base com um token de administrador do NetBox, que não é gravado. Num terminal, o token é pedido sem eco:
+   ```bash
+   runuser -u palantir -- palantir netbox-init          # o que falta (lê com o token de serviço)
+   runuser -u palantir -- palantir netbox-init --apply  # cria
+   ```
+   Sem terminal, passe o token pela variável sem digitá-lo na linha de comando (não fica no histórico nem no `ps`):
+   ```bash
+   read -rs PALANTIR_NETBOX_ADMIN_TOKEN && export PALANTIR_NETBOX_ADMIN_TOKEN
+   runuser -u palantir --whitelist-environment=PALANTIR_NETBOX_ADMIN_TOKEN -- palantir netbox-init --apply
+   unset PALANTIR_NETBOX_ADMIN_TOKEN
+   ```
+3. Rode `runuser -u palantir -- palantir import` (dry-run) e revise as planilhas em `/var/lib/inet-palantir/import/<data-hora>/`, principalmente `nao_resolvidos.csv`.
+4. Com as regras afinadas, `runuser -u palantir -- palantir import --apply`.
 
 ## Troca de credenciais
 

@@ -38,3 +38,9 @@ output-options:
     - ipam_ip_addresses_create
     - ipam_ip_addresses_partial_update
     - dcim_cables_create
+    # Cadastro base do palantir netbox-init (M2.5): só criação, com o token
+    # de administrador informado na hora. Nenhuma rota de exclusão (R4).
+    - extras_custom_field_choice_sets_list
+    - extras_custom_field_choice_sets_create
+    - extras_custom_fields_create
+    - dcim_device_roles_create

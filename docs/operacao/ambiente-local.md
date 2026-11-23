@@ -75,18 +75,13 @@ Os fakes servem os fixtures anonimizados de `testdata/netdisco` e `testdata/libr
 
 ## Seed
 
-Dois scripts, rodados dentro do NetBox (`manage.py nbshell`), ambos idempotentes:
+`make docker-base` (que o `docker-up` já roda) faz, na ordem, o que em produção é manual e depois o que é do `palantir netbox-init`. Tudo idempotente:
 
-- `deploy/docker/seed/base.py` (`make docker-base`, que o `docker-up` já roda): o cadastro base, sem site nem device. Com ele o NetBox está pronto para o `palantir import` trazer a rede das fontes (perfil de laboratório).
-- `deploy/docker/seed/seed.py` (`make docker-seed`, junto com o `base.py`): site e devices de exemplo, os mesmos dos fixtures dos fakes.
+1. `deploy/docker/seed/base.py` (no `manage.py nbshell`): o usuário de serviço `palantir` (R6), com a permissão `palantir-leitura` (`view` em devices, interfaces, cabos, IPs, VLANs, prefixos, cadastro base, custom fields, choice sets e tags) e a `palantir-importacao` (`add` e `change` nos objetos que a importação grava, nunca exclusão, R4).
+2. `deploy/docker/netbox-token.sh`: o token v2 do `palantir` (abaixo).
+3. `deploy/docker/netbox-init.sh`: cria um token de administrador de uso único (`seed/admin_token.py`), roda `palantir netbox-init --apply` no contêiner do Palantir com ele pelo ambiente e o apaga no fim, mesmo se o comando falhar. É o mesmo comando da produção, então o ambiente local não tem cópia do cadastro base ([cli.md](../tecnico/cli.md#netbox-init)).
 
-Cadastro base:
-
-- Usuário de serviço `palantir` (R6) com a permissão `palantir-leitura` (`view` em devices, interfaces, cabos, IPs, VLANs, prefixos, cadastro base, custom fields e tags). Escrita só a partir da 0.3, nunca exclusão (R4).
-- Permissão `palantir-importacao` (`add` e `change`, sem exclusão) nos objetos que a importação grava.
-- Tags `monitorar`, `importado-v1` e `porta-inativa`.
-- Custom fields de device `palantir_collect` (`off`, `api`, `ssh`; padrão `off`), `credential_profile`, `librenms_id`, `netdisco_ip`, `last_seen` e `firmware_version`; custom field de cabo `link_source`.
-- Fabricantes MikroTik, Huawei, ZTE e Datacom; roles RB, SW, OLT e PTP; as seis platforms (`routeros-v6`, `routeros-v7`, `huawei-vrp`, `zte-zxan`, `zte-titan`, `datacom-dmos`).
+Com isso o NetBox está pronto para o `palantir import` trazer a rede das fontes (perfil de laboratório). `make docker-seed` roda `deploy/docker/seed/seed.py` (depois do `docker-up`), com site e devices de exemplo, os mesmos dos fixtures dos fakes.
 
 Exemplos (`seed.py`):
 
@@ -94,7 +89,7 @@ Exemplos (`seed.py`):
 - Devices `RB-CENTRO-01`, `SW-CENTRO-01`, `OLT-CENTRO-01` e `SW-CENTRO-02` (Datacom), ativos, com tag `monitorar`, interface de gerência e IP primário em `192.0.2.0/24`.
 - VLANs 100 (`gerencia`) e 200 (`clientes`); cabo `link_source: lldp` entre `SW-CENTRO-01 GigabitEthernet0/0/1` (tagged, nativa 100, tagged 200) e `RB-CENTRO-01 sfp-sfpplus1`.
 
-Depois de cada um, `deploy/docker/netbox-token.sh` (também disponível como `make docker-token`) cria um token v2 do `palantir`, grava em `.local/secrets.yaml` sem exibir o valor e reinicia o Palantir. É idempotente: se o token atual autentica em `/api/status/`, não faz nada.
+O `deploy/docker/netbox-token.sh` (também disponível como `make docker-token`) cria um token v2 do `palantir`, grava em `.local/secrets.yaml` sem exibir o valor e reinicia o Palantir. É idempotente: se o token atual autentica em `/api/status/`, não faz nada.
 
 É um seed mínimo; o cadastro base completo da concepção (seção 9.1) entra quando a concepção estiver em `docs/concepcao.md`.
 

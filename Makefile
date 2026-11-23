@@ -88,13 +88,13 @@ docker-up-lab: docker-build ## como docker-up, lendo Netdisco e LibreNMS de .loc
 	./deploy/docker/wait-ready.sh 600
 	$(MAKE) --no-print-directory docker-base
 
-docker-base: ## cadastro base (usuário palantir, permissões, tags, roles, platforms) e token v2 no NetBox local
+docker-base: ## usuário palantir e token no NetBox local, e o cadastro base pelo palantir netbox-init
 	$(NBSHELL) -c "$$(cat $(SEED_DIR)/base.py)"
 	./deploy/docker/netbox-token.sh
+	./deploy/docker/netbox-init.sh
 
-docker-seed: ## cadastro base mais site e devices de exemplo no NetBox local (fixtures dos fakes)
-	$(NBSHELL) -c "$$(cat $(SEED_DIR)/base.py $(SEED_DIR)/seed.py)"
-	./deploy/docker/netbox-token.sh
+docker-seed: ## site e devices de exemplo no NetBox local (fixtures dos fakes); depois do docker-up
+	$(NBSHELL) -c "$$(cat $(SEED_DIR)/seed.py)"
 
 docker-token: ## recria o token v2 do usuário palantir se o atual não autenticar
 	./deploy/docker/netbox-token.sh

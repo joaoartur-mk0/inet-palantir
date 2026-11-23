@@ -52,6 +52,13 @@ func compileRule(expr string) (*regexp.Regexp, error) {
 	return regexp.Compile("(?i)" + expr)
 }
 
+// reSlug é o formato de slug que o NetBox aceita: o site e a role das
+// regras são slugs, e a importação os procura exatamente como escritos.
+var reSlug = regexp.MustCompile(`^[-a-zA-Z0-9_]+$`)
+
+// ValidSlug informa se s é um slug que o NetBox aceita.
+func ValidSlug(s string) bool { return reSlug.MatchString(s) }
+
 // parseSubnet aceita uma sub-rede em CIDR ou um IP sozinho, que vale como
 // /32 (IPv4) ou /128 (IPv6).
 func parseSubnet(s string) (netip.Prefix, bool) {
@@ -81,6 +88,8 @@ func (i *Import) compile() []error {
 		where := fmt.Sprintf("import.sites[%d]", k)
 		if strings.TrimSpace(r.Site) == "" {
 			errs = append(errs, fmt.Errorf("%s.site: obrigatório", where))
+		} else if !reSlug.MatchString(r.Site) {
+			errs = append(errs, fmt.Errorf("%s.site: %q não é um slug do NetBox (use letras, números, - e _)", where, r.Site))
 		}
 		if r.Name == "" && len(r.Subnets) == 0 {
 			errs = append(errs, fmt.Errorf("%s: informe name ou subnets", where))
@@ -105,6 +114,8 @@ func (i *Import) compile() []error {
 		where := fmt.Sprintf("import.roles[%d]", k)
 		if strings.TrimSpace(r.Role) == "" {
 			errs = append(errs, fmt.Errorf("%s.role: obrigatório", where))
+		} else if !reSlug.MatchString(r.Role) {
+			errs = append(errs, fmt.Errorf("%s.role: %q não é um slug do NetBox (use letras, números, - e _)", where, r.Role))
 		}
 		if r.Model == "" && r.Name == "" && len(r.Platforms) == 0 {
 			errs = append(errs, fmt.Errorf("%s: informe platforms, model ou name", where))
