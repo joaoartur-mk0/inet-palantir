@@ -17,6 +17,14 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+## [0.3.0] - 2026-11-23
+
+Importação inicial: o Palantir lê o Netdisco e o LibreNMS, resolve os
+conflitos e cadastra no NetBox sozinho, sem revisão manual (ADR 0006), com
+planilhas de divergências para afinar as regras. Primeira versão que vale
+instalar: pacote, deploy e rollback no LXC, instalador e comandos de
+gerência. Tarefas M2.1–M2.5 e M0.5.
+
 ### Funcionalidades
 
 - `palantir import`: lê o Netdisco e o LibreNMS, resolve os conflitos (R9) e
@@ -181,6 +189,7 @@ M0.1–M0.4 e M0.6; CI adiado para versão futura.
 - Estrutura inicial do repositório: `docs/`, `VERSION`, `CHANGELOG.md`,
   `CONTRIBUTING.md` e roadmap de versões 0.1 → 1.0.
 
-[Não lançado]: https://github.com/joaoartur-mk0/inet-palantir/compare/v0.2.0...HEAD
+[Não lançado]: https://github.com/joaoartur-mk0/inet-palantir/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/joaoartur-mk0/inet-palantir/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/joaoartur-mk0/inet-palantir/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/joaoartur-mk0/inet-palantir/releases/tag/v0.1.0
