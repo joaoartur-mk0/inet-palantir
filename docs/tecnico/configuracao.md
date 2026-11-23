@@ -17,12 +17,14 @@ O Palantir lê dois arquivos na inicialização:
 | --- | --- | --- |
 | `env` | — (obrigatório) | `prod`, `lab` ou `local` |
 | `listen` | `127.0.0.1:8080` | obrigatório |
+| `trusted_proxies` | `["127.0.0.1", "::1"]` | IPs ou sub-redes dos proxies reversos cujo `X-Forwarded-For` vale como origem ([webhook](webhook.md#origem-atrás-do-proxy)) |
 | `database_url` | — (obrigatório) | `postgres://`; **sem senha** (ver abaixo) |
 | `netbox.url`, `netdisco.url`, `librenms.url` | — (obrigatórios) | URL `http(s)://` completa, sem usuário ou senha |
 | `netbox.concurrency`, `netdisco.concurrency`, `librenms.concurrency` | `4`, `2`, `2` | Requisições simultâneas a cada ferramenta; de 1 a 32 (R12) |
 | `netbox.timeout`, `netdisco.timeout`, `librenms.timeout` | `30s` | Por requisição, da conexão ao fim da resposta; > 0 e até `5m` (R12) |
 | `netdisco.auth` | `token` | `token` (chave fixa `netdisco_token`) ou `login` (usuário e senha; ver [Netdisco](#netdisco)) |
 | `netbox.service_username` | — (obrigatório) | usuário do Palantir no NetBox; webhooks dele são ignorados (R6) |
+| `netbox.webhook_sources` | `[]` | IPs ou sub-redes de onde o NetBox envia o webhook (IP sozinho vale `/32`); vazio recusa todo webhook, e o `serve` avisa no log |
 | `modes.import`, `modes.provision`, `modes.approve_pending` | `dry-run` | `dry-run` ou `apply` (R2) |
 | `collectors.enabled`, `collectors.routeros_api`, `collectors.ssh` | `false` | coleta direta (R13) |
 | `collectors.allowed_sites` | `[]` (todos) | restringe a coleta direta a sites |

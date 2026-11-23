@@ -59,9 +59,10 @@ var reSlug = regexp.MustCompile(`^[-a-zA-Z0-9_]+$`)
 // ValidSlug informa se s é um slug que o NetBox aceita.
 func ValidSlug(s string) bool { return reSlug.MatchString(s) }
 
-// parseSubnet aceita uma sub-rede em CIDR ou um IP sozinho, que vale como
-// /32 (IPv4) ou /128 (IPv6).
-func parseSubnet(s string) (netip.Prefix, bool) {
+// ParseSubnet aceita uma sub-rede em CIDR ou um IP sozinho, que vale como
+// /32 (IPv4) ou /128 (IPv6). IPv4 mapeado em IPv6 vira IPv4. Usado em
+// import.sites[].subnets, netbox.webhook_sources e trusted_proxies.
+func ParseSubnet(s string) (netip.Prefix, bool) {
 	s = strings.TrimSpace(s)
 	if p, err := netip.ParsePrefix(s); err == nil {
 		if a := p.Addr(); a.Is4In6() {
@@ -101,7 +102,7 @@ func (i *Import) compile() []error {
 		r.re = re
 		r.prefixes = r.prefixes[:0]
 		for _, s := range r.Subnets {
-			p, ok := parseSubnet(s)
+			p, ok := ParseSubnet(s)
 			if !ok {
 				errs = append(errs, fmt.Errorf("%s.subnets: %q inválida: use uma sub-rede em CIDR (10.0.0.0/24) ou um IP (10.0.0.1)", where, s))
 				continue

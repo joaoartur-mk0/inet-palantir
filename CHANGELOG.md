@@ -17,6 +17,22 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+### Funcionalidades
+
+- Webhook do NetBox em `POST /api/v1/webhooks/netbox`: origem em
+  `netbox.webhook_sources`, assinatura HMAC-SHA512, deduplicação por evento
+  e enfileiramento de `netbox_event` na mesma transação do registro; eventos
+  do usuário de serviço ficam registrados e não são enfileirados (M3.1, R6).
+- `trusted_proxies`: só o proxy reverso local define a origem pelo
+  `X-Forwarded-For` (M3.1).
+
+### Outros
+
+- Migração 00003: `webhook_events` deduplica por `(request_id, model,
+  object_id, event)`, pois o `request_id` do NetBox é da requisição (M3.1).
+- Caddy de exemplo deixa o webhook fora da autenticação básica; passo
+  manual do webhook e da event rule em `docs/operacao/deploy-lxc.md` (M3.1).
+
 ## [0.3.0] - 2026-11-23
 
 Importação inicial: o Palantir lê o Netdisco e o LibreNMS, resolve os

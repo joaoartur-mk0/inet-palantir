@@ -92,7 +92,15 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Lis
 
 	gin.SetMode(gin.ReleaseMode)
 	router := api.NewRouter(log)
+	if err := router.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		_ = ln.Close()
+		return fmt.Errorf("trusted_proxies: %w", err)
+	}
 	api.RegisterHealth(router, readinessChecks(pool, schema, clients))
+	api.RegisterWebhook(router, webhookConfig(cfg, jc, log))
+	if len(cfg.NetBox.WebhookSources) == 0 {
+		log.WarnContext(ctx, "netbox.webhook_sources vazio: todo webhook do netbox será recusado")
+	}
 
 	srv := &http.Server{
 		Handler:           router,

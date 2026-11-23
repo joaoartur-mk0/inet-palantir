@@ -22,6 +22,15 @@ Usuário de serviço `palantir`, sem senha, com um token v2 (vai no `palantir se
 
 Os **sites** também são manuais. O resto do cadastro base (custom fields, tags, fabricantes, platforms e roles) é criado pelo `palantir netbox-init` depois da instalação, com um token de administrador que não é gravado.
 
+## Webhook no NetBox (manual)
+
+A partir da 0.4, o NetBox avisa o Palantir de cada mudança de device. Em Operations → Integrations:
+
+1. **Webhook**: URL `https://<palantir>/api/v1/webhooks/netbox`, método `POST`, content type `application/json`, sem body template (o Palantir lê o corpo padrão) e **secret** igual ao `netbox_webhook_secret` do `secrets.yaml`.
+2. **Event rule**: object type `DCIM > Device`, eventos *created*, *updated* e *deleted*, ação *Webhook* com o webhook acima.
+
+No `config.yaml`, `netbox.webhook_sources` recebe o IP de onde o NetBox sai para o Palantir. O Caddy deixa a rota do webhook fora da autenticação básica (`deploy/lxc/Caddyfile.example`); ela é protegida pela assinatura e pela origem ([webhook.md](../tecnico/webhook.md)). Para conferir: editar um device no NetBox e procurar `webhook do netbox enfileirado` no `journalctl -u inet-palantir`.
+
 ## Layout
 
 | Caminho | Conteúdo | Dono e permissão |

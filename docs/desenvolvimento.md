@@ -498,13 +498,14 @@ CREATE TABLE findings (
 
 -- Webhooks recebidos (deduplicação e auditoria)
 CREATE TABLE webhook_events (
-    request_id   text PRIMARY KEY,              -- request_id do payload do NetBox
+    request_id   text NOT NULL,                 -- request_id do payload do NetBox (da requisição, não do objeto)
     received_at  timestamptz NOT NULL DEFAULT now(),
     model        text NOT NULL,
     event        text NOT NULL,
     object_id    int  NOT NULL,
     username     text NOT NULL,
-    ignored      boolean NOT NULL DEFAULT false -- true quando o autor é o próprio Palantir
+    ignored      boolean NOT NULL DEFAULT false, -- true quando o autor é o próprio Palantir
+    PRIMARY KEY (request_id, model, object_id, event) -- migração 00003
 );
 ```
 
@@ -535,8 +536,8 @@ Regras gerais: no máximo 5 tentativas com backoff; a fila `collect` tem concorr
 `POST /api/v1/webhooks/netbox`
 
 1. Valida o cabeçalho `X-Hook-Signature` (HMAC-SHA512 do corpo com `netbox_webhook_secret`); inválido → `401`.
-2. Recusa origem fora do IP do NetBox.
-3. Grava em `webhook_events`; `request_id` repetido → `200` sem reprocessar.
+2. Recusa origem fora de `netbox.webhook_sources` (`403`).
+3. Grava em `webhook_events`; o mesmo evento (`request_id`, `model`, `object_id`, `event`) repetido → `200` sem reprocessar.
 4. Se `username` do evento for o usuário de serviço do Palantir → marca `ignored = true` e encerra (prevenção de laço).
 5. Enfileira `netbox_event` e responde `202` em menos de 100 ms.
 

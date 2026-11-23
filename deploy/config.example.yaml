@@ -3,12 +3,14 @@
 # desligada e Telegram só no log.
 env: prod                      # prod | lab | local
 listen: "127.0.0.1:8080"        # atrás de proxy reverso com TLS
+trusted_proxies: ["127.0.0.1", "::1"]  # proxy cujo X-Forwarded-For vale como origem
 # Sem senha na URL: use PGPASSWORD ou ~/.pgpass (R10).
 database_url: "postgres://palantir@localhost/palantir"
 
 netbox:
   url: "https://netbox.inet.local"
   service_username: "palantir"   # webhooks deste usuário são ignorados (R6)
+  webhook_sources: ["192.0.2.10"] # IP do NetBox; webhook de outra origem é recusado
   concurrency: 4                 # requisições simultâneas (R12)
   timeout: 30s                   # por requisição
 netdisco:

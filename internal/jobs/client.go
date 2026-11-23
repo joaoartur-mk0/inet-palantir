@@ -27,6 +27,7 @@ const softStopTimeout = 30 * time.Second
 // Client envolve o cliente River do Palantir.
 type Client struct {
 	River   *river.Client[pgx.Tx]
+	pool    *pgxpool.Pool
 	log     *slog.Logger
 	working bool
 }
@@ -59,7 +60,7 @@ func NewClient(pool *pgxpool.Pool, conc config.Concurrency, log *slog.Logger) (*
 	if err != nil {
 		return nil, fmt.Errorf("criar cliente river: %w", err)
 	}
-	return &Client{River: rc, log: log, working: n > 0}, nil
+	return &Client{River: rc, pool: pool, log: log, working: n > 0}, nil
 }
 
 // Working informa se o cliente processa filas (há workers registrados).

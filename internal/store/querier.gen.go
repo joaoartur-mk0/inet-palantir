@@ -17,6 +17,10 @@ type Querier interface {
 	// ao reverter, mas a API antiga registra a reversão com is_applied = false.
 	// A versão 0 é a linha inicial que o goose cria junto com a tabela.
 	GooseAppliedVersions(ctx context.Context) ([]int64, error)
+	// Registra um webhook do NetBox. O mesmo evento (request_id, model,
+	// object_id, event) repetido não grava nada (0 linhas): o NetBox reenviou e
+	// ele não é reprocessado (R3, migração 00003).
+	InsertWebhookEvent(ctx context.Context, arg InsertWebhookEventParams) (int64, error)
 	// Fecha os findings abertos de @kind, abertos pelo fluxo @origin
 	// (detail->>'origem'), que não apareceram nesta execução. Findings de
 	// outros fluxos ficam como estão.

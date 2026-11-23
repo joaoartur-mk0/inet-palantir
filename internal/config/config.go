@@ -36,19 +36,23 @@ const minSchedule = time.Minute
 
 // Config espelha /etc/inet-palantir/config.yaml (desenvolvimento.md, seção 3.2).
 type Config struct {
-	Env         string      `yaml:"env"`
-	Listen      string      `yaml:"listen"`
-	DatabaseURL string      `yaml:"database_url"`
-	NetBox      NetBox      `yaml:"netbox"`
-	Netdisco    Netdisco    `yaml:"netdisco"`
-	LibreNMS    Endpoint    `yaml:"librenms"`
-	Modes       Modes       `yaml:"modes"`
-	Import      Import      `yaml:"import"`
-	Collectors  Collectors  `yaml:"collectors"`
-	Schedules   Schedules   `yaml:"schedules"`
-	Concurrency Concurrency `yaml:"concurrency"`
-	Telegram    Telegram    `yaml:"telegram"`
-	Portal      Portal      `yaml:"portal"`
+	Env    string `yaml:"env"`
+	Listen string `yaml:"listen"`
+	// TrustedProxies são os proxies reversos (o Caddy do LXC) cujo
+	// X-Forwarded-For vale como origem da requisição. Requisição de outro
+	// endereço usa o IP da conexão.
+	TrustedProxies []string    `yaml:"trusted_proxies"`
+	DatabaseURL    string      `yaml:"database_url"`
+	NetBox         NetBox      `yaml:"netbox"`
+	Netdisco       Netdisco    `yaml:"netdisco"`
+	LibreNMS       Endpoint    `yaml:"librenms"`
+	Modes          Modes       `yaml:"modes"`
+	Import         Import      `yaml:"import"`
+	Collectors     Collectors  `yaml:"collectors"`
+	Schedules      Schedules   `yaml:"schedules"`
+	Concurrency    Concurrency `yaml:"concurrency"`
+	Telegram       Telegram    `yaml:"telegram"`
+	Portal         Portal      `yaml:"portal"`
 
 	// Secrets vem de secrets.yaml, nunca de config.yaml.
 	Secrets Secrets `yaml:"-"`
@@ -99,6 +103,9 @@ type NetBox struct {
 	// ServiceUsername é o usuário do Palantir no NetBox; webhooks gerados por
 	// ele são ignorados (R6).
 	ServiceUsername string `yaml:"service_username"`
+	// WebhookSources são os IPs ou sub-redes de onde o NetBox envia os
+	// webhooks; de outra origem, o webhook é recusado. Vazio recusa todos.
+	WebhookSources []string `yaml:"webhook_sources"`
 }
 
 // Modes define, por fluxo, se as gravações externas são simuladas (R2).
@@ -218,7 +225,8 @@ type SSHCredential struct {
 // coleta direta desligada e Telegram só no log.
 func Defaults() Config {
 	return Config{
-		Listen: "127.0.0.1:8080",
+		Listen:         "127.0.0.1:8080",
+		TrustedProxies: []string{"127.0.0.1", "::1"},
 		Modes: Modes{
 			Import:         model.DryRun,
 			Provision:      model.DryRun,
@@ -402,6 +410,16 @@ func (c *Config) Validate() error {
 	}
 	if c.NetBox.ServiceUsername == "" {
 		add("netbox.service_username: obrigatório (usado para ignorar os próprios webhooks, R6)")
+	}
+	for i, s := range c.NetBox.WebhookSources {
+		if _, ok := ParseSubnet(s); !ok {
+			add("netbox.webhook_sources[%d]: %q inválido (IP ou sub-rede, ex.: 10.0.0.5 ou 10.0.0.0/24)", i, s)
+		}
+	}
+	for i, s := range c.TrustedProxies {
+		if _, ok := ParseSubnet(s); !ok {
+			add("trusted_proxies[%d]: %q inválido (IP ou sub-rede, ex.: 127.0.0.1)", i, s)
+		}
 	}
 
 	for _, e := range []named[model.Mode]{{"modes.import", c.Modes.Import}, {"modes.provision", c.Modes.Provision}, {"modes.approve_pending", c.Modes.ApprovePending}} {

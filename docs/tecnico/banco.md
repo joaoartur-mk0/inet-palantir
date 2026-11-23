@@ -32,11 +32,13 @@ Um lock consultivo do PostgreSQL cobre as duas etapas: execuções simultâneas 
 | `vlan_paths` | Caminhos de VLAN calculados | `(vlan_group, vlan_id)` | 00001 |
 | `provisioning_log` | Cada ação de provisionamento, com modo e resultado | — | 00001 |
 | `findings` | Inconsistências técnicas | `(kind, object_key)` só entre os abertos (`resolved_at` nulo) | 00001, 00002 |
-| `webhook_events` | Webhooks recebidos (deduplicação e auditoria) | `request_id` | 00001 |
+| `webhook_events` | Webhooks recebidos (deduplicação e auditoria) | `(request_id, model, object_id, event)` | 00001, 00003 |
 
 Índices: `observed_snapshots (source, taken_at DESC)` e `pending_items (status)`. O esquema completo, com comentários de cada coluna, está em `migrations/00001_inicial.sql`.
 
 A `00002_historico_de_itens.sql` (decisão de 2026-11-11) troca o UNIQUE de `findings` e `pending_items` por índices únicos parciais: um item resolvido que volta a acontecer vira linha nova e as ocorrências anteriores ficam como histórico; só pode haver um item aberto por `(kind, object_key)`. Uma exceção aceita (`exception`) conta como aberta. A reversão (`Down`) só funciona sem histórico (uma linha por chave).
+
+A `00003_webhook_por_objeto.sql` (decisão de 2026-11-23) troca a chave de `webhook_events` de `request_id` para `(request_id, model, object_id, event)`: o `request_id` do NetBox é da requisição, e uma edição em lote gera vários eventos com o mesmo valor ([webhook.md](webhook.md#deduplicação-por-objeto)).
 
 ## Consultas (sqlc)
 

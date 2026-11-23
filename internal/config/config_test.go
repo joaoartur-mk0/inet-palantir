@@ -208,6 +208,13 @@ func TestLoadRecusaCampoDesconhecido(t *testing.T) {
 	assert.Contains(t, err.Error(), "colectors")
 }
 
+func TestWebhookSourcesEProxies(t *testing.T) {
+	cfg, err := carregar(t, mesclar(configMinima, "netbox: { url: \"http://nb\", service_username: palantir, webhook_sources: [\"10.0.0.5\", \"2001:db8::/64\"] }\n"), segredosMinimos)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"10.0.0.5", "2001:db8::/64"}, cfg.NetBox.WebhookSources)
+	assert.Equal(t, []string{"127.0.0.1", "::1"}, cfg.TrustedProxies, "padrão: só o proxy reverso local")
+}
+
 func TestValidate(t *testing.T) {
 	casos := []struct {
 		nome  string
@@ -224,6 +231,8 @@ func TestValidate(t *testing.T) {
 		{"url com usuário", "librenms: { url: \"https://u:p@librenms\" }\n", "librenms.url"},
 		{"banco sem postgres", "database_url: \"mysql://db/x\"\n", "database_url"},
 		{"sem usuário de serviço", "netbox: { url: \"http://nb\", service_username: \"\" }\n", "netbox.service_username"},
+		{"origem do webhook inválida", "netbox: { url: \"http://nb\", service_username: palantir, webhook_sources: [\"netbox.local\"] }\n", "netbox.webhook_sources[0]"},
+		{"proxy confiável inválido", "trusted_proxies: [\"10.0.0.0/33\"]\n", "trusted_proxies[0]"},
 	}
 	for _, c := range casos {
 		t.Run(c.nome, func(t *testing.T) {
