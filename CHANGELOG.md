@@ -45,7 +45,8 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   nunca exibe valores (M0.5, R10).
 - `palantir netbox-init`: cria no NetBox o cadastro base da importação
   (custom fields, tags, fabricantes, platforms e as roles de `import.roles`)
-  com um token de administrador informado na hora e nunca gravado; só
+  com um token de administrador informado na hora (também na simulação)
+  e nunca gravado; só
   cria, e sites e o usuário `palantir` continuam manuais (M2.5, emenda ao
   ADR 0006).
 - `palantir check`: leitura autenticada leve no NetBox, no Netdisco e no

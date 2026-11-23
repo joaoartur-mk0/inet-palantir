@@ -17,7 +17,7 @@ Usuário de serviço `palantir`, sem senha, com um token v2 (vai no `palantir se
 
 | Permissão | Ações | Objetos |
 | --- | --- | --- |
-| leitura | `view` | DCIM: device, interface, cable, site, device role, platform, device type, manufacturer; IPAM: IP address, VLAN, VLAN group, prefix; Extras: custom field, custom field choice set, tag |
+| leitura | `view` | DCIM: device, interface, cable, site, device role, platform, device type, manufacturer; IPAM: IP address, VLAN, VLAN group, prefix; Extras: custom field, tag |
 | importação | `add`, `change` (nunca `delete`, R4) | DCIM: device, interface, cable, platform, device type, manufacturer; IPAM: IP address, VLAN; Extras: tag |
 
 Os **sites** também são manuais. O resto do cadastro base (custom fields, tags, fabricantes, platforms e roles) é criado pelo `palantir netbox-init` depois da instalação, com um token de administrador que não é gravado.
@@ -65,7 +65,7 @@ Depois da instalação:
 1. Preencha as regras `import.sites` e `import.roles` em `/etc/inet-palantir/config.yaml` ([configuracao.md](../tecnico/configuracao.md)) e crie no NetBox os sites citados.
 2. Crie o cadastro base com um token de administrador do NetBox, que não é gravado. Num terminal, o token é pedido sem eco:
    ```bash
-   runuser -u palantir -- palantir netbox-init          # o que falta (lê com o token de serviço)
+   runuser -u palantir -- palantir netbox-init          # o que falta (pede o token de admin)
    runuser -u palantir -- palantir netbox-init --apply  # cria
    ```
    Sem terminal, passe o token pela variável sem digitá-lo na linha de comando (não fica no histórico nem no `ps`):

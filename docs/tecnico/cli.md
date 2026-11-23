@@ -145,8 +145,8 @@ Deixa o NetBox pronto para a importação (emenda de 2026-11-17 ao ADR 0006). Co
 
 - **Só cria** (R4): o que já existe não é alterado. Um custom field existente com outro tipo, outro objeto ou outro choice set aparece em "Diferentes do esperado", para você ajustar no NetBox.
 - **Sites** de `import.sites` que não existem são só listados: crie-os à mão, pelo slug. O usuário `palantir`, as permissões e o token dele também são manuais.
-- Com `--apply`, exige um token v2 de administrador do NetBox, lido de `PALANTIR_NETBOX_ADMIN_TOKEN` ou pedido sem eco no terminal. Esse token não é gravado nem exibido (R10).
-- Sem `--apply`, simula (R2) sem perguntar nada: lê com o token de `PALANTIR_NETBOX_ADMIN_TOKEN`, se houver, ou com o token de serviço do `secrets.yaml`, que precisa de `view` em custom fields, choice sets, tags, fabricantes, platforms, roles e sites.
+- Com e sem `--apply`, exige um token v2 de administrador do NetBox, lido de `PALANTIR_NETBOX_ADMIN_TOKEN` ou pedido sem eco no terminal. Esse token não é gravado nem exibido (R10). O token de serviço do `secrets.yaml` não é usado.
+- Sem `--apply`, simula (R2): mostra o que seria criado e não grava nada.
 - Também aponta, sem alterar: custom field com outro padrão (o `palantir_collect` precisa nascer `off`, R13), choice set sem algum valor esperado, platform sem fabricante ou ligada a outro, objeto com o nome esperado mas outro slug (a importação procura pelo slug: troque o slug no NetBox ou, numa role, use o slug existente em `import.roles`) e role de `import.roles` com slug inválido.
 - Os objetos são criados com o token de administrador, então aparecem no histórico do NetBox com o usuário dele. Os webhooks que o Palantir trata (devices, a partir da 0.4) não incluem objetos de catálogo, e a R6 não precisa filtrá-los.
 - Idempotente (R3): rodar de novo não cria nada. Uma falha não interrompe o resto; quem depende do objeto que falhou (a platform do fabricante recusado) também não é criado. Sai com código 1 se algo não foi criado ou se há objeto diferente do esperado: nesse caso a importação pode ser recusada, e o ajuste é no NetBox.

@@ -77,7 +77,7 @@ Os fakes servem os fixtures anonimizados de `testdata/netdisco` e `testdata/libr
 
 `make docker-base` (que o `docker-up` já roda) faz, na ordem, o que em produção é manual e depois o que é do `palantir netbox-init`. Tudo idempotente:
 
-1. `deploy/docker/seed/base.py` (no `manage.py nbshell`): o usuário de serviço `palantir` (R6), com a permissão `palantir-leitura` (`view` em devices, interfaces, cabos, IPs, VLANs, prefixos, cadastro base, custom fields, choice sets e tags) e a `palantir-importacao` (`add` e `change` nos objetos que a importação grava, nunca exclusão, R4).
+1. `deploy/docker/seed/base.py` (no `manage.py nbshell`): o usuário de serviço `palantir` (R6), com a permissão `palantir-leitura` (`view` em devices, interfaces, cabos, IPs, VLANs, prefixos, cadastro base, custom fields e tags) e a `palantir-importacao` (`add` e `change` nos objetos que a importação grava, nunca exclusão, R4).
 2. `deploy/docker/netbox-token.sh`: o token v2 do `palantir` (abaixo).
 3. `deploy/docker/netbox-init.sh`: cria um token de administrador de uso único (`seed/admin_token.py`), roda `palantir netbox-init --apply` no contêiner do Palantir com ele pelo ambiente e o apaga no fim, mesmo se o comando falhar. É o mesmo comando da produção, então o ambiente local não tem cópia do cadastro base ([cli.md](../tecnico/cli.md#netbox-init)).
 

@@ -33,7 +33,7 @@ leitura.object_types.set([
         ("dcim", "device"), ("dcim", "interface"), ("dcim", "cable"), ("dcim", "site"),
         ("dcim", "devicerole"), ("dcim", "platform"), ("dcim", "devicetype"), ("dcim", "manufacturer"),
         ("ipam", "ipaddress"), ("ipam", "vlan"), ("ipam", "vlangroup"), ("ipam", "prefix"),
-        ("extras", "customfield"), ("extras", "customfieldchoiceset"), ("extras", "tag"),
+        ("extras", "customfield"), ("extras", "tag"),
     ]
 ])
 leitura.users.add(palantir_user)

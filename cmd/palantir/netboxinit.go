@@ -26,10 +26,10 @@ var errInitDivergent = errors.New("há objetos do cadastro base diferentes do es
 
 // runNetboxInit deixa o NetBox pronto para a importação (M2.5): cria o
 // cadastro base (choice sets, custom fields, tags, fabricantes, platforms e
-// as roles de import.roles). Simula por padrão (R2). Com --apply, usa um
-// token de administrador do NetBox pedido sem eco ou lido de
+// as roles de import.roles). Simula por padrão (R2). Simulando ou gravando,
+// usa um token de administrador do NetBox pedido sem eco ou lido de
 // PALANTIR_NETBOX_ADMIN_TOKEN, nunca gravado nem exibido (R10): o token de
-// serviço do Palantir não precisa de permissão para criar custom fields.
+// serviço do Palantir não precisa de permissão sobre o cadastro base.
 // Sites e o usuário palantir são manuais.
 func runNetboxInit(ctx context.Context, args []string, stdout io.Writer) error {
 	fs := newFlagSet("netbox-init", stdout)
@@ -52,15 +52,11 @@ func runNetboxInit(ctx context.Context, args []string, stdout io.Writer) error {
 		mode = model.Apply
 	}
 
-	// Simulação lê com o token de serviço se não houver o de administrador;
-	// a gravação exige o de administrador.
-	token, err := adminToken(stdout, mode == model.Apply)
+	// Simulação e gravação usam o token de administrador: o de serviço não
+	// lê todo o cadastro base (choice sets, custom fields).
+	token, err := adminToken(stdout)
 	if err != nil {
 		return err
-	}
-	service := token.IsZero()
-	if service {
-		token = cfg.Secrets.NetBoxToken
 	}
 	log := newLogger(io.Discard, cfg.Env)
 	store, err := netbox.NewStore(cfg.NetBox.URL, cfg.NetBox.API, token, log)
@@ -72,9 +68,6 @@ func runNetboxInit(ctx context.Context, args []string, stdout io.Writer) error {
 
 	st, err := store.BaseState(ctx)
 	if err != nil {
-		if service {
-			return fmt.Errorf("ler o cadastro base do NetBox com o token de serviço (ele precisa de view em custom fields, choice sets, tags, fabricantes, platforms, roles e sites; ou use o token de administrador em %s): %w", adminTokenEnv, err)
-		}
 		return fmt.Errorf("ler o cadastro base do NetBox: %w", err)
 	}
 	plan := netboxinit.Build(st, cfg.Import)
@@ -89,18 +82,14 @@ func runNetboxInit(ctx context.Context, args []string, stdout io.Writer) error {
 	return nil
 }
 
-// adminToken lê o token de administrador de PALANTIR_NETBOX_ADMIN_TOKEN ou,
-// só com --apply, pede sem eco no terminal. A simulação nunca pergunta: sem
-// a variável, lê com o token de serviço.
-func adminToken(stdout io.Writer, required bool) (config.Secret, error) {
+// adminToken lê o token de administrador de PALANTIR_NETBOX_ADMIN_TOKEN ou o
+// pede sem eco no terminal, com e sem --apply.
+func adminToken(stdout io.Writer) (config.Secret, error) {
 	if v := normalizeSecret("netbox_admin_token", os.Getenv(adminTokenEnv)); v != "" {
 		return config.NewSecret(v), nil
 	}
-	if !required {
-		return config.Secret{}, nil
-	}
 	if !setupIO.isTTY() {
-		return config.Secret{}, fmt.Errorf("--apply precisa do token de administrador do NetBox: defina %s ou rode num terminal", adminTokenEnv)
+		return config.Secret{}, fmt.Errorf("o netbox-init precisa do token de administrador do NetBox: defina %s ou rode num terminal", adminTokenEnv)
 	}
 	v, err := setupIO.noEchoFn("Token v2 de administrador do NetBox, usado só agora e não gravado (não aparece na tela): ", stdout)
 	if err != nil {

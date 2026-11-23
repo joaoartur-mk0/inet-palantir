@@ -96,6 +96,13 @@ func ambienteNetboxInit(t *testing.T) (*fakeNetBoxBase, []string) {
 func TestR2_NetboxInitDryRunNaoGrava(t *testing.T) {
 	f, args := ambienteNetboxInit(t)
 	withSetupInput(t, "", false)
+	// Sem o token de administrador, nem a simulação roda.
+	code, _, errOut := runArgs(t, args...)
+	assert.Equal(t, 1, code)
+	assert.Contains(t, errOut, adminTokenEnv)
+	assert.Empty(t, f.auths, "nada é lido com o token de serviço")
+
+	t.Setenv(adminTokenEnv, tokenAdmin)
 	code, out, errOut := runArgs(t, args...)
 	require.Equal(t, 0, code, errOut)
 	assert.Empty(t, f.posts)
@@ -105,7 +112,7 @@ func TestR2_NetboxInitDryRunNaoGrava(t *testing.T) {
 	assert.Contains(t, out, `"pop-inet" (import.sites[1])`)
 	assert.NotContains(t, out, `"pop-centro"`)
 	assert.Contains(t, out, "Dry-run: nada foi gravado")
-	assert.Equal(t, "Bearer nbt_servico.x", f.auths[http.MethodGet], "sem admin, lê com o token de serviço")
+	assert.Equal(t, "Bearer "+tokenAdmin, f.auths[http.MethodGet], "a simulação também lê com o token de administrador")
 }
 
 func TestR10_NetboxInitTokenAdminNuncaGravadoNemImpresso(t *testing.T) {
@@ -175,21 +182,21 @@ func TestNetboxInitFalhaSaiComCodigo1(t *testing.T) {
 
 func TestNetboxInitTokenAdminNoTerminal(t *testing.T) {
 	f, args := ambienteNetboxInit(t)
-	// Simulação no terminal: não pergunta, lê com o token de serviço.
+	// No terminal, pede sem eco com e sem --apply.
 	withSetupInput(t, "", true)
 	prev := setupIO.noEchoFn
-	asked := false
-	setupIO.noEchoFn = func(string, io.Writer) (string, error) { asked = true; return "nbt_tty.segredo", nil }
+	asked := 0
+	setupIO.noEchoFn = func(string, io.Writer) (string, error) { asked++; return "nbt_tty.segredo", nil }
 	t.Cleanup(func() { setupIO.noEchoFn = prev })
 	code, _, errOut := runArgs(t, args...)
 	require.Equal(t, 0, code, errOut)
-	assert.False(t, asked, "a simulação nunca pergunta")
-	assert.Equal(t, "Bearer nbt_servico.x", f.auths[http.MethodGet])
+	assert.Equal(t, 1, asked, "a simulação também pede")
+	assert.Equal(t, "Bearer nbt_tty.segredo", f.auths[http.MethodGet])
+	assert.Empty(t, f.posts)
 
-	// --apply no terminal: pede sem eco.
 	code, _, errOut = runArgs(t, append(args, "--apply")...)
 	require.Equal(t, 0, code, errOut)
-	assert.True(t, asked)
+	assert.Equal(t, 2, asked)
 	assert.Equal(t, "Bearer nbt_tty.segredo", f.auths[http.MethodPost])
 
 	setupIO.noEchoFn = func(string, io.Writer) (string, error) { return "  ", nil }

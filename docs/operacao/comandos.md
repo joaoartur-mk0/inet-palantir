@@ -87,7 +87,7 @@ Os comandos que leem configuração aceitam `--config` (padrão `/etc/inet-palan
 | `migrate` | Migrações do River e do Palantir; idempotente. Lê só `database_url` do `config.yaml` | Não | 0.1 |
 | `collect` | Lê as fontes e imprime a visão normalizada | Não (só leitura) | 0.2 |
 | `fakeserver` | Fakes do Netdisco (`--netdisco :9000`) e do LibreNMS (`--librenms :9001`) a partir de `--fixtures` (padrão `testdata`). Só ambiente local | Não | 0.1 |
-| `netbox-init` | Cria no NetBox o cadastro base da importação: custom fields, tags, fabricantes, platforms e as roles de `import.roles`. Só cria; sites e o usuário `palantir` são manuais. Simula sem `--apply`; com `--apply`, pede um token de administrador que não é gravado | Só com `--apply` (NetBox) | 0.3 |
+| `netbox-init` | Cria no NetBox o cadastro base da importação: custom fields, tags, fabricantes, platforms e as roles de `import.roles`. Só cria; sites e o usuário `palantir` são manuais. Simula sem `--apply`; nos dois modos pede um token de administrador (ou lê de `PALANTIR_NETBOX_ADMIN_TOKEN`), que não é gravado | Só com `--apply` (NetBox) | 0.3 |
 | `check` | Testa o acesso a cada ferramenta (leitura autenticada leve) e mostra `ok`, `credencial recusada`, `rota não encontrada` ou `inacessível` | Não (só leitura) | 0.3 |
 | `secret` | `secret list` mostra quais segredos estão definidos (nunca o valor); `secret set <chave>...` troca valores pedidos sem eco, valida e grava mantendo dono e permissão | Não (só o `secrets.yaml`) | 0.3 |
 | `import` | Cadastra no NetBox o que as fontes observam, sem revisão manual; planilhas CSV de divergências. Simula sem `--apply`, salvo `modes.import: apply` | Só em apply (NetBox) | 0.3 |
