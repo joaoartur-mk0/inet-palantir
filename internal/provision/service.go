@@ -1,0 +1,318 @@
+package provision
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/netip"
+	"strings"
+
+	"github.com/joaoartur-mk0/inet-palantir/internal/config"
+	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+)
+
+// PendingBlocked é o kind da pendência de device active que não pode ser
+// provisionado (R7).
+const PendingBlocked = "provision_blocked"
+
+// NetBox é o que o provisionamento lê e grava no NetBox.
+type NetBox interface {
+	// Device lê o device pelo id; nil, nil quando não existe mais.
+	Device(ctx context.Context, id int) (*model.Device, error)
+	// SetDeviceIDs grava librenms_id e netdisco_ip (só os preenchidos).
+	SetDeviceIDs(ctx context.Context, id int, ids model.ExternalIDs, mode model.Mode) error
+}
+
+// MonitorRegistry é o LibreNMS (desenvolvimento.md, seção 4.3), com a
+// leitura da situação atual e a reativação.
+type MonitorRegistry interface {
+	// Lookup acha o device pelo librenms_id ou, sem ele, pelo IP.
+	Lookup(ctx context.Context, id int, ip netip.Addr) (state LibreNMSState, foundID int, err error)
+	Ensure(ctx context.Context, d model.Device, snmp config.SNMPCredential, mode model.Mode) (id int, err error)
+	Enable(ctx context.Context, id int, mode model.Mode) error
+	Disable(ctx context.Context, id int, mode model.Mode) error
+	Remove(ctx context.Context, id int, mode model.Mode) error
+}
+
+// TopologyRegistry é o Netdisco (seção 4.3). Enlaces manuais ficam só no
+// NetBox (decisão de 2026-11-23).
+type TopologyRegistry interface {
+	Known(ctx context.Context, ip netip.Addr) (bool, error)
+	EnsureDiscovered(ctx context.Context, ip netip.Addr, mode model.Mode) error
+	Remove(ctx context.Context, ip netip.Addr, mode model.Mode) error
+}
+
+// LogEntry é uma linha de provisioning_log.
+type LogEntry struct {
+	NetBoxID int
+	Target   Target
+	Action   ActionKind
+	Mode     model.Mode
+	Result   string // ok, error, skipped
+	Detail   map[string]any
+}
+
+// Resultados de provisioning_log.
+const (
+	ResultOK      = "ok"
+	ResultError   = "error"
+	ResultSkipped = "skipped"
+)
+
+// Recorder grava no banco do Palantir.
+type Recorder interface {
+	LogAction(ctx context.Context, e LogEntry) error
+	OpenPending(ctx context.Context, kind, key string, detail any) error
+	ResolvePending(ctx context.Context, kind, key string) error
+	SaveIDs(ctx context.Context, name string, ids model.ExternalIDs) error
+	// IDsByNetBoxID acha um device excluído pelo vínculo guardado.
+	IDsByNetBoxID(ctx context.Context, id int) (name string, ids model.ExternalIDs, ok bool, err error)
+}
+
+// Deleted é o último estado de um device excluído, mandado pelo webhook.
+type Deleted struct {
+	Name       string     `json:"name,omitempty"`
+	PrimaryIP  netip.Addr `json:"primary_ip,omitzero"`
+	LibreNMSID int        `json:"librenms_id,omitempty"`
+}
+
+// Service aplica a tabela 3.3 a um device.
+type Service struct {
+	NetBox   NetBox
+	Monitor  MonitorRegistry
+	Topology TopologyRegistry
+	Rec      Recorder
+	Profiles map[string]config.CredentialProfile
+	Mode     model.Mode
+	Log      *slog.Logger
+}
+
+// Outcome diz ao job o que agendar depois.
+type Outcome struct {
+	// ScheduleRemoval: agendar a remoção após a carência (R8).
+	ScheduleRemoval bool
+	// Provisioned: algo foi cadastrado ou descoberto de fato (apply); o
+	// post_provision_check confere depois.
+	Provisioned bool
+}
+
+// target é a identidade do device nas ferramentas.
+type target struct {
+	name       string
+	libreID    int
+	ip         netip.Addr
+	netdiscoIP netip.Addr
+}
+
+func (s *Service) identify(ctx context.Context, netboxID int, d *model.Device, del *Deleted) (target, bool, error) {
+	if d != nil {
+		t := target{name: d.Name, libreID: d.IDs.LibreNMS, ip: d.MgmtIP, netdiscoIP: d.IDs.NetdiscoIP}
+		if !t.netdiscoIP.IsValid() {
+			t.netdiscoIP = t.ip
+		}
+		return t, true, nil
+	}
+	var t target
+	if del != nil {
+		t = target{name: del.Name, libreID: del.LibreNMSID, ip: del.PrimaryIP, netdiscoIP: del.PrimaryIP}
+	}
+	name, ids, ok, err := s.Rec.IDsByNetBoxID(ctx, netboxID)
+	if err != nil {
+		return t, false, err
+	}
+	if ok {
+		t.name = cmpOr(t.name, name)
+		if t.libreID == 0 {
+			t.libreID = ids.LibreNMS
+		}
+		if ids.NetdiscoIP.IsValid() {
+			t.netdiscoIP = ids.NetdiscoIP
+		}
+	}
+	known := t.libreID != 0 || t.ip.IsValid() || t.netdiscoIP.IsValid()
+	if t.name == "" {
+		t.name = fmt.Sprintf("netbox-id-%d", netboxID)
+	}
+	return t, known, nil
+}
+
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+func (s *Service) current(ctx context.Context, t target) (Current, int, error) {
+	var cur Current
+	foundID := t.libreID
+	if t.libreID != 0 || t.ip.IsValid() {
+		st, id, err := s.Monitor.Lookup(ctx, t.libreID, t.ip)
+		if err != nil {
+			return cur, 0, fmt.Errorf("ler o device no librenms: %w", err)
+		}
+		cur.LibreNMS, foundID = st, id
+	}
+	if t.netdiscoIP.IsValid() {
+		known, err := s.Topology.Known(ctx, t.netdiscoIP)
+		if err != nil {
+			return cur, 0, fmt.Errorf("ler o device no netdisco: %w", err)
+		}
+		cur.NetdiscoKnown = known
+	}
+	return cur, foundID, nil
+}
+
+func (s *Service) snmp(d *model.Device) (config.SNMPCredential, bool) {
+	if d == nil {
+		return config.SNMPCredential{}, false
+	}
+	p, ok := s.Profiles[d.CredentialProfile]
+	if !ok || p.SNMP == nil || p.SNMP.Community.IsZero() {
+		return config.SNMPCredential{}, false
+	}
+	return *p.SNMP, true
+}
+
+// Provision aplica a tabela 3.3 ao device netboxID. del vem do webhook de
+// exclusão. Erro numa ferramenta não impede a outra; o erro devolvido faz o
+// job tentar de novo, e a repetição é idempotente (R3): a situação atual é
+// lida de novo antes de decidir.
+func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Outcome, error) {
+	d, err := s.NetBox.Device(ctx, netboxID)
+	if err != nil {
+		return Outcome{}, fmt.Errorf("ler o device %d no netbox: %w", netboxID, err)
+	}
+	t, known, err := s.identify(ctx, netboxID, d, del)
+	if err != nil {
+		return Outcome{}, err
+	}
+	if d == nil && !known {
+		s.Log.InfoContext(ctx, "device excluído sem vínculo conhecido: nada a desprovisionar", "netbox_id", netboxID)
+		return Outcome{}, nil
+	}
+	cur, libreID, err := s.current(ctx, t)
+	if err != nil {
+		return Outcome{}, err
+	}
+	snmp, hasSNMP := s.snmp(d)
+	dec := Decide(Input{Device: d, Current: cur, HasSNMP: hasSNMP})
+
+	if d != nil {
+		if len(dec.Blocked) > 0 {
+			if err := s.Rec.OpenPending(ctx, PendingBlocked, t.name, map[string]any{"netbox_id": netboxID, "motivos": dec.Blocked}); err != nil {
+				return Outcome{}, err
+			}
+			s.Log.WarnContext(ctx, "device não provisionado (R7)", "device", t.name, "motivos", strings.Join(dec.Blocked, "; "))
+		} else if err := s.Rec.ResolvePending(ctx, PendingBlocked, t.name); err != nil {
+			return Outcome{}, err
+		}
+	}
+
+	out := Outcome{ScheduleRemoval: dec.ScheduleRemoval}
+	learned := model.ExternalIDs{}
+	if d != nil && libreID != 0 && libreID != d.IDs.LibreNMS {
+		learned.LibreNMS = libreID // já estava no LibreNMS sem o vínculo no NetBox
+	}
+	var errs []error
+	for _, a := range dec.Actions {
+		detail := map[string]any{"device": t.name}
+		var err error
+		switch a {
+		case Action{LibreNMS, ActionEnsure}:
+			var id int
+			id, err = s.Monitor.Ensure(ctx, *d, snmp, s.Mode)
+			if err == nil && id > 0 {
+				learned.LibreNMS = id
+				detail["librenms_id"] = id
+			}
+		case Action{LibreNMS, ActionEnable}:
+			err = s.Monitor.Enable(ctx, libreID, s.Mode)
+		case Action{LibreNMS, ActionDisable}:
+			err = s.Monitor.Disable(ctx, libreID, s.Mode)
+		case Action{Netdisco, ActionDiscover}:
+			err = s.Topology.EnsureDiscovered(ctx, t.ip, s.Mode)
+			if err == nil && s.Mode == model.Apply {
+				learned.NetdiscoIP = t.ip
+			}
+		default:
+			err = fmt.Errorf("ação %s/%s fora da tabela 3.3", a.Target, a.Kind)
+		}
+		if err := s.record(ctx, netboxID, a, detail, err); err != nil {
+			errs = append(errs, err)
+		}
+		if err == nil && s.Mode == model.Apply && a.Kind != ActionDisable {
+			out.Provisioned = true
+		}
+	}
+
+	if d != nil && (learned.LibreNMS != 0 || learned.NetdiscoIP.IsValid()) {
+		if err := s.NetBox.SetDeviceIDs(ctx, netboxID, learned, s.Mode); err != nil {
+			errs = append(errs, fmt.Errorf("gravar os vínculos no netbox: %w", err))
+		}
+		if s.Mode == model.Apply {
+			learned.NetBox = netboxID
+			if err := s.Rec.SaveIDs(ctx, t.name, learned); err != nil {
+				errs = append(errs, err)
+			}
+		}
+	}
+	return out, errors.Join(errs...)
+}
+
+// Remove executa a remoção agendada (R8): só remove se o device continua
+// em decommissioning ou foi excluído do NetBox.
+func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) error {
+	d, err := s.NetBox.Device(ctx, netboxID)
+	if err != nil {
+		return fmt.Errorf("ler o device %d no netbox: %w", netboxID, err)
+	}
+	t, known, err := s.identify(ctx, netboxID, d, del)
+	if err != nil || (d == nil && !known) {
+		return err
+	}
+	cur, libreID, err := s.current(ctx, t)
+	if err != nil {
+		return err
+	}
+	acts := DecideRemoval(Input{Device: d, Current: cur})
+	if len(acts) == 0 && d != nil {
+		s.Log.InfoContext(ctx, "remoção cancelada: o device não está mais em decommissioning", "device", t.name, "status", d.Status)
+	}
+	var errs []error
+	for _, a := range acts {
+		var err error
+		if a.Target == LibreNMS {
+			err = s.Monitor.Remove(ctx, libreID, s.Mode)
+		} else {
+			err = s.Topology.Remove(ctx, t.netdiscoIP, s.Mode)
+		}
+		if err := s.record(ctx, netboxID, a, map[string]any{"device": t.name}, err); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// record grava a ação em provisioning_log e devolve o erro da ação, com
+// contexto. Em dry-run, o resultado é skipped (R2).
+func (s *Service) record(ctx context.Context, netboxID int, a Action, detail map[string]any, actErr error) error {
+	result := ResultOK
+	switch {
+	case actErr != nil:
+		result = ResultError
+		detail["erro"] = actErr.Error()
+	case s.Mode != model.Apply:
+		result = ResultSkipped
+	}
+	e := LogEntry{NetBoxID: netboxID, Target: a.Target, Action: a.Kind, Mode: s.Mode, Result: result, Detail: detail}
+	s.Log.InfoContext(ctx, "provisionamento", "device", detail["device"], "target", a.Target, "action", a.Kind, "mode", s.Mode, "result", result)
+	if err := s.Rec.LogAction(ctx, e); err != nil {
+		return errors.Join(actErr, fmt.Errorf("gravar provisioning_log: %w", err))
+	}
+	if actErr != nil {
+		return fmt.Errorf("%s %s de %s: %w", a.Kind, a.Target, detail["device"], actErr)
+	}
+	return nil
+}

@@ -19,6 +19,7 @@ Descreve o sistema como ele está implementado. Cada arquivo é atualizado no me
 | [jobs.md](tecnico/jobs.md) | Jobs River: disparo, fila, unicidade, retentativas |
 | [api-interna.md](tecnico/api-interna.md) | Endpoints HTTP: rota, papel, request, response e erros |
 | [webhook.md](tecnico/webhook.md) | Webhook do NetBox: assinatura, deduplicação, prevenção de laço |
+| [provisionamento.md](tecnico/provisionamento.md) | Tabela 3.3: o que cada situação do device no NetBox faz no LibreNMS e no Netdisco; carência |
 | [portal.md](tecnico/portal.md) | Páginas, handlers e permissões do portal |
 | [cli.md](tecnico/cli.md) | Subcomandos e flags do binário `palantir` |
 | [configuracao.md](tecnico/configuracao.md) | `config.yaml` e `secrets.yaml`, campo a campo |

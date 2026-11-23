@@ -27,6 +27,9 @@ modes:                           # dry-run | apply (R2)
   provision: dry-run
   approve_pending: apply         # aprovação manual no portal grava no NetBox
 
+provision:
+  removal_grace: 168h            # carência entre desativar e remover (R8); mínimo 1h
+
 collectors:                      # coleta direta (R13): tudo desligado por padrão
   enabled: false
   routeros_api: false

@@ -70,6 +70,10 @@ Os observadores já entregam os nomes de interface canônicos (`normalize.Canoni
 - `netboxinit`: o cadastro base do `palantir netbox-init` (choice sets, custom fields, tags, fabricantes, platforms de `model.PlatformVendors` e roles padrão mais as de `import.roles`). `Build` compara com o `netbox.BaseState` e devolve o que criar, os objetos diferentes do esperado e os sites ausentes; `Apply` cria na ordem de dependência, resolvendo os ids de choice set e fabricante, e isola falhas. Só cria. O ambiente local usa o mesmo comando (`deploy/docker/netbox-init.sh`); `TestBasePyNaoDuplicaOCadastro` impede o `base.py` de voltar a criar o catálogo.
 - `netbox`: `Store` (`IntendedStore`). `Snapshot`/`SnapshotScope` leem devices, interfaces, cabos, IPs e VLANs com os ids do NetBox, as tags das interfaces, se a interface tem cabo, a VRF e a atribuição dos IPs, e se a VLAN está restrita a um escopo (site ou grupo com escopo). `SnapshotForImport` é o snapshot completo mais o cadastro base (sites, roles, fabricantes, device types, platforms, tags), lidos ao mesmo tempo. `Apply(ctx, model.Plan, mode)` grava o plano: valida o lote inteiro antes (campo protegido de objeto existente é `ErrProtectedField`, R5), cria e atualiza em ordem de dependência (cadastro base, VLANs, devices, interfaces pela profundidade da cadeia de pais, IPs, IP primário num PATCH próprio, cabos), resolve as referências por chave natural, inclusive aos objetos criados na mesma gravação, e isola falhas: o que dependia de um objeto que falhou também falha, o resto segue (R11). Com o prazo estourado ou cancelamento, para e marca o resto como não tentado. Antes de gravar `porta-inativa`, relê as tags da interface (`GET /api/dcim/interfaces/{id}/`), para não desfazer tag posta durante a importação. `BaseState` e `CreateBase` servem o `netbox-init` (só POST). Só POST e PATCH; o cliente gerado não tem rota de exclusão (`TestR4_ClienteSemRotaDeExclusao`). Em dry-run, nenhuma requisição (R2).
 
+### `internal/provision`
+
+NetBox → LibreNMS e Netdisco ([provisionamento.md](provisionamento.md)). `Decide` e `DecideRemoval` são a tabela 3.3, puras; `Prerequisites` lista o que falta para a R7. `Service.Provision` lê o device no NetBox (`netbox.Store.Device`) e a situação nas ferramentas (`MonitorRegistry.Lookup`, `TopologyRegistry.Known`), decide, executa com `modes.provision`, grava `provisioning_log`, a pendência `provision_blocked`, os custom fields de vínculo (`netbox.Store.SetDeviceIDs`) e o `id_map`. `Service.Remove` é a remoção após a carência (R8). `StoreRecorder` grava no banco.
+
 ### `internal/importer`
 
 Importação automática (ADR 0006). `Build(view, intended, rules)` é função pura (`BuildPartial` para `--device`: o NetBox vem inteiro e o que está fora do escopo não entra como não observado): compara a visão mesclada com o NetBox e devolve o `model.Plan`, as linhas das planilhas e os itens não resolvidos.
@@ -94,7 +98,6 @@ Os adaptadores de `internal/sources/` são escritos contra os contratos de [docs
 | --- | --- | --- |
 | `internal/sources/netdisco` | `TopologyRegistry` (o `Observer` já existe) | 0.4 |
 | `internal/sources/librenms` | `MonitorRegistry` (o `Observer` já existe) | 0.4 |
-| `internal/provision` | NetBox → LibreNMS e Netdisco (R7, R8) | 0.4 |
 | `internal/notify` | Telegram e notificador de log | 0.4 |
 | `internal/reconcile` | Observado x NetBox, mudanças automáticas (R5) e pendências | 0.5 |
 | `internal/portal` | Páginas, mapas e assets embutidos | 0.5 |

@@ -1,0 +1,62 @@
+package netbox
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/netip"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+)
+
+func TestDevicePorID(t *testing.T) {
+	var query string
+	s := newStore(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.RawQuery
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("id") == "404" {
+			_, _ = w.Write([]byte(`{"count":0,"results":[]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"count":1,"results":[{"id":42,"name":"SW-TESTE-01","status":{"value":"active"},
+			"device_type":{"model":"S5720","manufacturer":{"name":"Huawei"}},"role":{"name":"SW"},"site":{"name":"POP"},
+			"platform":{"slug":"huawei-vrp"},"primary_ip4":{"address":"192.0.2.10/24"},"tags":[{"slug":"monitorar"}],
+			"custom_fields":{"credential_profile":"padrao","librenms_id":15}}]}`))
+	}))
+	d, err := s.Device(t.Context(), 42)
+	require.NoError(t, err)
+	require.NotNil(t, d)
+	assert.Contains(t, query, "id=42")
+	assert.Equal(t, "active", d.Status)
+	assert.Equal(t, netip.MustParseAddr("192.0.2.10"), d.MgmtIP)
+	assert.Equal(t, []string{model.TagMonitor}, d.Tags)
+	assert.Equal(t, "padrao", d.CredentialProfile)
+	assert.Equal(t, 15, d.IDs.LibreNMS)
+	assert.Equal(t, 42, d.IDs.NetBox)
+
+	d, err = s.Device(t.Context(), 404)
+	require.NoError(t, err)
+	assert.Nil(t, d, "excluído")
+}
+
+func TestR2_SetDeviceIDsDryRunNaoGrava(t *testing.T) {
+	f := &fakeNetBox{t: t, patches: map[string][]byte{}}
+	s := newStore(t, f)
+	ids := model.ExternalIDs{LibreNMS: 101, NetdiscoIP: netip.MustParseAddr("192.0.2.10")}
+	require.NoError(t, s.SetDeviceIDs(t.Context(), 42, ids, model.DryRun))
+	assert.Zero(t, f.calls, "dry-run não chama a API")
+
+	f.allowW = true
+	require.NoError(t, s.SetDeviceIDs(t.Context(), 42, ids, model.Apply))
+	var body map[string]map[string]any
+	require.NoError(t, json.Unmarshal(f.patches["/api/dcim/devices/42/"], &body))
+	assert.Equal(t, map[string]map[string]any{"custom_fields": {"librenms_id": float64(101), "netdisco_ip": "192.0.2.10"}}, body,
+		"só os custom fields de vínculo, nada de nome, tags ou agrupamentos (R5)")
+
+	f.calls = 0
+	require.NoError(t, s.SetDeviceIDs(t.Context(), 42, model.ExternalIDs{}, model.Apply))
+	assert.Zero(t, f.calls, "sem vínculo novo, sem PATCH")
+}

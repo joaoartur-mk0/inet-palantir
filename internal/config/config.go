@@ -47,6 +47,7 @@ type Config struct {
 	Netdisco       Netdisco    `yaml:"netdisco"`
 	LibreNMS       Endpoint    `yaml:"librenms"`
 	Modes          Modes       `yaml:"modes"`
+	Provision      Provision   `yaml:"provision"`
 	Import         Import      `yaml:"import"`
 	Collectors     Collectors  `yaml:"collectors"`
 	Schedules      Schedules   `yaml:"schedules"`
@@ -114,6 +115,16 @@ type Modes struct {
 	Provision      model.Mode `yaml:"provision"`
 	ApprovePending model.Mode `yaml:"approve_pending"`
 }
+
+// Provision configura o provisionamento no LibreNMS e no Netdisco (0.4).
+type Provision struct {
+	// RemovalGrace é a carência entre desativar um device em
+	// decommissioning (ou excluído do NetBox) e removê-lo (R8).
+	RemovalGrace time.Duration `yaml:"removal_grace"`
+}
+
+// minRemovalGrace impede remoção quase imediata (R8).
+const minRemovalGrace = time.Hour
 
 // Collectors controla a coleta direta, desligada por padrão (R13, seção 3.7).
 type Collectors struct {
@@ -246,9 +257,10 @@ func Defaults() Config {
 			Collectors:       8,
 			PerDeviceTimeout: 60 * time.Second,
 		},
-		Telegram: Telegram{Mode: TelegramLog},
-		Portal:   Portal{OutputDir: "/var/lib/inet-palantir/portal"},
-		Import:   Import{OutputDir: "/var/lib/inet-palantir/import"},
+		Telegram:  Telegram{Mode: TelegramLog},
+		Provision: Provision{RemovalGrace: 7 * 24 * time.Hour},
+		Portal:    Portal{OutputDir: "/var/lib/inet-palantir/portal"},
+		Import:    Import{OutputDir: "/var/lib/inet-palantir/import"},
 	}
 }
 
@@ -427,6 +439,10 @@ func (c *Config) Validate() error {
 		if err := m.Validate(); err != nil {
 			add("%s: %w", name, err)
 		}
+	}
+
+	if c.Provision.RemovalGrace < minRemovalGrace {
+		add("provision.removal_grace: %s é menor que o mínimo de %s (R8)", c.Provision.RemovalGrace, minRemovalGrace)
 	}
 
 	for _, e := range []named[time.Duration]{{"schedules.reconcile", c.Schedules.Reconcile}, {"schedules.collect_routeros", c.Schedules.CollectRouterOS}, {"schedules.collect_huawei", c.Schedules.CollectHuawei}, {"schedules.collect_zte", c.Schedules.CollectZTE}} {

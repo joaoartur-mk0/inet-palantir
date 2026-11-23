@@ -3,10 +3,10 @@ package jobs
 import (
 	"context"
 	"fmt"
-	"net/netip"
 
 	"github.com/riverqueue/river"
 
+	"github.com/joaoartur-mk0/inet-palantir/internal/provision"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 )
 
@@ -23,11 +23,7 @@ type NetboxEventArgs struct {
 }
 
 // DeletedDevice é o que o webhook trouxe de um device excluído do NetBox.
-type DeletedDevice struct {
-	Name       string     `json:"name,omitempty"`
-	PrimaryIP  netip.Addr `json:"primary_ip,omitzero"`
-	LibreNMSID int        `json:"librenms_id,omitempty"`
-}
+type DeletedDevice = provision.Deleted
 
 // Kind é o nome do job no River.
 func (NetboxEventArgs) Kind() string { return "netbox_event" }

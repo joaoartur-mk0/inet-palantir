@@ -213,6 +213,7 @@ func TestWebhookSourcesEProxies(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"10.0.0.5", "2001:db8::/64"}, cfg.NetBox.WebhookSources)
 	assert.Equal(t, []string{"127.0.0.1", "::1"}, cfg.TrustedProxies, "padrão: só o proxy reverso local")
+	assert.Equal(t, 7*24*time.Hour, cfg.Provision.RemovalGrace, "carência padrão de 7 dias (R8)")
 }
 
 func TestValidate(t *testing.T) {
@@ -232,6 +233,7 @@ func TestValidate(t *testing.T) {
 		{"banco sem postgres", "database_url: \"mysql://db/x\"\n", "database_url"},
 		{"sem usuário de serviço", "netbox: { url: \"http://nb\", service_username: \"\" }\n", "netbox.service_username"},
 		{"origem do webhook inválida", "netbox: { url: \"http://nb\", service_username: palantir, webhook_sources: [\"netbox.local\"] }\n", "netbox.webhook_sources[0]"},
+		{"carência curta demais", "provision: { removal_grace: 10m }\n", "provision.removal_grace"},
 		{"proxy confiável inválido", "trusted_proxies: [\"10.0.0.0/33\"]\n", "trusted_proxies[0]"},
 	}
 	for _, c := range casos {

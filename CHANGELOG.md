@@ -25,6 +25,11 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   do usuário de serviço ficam registrados e não são enfileirados (M3.1, R6).
 - `trusted_proxies`: só o proxy reverso local define a origem pelo
   `X-Forwarded-For` (M3.1).
+- Tabela 3.3 em `provision.Decide` e jobs `netbox_event`, `provision_device`
+  (espera de 30 s que junta eventos do mesmo device) e `remove_device`
+  (após `provision.removal_grace`, padrão 7 dias); device sem os
+  pré-requisitos vira a pendência `provision_blocked`; toda ação vai para
+  `provisioning_log`, também em dry-run (M3.2, R7, R8).
 
 ### Outros
 

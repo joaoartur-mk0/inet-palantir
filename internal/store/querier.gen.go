@@ -12,15 +12,24 @@ type Querier interface {
 	// Lock consultivo de sessão que serializa palantir migrate (River e goose).
 	// É liberado ao fechar a conexão dedicada que o obteve.
 	AcquireMigrationLock(ctx context.Context, key int64) error
+	// Vínculo de um device pelo id do NetBox, para desprovisionar um device já
+	// excluído de lá.
+	GetDeviceIDMapByNetBoxID(ctx context.Context, netboxID *int32) (IDMap, error)
 	GetIDMap(ctx context.Context, arg GetIDMapParams) (IDMap, error)
 	// Vale a linha mais recente de cada versão: o provider do goose apaga a linha
 	// ao reverter, mas a API antiga registra a reversão com is_applied = false.
 	// A versão 0 é a linha inicial que o goose cria junto com a tabela.
 	GooseAppliedVersions(ctx context.Context) ([]int64, error)
+	// Uma ação de provisionamento no LibreNMS ou no Netdisco, inclusive em
+	// dry-run (result skipped), para auditoria.
+	InsertProvisioningLog(ctx context.Context, arg InsertProvisioningLogParams) error
 	// Registra um webhook do NetBox. O mesmo evento (request_id, model,
 	// object_id, event) repetido não grava nada (0 linhas): o NetBox reenviou e
 	// ele não é reprocessado (R3, migração 00003).
 	InsertWebhookEvent(ctx context.Context, arg InsertWebhookEventParams) (int64, error)
+	// Fecha a pendência aberta de @kind para o objeto, sem decisão humana: o
+	// motivo deixou de existir (ex.: o device ganhou a tag monitorar).
+	ResolvePendingItem(ctx context.Context, arg ResolvePendingItemParams) (int64, error)
 	// Fecha os findings abertos de @kind, abertos pelo fluxo @origin
 	// (detail->>'origem'), que não apareceram nesta execução. Findings de
 	// outros fluxos ficam como estão.

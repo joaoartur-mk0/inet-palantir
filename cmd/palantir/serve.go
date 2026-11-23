@@ -76,7 +76,7 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Lis
 		return err
 	}
 
-	jc, err := jobs.NewClient(pool, cfg.Concurrency, log)
+	jc, err := jobs.NewClient(pool, cfg.Concurrency, log, nil)
 	if err != nil {
 		_ = ln.Close()
 		return err

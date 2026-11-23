@@ -1,0 +1,116 @@
+package jobs
+
+import (
+	"context"
+	"log/slog"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/joaoartur-mk0/inet-palantir/internal/config"
+	"github.com/joaoartur-mk0/inet-palantir/internal/provision"
+	"github.com/joaoartur-mk0/inet-palantir/internal/store"
+)
+
+type fakeProvisioner struct {
+	mu        sync.Mutex
+	provision []int
+	deleted   []*provision.Deleted
+	removed   []int
+	out       provision.Outcome
+}
+
+func (f *fakeProvisioner) Provision(_ context.Context, id int, del *provision.Deleted) (provision.Outcome, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.provision = append(f.provision, id)
+	f.deleted = append(f.deleted, del)
+	return f.out, nil
+}
+
+func (f *fakeProvisioner) Remove(_ context.Context, id int, _ *provision.Deleted) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.removed = append(f.removed, id)
+	return nil
+}
+
+func (f *fakeProvisioner) calls() []int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]int(nil), f.provision...)
+}
+
+func clienteComProvisionamento(t *testing.T, prov *Provisioning) (context.Context, *Client) {
+	t.Helper()
+	ctx, pool, _ := novoCliente(t)
+	c, err := NewClient(pool, config.Defaults().Concurrency, slog.New(slog.DiscardHandler), prov)
+	require.NoError(t, err)
+	return ctx, c
+}
+
+func evento(ctx context.Context, t *testing.T, c *Client, rid, model string, id int, del *provision.Deleted) {
+	t.Helper()
+	_, err := c.RecordWebhook(ctx, store.InsertWebhookEventParams{RequestID: rid, Model: model, Event: "updated", ObjectID: int32(id), Username: "noc"}, //nolint:gosec // ids pequenos de teste
+		&NetboxEventArgs{RequestID: rid, Model: model, Event: "updated", ObjectID: id, Deleted: del})
+	require.NoError(t, err)
+}
+
+func TestNetboxEventProvisionaDevice(t *testing.T) {
+	fp := &fakeProvisioner{out: provision.Outcome{ScheduleRemoval: true}}
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: fp, RemovalGrace: 7 * 24 * time.Hour})
+	require.True(t, c.Working())
+	require.NoError(t, c.Start(ctx))
+	t.Cleanup(func() { _ = c.Stop(context.WithoutCancel(ctx)) })
+
+	evento(ctx, t, c, "r1", "dcim.interface", 9, nil)
+	evento(ctx, t, c, "r2", "dcim.device", 42, nil)
+	require.Eventually(t, func() bool { return len(fp.calls()) == 1 }, 20*time.Second, 100*time.Millisecond)
+	assert.Equal(t, []int{42}, fp.calls(), "só device provisiona")
+
+	// Remoção agendada para depois da carência (R8), uma por device.
+	var n int
+	var at time.Time
+	require.Eventually(t, func() bool {
+		return c.pool.QueryRow(ctx, `SELECT count(*), coalesce(max(scheduled_at), now()) FROM river_job WHERE kind = 'remove_device' AND state = 'scheduled'`).Scan(&n, &at) == nil && n == 1
+	}, 10*time.Second, 100*time.Millisecond)
+	assert.WithinDuration(t, time.Now().Add(7*24*time.Hour), at, time.Minute)
+	assert.Empty(t, fp.removed, "nada removido antes da carência")
+}
+
+func TestNetboxEventJuntaEventosDoMesmoDevice(t *testing.T) {
+	fp := &fakeProvisioner{}
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: fp, RemovalGrace: time.Hour, Debounce: time.Hour})
+	require.NoError(t, c.Start(ctx))
+	t.Cleanup(func() { _ = c.Stop(context.WithoutCancel(ctx)) })
+
+	evento(ctx, t, c, "a", "dcim.device", 42, nil)
+	evento(ctx, t, c, "b", "dcim.device", 42, nil)
+	evento(ctx, t, c, "c", "dcim.device", 43, nil)
+	contar := func() int {
+		var n int
+		_ = c.pool.QueryRow(ctx, `SELECT count(*) FROM river_job WHERE kind = 'netbox_event' AND state = 'completed'`).Scan(&n)
+		return n
+	}
+	require.Eventually(t, func() bool { return contar() == 3 }, 20*time.Second, 100*time.Millisecond)
+	var n int
+	require.NoError(t, c.pool.QueryRow(ctx, `SELECT count(*) FROM river_job WHERE kind = 'provision_device'`).Scan(&n))
+	assert.Equal(t, 2, n, "um provision_device agendado por device")
+}
+
+func TestNetboxEventDeExclusaoLevaOUltimoEstado(t *testing.T) {
+	fp := &fakeProvisioner{}
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: fp, RemovalGrace: time.Hour})
+	require.NoError(t, c.Start(ctx))
+	t.Cleanup(func() { _ = c.Stop(context.WithoutCancel(ctx)) })
+
+	evento(ctx, t, c, "x", "dcim.device", 42, &provision.Deleted{Name: "SW-TESTE-01", LibreNMSID: 15})
+	require.Eventually(t, func() bool { return len(fp.calls()) == 1 }, 20*time.Second, 100*time.Millisecond)
+	fp.mu.Lock()
+	defer fp.mu.Unlock()
+	require.NotNil(t, fp.deleted[0])
+	assert.Equal(t, 15, fp.deleted[0].LibreNMSID)
+}

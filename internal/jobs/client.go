@@ -33,15 +33,22 @@ type Client struct {
 }
 
 // registerWorkers adiciona os workers de cada job e devolve quantos foram
-// registrados. Os jobs da seção 6.1 entram aqui a partir da versão 0.2.
-func registerWorkers(_ *river.Workers) int { return 0 }
+// registrados. Sem prov, os de provisionamento ficam de fora.
+func registerWorkers(workers *river.Workers, prov *Provisioning, log *slog.Logger) int {
+	n := 0
+	if prov != nil {
+		n += addProvisionWorkers(workers, prov, log)
+	}
+	return n
+}
 
 // NewClient cria o cliente River. A fila collect usa concurrency.collectors
-// para limitar a carga na rede (R12). Sem nenhum worker registrado, o cliente
-// só insere jobs e não processa filas.
-func NewClient(pool *pgxpool.Pool, conc config.Concurrency, log *slog.Logger) (*Client, error) {
+// para limitar a carga na rede (R12). prov liga os jobs de provisionamento
+// (0.4); sem nenhum worker registrado, o cliente só insere jobs e não
+// processa filas.
+func NewClient(pool *pgxpool.Pool, conc config.Concurrency, log *slog.Logger, prov *Provisioning) (*Client, error) {
 	workers := river.NewWorkers()
-	n := registerWorkers(workers)
+	n := registerWorkers(workers, prov, log)
 
 	cfg := &river.Config{
 		Logger:          log.With("component", "river"),

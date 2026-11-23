@@ -361,18 +361,21 @@ type IntendedStore interface {
     Journal(ctx context.Context, deviceID int, kind, msg string) error
 }
 
-// LibreNMS: monitoramento
+// LibreNMS: monitoramento (internal/provision)
 type MonitorRegistry interface {
-    Ensure(ctx context.Context, d model.Device, p config.CredentialProfile, mode Mode) (id int, err error)
+    Lookup(ctx context.Context, id int, ip netip.Addr) (state LibreNMSState, foundID int, err error)
+    Ensure(ctx context.Context, d model.Device, snmp config.SNMPCredential, mode Mode) (id int, err error)
+    Enable(ctx context.Context, id int, mode Mode) error
     Disable(ctx context.Context, id int, mode Mode) error
     Remove(ctx context.Context, id int, mode Mode) error
 }
 
-// Netdisco: topologia
+// Netdisco: topologia. Enlaces manuais ficam só no NetBox: a API do
+// Netdisco não tem rota para gravá-los (decisão de 2026-11-23).
 type TopologyRegistry interface {
+    Known(ctx context.Context, ip netip.Addr) (bool, error)
     EnsureDiscovered(ctx context.Context, ip netip.Addr, mode Mode) error
     Remove(ctx context.Context, ip netip.Addr, mode Mode) error
-    SetManualLink(ctx context.Context, l model.Link, mode Mode) error
 }
 
 type Notifier interface {
@@ -518,7 +521,8 @@ Retenção: `observed_snapshots` 90 dias, `webhook_events` e `provisioning_log` 
 | Job | Disparo | Fila | Unicidade | Faz |
 | --- | --- | --- | --- | --- |
 | `netbox_event` | Webhook | `default` | `request_id` | Decide o que o evento exige e enfileira os jobs abaixo |
-| `provision_device` | `netbox_event` ou reconciliação | `default` | device, 5 min | Aplica a tabela 3.3 da concepção no LibreNMS e no Netdisco |
+| `provision_device` | `netbox_event` ou reconciliação | `default` | device, enquanto não roda (espera de 30 s junta eventos) | Aplica a tabela 3.3 ([provisionamento.md](tecnico/provisionamento.md)) no LibreNMS e no Netdisco |
+| `remove_device` | `provision_device` (decommissioning ou exclusão) | `default` | device, enquanto não roda | Remove do LibreNMS e do Netdisco após `provision.removal_grace`, se o device continua saindo (R8) |
 | `post_provision_check` | Agendado 30 min após `provision_device` | `default` | device | Confere a primeira descoberta, grava no journal e avisa no Telegram |
 | `observe_netdisco` | Periódico, 1 h | `observe` | período | Lê devices, portas, VLANs e topologia |
 | `observe_librenms` | Periódico, 1 h | `observe` | período | Lê disponibilidade, inventário e estado das portas |
@@ -687,7 +691,7 @@ Cada tarefa abaixo é uma branch e um PR. A coluna de aceite é o que você conf
 | M3.1 | Webhook (6.2): HMAC, origem, deduplicação, filtro do usuário de serviço | `TestR6_...` e testes de assinatura inválida e `request_id` repetido |
 | M3.2 | `netbox_event` aplica a tabela 3.3 da concepção | Teste de tabela, um caso por linha da 3.3; `TestR7_...` para pré-requisitos |
 | M3.3 | `MonitorRegistry` do LibreNMS: `Ensure`, `Disable`, `Remove` com carência | `TestR8_...`; em laboratório, device criado no NetBox aparece no LibreNMS |
-| M3.4 | `TopologyRegistry` do Netdisco: discover, remoção, topologia manual a partir de cabos `manual` | Em laboratório, device novo é descoberto e o enlace manual aparece no Netdisco. **Pendente:** a API do Netdisco 2.117000 não tem rota para topologia manual (`docs/apis/README.md`); decidir a via antes da 0.4 |
+| M3.4 | `TopologyRegistry` do Netdisco: discover e remoção. Enlaces manuais ficam só no NetBox (a API do Netdisco 2.117000 não tem rota para eles; decisão de 2026-11-23) | Em laboratório, device novo é descoberto |
 | M3.5 | `post_provision_check`, journal no NetBox e aviso no Telegram | Mensagem com contagem de interfaces e divergências |
 
 ### M4 · Reconciliação e portal
