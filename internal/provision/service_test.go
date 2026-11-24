@@ -797,3 +797,59 @@ func TestExcluidoUsaONetdiscoIPDoWebhook(t *testing.T) {
 	assert.Contains(t, w.calls, "netdisco.Remove(apply)")
 	assert.False(t, w.nd[nd])
 }
+
+func TestLibreNMSIDVelhoNaoAdotaOutroPeloIP(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	ip := netip.MustParseAddr("192.0.2.10")
+	w.libre[30], w.libreIP[ip] = false, 30 // de outro device, sem o IP numa interface
+	d := deviceOK()
+	d.IDs.LibreNMS = 7 // apagado do LibreNMS
+	w.devices[42] = d
+	_, err := w.service().Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Contains(t, w.calls, "librenms.Ensure(apply)", "cadastra de novo; um duplicado é recusado pelo LibreNMS e vira pendência")
+	assert.NotEqual(t, 30, w.nbIDs[42].LibreNMS, "não adota o 30")
+}
+
+func TestTrocaDeIPPrimarioViraPendencia(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	velho := netip.MustParseAddr("192.0.2.10")
+	w.devices[42].MgmtIP = netip.MustParseAddr("192.0.2.11")
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	detail, ok := w.pending[PendingIPChanged+"|netbox-device:42"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, "192.0.2.10", detail["ip_antigo"])
+	assert.Equal(t, velho, w.ids["SW-TESTE-01"].NetdiscoIP, "o IP antigo fica no id_map")
+
+	w.devices[42].MgmtIP = velho
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.pending, PendingIPChanged+"|netbox-device:42", "fecha quando volta")
+}
+
+type failingDisable struct{ *fakeWorld }
+
+func (failingDisable) Disable(context.Context, int, model.Mode) error {
+	return errors.New("librenms: PATCH: HTTP 500")
+}
+
+func TestR8_DesativacaoQueFalhaNaRemocaoEsperaENaoSePerde(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.devices[42].Status = StatusDecommissioning
+	svc.Monitor = failingDisable{w}
+	_, _ = svc.Provision(t.Context(), 42, nil) // a desativação na saída falha
+	w.clock = w.clock.Add(7 * 24 * time.Hour)
+	wait, err := svc.Remove(t.Context(), 42, nil)
+	require.NoError(t, err, "não esgota as tentativas do job")
+	assert.Equal(t, 7*24*time.Hour, wait)
+	assert.Contains(t, w.pending, PendingDisableFailed+"|netbox-device:42")
+}

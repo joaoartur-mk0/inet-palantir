@@ -77,7 +77,7 @@ type ProvisionDeviceArgs struct {
 // Kind é o nome do job no River.
 func (ProvisionDeviceArgs) Kind() string { return "provision_device" }
 
-// InsertOpts: fila default, até 5 tentativas.
+// InsertOpts: fila provision, até 5 tentativas.
 func (ProvisionDeviceArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{Queue: QueueProvision, MaxAttempts: maxAttempts}
 }
@@ -91,7 +91,7 @@ type RemoveDeviceArgs struct {
 // Kind é o nome do job no River.
 func (RemoveDeviceArgs) Kind() string { return "remove_device" }
 
-// InsertOpts: fila default, até 5 tentativas, uma remoção pendente por device.
+// InsertOpts: fila provision, até 5 tentativas, uma remoção pendente por device.
 func (RemoveDeviceArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{Queue: QueueProvision, MaxAttempts: maxAttempts,
 		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}}
@@ -105,8 +105,8 @@ type PostProvisionCheckArgs struct {
 // Kind é o nome do job no River.
 func (PostProvisionCheckArgs) Kind() string { return "post_provision_check" }
 
-// InsertOpts: fila default, até 5 tentativas, uma conferência pendente por
-// device.
+// InsertOpts: fila provision, até 5 tentativas, uma conferência pendente
+// por device.
 func (PostProvisionCheckArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{Queue: QueueProvision, MaxAttempts: maxAttempts,
 		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}}
