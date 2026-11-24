@@ -23,16 +23,20 @@ type sourceClients struct {
 	librenms *librenms.Client
 }
 
-func newSourceClients(cfg *config.Config, log *slog.Logger) (*sourceClients, error) {
+// clientRole diz quem usa os clientes: o serve ou um comando manual.
+type clientRole int
+
+const (
+	roleServe clientRole = iota
+	roleCLI
+)
+
+func newSourceClients(cfg *config.Config, log *slog.Logger, role clientRole) (*sourceClients, error) {
 	nb, err := netbox.NewStore(cfg.NetBox.URL, cfg.NetBox.API, cfg.Secrets.NetBoxToken, log.With("source", "netbox"))
 	if err != nil {
 		return nil, err
 	}
-	cred := netdisco.Credentials{Token: cfg.Secrets.NetdiscoToken}
-	if cfg.Netdisco.Auth == config.NetdiscoAuthLogin {
-		cred = netdisco.Credentials{Username: cfg.Secrets.NetdiscoUsername.Reveal(), Password: cfg.Secrets.NetdiscoPassword}
-	}
-	nd, err := netdisco.NewClient(cfg.Netdisco.URL, cfg.Netdisco.API, cred)
+	nd, err := netdisco.NewClient(cfg.Netdisco.URL, cfg.Netdisco.API, netdiscoCredentials(cfg, log, role))
 	if err != nil {
 		return nil, err
 	}
@@ -41,6 +45,23 @@ func newSourceClients(cfg *config.Config, log *slog.Logger) (*sourceClients, err
 		return nil, err
 	}
 	return &sourceClients{netbox: nb, netdisco: nd, librenms: ln}, nil
+}
+
+// netdiscoCredentials escolhe a credencial do Netdisco. Com login, os
+// comandos manuais usam netdisco_cli_username, se houver: um login com o
+// mesmo usuário do serve pode invalidar a chave dele.
+func netdiscoCredentials(cfg *config.Config, log *slog.Logger, role clientRole) netdisco.Credentials {
+	s := cfg.Secrets
+	if cfg.Netdisco.Auth != config.NetdiscoAuthLogin {
+		return netdisco.Credentials{Token: s.NetdiscoToken}
+	}
+	if role == roleCLI {
+		if u := s.NetdiscoCLIUsername.Reveal(); u != "" {
+			return netdisco.Credentials{Username: u, Password: s.NetdiscoCLIPassword}
+		}
+		log.Warn("netdisco: sem netdisco_cli_username, o comando usa o mesmo usuário do serve e pode derrubar a chave dele")
+	}
+	return netdisco.Credentials{Username: s.NetdiscoUsername.Reveal(), Password: s.NetdiscoPassword}
 }
 
 func (c *sourceClients) netdiscoObserver(cfg *config.Config, log *slog.Logger) *netdisco.Observer {

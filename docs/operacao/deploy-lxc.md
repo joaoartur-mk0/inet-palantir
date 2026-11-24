@@ -97,7 +97,16 @@ systemctl restart inet-palantir                             # o serve lê o valo
 runuser -u palantir -- palantir check                       # confere as três ferramentas
 ```
 
-Para o Netdisco, `netdisco.auth: login` com um usuário de leitura (`netdisco_username` e `netdisco_password`) evita trocar a chave quando ela expira: o Palantir obtém outra sozinho ([configuracao.md](../tecnico/configuracao.md#netdisco)).
+Para o Netdisco, `netdisco.auth: login` com um usuário de leitura (`netdisco_username` e `netdisco_password`) evita trocar a chave quando ela expira: o Palantir obtém outra sozinho ([configuracao.md](../tecnico/configuracao.md#netdisco)). Com login, crie outro usuário para os comandos manuais (`netdisco_cli_username` e `netdisco_cli_password`), para um `palantir import` não derrubar a chave do `serve`.
+
+## Provisionamento (0.4)
+
+Com `modes.provision: dry-run` (padrão), o `serve` decide e registra em `provisioning_log`, sem gravar no LibreNMS nem no Netdisco. Antes de passar para `apply`:
+
+- **LibreNMS:** o token precisa de permissão para cadastrar, alterar e remover devices (usuário administrador ou de escrita global).
+- **Netdisco:** o usuário do `serve` precisa poder pôr jobs na fila (`POST /api/v1/queue/jobs`); pode exigir `admin` ou `port_control`.
+- **SNMP:** cada device com a tag `monitorar` precisa do custom field `credential_profile` apontando para um perfil de `secrets.yaml` com `snmp.community`.
+- Conferir em dry-run: `SELECT created_at, target, action, result, detail FROM provisioning_log ORDER BY id DESC LIMIT 20;` mostra o que seria feito; pendências `provision_blocked` mostram os devices que faltam dados.
 
 ## Atualização (`make deploy HOST=<lxc>`)
 

@@ -14,7 +14,8 @@ Os jobs rodam no River, com a fila guardada no próprio PostgreSQL do Palantir (
 
 ## Ciclo de vida
 
-- `jobs.NewClient` registra os workers. **Na 0.1 ainda não há job registrado**: o cliente é criado só para inserir jobs e não processa filas, porque o River exige pelo menos um worker para trabalhar. O primeiro job (`observe_netdisco`) entra na 0.2, e a partir daí as filas acima passam a ser processadas.
+- `jobs.NewClient` registra os workers. Sem nenhum, o cliente só insere jobs e não processa filas (o River exige pelo menos um worker). A partir da 0.4, o `serve` registra os jobs de provisionamento.
+- O `serve` inicia os jobs com `StartRetrying`: se o banco não responder, o `serve` sobe assim mesmo (o `/readyz` mostra o banco fora) e tenta iniciar os jobs de novo a cada 10 s. Depois de `Stop`, nada é iniciado.
 - O cliente é iniciado com um contexto que não é cancelado pelo sinal: o desligamento dos jobs é controlado só por `Stop`, independentemente da configuração do River.
 - No desligamento (SIGINT/SIGTERM), o `serve` desliga o HTTP e os jobs em paralelo, com prazo de 45 s. `Stop` para de buscar jobs e espera os em andamento; depois de 30 s (`SoftStopTimeout`) cancela o contexto dos que restarem. Um job que ignora o cancelamento não impede a saída do processo: o pool do banco é fechado com limite de 5 s. Um segundo sinal encerra o processo na hora.
 - O River registra seus logs no mesmo logger JSON, com `component=river`.
@@ -34,7 +35,7 @@ Regras gerais: no máximo 5 tentativas com backoff; falha num equipamento vira f
 
 ## Provisionamento (0.4)
 
-Registrados quando o `serve` liga o provisionamento ([provisionamento.md](provisionamento.md)).
+Registrados pelo `serve`, com `modes.provision` ([provisionamento.md](provisionamento.md)).
 
 | Job | Inserido por | Unicidade | Faz |
 | --- | --- | --- | --- |

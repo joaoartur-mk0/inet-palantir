@@ -23,10 +23,11 @@ Detalhes, rotas usadas por versão do Palantir, rotas proibidas e pendências:
 
 | Pendência | Ferramenta | Afeta |
 | --- | --- | --- |
-| Não há rota de API para gravar topologia manual (o campo `manual_topo` existe nas portas) | Netdisco | M3.4 (0.4): decidir a via ou o escopo |
-| Nomes das ações de job (`discover`, `delete`) não estão no contrato; ações desconhecidas falham em silêncio | Netdisco | M3.4 (0.4) |
+| Nomes das ações de job (`discover`, `delete`) não estão no contrato; ações desconhecidas falham em silêncio | Netdisco | M3.4 (0.4): conferir no laboratório; o `post_provision_check` acompanha o job |
 | Colunas aceitas por `update_device_field` (`disabled`, `ignore`) | LibreNMS | M3.3 (0.4) |
 | Permissões das contas de serviço `palantir` no Netdisco e no LibreNMS (os testes usaram chaves de administrador ou de leitura global); no NetBox local, a permissão `palantir-leitura` do seed | todas | 0.4 (escrita) |
+
+Resolvida na 0.4: não há rota para topologia manual no Netdisco; os enlaces manuais ficam só no NetBox (decisão de 2026-11-23).
 
 Resolvidas na 0.2: `exclude=config_context` não funciona no NetBox 4.7.4 e não é usado; a versão de firmware (campo automático da R5) vai para o custom field `firmware_version` do cadastro base.
 

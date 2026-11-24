@@ -2,8 +2,10 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -30,7 +32,14 @@ type Client struct {
 	pool    *pgxpool.Pool
 	log     *slog.Logger
 	working bool
+
+	mu      sync.Mutex
+	started bool
+	stopped bool // depois de Stop, Start não inicia mais
 }
+
+// errStopped: Start depois de Stop (desligamento em andamento).
+var errStopped = errors.New("jobs já desligados")
 
 // registerWorkers adiciona os workers de cada job e devolve quantos foram
 // registrados. Sem prov, os de provisionamento ficam de fora.
@@ -74,15 +83,44 @@ func NewClient(pool *pgxpool.Pool, conc config.Concurrency, log *slog.Logger, pr
 func (c *Client) Working() bool { return c.working }
 
 // Start inicia o processamento das filas. Sem workers, não faz nada.
+// Chamar de novo depois de iniciado não faz nada.
 func (c *Client) Start(ctx context.Context) error {
 	if !c.working {
 		c.log.InfoContext(ctx, "nenhum job registrado; river apenas insere jobs")
 		return nil
 	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.stopped {
+		return errStopped
+	}
+	if c.started {
+		return nil
+	}
 	if err := c.River.Start(ctx); err != nil {
 		return fmt.Errorf("iniciar river: %w", err)
 	}
+	c.started = true
 	return nil
+}
+
+// StartRetrying inicia o processamento e, se o banco não responder, tenta
+// de novo a cada every até conseguir ou ctx acabar (R12: com intervalo).
+// O serve continua de pé, e o /readyz mostra o banco fora. O River roda
+// com um contexto sem o cancelamento de ctx: a parada é só por Stop.
+func (c *Client) StartRetrying(ctx context.Context, every time.Duration) {
+	for {
+		err := c.Start(context.WithoutCancel(ctx))
+		if err == nil || errors.Is(err, errStopped) {
+			return
+		}
+		c.log.WarnContext(ctx, "jobs parados: o banco não respondeu; tentando de novo", "erro", err.Error(), "em", every.String())
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(every):
+		}
+	}
 }
 
 // Stop encerra o processamento: para de buscar jobs, espera os em andamento
@@ -91,6 +129,12 @@ func (c *Client) Start(ctx context.Context) error {
 // que ignora o cancelamento continua rodando até o processo sair.
 func (c *Client) Stop(ctx context.Context) error {
 	if !c.working {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.stopped = true
+	if !c.started {
 		return nil
 	}
 	if err := c.River.Stop(ctx); err != nil {

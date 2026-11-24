@@ -58,13 +58,18 @@ Para checagem de saúde autenticada no `/readyz` (0.2): `GET /api/v1/statistics`
 
 | Uso | Rota | Corpo |
 | --- | --- | --- |
-| Pedir descoberta de um device (`EnsureDiscovered`) | `POST /api/v1/queue/jobs` | `[{"action": "<ação>", "device": "<ip>"}]` |
-| Acompanhar o job | `GET /api/v1/queue/jobs` | filtros `device`, `action`, `status`, `limit` |
-| Estado da fila | `GET /api/v1/queue/status` | `since` |
+| Saber se o device é conhecido (`Known`) | `GET /api/v1/object/device/{ip}` | — (404 = não conhece) |
+| Pedir descoberta de um device (`EnsureDiscovered`) | `POST /api/v1/queue/jobs` | `[{"action": "discover", "device": "<ip>"}]` |
+| Remover após a carência (`Remove`, R8) | `POST /api/v1/queue/jobs` | `[{"action": "delete", "device": "<ip>"}]` |
+| Acompanhar o job (`post_provision_check`) | `GET /api/v1/queue/jobs` | filtros `device`, `action`, `limit` |
+
+Com `netdisco.auth: login`, a gravação passa pela mesma renovação de chave da leitura. Uma descoberta pedida para um IP que o Netdisco conhece como alias de outro device não cria device novo.
 
 > **A confirmar antes da 0.4:**
-> - **Nomes das ações de job.** O contrato não lista as ações aceitas e avisa que "ações desconhecidas são aceitas, mas falham em silêncio no backend". Os nomes `discover` (descoberta) e `delete` (remoção, `Remove`) vêm do `netdisco-do`; precisam ser confirmados na documentação desta versão e no laboratório.
-> - **Topologia manual (`SetManualLink`).** **Não há rota para enlaces manuais** neste contrato. A lista de portas expõe `manual_topo` (inteiro), o que confirma que o Netdisco guarda topologia manual, mas não há rota para gravá-la. A tabela 3.3 da concepção e a tarefa M3.4 preveem cadastrar no Netdisco os cabos `manual` do NetBox. Sem rota na API, a tarefa depende de decisão: usar outra via (interface web ou banco do Netdisco), mudar o escopo da M3.4, ou deixar os enlaces manuais só no NetBox.
+> - **Nomes das ações de job.** O contrato não lista as ações aceitas e avisa que "ações desconhecidas são aceitas, mas falham em silêncio no backend". O Palantir usa `discover` e `delete`, os nomes do `netdisco-do`; a confirmação é no laboratório, e o `post_provision_check` confere pelo `GET /api/v1/queue/jobs` se a descoberta rodou.
+> - **Remoção de device com outro IP canônico.** `delete` vai para o `netdisco_ip` do device (o IP primário quando o Palantir o cadastrou). Um device que o Netdisco identifica por outro IP precisa do `netdisco_ip` certo no NetBox.
+
+**Topologia manual: decidido em 2026-11-23.** Não há rota para enlaces manuais neste contrato (a lista de portas só expõe `manual_topo`). Os cabos `manual` ficam só no NetBox; o Palantir os usa no mapa e nos caminhos de VLAN. `SetManualLink` saiu da M3.4.
 
 ## Rotas que o Palantir nunca usa
 

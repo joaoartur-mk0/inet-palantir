@@ -5,9 +5,12 @@ import (
 	"log/slog"
 	"net/netip"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/joaoartur-mk0/inet-palantir/internal/api"
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
 	"github.com/joaoartur-mk0/inet-palantir/internal/jobs"
+	"github.com/joaoartur-mk0/inet-palantir/internal/provision"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 )
 
@@ -50,4 +53,19 @@ func (s webhookSink) Record(ctx context.Context, ev api.WebhookEvent) (bool, err
 		}
 	}
 	return s.jc.RecordWebhook(ctx, row, job)
+}
+
+// provisioning liga o provisionamento (0.4) aos jobs do serve, com
+// modes.provision (R2).
+func provisioning(cfg *config.Config, pool *pgxpool.Pool, c *sourceClients, log *slog.Logger) *jobs.Provisioning {
+	svc := &provision.Service{
+		NetBox:   c.netbox,
+		Monitor:  provision.LibreNMSRegistry{C: c.librenms},
+		Topology: provision.NetdiscoRegistry{C: c.netdisco},
+		Rec:      provision.StoreRecorder{Q: store.New(pool)},
+		Profiles: cfg.Secrets.CredentialProfiles,
+		Mode:     cfg.Modes.Provision,
+		Log:      log.With("component", "provision"),
+	}
+	return &jobs.Provisioning{Service: svc, RemovalGrace: cfg.Provision.RemovalGrace, Debounce: jobs.DefaultDebounce}
 }

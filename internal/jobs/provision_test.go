@@ -114,3 +114,10 @@ func TestNetboxEventDeExclusaoLevaOUltimoEstado(t *testing.T) {
 	require.NotNil(t, fp.deleted[0])
 	assert.Equal(t, 15, fp.deleted[0].LibreNMSID)
 }
+
+func TestStartDepoisDeStopNaoInicia(t *testing.T) {
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: &fakeProvisioner{}, RemovalGrace: time.Hour})
+	require.NoError(t, c.Stop(ctx))
+	require.ErrorIs(t, c.Start(ctx), errStopped)
+	c.StartRetrying(ctx, time.Millisecond) // volta na hora, sem laço
+}

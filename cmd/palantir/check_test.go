@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -9,6 +11,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/joaoartur-mk0/inet-palantir/internal/config"
 )
 
 func TestCheckTodasAsFontesOK(t *testing.T) {
@@ -84,4 +88,25 @@ func TestCheckTimeoutInvalido(t *testing.T) {
 	code, _, errOut := runArgs(t, "check", "--config", cfg, "--secrets", sec, "--timeout", "0s")
 	assert.Equal(t, 2, code)
 	assert.Contains(t, errOut, "--timeout")
+}
+
+func TestNetdiscoCredenciaisPorPapel(t *testing.T) {
+	cfg := &config.Config{Netdisco: config.Netdisco{Auth: config.NetdiscoAuthLogin}}
+	cfg.Secrets.NetdiscoUsername = config.NewSecret("serve")
+	cfg.Secrets.NetdiscoPassword = config.NewSecret("s1")
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+
+	assert.Equal(t, "serve", netdiscoCredentials(cfg, log, roleServe).Username)
+	assert.Equal(t, "serve", netdiscoCredentials(cfg, log, roleCLI).Username, "sem par próprio, usa o do serve")
+	assert.Contains(t, buf.String(), "netdisco_cli_username")
+
+	cfg.Secrets.NetdiscoCLIUsername = config.NewSecret("manual")
+	cfg.Secrets.NetdiscoCLIPassword = config.NewSecret("s2")
+	assert.Equal(t, "manual", netdiscoCredentials(cfg, log, roleCLI).Username)
+	assert.Equal(t, "serve", netdiscoCredentials(cfg, log, roleServe).Username)
+
+	cfg.Netdisco.Auth = config.NetdiscoAuthToken
+	cfg.Secrets.NetdiscoToken = config.NewSecret("fixa")
+	assert.Empty(t, netdiscoCredentials(cfg, log, roleCLI).Username, "token fixo vale para os dois")
 }

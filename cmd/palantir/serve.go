@@ -23,6 +23,9 @@ import (
 const (
 	// shutdownTimeout limita o desligamento gracioso (HTTP e jobs).
 	shutdownTimeout = 45 * time.Second
+	// jobsRetryInterval é a espera entre tentativas de iniciar os jobs
+	// quando o banco não responde.
+	jobsRetryInterval = 10 * time.Second
 	// poolCloseTimeout limita a espera pelo fechamento do pool quando uma
 	// requisição ou job preso ainda segura conexão.
 	poolCloseTimeout = 5 * time.Second
@@ -70,25 +73,23 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Lis
 		_ = ln.Close()
 		return err
 	}
-	clients, err := newSourceClients(cfg, log)
+	clients, err := newSourceClients(cfg, log, roleServe)
 	if err != nil {
 		_ = ln.Close()
 		return err
 	}
 
-	jc, err := jobs.NewClient(pool, cfg.Concurrency, log, nil)
+	jc, err := jobs.NewClient(pool, cfg.Concurrency, log, provisioning(cfg, pool, clients, log))
 	if err != nil {
 		_ = ln.Close()
 		return err
 	}
 	// O desligamento dos jobs é controlado só por jc.Stop (com o prazo de
-	// shutdownTimeout). Com ctx sem cancelamento, o comportamento não depende
-	// de SoftStopTimeout: sem ele, o River trataria o cancelamento do ctx de
-	// Start como parada abrupta.
-	if err := jc.Start(context.WithoutCancel(ctx)); err != nil {
-		_ = ln.Close()
-		return err
-	}
+	// shutdownTimeout): StartRetrying passa ao River um contexto sem
+	// cancelamento, e o comportamento não depende de SoftStopTimeout. Com o
+	// banco fora, o serve sobe assim mesmo e os jobs começam quando ele
+	// voltar.
+	go jc.StartRetrying(ctx, jobsRetryInterval)
 
 	gin.SetMode(gin.ReleaseMode)
 	router := api.NewRouter(log)

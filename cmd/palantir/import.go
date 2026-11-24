@@ -79,7 +79,7 @@ func runImport(ctx context.Context, args []string, stdout io.Writer) error {
 		mode = model.Apply
 	}
 	log := newLogger(os.Stderr, cfg.Env).With("component", "import", "mode", string(mode))
-	clients, err := newSourceClients(cfg, log)
+	clients, err := newSourceClients(cfg, log, roleCLI)
 	if err != nil {
 		return err
 	}

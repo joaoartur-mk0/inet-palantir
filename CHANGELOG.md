@@ -34,6 +34,13 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   IP, cadastra (`add_device` sem `force_add`, com o nome do NetBox e o site
   como localização), desativa, reativa e remove; a community nunca aparece
   em erro (M3.3, R2, R10).
+- `TopologyRegistry` do Netdisco: `discover` e `delete` pela fila de jobs,
+  com a mesma renovação de chave da leitura; enlaces manuais ficam só no
+  NetBox, porque a API do Netdisco não tem rota para eles (M3.4, R2).
+- O `serve` liga o provisionamento com `modes.provision`; com o banco fora,
+  sobe assim mesmo e inicia os jobs quando o banco voltar (M3.2).
+- `netdisco_cli_username` e `netdisco_cli_password`: usuário de login dos
+  comandos manuais, para não derrubar a chave do `serve` (M3.4).
 
 ### Outros
 

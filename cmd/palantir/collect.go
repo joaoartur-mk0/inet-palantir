@@ -73,7 +73,7 @@ func runCollect(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	// Logs vão para stderr para não misturar com a saída.
 	log := newLogger(os.Stderr, cfg.Env).With("component", "collect")
-	clients, err := newSourceClients(cfg, log)
+	clients, err := newSourceClients(cfg, log, roleCLI)
 	if err != nil {
 		return err
 	}

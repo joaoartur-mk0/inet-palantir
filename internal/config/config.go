@@ -195,11 +195,16 @@ type Portal struct {
 
 // Secrets espelha /etc/inet-palantir/secrets.yaml (seção 3.3).
 type Secrets struct {
-	NetBoxToken         Secret                       `yaml:"netbox_token"`
-	NetBoxWebhookSecret Secret                       `yaml:"netbox_webhook_secret"`
-	NetdiscoToken       Secret                       `yaml:"netdisco_token"`
-	NetdiscoUsername    Secret                       `yaml:"netdisco_username"`
-	NetdiscoPassword    Secret                       `yaml:"netdisco_password"`
+	NetBoxToken         Secret `yaml:"netbox_token"`
+	NetBoxWebhookSecret Secret `yaml:"netbox_webhook_secret"`
+	NetdiscoToken       Secret `yaml:"netdisco_token"`
+	NetdiscoUsername    Secret `yaml:"netdisco_username"`
+	NetdiscoPassword    Secret `yaml:"netdisco_password"`
+	// NetdiscoCLIUsername e NetdiscoCLIPassword são o usuário de login dos
+	// comandos manuais (import, collect, check): com o mesmo usuário do
+	// serve, um login pode invalidar a chave do outro (0.4).
+	NetdiscoCLIUsername Secret                       `yaml:"netdisco_cli_username"`
+	NetdiscoCLIPassword Secret                       `yaml:"netdisco_cli_password"`
 	LibreNMSToken       Secret                       `yaml:"librenms_token"`
 	TelegramBotToken    Secret                       `yaml:"telegram_bot_token"`
 	CredentialProfiles  map[string]CredentialProfile `yaml:"credential_profiles"`
@@ -291,6 +296,7 @@ func Load(configPath, secretsPath string) (*Config, error) {
 
 	// O usuário do Netdisco vai no HTTP Basic: sem espaços nas pontas.
 	cfg.Secrets.NetdiscoUsername = NewSecret(strings.TrimSpace(cfg.Secrets.NetdiscoUsername.Reveal()))
+	cfg.Secrets.NetdiscoCLIUsername = NewSecret(strings.TrimSpace(cfg.Secrets.NetdiscoCLIUsername.Reveal()))
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -416,6 +422,16 @@ func (c *Config) Validate() error {
 		}
 		if c.Secrets.NetdiscoPassword.IsZero() {
 			add("netdisco_password: obrigatório em secrets.yaml com netdisco.auth: %s", NetdiscoAuthLogin)
+		}
+		cliUser, cliPass := c.Secrets.NetdiscoCLIUsername.Reveal(), c.Secrets.NetdiscoCLIPassword
+		switch {
+		case cliUser == "" && cliPass.IsZero():
+		case cliUser == "" || strings.Contains(cliUser, ":"):
+			add("netdisco_cli_username: obrigatório com netdisco_cli_password, sem \":\"")
+		case cliPass.IsZero():
+			add("netdisco_cli_password: obrigatório com netdisco_cli_username")
+		case cliUser == c.Secrets.NetdiscoUsername.Reveal():
+			add("netdisco_cli_username: deve ser outro usuário que netdisco_username (um login pode invalidar a chave do outro)")
 		}
 	default:
 		add("netdisco.auth: %q inválido (%s ou %s)", c.Netdisco.Auth, NetdiscoAuthToken, NetdiscoAuthLogin)

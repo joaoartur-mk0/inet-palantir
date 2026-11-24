@@ -23,7 +23,7 @@ const (
 	maxPages = 100
 )
 
-// Client lê a API do Netdisco. Só GET: nada é gravado (R2).
+// Client lê a API do Netdisco e, com Mode (R2), pede jobs à fila (0.4).
 type Client struct {
 	api    *httpapi.Client
 	health *httpapi.Client // só para o Ping: não espera na fila das leituras
@@ -65,16 +65,21 @@ func NewClient(baseURL string, api config.API, cred Credentials) (*Client, error
 	return &Client{api: c, health: h, auth: auth}, nil
 }
 
-// get faz GET com a chave atual. Se o Netdisco recusar a chave (401) e
-// ela puder ser renovada (login), renova uma vez e repete; a segunda
-// recusa volta como erro, sem laço. Logins por recusa têm intervalo
-// mínimo (renewInterval), sem rajada (R12).
+// get faz GET com a chave atual (ver withKey).
 func (c *Client) get(ctx context.Context, hc *httpapi.Client, path string, query url.Values, out any) error {
+	return c.withKey(ctx, func(ctx context.Context) error { return hc.Get(ctx, path, query, out) })
+}
+
+// withKey faz a requisição com a chave atual. Se o Netdisco recusar a
+// chave (401) e ela puder ser renovada (login), renova uma vez e repete; a
+// segunda recusa volta como erro, sem laço. Logins por recusa têm
+// intervalo mínimo (renewInterval), sem rajada (R12).
+func (c *Client) withKey(ctx context.Context, do func(ctx context.Context) error) error {
 	k, err := c.auth.key(ctx)
 	if err != nil {
 		return err
 	}
-	err = hc.Get(context.WithValue(ctx, keyCtx{}, k), path, query, out)
+	err = do(context.WithValue(ctx, keyCtx{}, k))
 	var se *httpapi.StatusError
 	if !errors.As(err, &se) || se.Status != http.StatusUnauthorized {
 		return err
@@ -89,7 +94,7 @@ func (c *Client) get(ctx context.Context, hc *httpapi.Client, path string, query
 	if rerr != nil {
 		return fmt.Errorf("%w; renovar a chave: %w", err, rerr)
 	}
-	return hc.Get(context.WithValue(ctx, keyCtx{}, fresh), path, query, out)
+	return do(context.WithValue(ctx, keyCtx{}, fresh))
 }
 
 // Ping faz uma leitura autenticada leve (GET /api/v1/statistics), para o

@@ -37,7 +37,7 @@ func runCheck(ctx context.Context, args []string, stdout io.Writer) error {
 		return err
 	}
 	log := newLogger(io.Discard, cfg.Env)
-	clients, err := newSourceClients(cfg, log)
+	clients, err := newSourceClients(cfg, log, roleCLI)
 	if err != nil {
 		return err
 	}
