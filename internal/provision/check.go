@@ -59,7 +59,8 @@ func (p *PostCheck) Run(ctx context.Context, netboxID int) error {
 	if err != nil {
 		return fmt.Errorf("ler o device %d no netbox: %w", netboxID, err)
 	}
-	if d == nil {
+	if d == nil || d.Status != StatusActive {
+		// Excluído ou já saindo: não há cadastro a anunciar.
 		return nil
 	}
 	state, libreID, err := p.Monitor.Lookup(ctx, d.IDs.LibreNMS, d.MgmtIP)

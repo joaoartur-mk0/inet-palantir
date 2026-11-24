@@ -91,3 +91,14 @@ func TestPostCheckDeviceExcluido(t *testing.T) {
 	require.NoError(t, pc.Run(t.Context(), 99))
 	assert.Empty(t, n.sent)
 }
+
+func TestPostCheckNaoAnunciaDeviceSaindo(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	d := deviceOK()
+	d.Status = StatusDecommissioning
+	w.devices[42] = d
+	n := &notifier{}
+	pc := &PostCheck{NetBox: w, Monitor: w, Inspector: fakeInspector{}, Journal: &journal{}, Notifier: n, Mode: model.Apply, Log: slog.New(slog.DiscardHandler)}
+	require.NoError(t, pc.Run(t.Context(), 42))
+	assert.Empty(t, n.sent)
+}

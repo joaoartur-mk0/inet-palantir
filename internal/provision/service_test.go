@@ -715,3 +715,16 @@ func TestExcluidoComIDVelhoNaoPegaODeviceNovoPeloIP(t *testing.T) {
 	assert.NotContains(t, w.calls, "librenms.Remove(apply)")
 	assert.Contains(t, w.libre, 20)
 }
+
+func TestSemIPPrimarioAchaOLibreNMSPeloIPDoIDMap(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	ip := netip.MustParseAddr("192.0.2.10")
+	w.libre[33], w.libreIP[ip], w.nd[ip] = false, 33, true // importado sem librenms_id
+	d := deviceOK()
+	d.Status, d.MgmtIP = StatusDecommissioning, netip.Addr{}
+	w.devices[42] = d
+	w.ids["SW-TESTE-01"] = model.ExternalIDs{NetBox: 42, NetdiscoIP: ip}
+	_, err := w.service().Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Contains(t, w.calls, "librenms.Disable(apply)")
+}

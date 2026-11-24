@@ -2,6 +2,7 @@ package librenms
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -197,4 +198,22 @@ func TestDeviceByIPRecusaIPDeInterfaceDeOutroDevice(t *testing.T) {
 	d, err := c.DeviceByIP(t.Context(), netip.MustParseAddr("192.0.2.30"))
 	require.NoError(t, err)
 	assert.Nil(t, d, "nunca vira alvo de desativação ou remoção")
+}
+
+func TestAddDeviceSo500ComRecusaConhecidaEDefinitivo(t *testing.T) {
+	for msg, recusa := range map[string]bool{
+		"Could not ping 192.0.2.10":                   true,
+		"Already have device 192.0.2.10":              true,
+		"SQLSTATE[HY000] [2002] Connection refused":   false,
+		"Could not connect to 192.0.2.10, check snmp": true,
+	} {
+		f := &fakeEscrita{addResp: func(w http.ResponseWriter) {
+			w.WriteHeader(http.StatusInternalServerError)
+			b, _ := json.Marshal(map[string]string{"status": "error", "message": msg})
+			_, _ = w.Write(b)
+		}}
+		_, err := clienteEscrita(t, f).AddDevice(t.Context(), device, snmp, model.Apply)
+		require.Error(t, err)
+		assert.Equal(t, recusa, errors.Is(err, ErrRejected), msg)
+	}
 }

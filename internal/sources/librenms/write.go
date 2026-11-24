@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -115,9 +116,7 @@ func (c *Client) AddDevice(ctx context.Context, d model.Device, snmp config.SNMP
 		Devices []Device `json:"devices"`
 	}
 	if err := c.api.Send(ctx, http.MethodPost, "/api/v0/devices", body, &r); err != nil {
-		var se *httpapi.StatusError
-		if errors.As(err, &se) && se.Message != "" && (se.Status == http.StatusBadRequest || se.Status == http.StatusConflict ||
-			se.Status == http.StatusUnprocessableEntity || se.Status == http.StatusInternalServerError) {
+		if se, ok := errors.AsType[*httpapi.StatusError](err); ok && rejected(se) {
 			return 0, redact(fmt.Errorf("%w: %s", ErrRejected, se.Message), snmp.Community)
 		}
 		return 0, redact(err, snmp.Community)
@@ -126,6 +125,25 @@ func (c *Client) AddDevice(ctx context.Context, d model.Device, snmp config.SNMP
 		return 0, errors.New("librenms: add_device respondeu sem device_id")
 	}
 	return int(r.Devices[0].ID), nil
+}
+
+// refusalHints são trechos das mensagens com que o add_device recusa um
+// device (SNMP sem resposta, sem ping, já cadastrado). Um 500 sem eles é
+// falha do LibreNMS e o job tenta de novo.
+var refusalHints = []string{"snmp", "ping", "could not connect", "already", "duplicate", "exists"}
+
+func rejected(se *httpapi.StatusError) bool {
+	if se.Message == "" {
+		return false
+	}
+	switch se.Status {
+	case http.StatusBadRequest, http.StatusConflict, http.StatusUnprocessableEntity:
+		return true
+	case http.StatusInternalServerError:
+		msg := strings.ToLower(se.Message)
+		return slices.ContainsFunc(refusalHints, func(h string) bool { return strings.Contains(msg, h) })
+	}
+	return false
 }
 
 // SetDisabled liga ou desliga a coluna disabled do device

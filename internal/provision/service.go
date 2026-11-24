@@ -145,8 +145,13 @@ func (s *Service) identify(ctx context.Context, netboxID int, d *model.Device, d
 			}
 			if ok {
 				t.libreID = cmp.Or(t.libreID, ids.LibreNMS)
-				if !t.netdiscoIP.IsValid() && !t.ip.IsValid() {
-					t.netdiscoIP = ids.NetdiscoIP
+				if !t.ip.IsValid() {
+					// O IP guardado (o de descoberta) serve para achar o
+					// device nas duas ferramentas.
+					t.ip = ids.NetdiscoIP
+					if !t.netdiscoIP.IsValid() {
+						t.netdiscoIP = ids.NetdiscoIP
+					}
 				}
 			}
 		}
@@ -419,7 +424,9 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 				// pendência e não é repetida, para não sondar o device de
 				// novo a cada tentativa; o próximo evento tenta outra vez.
 				dec.Blocked = append(dec.Blocked, err.Error())
-				_ = s.record(ctx, netboxID, a, detail, err)
+				if lerr := s.logOnly(ctx, netboxID, a, detail, err); lerr != nil {
+					errs = append(errs, lerr)
+				}
 				continue
 			}
 		case Action{LibreNMS, ActionEnable}:
@@ -556,6 +563,17 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) (wait 
 // record grava a ação em provisioning_log e devolve o erro da ação, com
 // contexto. Em dry-run, o resultado é skipped (R2).
 func (s *Service) record(ctx context.Context, netboxID int, a Action, detail map[string]any, actErr error) error {
+	if err := s.logOnly(ctx, netboxID, a, detail, actErr); err != nil {
+		return errors.Join(actErr, err)
+	}
+	if actErr != nil {
+		return fmt.Errorf("%s %s de %s: %w", a.Kind, a.Target, detail["device"], actErr)
+	}
+	return nil
+}
+
+// logOnly grava a ação em provisioning_log e devolve só o erro da gravação.
+func (s *Service) logOnly(ctx context.Context, netboxID int, a Action, detail map[string]any, actErr error) error {
 	result := ResultOK
 	switch {
 	case actErr != nil:
@@ -567,10 +585,7 @@ func (s *Service) record(ctx context.Context, netboxID int, a Action, detail map
 	e := LogEntry{NetBoxID: netboxID, Target: a.Target, Action: a.Kind, Mode: s.Mode, Result: result, Detail: detail}
 	s.Log.InfoContext(ctx, "provisionamento", "device", detail["device"], "target", a.Target, "action", a.Kind, "mode", s.Mode, "result", result)
 	if err := s.Rec.LogAction(ctx, e); err != nil {
-		return errors.Join(actErr, fmt.Errorf("gravar provisioning_log: %w", err))
-	}
-	if actErr != nil {
-		return fmt.Errorf("%s %s de %s: %w", a.Kind, a.Target, detail["device"], actErr)
+		return fmt.Errorf("gravar provisioning_log: %w", err)
 	}
 	return nil
 }
