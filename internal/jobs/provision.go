@@ -16,7 +16,9 @@ import (
 // Provisioner aplica a tabela 3.3 a um device (provision.Service).
 type Provisioner interface {
 	Provision(ctx context.Context, netboxID int, del *provision.Deleted) (provision.Outcome, error)
-	Remove(ctx context.Context, netboxID int, del *provision.Deleted) error
+	// Remove devolve wait > 0 quando a carência da última desativação
+	// ainda não acabou (R8).
+	Remove(ctx context.Context, netboxID int, del *provision.Deleted) (wait time.Duration, err error)
 }
 
 // Provisioning liga os jobs de provisionamento (0.4) ao serviço.
@@ -56,6 +58,10 @@ var activeStates = []rivertype.JobState{
 type ProvisionDeviceArgs struct {
 	NetBoxID int                `json:"netbox_id" river:"unique"`
 	Deleted  *provision.Deleted `json:"deleted,omitempty"`
+	// After é o job do mesmo device que estava rodando quando o evento
+	// chegou: ele pode ter lido o NetBox antes da mudança, então um job de
+	// acompanhamento roda depois (um por job em execução).
+	After int64 `json:"after,omitempty" river:"unique"`
 }
 
 // Kind é o nome do job no River.
@@ -119,8 +125,16 @@ func (w *netboxEventWorker) Work(ctx context.Context, job *river.Job[NetboxEvent
 		args.Deleted = a.Deleted
 		opts.UniqueOpts = river.UniqueOpts{}
 	}
-	if _, err := river.ClientFromContext[pgx.Tx](ctx).Insert(ctx, args, opts); err != nil {
+	client := river.ClientFromContext[pgx.Tx](ctx)
+	res, err := client.Insert(ctx, args, opts)
+	if err != nil {
 		return fmt.Errorf("enfileirar provision_device %d: %w", a.ObjectID, err)
+	}
+	if res.UniqueSkippedAsDuplicate && res.Job != nil && res.Job.State == rivertype.JobStateRunning {
+		args.After = res.Job.ID
+		if _, err := client.Insert(ctx, args, opts); err != nil {
+			return fmt.Errorf("enfileirar provision_device %d depois do job %d: %w", a.ObjectID, res.Job.ID, err)
+		}
 	}
 	return nil
 }
@@ -134,7 +148,7 @@ func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[Provisi
 	out, err := w.prov.Service.Provision(ctx, job.Args.NetBoxID, job.Args.Deleted)
 	client := river.ClientFromContext[pgx.Tx](ctx)
 	if out.ScheduleRemoval {
-		rm := RemoveDeviceArgs(job.Args)
+		rm := RemoveDeviceArgs{NetBoxID: job.Args.NetBoxID, Deleted: job.Args.Deleted}
 		if _, ierr := client.Insert(ctx, rm, &river.InsertOpts{ScheduledAt: time.Now().Add(w.prov.RemovalGrace)}); ierr != nil {
 			return fmt.Errorf("agendar a remoção do device %d: %w", job.Args.NetBoxID, ierr)
 		}
@@ -154,7 +168,12 @@ type removeDeviceWorker struct {
 }
 
 func (w *removeDeviceWorker) Work(ctx context.Context, job *river.Job[RemoveDeviceArgs]) error {
-	return w.prov.Service.Remove(ctx, job.Args.NetBoxID, job.Args.Deleted)
+	wait, err := w.prov.Service.Remove(ctx, job.Args.NetBoxID, job.Args.Deleted)
+	if err == nil && wait > 0 {
+		// Snooze não gasta tentativa: espera o resto da carência.
+		return river.JobSnooze(wait)
+	}
+	return err
 }
 
 type postProvisionCheckWorker struct {

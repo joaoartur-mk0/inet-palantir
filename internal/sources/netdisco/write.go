@@ -39,7 +39,10 @@ type Job struct {
 }
 
 // QueueJob põe um job na fila (POST /api/v1/queue/jobs). Em dry-run, não
-// chama a API (R2).
+// chama a API (R2). Com login, uma chave recusada é renovada e o POST
+// repetido; se o Netdisco tiver aceitado o primeiro, o job fica duas vezes
+// na fila, o que é inofensivo: um discover repetido só descobre de novo, e
+// um delete repetido não acha mais o device.
 func (c *Client) QueueJob(ctx context.Context, action string, ip netip.Addr, mode model.Mode) error {
 	if !ip.IsValid() {
 		return errors.New("netdisco: job sem IP do device")

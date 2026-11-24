@@ -66,6 +66,7 @@ func provisioning(cfg *config.Config, pool *pgxpool.Pool, c *sourceClients, log 
 		Rec:      provision.StoreRecorder{Q: store.New(pool)},
 		Profiles: cfg.Secrets.CredentialProfiles,
 		Mode:     cfg.Modes.Provision,
+		Grace:    cfg.Provision.RemovalGrace,
 		Log:      log.With("component", "provision"),
 	}
 	pc := &provision.PostCheck{

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/netip"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -32,11 +33,15 @@ type fakeWorld struct {
 	ids     map[string]model.ExternalIDs
 	nbIDs   map[int]model.ExternalIDs
 	failND  error
+	// clock é o relógio do serviço e das desativações registradas.
+	clock       time.Time
+	lastDisable map[int]time.Time
 }
 
 func newWorld(t *testing.T, mode model.Mode) *fakeWorld {
 	return &fakeWorld{t: t, mode: mode, devices: map[int]*model.Device{}, libre: map[int]bool{}, libreIP: map[netip.Addr]int{},
-		nextID: 100, nd: map[netip.Addr]bool{}, pending: map[string]any{}, ids: map[string]model.ExternalIDs{}, nbIDs: map[int]model.ExternalIDs{}}
+		nextID: 100, nd: map[netip.Addr]bool{}, pending: map[string]any{}, ids: map[string]model.ExternalIDs{}, nbIDs: map[int]model.ExternalIDs{},
+		clock: time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC), lastDisable: map[int]time.Time{}}
 }
 
 func (w *fakeWorld) write(op string, mode model.Mode) bool {
@@ -130,7 +135,23 @@ func (w *fakeWorld) EnsureDiscovered(_ context.Context, ip netip.Addr, mode mode
 
 func (w *fakeWorld) LogAction(_ context.Context, e LogEntry) error {
 	w.logs = append(w.logs, e)
+	if e.Target == LibreNMS && e.Action == ActionDisable && e.Result != ResultError {
+		w.lastDisable[e.NetBoxID] = w.clock
+	}
 	return nil
+}
+
+func (w *fakeWorld) LastDisabled(_ context.Context, id int) (time.Time, bool, error) {
+	at, ok := w.lastDisable[id]
+	return at, ok, nil
+}
+
+// remove roda a remoção e exige que a carência já tenha acabado.
+func remove(t *testing.T, svc *Service, id int, del *Deleted) {
+	t.Helper()
+	wait, err := svc.Remove(t.Context(), id, del)
+	require.NoError(t, err)
+	require.Zero(t, wait)
 }
 
 func (w *fakeWorld) OpenPending(_ context.Context, kind, key string, detail any) error {
@@ -177,6 +198,8 @@ func (w *fakeWorld) service() *Service {
 		NetBox: w, Monitor: w, Topology: topology{w}, Rec: w, Mode: w.mode,
 		Profiles: map[string]config.CredentialProfile{"padrao": {SNMP: &config.SNMPCredential{Version: "v2c", Community: config.NewSecret("comunidade-de-teste")}}},
 		Log:      slog.New(slog.DiscardHandler),
+		Grace:    7 * 24 * time.Hour,
+		Now:      func() time.Time { return w.clock },
 	}
 }
 
@@ -232,12 +255,12 @@ func TestR7_DeviceSemPrerequisitoViraPendenciaEFechaDepois(t *testing.T) {
 	_, err := w.service().Provision(t.Context(), 42, nil)
 	require.NoError(t, err)
 	assert.Empty(t, w.calls)
-	require.Contains(t, w.pending, PendingBlocked+"|SW-TESTE-01")
+	require.Contains(t, w.pending, PendingBlocked+"|netbox-device:42")
 
 	w.devices[42].Tags = []string{model.TagMonitor}
 	_, err = w.service().Provision(t.Context(), 42, nil)
 	require.NoError(t, err)
-	assert.NotContains(t, w.pending, PendingBlocked+"|SW-TESTE-01", "resolvida quando o device fica completo")
+	assert.NotContains(t, w.pending, PendingBlocked+"|netbox-device:42", "resolvida quando o device fica completo")
 }
 
 func TestR8_DecommissioningDesativaJaERemoveDepois(t *testing.T) {
@@ -256,7 +279,8 @@ func TestR8_DecommissioningDesativaJaERemoveDepois(t *testing.T) {
 	assert.True(t, w.libre[101])
 
 	w.calls = nil
-	require.NoError(t, svc.Remove(t.Context(), 42, nil))
+	w.clock = w.clock.Add(7 * 24 * time.Hour)
+	remove(t, svc, 42, nil)
 	assert.Equal(t, []string{"librenms.Remove(apply)", "netdisco.Remove(apply)"}, w.calls)
 	assert.Empty(t, w.libre)
 	assert.Empty(t, w.nd)
@@ -269,7 +293,8 @@ func TestR8_VoltouParaActiveNaCarenciaNaoRemove(t *testing.T) {
 	_, err := svc.Provision(t.Context(), 42, nil)
 	require.NoError(t, err)
 	w.calls = nil
-	require.NoError(t, svc.Remove(t.Context(), 42, nil))
+	w.clock = w.clock.Add(7 * 24 * time.Hour)
+	remove(t, svc, 42, nil)
 	assert.Empty(t, w.calls)
 }
 
@@ -287,7 +312,8 @@ func TestDeviceExcluidoUsaOUltimoEstadoOuOIDMap(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, out.ScheduleRemoval)
 	assert.Equal(t, []string{"librenms.Disable(apply)"}, w.calls)
-	require.NoError(t, svc.Remove(t.Context(), 42, &Deleted{Name: "SW-TESTE-01", PrimaryIP: netip.MustParseAddr("192.0.2.10")}))
+	w.clock = w.clock.Add(7 * 24 * time.Hour)
+	remove(t, svc, 42, &Deleted{Name: "SW-TESTE-01", PrimaryIP: netip.MustParseAddr("192.0.2.10")})
 	assert.Empty(t, w.libre)
 	assert.Empty(t, w.nd)
 
@@ -320,4 +346,92 @@ func TestFalhaNumaFerramentaNaoImpedeAOutra(t *testing.T) {
 	assert.Len(t, w.libre, 1, "o librenms foi cadastrado")
 	assert.Equal(t, ResultError, w.logs[1].Result)
 	assert.Equal(t, 101, w.nbIDs[42].LibreNMS, "o vínculo do que deu certo é gravado")
+}
+
+func TestR8_CarenciaContaDaUltimaDesativacao(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+
+	// Dia 0: decommissioning, desativa.
+	w.devices[42].Status = StatusDecommissioning
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	// Dia 6: volta a active (reativa); dia 6,9: sai de novo (desativa).
+	w.clock = w.clock.Add(6 * 24 * time.Hour)
+	w.devices[42].Status = StatusActive
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.clock = w.clock.Add(21 * time.Hour)
+	w.devices[42].Status = StatusDecommissioning
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+
+	// Dia 7: a remoção agendada na primeira saída espera a nova carência.
+	w.clock = w.clock.Add(3 * time.Hour)
+	w.calls = nil
+	wait, err := svc.Remove(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Equal(t, 7*24*time.Hour-3*time.Hour, wait)
+	assert.Empty(t, w.calls, "nada removido antes da carência")
+
+	w.clock = w.clock.Add(wait)
+	remove(t, svc, 42, nil)
+	assert.Equal(t, []string{"librenms.Remove(apply)", "netdisco.Remove(apply)"}, w.calls)
+}
+
+func TestExcluidoGuardaOUltimoEstadoNoIDMap(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	ip := netip.MustParseAddr("192.0.2.10")
+	// Já monitorado com o vínculo no NetBox, sem id_map do Palantir.
+	w.libre[15], w.libreIP[ip], w.nd[ip] = true, 15, true
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, &Deleted{Name: "SW-TESTE-01", PrimaryIP: ip, LibreNMSID: 15})
+	require.NoError(t, err)
+	assert.Equal(t, model.ExternalIDs{NetBox: 42, LibreNMS: 15, NetdiscoIP: ip}, w.ids["SW-TESTE-01"])
+
+	// A remoção agendada antes (sem o último estado) acha pelo id_map.
+	w.clock = w.clock.Add(8 * 24 * time.Hour)
+	remove(t, svc, 42, nil)
+	assert.Contains(t, w.calls, "librenms.Remove(apply)")
+	assert.Contains(t, w.calls, "netdisco.Remove(apply)")
+}
+
+func TestSNMPv3ViraPendenciaENaoErro(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	svc.Profiles["padrao"] = config.CredentialProfile{SNMP: &config.SNMPCredential{Version: "v3", Community: config.NewSecret("x")}}
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.calls, "librenms.Ensure(apply)")
+	assert.Contains(t, w.calls, "netdisco.EnsureDiscovered(apply)")
+	require.Contains(t, w.pending, PendingBlocked+"|netbox-device:42")
+}
+
+func TestDescobertaUsaONetdiscoIP(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	d := deviceOK()
+	loop := netip.MustParseAddr("10.0.0.5")
+	d.IDs.NetdiscoIP = loop
+	w.devices[42] = d
+	var asked []netip.Addr
+	svc := w.service()
+	svc.Topology = recTopology{topology{w}, &asked}
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Equal(t, []netip.Addr{loop}, asked, "discover vai para o netdisco_ip")
+	assert.False(t, w.nbIDs[42].NetdiscoIP.IsValid(), "netdisco_ip não é reescrito com o IP primário")
+}
+
+type recTopology struct {
+	topology
+	asked *[]netip.Addr
+}
+
+func (r recTopology) EnsureDiscovered(ctx context.Context, ip netip.Addr, mode model.Mode) error {
+	*r.asked = append(*r.asked, ip)
+	return r.topology.EnsureDiscovered(ctx, ip, mode)
 }

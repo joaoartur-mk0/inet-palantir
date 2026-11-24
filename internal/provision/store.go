@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/netip"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -108,4 +109,17 @@ func (r StoreRecorder) IDsByNetBoxID(ctx context.Context, id int) (string, model
 		}
 	}
 	return m.CanonicalKey, ids, true, nil
+}
+
+// LastDisabled é o instante da última desativação registrada do device.
+func (r StoreRecorder) LastDisabled(ctx context.Context, netboxID int) (time.Time, bool, error) {
+	v, err := int32Of(netboxID)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	at, err := r.Q.LastDisabled(ctx, v)
+	if err != nil {
+		return time.Time{}, false, fmt.Errorf("última desativação do device %d: %w", netboxID, err)
+	}
+	return at.Time, at.Valid, nil
 }

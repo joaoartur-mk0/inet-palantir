@@ -6,6 +6,8 @@ package store
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Querier interface {
@@ -27,6 +29,9 @@ type Querier interface {
 	// object_id, event) repetido não grava nada (0 linhas): o NetBox reenviou e
 	// ele não é reprocessado (R3, migração 00003).
 	InsertWebhookEvent(ctx context.Context, arg InsertWebhookEventParams) (int64, error)
+	// Última desativação do device no LibreNMS (início da carência, R8),
+	// também em dry-run. NULL quando nunca foi desativado.
+	LastDisabled(ctx context.Context, netboxID int32) (pgtype.Timestamptz, error)
 	// Fecha a pendência aberta de @kind para o objeto, sem decisão humana: o
 	// motivo deixou de existir (ex.: o device ganhou a tag monitorar).
 	ResolvePendingItem(ctx context.Context, arg ResolvePendingItemParams) (int64, error)

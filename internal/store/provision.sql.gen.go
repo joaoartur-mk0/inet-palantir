@@ -7,6 +7,8 @@ package store
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const getDeviceIDMapByNetBoxID = `-- name: GetDeviceIDMapByNetBoxID :one
@@ -59,6 +61,21 @@ func (q *Queries) InsertProvisioningLog(ctx context.Context, arg InsertProvision
 		arg.Detail,
 	)
 	return err
+}
+
+const lastDisabled = `-- name: LastDisabled :one
+SELECT max(created_at)::timestamptz AS at
+FROM provisioning_log
+WHERE netbox_id = $1 AND target = 'librenms' AND action = 'disable' AND result IN ('ok', 'skipped')
+`
+
+// Última desativação do device no LibreNMS (início da carência, R8),
+// também em dry-run. NULL quando nunca foi desativado.
+func (q *Queries) LastDisabled(ctx context.Context, netboxID int32) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, lastDisabled, netboxID)
+	var at pgtype.Timestamptz
+	err := row.Scan(&at)
+	return at, err
 }
 
 const resolvePendingItem = `-- name: ResolvePendingItem :execrows

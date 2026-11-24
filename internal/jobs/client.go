@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -33,7 +32,9 @@ type Client struct {
 	log     *slog.Logger
 	working bool
 
-	mu      sync.Mutex
+	// lock serializa Start e Stop. É um canal, e não um mutex, para Stop
+	// desistir no próprio prazo se um Start estiver preso esperando o banco.
+	lock    chan struct{}
 	started bool
 	stopped bool // depois de Stop, Start não inicia mais
 }
@@ -76,7 +77,7 @@ func NewClient(pool *pgxpool.Pool, conc config.Concurrency, log *slog.Logger, pr
 	if err != nil {
 		return nil, fmt.Errorf("criar cliente river: %w", err)
 	}
-	return &Client{River: rc, pool: pool, log: log, working: n > 0}, nil
+	return &Client{River: rc, pool: pool, log: log, working: n > 0, lock: make(chan struct{}, 1)}, nil
 }
 
 // Working informa se o cliente processa filas (há workers registrados).
@@ -89,8 +90,8 @@ func (c *Client) Start(ctx context.Context) error {
 		c.log.InfoContext(ctx, "nenhum job registrado; river apenas insere jobs")
 		return nil
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	c.lock <- struct{}{}
+	defer func() { <-c.lock }()
 	if c.stopped {
 		return errStopped
 	}
@@ -131,8 +132,12 @@ func (c *Client) Stop(ctx context.Context) error {
 	if !c.working {
 		return nil
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	select {
+	case c.lock <- struct{}{}:
+		defer func() { <-c.lock }()
+	case <-ctx.Done():
+		return fmt.Errorf("parar river: um início em andamento não terminou: %w", ctx.Err())
+	}
 	c.stopped = true
 	if !c.started {
 		return nil

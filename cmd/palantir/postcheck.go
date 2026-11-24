@@ -30,7 +30,13 @@ func (i inspector) Inspect(ctx context.Context, d model.Device, _ int) (provisio
 		sourceNetdisco: i.clients.netdiscoObserver(i.cfg, i.log),
 		sourceLibreNMS: i.clients.librenmsObserver(i.cfg, i.log),
 	}
-	o := observeSources(ctx, []string{sourceLibreNMS, sourceNetdisco}, observers, sources.Scope{Devices: []string{d.MgmtIP.String()}})
+	// O Netdisco conhece o device pelo netdisco_ip, se houver.
+	ndIP := d.MgmtIP
+	if d.IDs.NetdiscoIP.IsValid() {
+		ndIP = d.IDs.NetdiscoIP
+	}
+	scope := sources.Scope{Devices: []string{d.MgmtIP.String(), ndIP.String()}}
+	o := observeSources(ctx, []string{sourceLibreNMS, sourceNetdisco}, observers, scope)
 	for _, obs := range o.obs {
 		switch obs.Source {
 		case model.OriginLibreNMS:
@@ -44,13 +50,13 @@ func (i inspector) Inspect(ctx context.Context, d model.Device, _ int) (provisio
 	}
 	in.Divergences = len(normalize.Merge(o.obs...).Divergences)
 
-	known, err := i.clients.netdisco.Known(ctx, d.MgmtIP)
+	known, err := i.clients.netdisco.Known(ctx, ndIP)
 	if err != nil {
 		return in, fmt.Errorf("ler o device no netdisco: %w", err)
 	}
 	in.NetdiscoKnown = known
 	if !known {
-		jobs, err := i.clients.netdisco.Jobs(ctx, netdisco.ActionDiscover, d.MgmtIP, 1)
+		jobs, err := i.clients.netdisco.Jobs(ctx, netdisco.ActionDiscover, ndIP, 1)
 		if err != nil {
 			return in, fmt.Errorf("ler a fila do netdisco: %w", err)
 		}

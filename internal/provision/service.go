@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/netip"
 	"strings"
+	"time"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
@@ -68,6 +69,9 @@ type Recorder interface {
 	SaveIDs(ctx context.Context, name string, ids model.ExternalIDs) error
 	// IDsByNetBoxID acha um device excluído pelo vínculo guardado.
 	IDsByNetBoxID(ctx context.Context, id int) (name string, ids model.ExternalIDs, ok bool, err error)
+	// LastDisabled é o instante da última desativação do device no
+	// LibreNMS registrada em provisioning_log (início da carência, R8).
+	LastDisabled(ctx context.Context, netboxID int) (at time.Time, ok bool, err error)
 }
 
 // Deleted é o último estado de um device excluído, mandado pelo webhook.
@@ -85,8 +89,23 @@ type Service struct {
 	Rec      Recorder
 	Profiles map[string]config.CredentialProfile
 	Mode     model.Mode
-	Log      *slog.Logger
+	// Grace é a carência entre desativar e remover (R8).
+	Grace time.Duration
+	Log   *slog.Logger
+	// Now é o relógio (trocado nos testes); nil = time.Now.
+	Now func() time.Time
 }
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+// pendingKey é a chave da pendência do device: pelo id do NetBox, que não
+// muda quando o device é renomeado.
+func pendingKey(netboxID int) string { return fmt.Sprintf("netbox-device:%d", netboxID) }
 
 // Outcome diz ao job o que agendar depois.
 type Outcome struct {
@@ -172,7 +191,13 @@ func (s *Service) snmp(d *model.Device) (config.SNMPCredential, bool) {
 	if !ok || p.SNMP == nil || p.SNMP.Community.IsZero() {
 		return config.SNMPCredential{}, false
 	}
-	return *p.SNMP, true
+	// O cadastro no LibreNMS aceita só v1 e v2c (community); v3 vira
+	// pendência, não erro repetido do job.
+	switch strings.ToLower(strings.TrimSpace(p.SNMP.Version)) {
+	case "", "v1", "v2c":
+		return *p.SNMP, true
+	}
+	return config.SNMPCredential{}, false
 }
 
 // Provision aplica a tabela 3.3 ao device netboxID. del vem do webhook de
@@ -196,16 +221,25 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	if err != nil {
 		return Outcome{}, err
 	}
+	if d == nil {
+		// O último estado do device excluído só vem neste evento: fica no
+		// id_map para a remoção após a carência (banco do Palantir, não
+		// gravação externa).
+		ids := model.ExternalIDs{NetBox: netboxID, LibreNMS: libreID, NetdiscoIP: t.netdiscoIP}
+		if err := s.Rec.SaveIDs(ctx, t.name, ids); err != nil {
+			return Outcome{}, err
+		}
+	}
 	snmp, hasSNMP := s.snmp(d)
 	dec := Decide(Input{Device: d, Current: cur, HasSNMP: hasSNMP})
 
 	if d != nil {
 		if len(dec.Blocked) > 0 {
-			if err := s.Rec.OpenPending(ctx, PendingBlocked, t.name, map[string]any{"netbox_id": netboxID, "motivos": dec.Blocked}); err != nil {
+			if err := s.Rec.OpenPending(ctx, PendingBlocked, pendingKey(netboxID), map[string]any{"device": t.name, "netbox_id": netboxID, "motivos": dec.Blocked}); err != nil {
 				return Outcome{}, err
 			}
 			s.Log.WarnContext(ctx, "device não provisionado (R7)", "device", t.name, "motivos", strings.Join(dec.Blocked, "; "))
-		} else if err := s.Rec.ResolvePending(ctx, PendingBlocked, t.name); err != nil {
+		} else if err := s.Rec.ResolvePending(ctx, PendingBlocked, pendingKey(netboxID)); err != nil {
 			return Outcome{}, err
 		}
 	}
@@ -232,9 +266,10 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		case Action{LibreNMS, ActionDisable}:
 			err = s.Monitor.Disable(ctx, libreID, s.Mode)
 		case Action{Netdisco, ActionDiscover}:
-			err = s.Topology.EnsureDiscovered(ctx, t.ip, s.Mode)
-			if err == nil && s.Mode == model.Apply {
-				learned.NetdiscoIP = t.ip
+			// O IP do Netdisco: netdisco_ip, se houver; senão o primário.
+			err = s.Topology.EnsureDiscovered(ctx, t.netdiscoIP, s.Mode)
+			if err == nil && s.Mode == model.Apply && t.netdiscoIP != d.IDs.NetdiscoIP {
+				learned.NetdiscoIP = t.netdiscoIP
 			}
 		default:
 			err = fmt.Errorf("ação %s/%s fora da tabela 3.3", a.Target, a.Kind)
@@ -262,23 +297,36 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 }
 
 // Remove executa a remoção agendada (R8): só remove se o device continua
-// em decommissioning ou foi excluído do NetBox.
-func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) error {
+// em decommissioning ou foi excluído do NetBox, e se a última desativação
+// já tem a carência inteira; senão devolve quanto falta (wait > 0), para o
+// job esperar de novo. Um device que voltou a active e saiu de novo conta
+// a carência da nova desativação.
+func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) (wait time.Duration, err error) {
 	d, err := s.NetBox.Device(ctx, netboxID)
 	if err != nil {
-		return fmt.Errorf("ler o device %d no netbox: %w", netboxID, err)
+		return 0, fmt.Errorf("ler o device %d no netbox: %w", netboxID, err)
 	}
 	t, known, err := s.identify(ctx, netboxID, d, del)
 	if err != nil || (d == nil && !known) {
-		return err
+		return 0, err
 	}
 	cur, libreID, err := s.current(ctx, t)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	acts := DecideRemoval(Input{Device: d, Current: cur})
 	if len(acts) == 0 && d != nil {
 		s.Log.InfoContext(ctx, "remoção cancelada: o device não está mais em decommissioning", "device", t.name, "status", d.Status)
+	}
+	if len(acts) > 0 && s.Grace > 0 {
+		last, ok, err := s.Rec.LastDisabled(ctx, netboxID)
+		if err != nil {
+			return 0, err
+		}
+		if left := last.Add(s.Grace).Sub(s.now()); ok && left > 0 {
+			s.Log.InfoContext(ctx, "remoção adiada: a carência conta da última desativação (R8)", "device", t.name, "faltam", left.String())
+			return left, nil
+		}
 	}
 	var errs []error
 	for _, a := range acts {
@@ -292,7 +340,7 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) error 
 			errs = append(errs, err)
 		}
 	}
-	return errors.Join(errs...)
+	return 0, errors.Join(errs...)
 }
 
 // record grava a ação em provisioning_log e devolve o erro da ação, com

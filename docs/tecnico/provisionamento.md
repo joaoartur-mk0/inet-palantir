@@ -19,18 +19,18 @@ A `docs/concepcao.md` ainda não foi exportada; esta tabela foi aprovada em 2026
 | excluído do NetBox | desativa na hora; remove depois da carência | remove depois da carência |
 | autor do evento é o usuário `palantir` | ignorado (R6) | ignorado (R6) |
 
-Pré-requisitos (R7): status `active`, IP primário, platform e tag `monitorar`. Sem eles, o device vira a pendência `provision_blocked` (com os motivos) e nada é chamado; a pendência fecha sozinha quando o device fica completo ou deixa de ser `active`. Sem SNMP no `credential_profile` do device em `secrets.yaml`, o Netdisco ainda é provisionado e o LibreNMS fica na mesma pendência.
+Pré-requisitos (R7): status `active`, IP primário, platform e tag `monitorar`. Sem eles, o device vira a pendência `provision_blocked` (chave `netbox-device:<id>`, que não muda quando o device é renomeado; o nome e os motivos ficam no detalhe) e nada é chamado; a pendência fecha sozinha quando o device fica completo ou deixa de ser `active`. Sem SNMP v1 ou v2c com community no `credential_profile` do device em `secrets.yaml` (v3 não é aceito pelo cadastro), o Netdisco ainda é provisionado e o LibreNMS fica na mesma pendência.
 
 ## Identidade nas ferramentas
 
 - **LibreNMS:** pelo `librenms_id` do device; sem ele, pelo IP primário (o device é cadastrado com o IP como hostname). Um device que já estava no LibreNMS sem o vínculo não é cadastrado de novo: o Palantir só grava o `librenms_id`.
-- **Netdisco:** pelo `netdisco_ip`; sem ele, pelo IP primário.
+- **Netdisco:** pelo `netdisco_ip`; sem ele, pelo IP primário. A descoberta é pedida para esse mesmo IP, e o `netdisco_ip` existente não é reescrito.
 - Os vínculos novos vão para os custom fields do device (só `librenms_id` e `netdisco_ip`, num PATCH; nome, tags e agrupamentos não mudam, R5) e para o `id_map`. O PATCH é feito pelo usuário `palantir`, e o webhook que ele gera é ignorado (R6).
-- **Device excluído:** o webhook traz o último estado (nome, IP primário, `librenms_id`); sem ele, o vínculo vem do `id_map`. Sem nenhum dos dois, não há o que desprovisionar.
+- **Device excluído:** o webhook traz o último estado (nome, IP primário, `librenms_id`), que o Palantir guarda no `id_map` na hora; sem ele, o vínculo vem do `id_map`. Sem nenhum dos dois, não há o que desprovisionar.
 
 ## Carência (R8)
 
-`decommissioning` e exclusão desativam na hora e agendam o `remove_device` para depois de `provision.removal_grace` (padrão 7 dias, mínimo 1 h). Na hora de remover, o estado é lido de novo: se o device voltou para outro status, nada é removido. Há no máximo uma remoção agendada por device.
+`decommissioning` e exclusão desativam na hora e agendam o `remove_device` para depois de `provision.removal_grace` (padrão 7 dias, mínimo 1 h). Na hora de remover, o estado é lido de novo: se o device voltou para outro status, nada é removido. A carência conta da **última** desativação registrada em `provisioning_log`: um device que voltou a `active` e saiu de novo espera a carência inteira outra vez (o job adia a si mesmo, sem gastar tentativa). Há no máximo uma remoção agendada por device.
 
 ## Conferência depois do cadastro (`post_provision_check`)
 

@@ -18,3 +18,10 @@ SELECT * FROM id_map
 WHERE kind = 'device' AND netbox_id = @netbox_id
 ORDER BY updated_at DESC
 LIMIT 1;
+
+-- name: LastDisabled :one
+-- Última desativação do device no LibreNMS (início da carência, R8),
+-- também em dry-run. NULL quando nunca foi desativado.
+SELECT max(created_at)::timestamptz AS at
+FROM provisioning_log
+WHERE netbox_id = @netbox_id AND target = 'librenms' AND action = 'disable' AND result IN ('ok', 'skipped');

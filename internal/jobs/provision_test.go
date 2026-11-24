@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/riverqueue/river"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -31,11 +32,11 @@ func (f *fakeProvisioner) Provision(_ context.Context, id int, del *provision.De
 	return f.out, nil
 }
 
-func (f *fakeProvisioner) Remove(_ context.Context, id int, _ *provision.Deleted) error {
+func (f *fakeProvisioner) Remove(_ context.Context, id int, _ *provision.Deleted) (time.Duration, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.removed = append(f.removed, id)
-	return nil
+	return 0, nil
 }
 
 func (f *fakeProvisioner) calls() []int {
@@ -150,4 +151,33 @@ func TestPostProvisionCheckDepoisDoCadastro(t *testing.T) {
 	evento(ctx, t, c, "p1", "dcim.device", 42, nil)
 	require.Eventually(t, func() bool { return len(pc.calls()) == 1 }, 20*time.Second, 100*time.Millisecond)
 	assert.Equal(t, []int{42}, pc.calls())
+}
+
+func TestStopDesisteNoPrazoComInicioPreso(t *testing.T) {
+	_, c := clienteComProvisionamento(t, &Provisioning{Service: &fakeProvisioner{}, RemovalGrace: time.Hour})
+	c.lock <- struct{}{} // um Start preso esperando o banco
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	require.ErrorIs(t, c.Stop(ctx), context.DeadlineExceeded)
+	<-c.lock
+}
+
+func TestEventoDuranteJobEmExecucaoGanhaAcompanhamento(t *testing.T) {
+	fp := &fakeProvisioner{}
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: fp, RemovalGrace: time.Hour, Debounce: time.Hour})
+	// Um provision_device do device 42 "rodando" (leu o NetBox antes da mudança).
+	res, err := c.River.Insert(ctx, ProvisionDeviceArgs{NetBoxID: 42}, &river.InsertOpts{ScheduledAt: time.Now().Add(time.Hour),
+		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}})
+	require.NoError(t, err)
+	_, err = c.pool.Exec(ctx, `UPDATE river_job SET state = 'running', attempted_at = now(), attempt = 1 WHERE id = $1`, res.Job.ID)
+	require.NoError(t, err)
+	require.NoError(t, c.Start(ctx))
+	t.Cleanup(func() { _ = c.Stop(context.WithoutCancel(ctx)) })
+
+	evento(ctx, t, c, "durante", "dcim.device", 42, nil)
+	var after int64
+	require.Eventually(t, func() bool {
+		return c.pool.QueryRow(ctx, `SELECT coalesce(max((args->>'after')::bigint), 0) FROM river_job WHERE kind = 'provision_device'`).Scan(&after) == nil && after != 0
+	}, 20*time.Second, 100*time.Millisecond)
+	assert.Equal(t, res.Job.ID, after, "acompanhamento do job em execução")
 }
