@@ -8,6 +8,8 @@ database_url: "postgres://palantir@palantir-db:5432/palantir?sslmode=disable"
 netbox:
   url: "http://netbox:8080"
   service_username: "palantir"
+  # O webhook vem do worker do NetBox, na rede do compose (Docker ou Podman).
+  webhook_sources: ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
 netdisco:
   url: "http://fakes:9000"
 librenms:

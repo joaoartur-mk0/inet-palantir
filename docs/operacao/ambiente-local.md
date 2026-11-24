@@ -77,9 +77,10 @@ Os fakes servem os fixtures anonimizados de `testdata/netdisco` e `testdata/libr
 
 `make docker-base` (que o `docker-up` já roda) faz, na ordem, o que em produção é manual e depois o que é do `palantir netbox-init`. Tudo idempotente:
 
-1. `deploy/docker/seed/base.py` (no `manage.py nbshell`): o usuário de serviço `palantir` (R6), com a permissão `palantir-leitura` (`view` em devices, interfaces, cabos, IPs, VLANs, prefixos, cadastro base, custom fields e tags) e a `palantir-importacao` (`add` e `change` nos objetos que a importação grava, nunca exclusão, R4).
+1. `deploy/docker/seed/base.py` (no `manage.py nbshell`): o usuário de serviço `palantir` (R6), com a permissão `palantir-leitura` (`view` em devices, interfaces, cabos, IPs, VLANs, prefixos, cadastro base, custom fields, tags e journal), a `palantir-importacao` (`add` e `change` nos objetos que a importação grava, nunca exclusão, R4) e a `palantir-journal` (`add` em journal entry, para o `post_provision_check`).
 2. `deploy/docker/netbox-token.sh`: o token v2 do `palantir` (abaixo).
 3. `deploy/docker/netbox-init.sh`: cria um token de administrador de uso único (`seed/admin_token.py`), roda `palantir netbox-init --apply` no contêiner do Palantir com ele pelo ambiente e o apaga no fim, mesmo se o comando falhar. É o mesmo comando da produção, então o ambiente local não tem cópia do cadastro base ([cli.md](../tecnico/cli.md#netbox-init)).
+4. `deploy/docker/netbox-webhook.sh`: o webhook `palantir` (para `http://palantir:8080/api/v1/webhooks/netbox`, com o `netbox_webhook_secret` do `secrets.yaml` local, passado pelo ambiente) e a event rule `palantir-device` (device criado, alterado e excluído), por `seed/webhook.py`. Em produção, os dois são criados à mão ([deploy-lxc.md](deploy-lxc.md#webhook-no-netbox-manual)). O `config.yaml` local aceita o webhook das redes privadas do compose (`netbox.webhook_sources`).
 
 Com isso o NetBox está pronto para o `palantir import` trazer a rede das fontes (perfil de laboratório). `make docker-seed` roda `deploy/docker/seed/seed.py` (depois do `docker-up`), com site e devices de exemplo, os mesmos dos fixtures dos fakes.
 
@@ -107,6 +108,11 @@ O `deploy/docker/netbox-token.sh` (também disponível como `make docker-token`)
 | `palantir import` (dry-run) | resumo com "Dry-run: nada foi gravado"; o NetBox continua com o mesmo número de devices (R2) |
 | `palantir import --apply` | "Não gravadas: 0"; o número de devices não cai (R4) |
 | `palantir import --apply` de novo | "nada a mudar" (R3) |
+| Webhooks do usuário `palantir` | todos com `ignored` em `webhook_events` (R6) |
+| Device de teste `SW-PROV-01` (`seed/provision_device.py`, pelo ORM, sem evento) e um PATCH pela API com token de administrador de uso único | o webhook chega e é registrado; em até 90 s o `provision_device` conclui |
+| `provisioning_log` do device de teste | com `modes.provision: dry-run` (padrão): `ensure` e `discover` com `skipped`, nada gravado (R2). Com `apply` contra os fakes: `ok` e o `librenms_id` do fake no device |
+
+`modes.provision: apply` com `env: local` só é aceito com `netdisco.url` e `librenms.url` nos fakes (`http://fakes:...`): o `config.Validate` recusa provisionar de fato a partir do desenvolvimento em qualquer outra instância (decisão de 2026-11-09: o ambiente local só lê o Netdisco e o LibreNMS reais). O perfil de laboratório (`docker-up-lab`), que lê o Netdisco e o LibreNMS reais, fica sempre em dry-run.
 
 ## Podman rootless
 

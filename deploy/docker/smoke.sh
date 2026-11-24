@@ -59,6 +59,59 @@ depois=$(nb_devices)
 again=$("${imp[@]}" --apply 2>/dev/null) && echo "$again" | grep -q "nada a mudar" \
   && ok "reimportar não muda nada (R3)" || falha "reimportar mudou: $(echo "$again" | sed -n '3,15p')"
 
+# Provisionamento (0.4): o webhook real do NetBox local chega ao Palantir,
+# vira netbox_event e provision_device, e cada ação fica em
+# provisioning_log. Com modes.provision: dry-run (padrão), nada é gravado
+# no Netdisco nem no LibreNMS (R2); apply com env: local só é aceito contra
+# os fakes (config.Validate).
+psql=("${compose[@]}" exec -T palantir-db psql -U palantir -d palantir -tAc)
+nbshell=("${compose[@]}" exec -T netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py nbshell)
+
+proprios=$("${psql[@]}" "SELECT count(*) FROM webhook_events WHERE username = 'palantir' AND NOT ignored" 2>/dev/null || echo erro)
+[ "$proprios" = 0 ] && ok "webhooks do próprio Palantir ignorados (R6)" || falha "webhooks do palantir não ignorados: $proprios"
+
+dev=$("${nbshell[@]}" -c "$(cat seed/provision_device.py)" 2>&1 | sed -n 's/^DEVICE-ID=//p')
+if [[ "$dev" =~ ^[0-9]+$ ]]; then
+  revoke() { "${compose[@]}" exec -T -e ADMIN_TOKEN_REVOKE=1 netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py nbshell -c "$(cat seed/admin_token.py)" >/dev/null 2>&1 || true; }
+  trap revoke EXIT
+  tok=$("${nbshell[@]}" -c "$(cat seed/admin_token.py)" 2>&1 | sed -n 's/^ADMIN-TOKEN=//p')
+  inicio=$("${psql[@]}" "SELECT now()")
+  # O token vai pela configuração do curl na entrada padrão, nunca na
+  # linha de comando (R10).
+  code=$(printf 'header = "Authorization: Bearer %s"\n' "$tok" | curl -s -o /dev/null -w '%{http_code}' -K - \
+    -X PATCH -H 'Content-Type: application/json' \
+    -d "{\"description\": \"docker-test $(date +%s)\"}" "http://127.0.0.1:8000/api/dcim/devices/$dev/")
+  [ "$code" = 200 ] && ok "evento de device no NetBox local" || falha "PATCH do device de teste: HTTP $code"
+
+  # O provision_device espera 30 s para juntar eventos do mesmo device.
+  linhas=""
+  concluido=0
+  for _ in $(seq 1 45); do
+    concluido=$("${psql[@]}" "SELECT count(*) FROM river_job WHERE kind = 'provision_device' AND state = 'completed' AND (args->>'netbox_id')::int = $dev AND created_at >= '$inicio'" 2>/dev/null || echo 0)
+    [ "${concluido:-0}" -ge 1 ] && break
+    sleep 2
+  done
+  linhas=$("${psql[@]}" "SELECT target || ':' || action || ':' || result FROM provisioning_log WHERE netbox_id = $dev AND created_at >= '$inicio' ORDER BY id" 2>/dev/null || true)
+  evento=$("${psql[@]}" "SELECT count(*) FROM webhook_events WHERE object_id = $dev AND model = 'dcim.device' AND NOT ignored AND received_at >= '$inicio'" 2>/dev/null || echo 0)
+  [ "${evento:-0}" -ge 1 ] && ok "webhook recebido e registrado" || falha "webhook do device $dev não chegou ao Palantir"
+  if [ "${concluido:-0}" -lt 1 ]; then
+    falha "provision_device não concluiu em 90 s: $(echo "$linhas" | tr '\n' ' ')"
+  elif [ -z "$linhas" ]; then
+    ok "provision_device concluído: nada a mudar (device já provisionado, R3)"
+  elif echo "$linhas" | grep -q ':error$'; then
+    falha "provisionamento com erro: $(echo "$linhas" | tr '\n' ' ')"
+  elif echo "$linhas" | grep -qv ':skipped$'; then
+    # apply (só contra os fakes): o librenms_id do fake vai para o NetBox.
+    lid=$("${nbshell[@]}" -c "from dcim.models import Device; print('LIBRENMS-ID=%s' % Device.objects.get(pk=$dev).custom_field_data.get('librenms_id'))" 2>&1 | sed -n 's/^LIBRENMS-ID=//p')
+    [[ "$lid" =~ ^[0-9]+$ ]] && ok "provisionado nos fakes (apply): $(echo "$linhas" | tr '\n' ' ')librenms_id $lid" \
+      || falha "apply sem librenms_id no NetBox: $(echo "$linhas" | tr '\n' ' ')"
+  else
+    ok "provisionamento em dry-run, nada gravado (R2): $(echo "$linhas" | tr '\n' ' ')"
+  fi
+else
+  falha "device de teste do provisionamento não foi criado: $dev"
+fi
+
 if (( falhas > 0 )); then
   echo "$falhas verificação(ões) falharam"
   exit 1

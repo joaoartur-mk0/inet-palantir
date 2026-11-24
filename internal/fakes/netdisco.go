@@ -7,6 +7,7 @@ import (
 	"path"
 	"slices"
 	"strconv"
+	"sync"
 	"sync/atomic"
 
 	"github.com/gin-gonic/gin"
@@ -57,6 +58,34 @@ func NewNetdisco(fixtures fs.FS) http.Handler {
 		c.JSON(http.StatusOK, gin.H{"api_key": "chave-do-fake-" + strconv.FormatInt(logins.Add(1), 10)})
 	})
 	api := r.Group("/api/v1", requireAuth(gin.H{"error": "Authentication required", "return_url": "/"}))
+	// Fila de jobs (0.4): os jobs pedidos ficam queued, registrados em
+	// /_fake/writes; o fake não descobre nada.
+	writes := &writeLog{}
+	writes.register(r)
+	var qmu sync.Mutex
+	var queue []gin.H
+	api.POST("/queue/jobs", func(c *gin.Context) {
+		jobs, _ := writes.record(c).([]any)
+		qmu.Lock()
+		defer qmu.Unlock()
+		for _, j := range jobs {
+			m, _ := j.(map[string]any)
+			queue = append(queue, gin.H{"job": len(queue) + 1, "action": str(m["action"]), "device": str(m["device"]), "status": "queued", "log": ""})
+		}
+		c.JSON(http.StatusOK, gin.H{})
+	})
+	api.GET("/queue/jobs", func(c *gin.Context) {
+		qmu.Lock()
+		defer qmu.Unlock()
+		out := []gin.H{}
+		for i := len(queue) - 1; i >= 0; i-- {
+			j := queue[i]
+			if (c.Query("device") == "" || j["device"] == c.Query("device")) && (c.Query("action") == "" || j["action"] == c.Query("action")) {
+				out = append(out, j)
+			}
+		}
+		c.JSON(http.StatusOK, out)
+	})
 	api.GET("/statistics", func(c *gin.Context) { serveFile(c, sub, "statistics.json", bad) })
 	api.GET("/search/device", func(c *gin.Context) { c.JSON(http.StatusOK, page(c, list)) })
 	api.GET("/object/device/:ip", func(c *gin.Context) {

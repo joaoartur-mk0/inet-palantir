@@ -60,7 +60,7 @@ O NetBox é a fonte da verdade (estado pretendido). O Palantir lê dele o cadast
 
 ### Webhook (0.4)
 
-Configurado no NetBox pela equipe, não pelo Palantir: um **Webhook** (`/api/extras/webhooks/`) apontando para `POST /api/v1/webhooks/netbox` do Palantir, com segredo (`netbox_webhook_secret`), e uma **Event Rule** (`/api/extras/event-rules/`) que o dispara para devices, interfaces, IPs e cabos. O NetBox assina o corpo com HMAC-SHA512 no cabeçalho `X-Hook-Signature` ([webhook.md](../../tecnico/webhook.md)).
+Configurado no NetBox pela equipe, não pelo Palantir: um **Webhook** (`/api/extras/webhooks/`) apontando para `POST /api/v1/webhooks/netbox` do Palantir, com segredo (`netbox_webhook_secret`), e uma **Event Rule** (`/api/extras/event-rules/`) que o dispara para devices, interfaces, IPs e cabos. O NetBox assina o corpo com HMAC-SHA512 no cabeçalho `X-Hook-Signature`. Corpo padrão (sem body template) na 4.7.4: `event` (`created`, `updated`, `deleted`), `timestamp`, `object_type` (`dcim.device`), `data` (o objeto serializado), `request` (`id`, `user`, `path`, `method`; ausente em evento sem requisição) e `snapshots` ([webhook.md](../../tecnico/webhook.md#corpo-netbox-474)).
 
 ## Rotas que o Palantir nunca usa
 

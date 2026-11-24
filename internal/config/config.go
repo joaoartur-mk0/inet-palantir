@@ -460,6 +460,11 @@ func (c *Config) Validate() error {
 	if c.Provision.RemovalGrace < minRemovalGrace {
 		add("provision.removal_grace: %s é menor que o mínimo de %s (R8)", c.Provision.RemovalGrace, minRemovalGrace)
 	}
+	// O ambiente local pode ler o Netdisco e o LibreNMS de produção, mas
+	// nunca gravar neles: lá, provisionar de fato só contra os fakes.
+	if c.Env == EnvLocal && c.Modes.Provision == model.Apply && (!isLocalFake(c.Netdisco.URL) || !isLocalFake(c.LibreNMS.URL)) {
+		add("modes.provision: apply com env: local só contra os fakes locais (netdisco.url e librenms.url em http://fakes:...)")
+	}
 
 	for _, e := range []named[time.Duration]{{"schedules.reconcile", c.Schedules.Reconcile}, {"schedules.collect_routeros", c.Schedules.CollectRouterOS}, {"schedules.collect_huawei", c.Schedules.CollectHuawei}, {"schedules.collect_zte", c.Schedules.CollectZTE}} {
 		name, d := e.name, e.v
@@ -577,6 +582,12 @@ func validateDatabaseURL(raw string) error {
 		return errors.New("não coloque senha na URL; use PGPASSWORD ou ~/.pgpass")
 	}
 	return nil
+}
+
+// isLocalFake informa se a URL é a dos fakes do ambiente Docker local.
+func isLocalFake(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && u.Hostname() == "fakes"
 }
 
 func validateHTTPURL(raw string) error {

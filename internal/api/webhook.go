@@ -30,9 +30,8 @@ const SignatureHeader = "X-Hook-Signature"
 // snapshots antes e depois da mudança; um device cabe com folga.
 const maxWebhookBody = 4 << 20
 
-// Eventos do webhook do NetBox. O corpo padrão traz "created", "updated" ou
-// "deleted"; os nomes das event rules ("object_created"...) também são
-// aceitos, para o caso de um body_template que os repasse.
+// Eventos do webhook do NetBox: o corpo padrão traz "created", "updated"
+// ou "deleted" (WEBHOOK_EVENT_TYPES do NetBox 4.7.4).
 const (
 	EventCreated = "created"
 	EventUpdated = "updated"
@@ -154,13 +153,19 @@ func validSignature(secret config.Secret, body []byte, header string) bool {
 	return hmac.Equal(got, mac.Sum(nil))
 }
 
-// webhookBody é o corpo padrão do webhook do NetBox (sem body_template).
+// webhookBody é o corpo padrão do webhook do NetBox 4.7.4 (sem
+// body_template), conferido em extras/webhooks.py da versão instalada:
+// event, timestamp, object_type ("dcim.device"), data e, quando o evento
+// vem de uma requisição, request com id (UUID) e user (nome do usuário).
 type webhookBody struct {
-	Event     string          `json:"event"`
-	Model     string          `json:"model"`
-	Username  string          `json:"username"`
-	RequestID string          `json:"request_id"`
-	Data      json.RawMessage `json:"data"`
+	Event      string          `json:"event"`
+	Timestamp  string          `json:"timestamp"`
+	ObjectType string          `json:"object_type"`
+	Data       json.RawMessage `json:"data"`
+	Request    *struct {
+		ID   string `json:"id"`
+		User string `json:"user"`
+	} `json:"request"`
 }
 
 // webhookData são os campos de data usados pelo Palantir.
@@ -182,14 +187,25 @@ func parseWebhook(body []byte) (WebhookEvent, error) {
 	if !ok {
 		return WebhookEvent{}, errors.New("event desconhecido (created, updated ou deleted)")
 	}
-	if b.RequestID == "" || b.Model == "" || b.Username == "" {
-		return WebhookEvent{}, errors.New("faltam request_id, model ou username")
+	if !strings.Contains(b.ObjectType, ".") {
+		return WebhookEvent{}, errors.New("object_type ausente")
 	}
 	var d webhookData
 	if err := json.Unmarshal(b.Data, &d); err != nil || d.ID <= 0 || d.ID > math.MaxInt32 {
 		return WebhookEvent{}, errors.New("data.id ausente")
 	}
-	ev := WebhookEvent{RequestID: b.RequestID, Model: qualifyModel(b.Model), Event: event, ObjectID: d.ID, Username: b.Username}
+	ev := WebhookEvent{Model: b.ObjectType, Event: event, ObjectID: d.ID}
+	if b.Request != nil {
+		ev.RequestID, ev.Username = b.Request.ID, b.Request.User
+	}
+	if ev.RequestID == "" {
+		// Sem requisição (script ou job do NetBox): o instante do evento
+		// identifica o reenvio.
+		if b.Timestamp == "" {
+			return WebhookEvent{}, errors.New("sem request.id nem timestamp")
+		}
+		ev.RequestID = "sem-requisicao:" + b.Timestamp
+	}
 	if event == EventDeleted && ev.Model == "dcim.device" {
 		ev.Deleted = deletedDevice(d)
 	}
@@ -197,30 +213,11 @@ func parseWebhook(body []byte) (WebhookEvent, error) {
 }
 
 func normalizeEvent(e string) (string, bool) {
-	switch strings.TrimPrefix(e, "object_") {
-	case EventCreated:
-		return EventCreated, true
-	case EventUpdated:
-		return EventUpdated, true
-	case EventDeleted:
-		return EventDeleted, true
+	switch e {
+	case EventCreated, EventUpdated, EventDeleted:
+		return e, true
 	}
 	return "", false
-}
-
-// qualifyModel devolve o modelo com o app ("device" vira "dcim.device"). O
-// corpo padrão do NetBox traz só o nome do modelo.
-func qualifyModel(m string) string {
-	if strings.Contains(m, ".") {
-		return m
-	}
-	switch m {
-	case "device", "interface", "cable":
-		return "dcim." + m
-	case "ipaddress":
-		return "ipam." + m
-	}
-	return m
 }
 
 func deletedDevice(d webhookData) *DeletedDevice {

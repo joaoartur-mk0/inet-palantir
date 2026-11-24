@@ -51,6 +51,12 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 - Seed local e permissões do LXC: `add` em journal entry para o usuário
   `palantir` (M3.5).
+- Ambiente local: `make docker-base` cria o webhook e a event rule do
+  Palantir no NetBox local (`netbox-webhook.sh`); os fakes simulam as
+  gravações do LibreNMS e do Netdisco (`/_fake/writes`); `make docker-test`
+  exercita webhook → `provision_device` → `provisioning_log` pelo NetBox
+  real, em dry-run ou, contra os fakes, em apply. Com `env: local`,
+  `modes.provision: apply` só é aceito contra os fakes (M3.2).
 - Migração 00003: `webhook_events` deduplica por `(request_id, model,
   object_id, event)`, pois o `request_id` do NetBox é da requisição (M3.1).
 - Caddy de exemplo deixa o webhook fora da autenticação básica; passo

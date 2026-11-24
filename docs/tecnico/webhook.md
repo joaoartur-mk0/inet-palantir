@@ -11,12 +11,25 @@
 | 1. Origem: o IP do cliente está em `netbox.webhook_sources` | fora da lista, ou lista vazia | `403` |
 | 2. Corpo até 4 MiB | maior | `413` |
 | 3. `X-Hook-Signature`: HMAC-SHA512 do corpo com `netbox_webhook_secret`, em hexadecimal, comparado em tempo constante | ausente, malformado ou diferente | `401` |
-| 4. Corpo: `event` (`created`, `updated`, `deleted`), `model`, `username`, `request_id` e `data.id` | faltando ou inválido | `400` |
+| 4. Corpo: `event` (`created`, `updated`, `deleted`), `object_type` e `data.id` | faltando ou inválido | `400` |
 | 5. Grava em `webhook_events`; o mesmo evento repetido não grava nem enfileira de novo (R3) | — | `200 {"status":"repetido"}` |
 | 6. `username` igual a `netbox.service_username`: registrado com `ignored = true`, não enfileirado (R6) | — | `200 {"status":"ignorado"}` |
 | 7. Enfileira `netbox_event` na **mesma transação** do registro | — | `202 {"status":"enfileirado"}` |
 
 Falha no banco responde `500`, sem registrar nada. O log de cada recusa tem o motivo e a origem, nunca o corpo nem o segredo (R10).
+
+## Corpo (NetBox 4.7.4)
+
+Sem body template, o NetBox manda (conferido em `extras/webhooks.py` da versão instalada e no `make docker-test`):
+
+```json
+{"event": "updated", "timestamp": "...", "object_type": "dcim.device",
+ "data": {"id": 42, "name": "...", "primary_ip": {"address": "192.0.2.10/24"}, "custom_fields": {...}},
+ "request": {"id": "<uuid>", "path": "...", "method": "PATCH", "GET": {}, "user": "<usuário>"},
+ "snapshots": {"prechange": {...}, "postchange": {...}}}
+```
+
+O autor vem de `request.user` e o `request_id` de `request.id`. Um evento sem `request` (script ou job do próprio NetBox) não tem autor: não é do Palantir, que sempre grava pela API, e o instante (`timestamp`) identifica o reenvio.
 
 ## Origem atrás do proxy
 

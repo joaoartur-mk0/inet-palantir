@@ -55,7 +55,7 @@ Cliente River ([jobs.md](jobs.md)).
 
 ### `internal/fakes`
 
-Simuladores do Netdisco e do LibreNMS para os testes e o ambiente local: `NewNetdisco(fixtures fs.FS)` e `NewLibreNMS(fixtures fs.FS)` servem os fixtures anonimizados de `testdata/` nas rotas reais (docs/apis/), exigem o cabeçalho `Authorization` como as APIs reais (o Netdisco falso também emite chave em `POST /login` com qualquer usuário e senha), devolvem 404 com o corpo de erro de cada ferramenta e recusam qualquer método além de GET (405). No contêiner `fakes`, os fixtures ficam em `/usr/share/inet-palantir/fixtures` (`palantir fakeserver --fixtures`).
+Simuladores do Netdisco e do LibreNMS para os testes e o ambiente local: `NewNetdisco(fixtures fs.FS)` e `NewLibreNMS(fixtures fs.FS)` servem os fixtures anonimizados de `testdata/` nas rotas reais (docs/apis/), exigem o cabeçalho `Authorization` como as APIs reais (o Netdisco falso também emite chave em `POST /login` com qualquer usuário e senha), devolvem 404 com o corpo de erro de cada ferramenta e respondem 405 a método não simulado. As gravações do provisionamento são simuladas em memória: no LibreNMS, `add_device` (device novo com `device_id` a partir de 9001), `update_device_field` e `del_device`, além de `get_device` por id, hostname ou IP e `list_devices` com `type=ipv4|ipv6&query=`; no Netdisco, `POST` e `GET /api/v1/queue/jobs` (o job fica `queued`; o fake não descobre). Cada gravação fica em `GET /_fake/writes`, sem a community. No contêiner `fakes`, os fixtures ficam em `/usr/share/inet-palantir/fixtures` (`palantir fakeserver --fixtures`).
 
 ### `internal/sources`
 

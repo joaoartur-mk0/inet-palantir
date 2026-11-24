@@ -91,10 +91,12 @@ func (e webhookEnv) post(t *testing.T, remote, body, sig string, hdr ...string) 
 	return w
 }
 
+// evento é o corpo padrão do webhook do NetBox 4.7.4 (extras/webhooks.py).
 func evento(event, user string) string {
-	return `{"event":"` + event + `","timestamp":"2026-11-23T10:00:00Z","model":"device","username":"` + user +
-		`","request_id":"9c1e7f2a-0000-4000-8000-000000000001","data":{"id":42,"name":"SW-TESTE-01",` +
-		`"primary_ip":{"id":7,"address":"192.0.2.10/24"},"custom_fields":{"librenms_id":15}},"snapshots":{}}`
+	return `{"event":"` + event + `","timestamp":"2026-11-23T10:00:00Z","object_type":"dcim.device",` +
+		`"data":{"id":42,"name":"SW-TESTE-01","primary_ip":{"id":7,"address":"192.0.2.10/24"},"custom_fields":{"librenms_id":15}},` +
+		`"request":{"id":"9c1e7f2a-0000-4000-8000-000000000001","path":"/api/dcim/devices/42/","method":"PATCH","GET":{},"user":"` + user + `"},` +
+		`"snapshots":{"prechange":null,"postchange":{}}}`
 }
 
 func TestWebhookEnfileiraEventoValido(t *testing.T) {
@@ -183,10 +185,10 @@ func TestWebhookSemOrigensRecusaTudo(t *testing.T) {
 func TestWebhookCorpoInvalido(t *testing.T) {
 	e := newWebhookEnv(t)
 	for nome, body := range map[string]string{
-		"não json":       "x",
-		"evento":         strings.Replace(evento("updated", "noc"), `"updated"`, `"job_started"`, 1),
-		"sem request_id": strings.Replace(evento("updated", "noc"), `9c1e7f2a-0000-4000-8000-000000000001`, ``, 1),
-		"sem data.id":    strings.Replace(evento("updated", "noc"), `"id":42,`, ``, 1),
+		"não json":        "x",
+		"evento":          strings.Replace(evento("updated", "noc"), `"updated"`, `"job_started"`, 1),
+		"sem object_type": strings.Replace(evento("updated", "noc"), `"dcim.device"`, `""`, 1),
+		"sem data.id":     strings.Replace(evento("updated", "noc"), `"id":42,`, ``, 1),
 	} {
 		assert.Equal(t, http.StatusBadRequest, e.post(t, "10.0.0.5:1", body, sign(body)).Code, nome)
 	}
@@ -201,13 +203,23 @@ func TestWebhookCorpoGrandeDemais(t *testing.T) {
 
 func TestWebhookDeviceExcluidoGuardaUltimoEstado(t *testing.T) {
 	e := newWebhookEnv(t)
-	body := evento("object_deleted", "noc")
+	body := evento("deleted", "noc")
 	require.Equal(t, http.StatusAccepted, e.post(t, "10.0.0.5:1", body, sign(body)).Code)
 	require.Len(t, e.sink.got, 1)
 	ev := e.sink.got[0]
 	assert.Equal(t, EventDeleted, ev.Event)
 	require.NotNil(t, ev.Deleted)
 	assert.Equal(t, DeletedDevice{Name: "SW-TESTE-01", PrimaryIP: netip.MustParseAddr("192.0.2.10"), LibreNMSID: 15}, *ev.Deleted)
+}
+
+func TestWebhookSemRequisicaoUsaOInstante(t *testing.T) {
+	e := newWebhookEnv(t)
+	body := `{"event":"updated","timestamp":"2026-11-23T10:00:00.123+00:00","object_type":"dcim.device","data":{"id":42}}`
+	require.Equal(t, http.StatusAccepted, e.post(t, "10.0.0.5:1", body, sign(body)).Code)
+	require.Len(t, e.sink.got, 1)
+	assert.Equal(t, "sem-requisicao:2026-11-23T10:00:00.123+00:00", e.sink.got[0].RequestID)
+	assert.Empty(t, e.sink.got[0].Username)
+	assert.False(t, e.sink.got[0].Ignored, "sem requisição não é do Palantir, que sempre grava pela API")
 }
 
 func TestWebhookFalhaAoRegistrar(t *testing.T) {

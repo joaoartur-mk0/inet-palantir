@@ -88,10 +88,11 @@ docker-up-lab: docker-build ## como docker-up, lendo Netdisco e LibreNMS de .loc
 	./deploy/docker/wait-ready.sh 600
 	$(MAKE) --no-print-directory docker-base
 
-docker-base: ## usuário palantir e token no NetBox local, e o cadastro base pelo palantir netbox-init
+docker-base: ## usuário palantir e token no NetBox local, cadastro base pelo palantir netbox-init e webhook do Palantir
 	$(NBSHELL) -c "$$(cat $(SEED_DIR)/base.py)"
 	./deploy/docker/netbox-token.sh
 	./deploy/docker/netbox-init.sh
+	./deploy/docker/netbox-webhook.sh
 
 docker-seed: ## site e devices de exemplo no NetBox local (fixtures dos fakes); depois do docker-up
 	$(NBSHELL) -c "$$(cat $(SEED_DIR)/seed.py)"

@@ -13,7 +13,9 @@ import (
 
 // Os fakes simulam as APIs do Netdisco e do LibreNMS no ambiente local e
 // nos testes, servindo os fixtures anonimizados de testdata/ (contratos em
-// docs/apis/). Só leitura: qualquer outro método responde 405.
+// docs/apis/). Leitura dos fixtures; as gravações do provisionamento (0.4)
+// são aceitas, guardadas em memória e listadas em /_fake/writes. Outro
+// método numa rota de leitura responde 405.
 
 func newEngine(name string) *gin.Engine {
 	r := gin.New()
@@ -26,7 +28,7 @@ func newEngine(name string) *gin.Engine {
 	})
 	r.HandleMethodNotAllowed = true
 	r.NoMethod(func(c *gin.Context) {
-		c.JSON(http.StatusMethodNotAllowed, gin.H{"fake": name, "erro": "fake só de leitura"})
+		c.JSON(http.StatusMethodNotAllowed, gin.H{"fake": name, "erro": "método não simulado"})
 	})
 	return r
 }

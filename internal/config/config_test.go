@@ -208,6 +208,13 @@ func TestLoadRecusaCampoDesconhecido(t *testing.T) {
 	assert.Contains(t, err.Error(), "colectors")
 }
 
+func TestProvisionarNoAmbienteLocalSoContraOsFakes(t *testing.T) {
+	_, err := carregar(t, mesclar(configMinima, "env: local\nmodes: { provision: apply }\nnetdisco: { url: \"http://fakes:9000\" }\nlibrenms: { url: \"http://fakes:9001\" }\n"), segredosMinimos)
+	require.NoError(t, err)
+	_, err = carregar(t, mesclar(configMinima, "env: lab\nmodes: { provision: apply }\n"), segredosMinimos)
+	require.NoError(t, err, "laboratório grava nas ferramentas de laboratório")
+}
+
 func TestWebhookSourcesEProxies(t *testing.T) {
 	cfg, err := carregar(t, mesclar(configMinima, "netbox: { url: \"http://nb\", service_username: palantir, webhook_sources: [\"10.0.0.5\", \"2001:db8::/64\"] }\n"), segredosMinimos)
 	require.NoError(t, err)
@@ -234,6 +241,7 @@ func TestValidate(t *testing.T) {
 		{"sem usuário de serviço", "netbox: { url: \"http://nb\", service_username: \"\" }\n", "netbox.service_username"},
 		{"origem do webhook inválida", "netbox: { url: \"http://nb\", service_username: palantir, webhook_sources: [\"netbox.local\"] }\n", "netbox.webhook_sources[0]"},
 		{"carência curta demais", "provision: { removal_grace: 10m }\n", "provision.removal_grace"},
+		{"local gravando fora dos fakes", "env: local\nmodes: { provision: apply }\nnetdisco: { url: \"http://netdisco.producao\" }\nlibrenms: { url: \"http://fakes:9001\" }\n", "modes.provision"},
 		{"proxy confiável inválido", "trusted_proxies: [\"10.0.0.0/33\"]\n", "trusted_proxies[0]"},
 	}
 	for _, c := range casos {
