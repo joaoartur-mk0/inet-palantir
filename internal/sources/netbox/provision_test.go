@@ -78,3 +78,19 @@ func TestJournalDoDevice(t *testing.T) {
 	require.NoError(t, s.Journal(t.Context(), 42, JournalWarning, "netdisco ainda não descobriu", model.Apply))
 	assert.Equal(t, map[string]any{"assigned_object_type": "dcim.device", "assigned_object_id": float64(42), "kind": "warning", "comments": "netdisco ainda não descobriu"}, body)
 }
+
+func TestDevicesWithIP(t *testing.T) {
+	var query string
+	s := newStore(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.RawQuery
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"count":3,"results":[
+			{"id":1,"address":"192.0.2.10/24","assigned_object_type":"dcim.interface","assigned_object":{"id":5,"name":"MEth0","device":{"id":11,"name":"X2"}}},
+			{"id":2,"address":"192.0.2.10/32","assigned_object_type":"dcim.interface","assigned_object":{"id":6,"name":"Lo0","device":{"id":11,"name":"X2"}}},
+			{"id":3,"address":"192.0.2.10/24","assigned_object_type":"virtualization.vminterface","assigned_object":{"id":7,"virtual_machine":{"id":3}}}]}`))
+	}))
+	ids, err := s.DevicesWithIP(t.Context(), netip.MustParseAddr("192.0.2.10"))
+	require.NoError(t, err)
+	assert.Contains(t, query, "address=192.0.2.10")
+	assert.Equal(t, []int{11}, ids)
+}

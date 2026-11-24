@@ -181,3 +181,25 @@ func TestEventoDuranteJobEmExecucaoGanhaAcompanhamento(t *testing.T) {
 	}, 20*time.Second, 100*time.Millisecond)
 	assert.Equal(t, res.Job.ID, after, "acompanhamento do job em execução")
 }
+
+func TestProvisionDeviceEsperaOutroJobDoMesmoDevice(t *testing.T) {
+	fp := &fakeProvisioner{}
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: fp, RemovalGrace: time.Hour})
+	// Outro job do device 42 com a trava (um add_device demorado).
+	release, ok, err := lockDevice(ctx, c.pool, 42)
+	require.NoError(t, err)
+	require.True(t, ok)
+	_, ok2, err := lockDevice(ctx, c.pool, 42)
+	require.NoError(t, err)
+	require.False(t, ok2, "um job por device")
+
+	require.NoError(t, c.Start(ctx))
+	t.Cleanup(func() { _ = c.Stop(context.WithoutCancel(ctx)) })
+	evento(ctx, t, c, "trava", "dcim.device", 42, nil)
+	var snoozed int
+	require.Eventually(t, func() bool {
+		return c.pool.QueryRow(ctx, `SELECT count(*) FROM river_job WHERE kind = 'provision_device' AND state = 'scheduled' AND attempt = 0`).Scan(&snoozed) == nil && snoozed == 1
+	}, 20*time.Second, 100*time.Millisecond, "adiado enquanto o outro roda")
+	assert.Empty(t, fp.calls())
+	release()
+}

@@ -47,10 +47,10 @@ var errStopped = errors.New("jobs já desligados")
 
 // registerWorkers adiciona os workers de cada job e devolve quantos foram
 // registrados. Sem prov, os de provisionamento ficam de fora.
-func registerWorkers(workers *river.Workers, prov *Provisioning, log *slog.Logger) int {
+func registerWorkers(workers *river.Workers, prov *Provisioning, pool *pgxpool.Pool, log *slog.Logger) int {
 	n := 0
 	if prov != nil {
-		n += addProvisionWorkers(workers, prov, log)
+		n += addProvisionWorkers(workers, prov, pool, log)
 	}
 	return n
 }
@@ -61,7 +61,7 @@ func registerWorkers(workers *river.Workers, prov *Provisioning, log *slog.Logge
 // processa filas.
 func NewClient(pool *pgxpool.Pool, conc config.Concurrency, log *slog.Logger, prov *Provisioning) (*Client, error) {
 	workers := river.NewWorkers()
-	n := registerWorkers(workers, prov, log)
+	n := registerWorkers(workers, prov, pool, log)
 
 	cfg := &river.Config{
 		Logger:          log.With("component", "river"),

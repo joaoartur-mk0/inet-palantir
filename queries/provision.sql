@@ -19,6 +19,13 @@ WHERE kind = 'device' AND netbox_id = @netbox_id
 ORDER BY updated_at DESC
 LIMIT 1;
 
+-- name: OtherDevicesWithLibreNMSID :many
+-- Outros devices do NetBox ligados ao mesmo device do LibreNMS: antes de
+-- desativar ou remover, o vínculo pode já ser de um device recriado.
+SELECT netbox_id::int AS netbox_id FROM id_map
+WHERE kind = 'device' AND librenms_id = @librenms_id
+  AND netbox_id IS NOT NULL AND netbox_id <> @except_netbox_id;
+
 -- name: LastMarker :one
 -- Último marco de saída do device (target netbox): decommission quando o
 -- device passou a sair (decommissioning ou exclusão), restore quando
@@ -26,5 +33,14 @@ LIMIT 1;
 SELECT action, created_at
 FROM provisioning_log
 WHERE netbox_id = @netbox_id AND target = 'netbox' AND action IN ('decommission', 'restore')
+  AND mode = @mode
 ORDER BY id DESC
 LIMIT 1;
+
+-- name: TryLockDevice :one
+-- Trava consultiva por device (sessão): um provisionamento ou remoção do
+-- mesmo device por vez. @class separa estas travas das outras do banco.
+SELECT pg_try_advisory_lock(@class::int, @netbox_id::int) AS locked;
+
+-- name: UnlockDevice :exec
+SELECT pg_advisory_unlock(@class::int, @netbox_id::int);

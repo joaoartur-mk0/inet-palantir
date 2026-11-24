@@ -142,12 +142,12 @@ func (r StoreRecorder) IDsByNetBoxID(ctx context.Context, id int) (string, model
 }
 
 // LastMarker é o último marco de saída registrado do device.
-func (r StoreRecorder) LastMarker(ctx context.Context, netboxID int) (ActionKind, time.Time, bool, error) {
+func (r StoreRecorder) LastMarker(ctx context.Context, netboxID int, mode model.Mode) (ActionKind, time.Time, bool, error) {
 	v, err := int32Of(netboxID)
 	if err != nil {
 		return "", time.Time{}, false, err
 	}
-	m, err := r.Q.LastMarker(ctx, v)
+	m, err := r.Q.LastMarker(ctx, store.LastMarkerParams{NetboxID: v, Mode: string(mode)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", time.Time{}, false, nil
 	}
@@ -155,4 +155,26 @@ func (r StoreRecorder) LastMarker(ctx context.Context, netboxID int) (ActionKind
 		return "", time.Time{}, false, fmt.Errorf("marco de saída do device %d: %w", netboxID, err)
 	}
 	return ActionKind(m.Action), m.CreatedAt.Time, true, nil
+}
+
+// OtherDevicesWithLibreNMSID lista os outros devices ligados ao mesmo
+// device do LibreNMS no id_map.
+func (r StoreRecorder) OtherDevicesWithLibreNMSID(ctx context.Context, libreID, exceptNetBoxID int) ([]int, error) {
+	l, err := int32Of(libreID)
+	if err != nil {
+		return nil, err
+	}
+	e, err := int32Of(exceptNetBoxID)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := r.Q.OtherDevicesWithLibreNMSID(ctx, store.OtherDevicesWithLibreNMSIDParams{LibrenmsID: &l, ExceptNetboxID: &e})
+	if err != nil {
+		return nil, fmt.Errorf("id_map do librenms_id %d: %w", libreID, err)
+	}
+	out := make([]int, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, int(id))
+	}
+	return out, nil
 }

@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/netip"
+	"slices"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/sources/netbox/nbapi"
@@ -92,4 +94,32 @@ func (s *Store) Journal(ctx context.Context, deviceID int, kind, msg string, mod
 		return statusError("POST "+path, status, body)
 	}
 	return nil
+}
+
+// DevicesWithIP devolve os ids dos devices com o IP numa interface
+// (GET /api/ipam/ip-addresses/?address=<ip>, qualquer máscara). Usado
+// antes de desativar ou remover: um IP de um device excluído pode já ser
+// de outro device.
+func (s *Store) DevicesWithIP(ctx context.Context, ip netip.Addr) ([]int, error) {
+	addr := []string{ip.Unmap().String()}
+	limit := 50
+	r, err := s.api.IpamIpAddressesListWithResponse(ctx, &nbapi.IpamIpAddressesListParams{Address: &addr, Limit: &limit})
+	if err != nil {
+		return nil, fmt.Errorf("netbox: GET /api/ipam/ip-addresses/?address=%s: %w", addr[0], err)
+	}
+	if r.StatusCode() != http.StatusOK || r.JSON200 == nil {
+		return nil, statusError("GET /api/ipam/ip-addresses/?address="+addr[0], r.StatusCode(), r.Body)
+	}
+	var ids []int
+	for _, a := range r.JSON200.Results {
+		if deref(a.AssignedObjectType) != "dcim.interface" {
+			continue
+		}
+		obj, _ := a.AssignedObject.(map[string]any)
+		dev, _ := obj["device"].(map[string]any)
+		if id, ok := dev["id"].(float64); ok && id > 0 && !slices.Contains(ids, int(id)) {
+			ids = append(ids, int(id))
+		}
+	}
+	return ids, nil
 }

@@ -67,9 +67,15 @@ const lastMarker = `-- name: LastMarker :one
 SELECT action, created_at
 FROM provisioning_log
 WHERE netbox_id = $1 AND target = 'netbox' AND action IN ('decommission', 'restore')
+  AND mode = $2
 ORDER BY id DESC
 LIMIT 1
 `
+
+type LastMarkerParams struct {
+	NetboxID int32
+	Mode     string
+}
 
 type LastMarkerRow struct {
 	Action    string
@@ -79,11 +85,44 @@ type LastMarkerRow struct {
 // Último marco de saída do device (target netbox): decommission quando o
 // device passou a sair (decommissioning ou exclusão), restore quando
 // voltou. A carência da remoção conta do decommission (R8).
-func (q *Queries) LastMarker(ctx context.Context, netboxID int32) (LastMarkerRow, error) {
-	row := q.db.QueryRow(ctx, lastMarker, netboxID)
+func (q *Queries) LastMarker(ctx context.Context, arg LastMarkerParams) (LastMarkerRow, error) {
+	row := q.db.QueryRow(ctx, lastMarker, arg.NetboxID, arg.Mode)
 	var i LastMarkerRow
 	err := row.Scan(&i.Action, &i.CreatedAt)
 	return i, err
+}
+
+const otherDevicesWithLibreNMSID = `-- name: OtherDevicesWithLibreNMSID :many
+SELECT netbox_id::int AS netbox_id FROM id_map
+WHERE kind = 'device' AND librenms_id = $1
+  AND netbox_id IS NOT NULL AND netbox_id <> $2
+`
+
+type OtherDevicesWithLibreNMSIDParams struct {
+	LibrenmsID     *int32
+	ExceptNetboxID *int32
+}
+
+// Outros devices do NetBox ligados ao mesmo device do LibreNMS: antes de
+// desativar ou remover, o vínculo pode já ser de um device recriado.
+func (q *Queries) OtherDevicesWithLibreNMSID(ctx context.Context, arg OtherDevicesWithLibreNMSIDParams) ([]int32, error) {
+	rows, err := q.db.Query(ctx, otherDevicesWithLibreNMSID, arg.LibrenmsID, arg.ExceptNetboxID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int32{}
+	for rows.Next() {
+		var netbox_id int32
+		if err := rows.Scan(&netbox_id); err != nil {
+			return nil, err
+		}
+		items = append(items, netbox_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const resolvePendingItem = `-- name: ResolvePendingItem :execrows
@@ -105,4 +144,36 @@ func (q *Queries) ResolvePendingItem(ctx context.Context, arg ResolvePendingItem
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const tryLockDevice = `-- name: TryLockDevice :one
+SELECT pg_try_advisory_lock($1::int, $2::int) AS locked
+`
+
+type TryLockDeviceParams struct {
+	Class    int32
+	NetboxID int32
+}
+
+// Trava consultiva por device (sessão): um provisionamento ou remoção do
+// mesmo device por vez. @class separa estas travas das outras do banco.
+func (q *Queries) TryLockDevice(ctx context.Context, arg TryLockDeviceParams) (bool, error) {
+	row := q.db.QueryRow(ctx, tryLockDevice, arg.Class, arg.NetboxID)
+	var locked bool
+	err := row.Scan(&locked)
+	return locked, err
+}
+
+const unlockDevice = `-- name: UnlockDevice :exec
+SELECT pg_advisory_unlock($1::int, $2::int)
+`
+
+type UnlockDeviceParams struct {
+	Class    int32
+	NetboxID int32
+}
+
+func (q *Queries) UnlockDevice(ctx context.Context, arg UnlockDeviceParams) error {
+	_, err := q.db.Exec(ctx, unlockDevice, arg.Class, arg.NetboxID)
+	return err
 }

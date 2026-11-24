@@ -47,7 +47,7 @@ func TestIDMapPorNetBoxIDComNomeRepetido(t *testing.T) {
 
 func TestMarcoDeSaidaNoBanco(t *testing.T) {
 	ctx, r := recorderDeTeste(t)
-	_, _, ok, err := r.LastMarker(ctx, 42)
+	_, _, ok, err := r.LastMarker(ctx, 42, model.Apply)
 	require.NoError(t, err)
 	assert.False(t, ok)
 	for _, m := range []ActionKind{MarkDecommission, MarkRestore, MarkDecommission} {
@@ -55,9 +55,19 @@ func TestMarcoDeSaidaNoBanco(t *testing.T) {
 	}
 	// Uma ação numa ferramenta não é marco.
 	require.NoError(t, r.LogAction(ctx, LogEntry{NetBoxID: 42, Target: LibreNMS, Action: ActionDisable, Mode: model.Apply, Result: ResultOK}))
-	mark, at, ok, err := r.LastMarker(ctx, 42)
+	mark, at, ok, err := r.LastMarker(ctx, 42, model.Apply)
 	require.NoError(t, err)
 	require.True(t, ok)
 	assert.Equal(t, MarkDecommission, mark)
 	assert.WithinDuration(t, time.Now(), at, time.Minute)
+	_, _, ok, err = r.LastMarker(ctx, 42, model.DryRun)
+	require.NoError(t, err)
+	assert.False(t, ok, "marco de apply não vale para dry-run, e vice-versa")
+
+	// id_map: outro device com o mesmo librenms_id.
+	require.NoError(t, r.SaveIDs(ctx, "a", model.ExternalIDs{NetBox: 1, LibreNMS: 9}))
+	require.NoError(t, r.SaveIDs(ctx, "b", model.ExternalIDs{NetBox: 2, LibreNMS: 9}))
+	others, err := r.OtherDevicesWithLibreNMSID(ctx, 9, 1)
+	require.NoError(t, err)
+	assert.Equal(t, []int{2}, others)
 }

@@ -146,9 +146,29 @@ type marker struct {
 	at   time.Time
 }
 
-func (w *fakeWorld) LastMarker(_ context.Context, id int) (ActionKind, time.Time, bool, error) {
+func (w *fakeWorld) LastMarker(_ context.Context, id int, _ model.Mode) (ActionKind, time.Time, bool, error) {
 	m, ok := w.markers[id]
 	return m.kind, m.at, ok, nil
+}
+
+func (w *fakeWorld) OtherDevicesWithLibreNMSID(_ context.Context, libreID, except int) ([]int, error) {
+	var out []int
+	for _, ids := range w.ids {
+		if ids.LibreNMS == libreID && ids.NetBox != except && ids.NetBox != 0 {
+			out = append(out, ids.NetBox)
+		}
+	}
+	return out, nil
+}
+
+func (w *fakeWorld) DevicesWithIP(_ context.Context, ip netip.Addr) ([]int, error) {
+	var out []int
+	for id, d := range w.devices {
+		if d.MgmtIP == ip {
+			out = append(out, id)
+		}
+	}
+	return out, nil
 }
 
 // remove roda a remoção e exige que a carência já tenha acabado.
@@ -494,4 +514,83 @@ func TestSNMPv3PendenciaDizOMotivo(t *testing.T) {
 	require.NoError(t, err)
 	detail, _ := w.pending[PendingBlocked+"|netbox-device:42"].(map[string]any)
 	assert.Contains(t, detail["motivos"], `librenms: credential_profile "padrao" com snmp v3, sem suporte no cadastro (só v1 e v2c)`)
+}
+
+func TestRemocaoNaoApagaODeviceRecriadoComOMesmoVinculo(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[10] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 10, nil)
+	require.NoError(t, err)
+	ip := netip.MustParseAddr("192.0.2.10")
+
+	// X é excluído (desativado, remoção agendada) e recriado como X',
+	// com o mesmo IP, que reaproveita o device do LibreNMS.
+	delete(w.devices, 10)
+	_, err = svc.Provision(t.Context(), 10, &Deleted{Name: "SW-TESTE-01", PrimaryIP: ip, LibreNMSID: 101})
+	require.NoError(t, err)
+	novo := deviceOK()
+	novo.IDs.NetBox = 11
+	w.devices[11] = novo
+	_, err = svc.Provision(t.Context(), 11, nil)
+	require.NoError(t, err)
+	require.False(t, w.libre[101], "reativado para X'")
+
+	w.clock = w.clock.Add(8 * 24 * time.Hour)
+	w.calls = nil
+	remove(t, svc, 10, nil)
+	assert.Empty(t, w.calls, "nada do X' é removido")
+	assert.Contains(t, w.libre, 101)
+	assert.True(t, w.nd[ip])
+}
+
+func TestExclusaoFechaAPendencia(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	d := deviceOK()
+	d.Tags = nil
+	w.devices[7] = d
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 7, nil)
+	require.NoError(t, err)
+	require.Contains(t, w.pending, PendingBlocked+"|netbox-device:7")
+	delete(w.devices, 7)
+	_, err = svc.Provision(t.Context(), 7, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.pending, PendingBlocked+"|netbox-device:7")
+}
+
+func TestR2_RemocaoEmDryRunTerminaSemReagendar(t *testing.T) {
+	w := newWorld(t, model.DryRun)
+	ip := netip.MustParseAddr("192.0.2.10")
+	w.libre[15], w.libreIP[ip] = false, 15 // ativo no LibreNMS
+	d := deviceOK()
+	d.Status = StatusDecommissioning
+	d.IDs.LibreNMS = 15
+	w.devices[42] = d
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.clock = w.clock.Add(7 * 24 * time.Hour)
+	remove(t, svc, 42, nil)
+	last := w.logs[len(w.logs)-1]
+	assert.Equal(t, ActionRemove, last.Action)
+	assert.Equal(t, ResultSkipped, last.Result)
+	assert.False(t, w.libre[15], "nada gravado")
+}
+
+func TestRecusaDoCadastroViraPendencia(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	svc.Monitor = refusing{w}
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.Error(t, err, "o job tenta de novo")
+	detail, _ := w.pending[PendingBlocked+"|netbox-device:42"].(map[string]any)
+	assert.Contains(t, fmt.Sprint(detail["motivos"]), "librenms recusou o cadastro")
+}
+
+type refusing struct{ *fakeWorld }
+
+func (refusing) Ensure(context.Context, model.Device, config.SNMPCredential, model.Mode) (int, error) {
+	return 0, errors.New("librenms: POST /api/v0/devices: HTTP 500: Could not connect to 192.0.2.10, please check the snmp details")
 }

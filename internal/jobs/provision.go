@@ -4,13 +4,16 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/provision"
+	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 )
 
 // Provisioner aplica a tabela 3.3 a um device (provision.Service).
@@ -102,6 +105,42 @@ func (PostProvisionCheckArgs) InsertOpts() river.InsertOpts {
 		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}}
 }
 
+// deviceLockClass separa as travas consultivas do provisionamento ("PAL").
+const deviceLockClass = 0x50414c
+
+// lockedRetry é a espera de um job cujo device já está sendo provisionado.
+const lockedRetry = 10 * time.Second
+
+// lockDevice pega a trava do device numa conexão própria; ok falso quando
+// outro job do mesmo device está rodando.
+func lockDevice(ctx context.Context, pool *pgxpool.Pool, netboxID int) (release func(), ok bool, err error) {
+	id, err := int32Of(netboxID)
+	if err != nil {
+		return nil, false, err
+	}
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		return nil, false, fmt.Errorf("trava do device %d: %w", netboxID, err)
+	}
+	q := store.New(conn)
+	locked, err := q.TryLockDevice(ctx, store.TryLockDeviceParams{Class: deviceLockClass, NetboxID: id})
+	if err != nil || !locked {
+		conn.Release()
+		return nil, false, err
+	}
+	return func() {
+		_ = q.UnlockDevice(context.WithoutCancel(ctx), store.UnlockDeviceParams{Class: deviceLockClass, NetboxID: id})
+		conn.Release()
+	}, true, nil
+}
+
+func int32Of(n int) (int32, error) {
+	if n < 0 || n > math.MaxInt32 {
+		return 0, fmt.Errorf("id %d fora do intervalo", n)
+	}
+	return int32(n), nil
+}
+
 // netboxEventWorker traduz o evento em provision_device. Na 0.4, só
 // eventos de device provisionam; os outros ficam registrados e encerram.
 type netboxEventWorker struct {
@@ -142,9 +181,18 @@ func (w *netboxEventWorker) Work(ctx context.Context, job *river.Job[NetboxEvent
 type provisionDeviceWorker struct {
 	river.WorkerDefaults[ProvisionDeviceArgs]
 	prov *Provisioning
+	pool *pgxpool.Pool
 }
 
 func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[ProvisionDeviceArgs]) error {
+	release, ok, err := lockDevice(ctx, w.pool, job.Args.NetBoxID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return river.JobSnooze(lockedRetry) // outro job do device rodando
+	}
+	defer release()
 	out, err := w.prov.Service.Provision(ctx, job.Args.NetBoxID, job.Args.Deleted)
 	client := river.ClientFromContext[pgx.Tx](ctx)
 	if out.ScheduleRemoval {
@@ -165,9 +213,18 @@ func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[Provisi
 type removeDeviceWorker struct {
 	river.WorkerDefaults[RemoveDeviceArgs]
 	prov *Provisioning
+	pool *pgxpool.Pool
 }
 
 func (w *removeDeviceWorker) Work(ctx context.Context, job *river.Job[RemoveDeviceArgs]) error {
+	release, ok, err := lockDevice(ctx, w.pool, job.Args.NetBoxID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return river.JobSnooze(lockedRetry)
+	}
+	defer release()
 	wait, err := w.prov.Service.Remove(ctx, job.Args.NetBoxID, job.Args.Deleted)
 	if err == nil && wait > 0 {
 		// Snooze não gasta tentativa: espera o resto da carência.
@@ -185,10 +242,10 @@ func (w *postProvisionCheckWorker) Work(ctx context.Context, job *river.Job[Post
 	return w.prov.PostCheck.Run(ctx, job.Args.NetBoxID)
 }
 
-func addProvisionWorkers(workers *river.Workers, prov *Provisioning, log *slog.Logger) int {
+func addProvisionWorkers(workers *river.Workers, prov *Provisioning, pool *pgxpool.Pool, log *slog.Logger) int {
 	river.AddWorker(workers, &netboxEventWorker{prov: prov, log: log})
-	river.AddWorker(workers, &provisionDeviceWorker{prov: prov})
-	river.AddWorker(workers, &removeDeviceWorker{prov: prov})
+	river.AddWorker(workers, &provisionDeviceWorker{prov: prov, pool: pool})
+	river.AddWorker(workers, &removeDeviceWorker{prov: prov, pool: pool})
 	n := 3
 	if prov.PostCheck != nil {
 		river.AddWorker(workers, &postProvisionCheckWorker{prov: prov})

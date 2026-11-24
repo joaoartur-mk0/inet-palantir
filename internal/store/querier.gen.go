@@ -30,7 +30,10 @@ type Querier interface {
 	// Último marco de saída do device (target netbox): decommission quando o
 	// device passou a sair (decommissioning ou exclusão), restore quando
 	// voltou. A carência da remoção conta do decommission (R8).
-	LastMarker(ctx context.Context, netboxID int32) (LastMarkerRow, error)
+	LastMarker(ctx context.Context, arg LastMarkerParams) (LastMarkerRow, error)
+	// Outros devices do NetBox ligados ao mesmo device do LibreNMS: antes de
+	// desativar ou remover, o vínculo pode já ser de um device recriado.
+	OtherDevicesWithLibreNMSID(ctx context.Context, arg OtherDevicesWithLibreNMSIDParams) ([]int32, error)
 	// Fecha a pendência aberta de @kind para o objeto, sem decisão humana: o
 	// motivo deixou de existir (ex.: o device ganhou a tag monitorar).
 	ResolvePendingItem(ctx context.Context, arg ResolvePendingItemParams) (int64, error)
@@ -46,6 +49,10 @@ type Querier interface {
 	// Só leitura: o /readyz nunca cria tabela. Resolve o nome pelo search_path,
 	// como os SELECT abaixo.
 	TableExists(ctx context.Context, name string) (bool, error)
+	// Trava consultiva por device (sessão): um provisionamento ou remoção do
+	// mesmo device por vez. @class separa estas travas das outras do banco.
+	TryLockDevice(ctx context.Context, arg TryLockDeviceParams) (bool, error)
+	UnlockDevice(ctx context.Context, arg UnlockDeviceParams) error
 	// Registra uma inconsistência técnica, como collect_failed (R11).
 	UpsertFinding(ctx context.Context, arg UpsertFindingParams) error
 	// Grava o vínculo de um objeto entre as ferramentas. Idempotente (R3): repetir

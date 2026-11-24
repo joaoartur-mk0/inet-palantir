@@ -19,13 +19,14 @@ A `docs/concepcao.md` ainda não foi exportada; esta tabela foi aprovada em 2026
 | excluído do NetBox | desativa na hora; remove depois da carência | remove depois da carência |
 | autor do evento é o usuário `palantir` | ignorado (R6) | ignorado (R6) |
 
-Pré-requisitos (R7): status `active`, IP primário, platform e tag `monitorar`. Sem eles, o device vira a pendência `provision_blocked` (chave `netbox-device:<id>`, que não muda quando o device é renomeado; o nome e os motivos ficam no detalhe) e nada é chamado; a pendência fecha sozinha quando o device fica completo ou deixa de ser `active`. Sem SNMP v1 ou v2c com community no `credential_profile` do device em `secrets.yaml` (v3 não é aceito pelo cadastro), o Netdisco ainda é provisionado e o LibreNMS fica na mesma pendência.
+Pré-requisitos (R7): status `active`, IP primário, platform e tag `monitorar`. Sem eles, o device vira a pendência `provision_blocked` (chave `netbox-device:<id>`, que não muda quando o device é renomeado; o nome e os motivos ficam no detalhe) e nada é chamado; a pendência fecha sozinha quando o device fica completo, deixa de ser `active` ou é excluído. Uma recusa do `add_device` (SNMP sem resposta, device duplicado) também entra na pendência, com a mensagem do LibreNMS, e o job ainda tenta de novo. Sem SNMP v1 ou v2c com community no `credential_profile` do device em `secrets.yaml` (v3 não é aceito pelo cadastro), o Netdisco ainda é provisionado e o LibreNMS fica na mesma pendência.
 
 ## Identidade nas ferramentas
 
 - **LibreNMS:** pelo `librenms_id` do device; sem ele, pelo IP primário como hostname (como o Palantir cadastra) ou pelo único device cujo IP de gerência (`ip`) é o primário. Um IP que só aparece numa interface de outro device, ou em mais de um, não identifica nada: o resultado seria alvo de desativação e remoção. Um device que já estava no LibreNMS sem o vínculo não é cadastrado de novo: o Palantir só grava o `librenms_id`.
 - **Netdisco:** pelo `netdisco_ip`; sem ele, pelo IP primário. A descoberta é pedida para esse mesmo IP. O Palantir não grava o `netdisco_ip` a partir da descoberta: sem ele, a identidade acompanha a troca do IP primário. O `netdisco_ip` vem da importação (o IP canônico que o Netdisco informa).
 - O `librenms_id` novo vai para o custom field do device (num PATCH só com ele; nome, tags e agrupamentos não mudam, R5), e os vínculos com o IP do Netdisco vão para o `id_map`, na linha do mesmo `netbox_id` (um nome repetido em outro site ganha linha própria). O PATCH é feito pelo usuário `palantir`, e o webhook que ele gera é ignorado (R6).
+- **Vínculo de outro device:** antes de desativar ou remover um device excluído (ou de remover após a carência), o Palantir confere se o device do LibreNMS já está ligado a outro device do NetBox (`id_map`) e se o IP já está numa interface de outro device (`GET /api/ipam/ip-addresses/?address=`). O que já é de outro device, por exemplo um device recriado com o mesmo IP, não é tocado, e a ação fica em `provisioning_log` como `skipped`. Na remoção, um `librenms_id` que não existe mais não cai para a busca pelo IP.
 - **Device excluído:** o webhook traz o último estado (nome, IP primário, `librenms_id`), que o Palantir guarda no `id_map` na hora; sem ele, o vínculo vem do `id_map`. Sem nenhum dos dois, não há o que desprovisionar.
 
 ## Carência (R8)
@@ -38,7 +39,9 @@ Na hora de remover, o estado é lido de novo:
 - ainda está ativo no LibreNMS (a desativação na saída falhou): é desativado agora, e a remoção espera a carência inteira;
 - a carência do marco ainda não acabou: o job se adia pelo tempo que falta, sem gastar tentativa.
 
-Há no máximo uma remoção agendada por device.
+Os marcos valem por modo: os de `dry-run` não contam para a carência do `apply`. Em `dry-run`, a remoção simulada segue o marco e termina, sem reagendar.
+
+Há no máximo uma remoção agendada por device, e um `provision_device` ou `remove_device` por vez para cada device (trava consultiva do PostgreSQL; o job que encontra a trava se adia por 10 s).
 
 ## Conferência depois do cadastro (`post_provision_check`)
 
