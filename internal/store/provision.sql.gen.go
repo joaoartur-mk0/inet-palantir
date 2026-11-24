@@ -63,19 +63,27 @@ func (q *Queries) InsertProvisioningLog(ctx context.Context, arg InsertProvision
 	return err
 }
 
-const lastDisabled = `-- name: LastDisabled :one
-SELECT max(created_at)::timestamptz AS at
+const lastMarker = `-- name: LastMarker :one
+SELECT action, created_at
 FROM provisioning_log
-WHERE netbox_id = $1 AND target = 'librenms' AND action = 'disable' AND result IN ('ok', 'skipped')
+WHERE netbox_id = $1 AND target = 'netbox' AND action IN ('decommission', 'restore')
+ORDER BY id DESC
+LIMIT 1
 `
 
-// Última desativação do device no LibreNMS (início da carência, R8),
-// também em dry-run. NULL quando nunca foi desativado.
-func (q *Queries) LastDisabled(ctx context.Context, netboxID int32) (pgtype.Timestamptz, error) {
-	row := q.db.QueryRow(ctx, lastDisabled, netboxID)
-	var at pgtype.Timestamptz
-	err := row.Scan(&at)
-	return at, err
+type LastMarkerRow struct {
+	Action    string
+	CreatedAt pgtype.Timestamptz
+}
+
+// Último marco de saída do device (target netbox): decommission quando o
+// device passou a sair (decommissioning ou exclusão), restore quando
+// voltou. A carência da remoção conta do decommission (R8).
+func (q *Queries) LastMarker(ctx context.Context, netboxID int32) (LastMarkerRow, error) {
+	row := q.db.QueryRow(ctx, lastMarker, netboxID)
+	var i LastMarkerRow
+	err := row.Scan(&i.Action, &i.CreatedAt)
+	return i, err
 }
 
 const resolvePendingItem = `-- name: ResolvePendingItem :execrows

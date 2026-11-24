@@ -49,7 +49,7 @@ func (f *fakeEscrita) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			_, _ = w.Write([]byte(`{"status":"error","message":"No devices found"}`))
 			return
 		}
-		_, _ = w.Write([]byte(`{"status":"ok","count":1,"devices":[{"device_id":"` + strconv.Itoa(id) + `","disabled":"0"}]}`))
+		_, _ = w.Write([]byte(`{"status":"ok","count":1,"devices":[{"device_id":"` + strconv.Itoa(id) + `","ip":"` + r.URL.Query().Get("query") + `","disabled":"0"}]}`))
 	case r.Method == http.MethodGet:
 		id, ok := f.byHost[host]
 		if !ok {
@@ -178,4 +178,23 @@ func TestLookupPorIDPorHostnameEPorIP(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, d)
 	assert.Empty(t, f.writes, "leitura não grava")
+}
+
+func TestDeviceByIPRecusaIPDeInterfaceDeOutroDevice(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/api/v0/devices" {
+			// O IP está numa interface de um roteador cujo IP de gerência é outro.
+			_, _ = w.Write([]byte(`{"status":"ok","count":1,"devices":[{"device_id":"70","ip":"203.0.113.1"}]}`))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"status":"error","message":"Device does not exist"}`))
+	}))
+	t.Cleanup(srv.Close)
+	c, err := NewClient(srv.URL, config.API{Concurrency: 1, Timeout: 5 * time.Second}, config.NewSecret("tok"))
+	require.NoError(t, err)
+	d, err := c.DeviceByIP(t.Context(), netip.MustParseAddr("192.0.2.30"))
+	require.NoError(t, err)
+	assert.Nil(t, d, "nunca vira alvo de desativação ou remoção")
 }

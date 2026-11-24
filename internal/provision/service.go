@@ -1,6 +1,7 @@
 package provision
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -69,9 +70,9 @@ type Recorder interface {
 	SaveIDs(ctx context.Context, name string, ids model.ExternalIDs) error
 	// IDsByNetBoxID acha um device excluído pelo vínculo guardado.
 	IDsByNetBoxID(ctx context.Context, id int) (name string, ids model.ExternalIDs, ok bool, err error)
-	// LastDisabled é o instante da última desativação do device no
-	// LibreNMS registrada em provisioning_log (início da carência, R8).
-	LastDisabled(ctx context.Context, netboxID int) (at time.Time, ok bool, err error)
+	// LastMarker é o último marco de saída do device (MarkDecommission ou
+	// MarkRestore) registrado em provisioning_log.
+	LastMarker(ctx context.Context, netboxID int) (mark ActionKind, at time.Time, ok bool, err error)
 }
 
 // Deleted é o último estado de um device excluído, mandado pelo webhook.
@@ -183,21 +184,36 @@ func (s *Service) current(ctx context.Context, t target) (Current, int, error) {
 	return cur, foundID, nil
 }
 
-func (s *Service) snmp(d *model.Device) (config.SNMPCredential, bool) {
+// snmp devolve a credencial do cadastro no LibreNMS ou o motivo de não
+// haver uma utilizável.
+func (s *Service) snmp(d *model.Device) (config.SNMPCredential, string) {
 	if d == nil {
-		return config.SNMPCredential{}, false
+		return config.SNMPCredential{}, "sem device"
 	}
 	p, ok := s.Profiles[d.CredentialProfile]
-	if !ok || p.SNMP == nil || p.SNMP.Community.IsZero() {
-		return config.SNMPCredential{}, false
+	switch {
+	case !ok:
+		return config.SNMPCredential{}, "não existe em secrets.yaml"
+	case p.SNMP == nil || p.SNMP.Community.IsZero():
+		return config.SNMPCredential{}, "sem snmp.community em secrets.yaml"
 	}
 	// O cadastro no LibreNMS aceita só v1 e v2c (community); v3 vira
 	// pendência, não erro repetido do job.
-	switch strings.ToLower(strings.TrimSpace(p.SNMP.Version)) {
+	switch v := strings.ToLower(strings.TrimSpace(p.SNMP.Version)); v {
 	case "", "v1", "v2c":
-		return *p.SNMP, true
+		return *p.SNMP, ""
+	default:
+		return config.SNMPCredential{}, fmt.Sprintf("com snmp %s, sem suporte no cadastro (só v1 e v2c)", v)
 	}
-	return config.SNMPCredential{}, false
+}
+
+// mark registra um marco de saída do device.
+func (s *Service) mark(ctx context.Context, netboxID int, name string, m ActionKind) error {
+	e := LogEntry{NetBoxID: netboxID, Target: TargetNetBox, Action: m, Mode: s.Mode, Result: ResultOK, Detail: map[string]any{"device": name}}
+	if err := s.Rec.LogAction(ctx, e); err != nil {
+		return fmt.Errorf("gravar provisioning_log: %w", err)
+	}
+	return nil
 }
 
 // Provision aplica a tabela 3.3 ao device netboxID. del vem do webhook de
@@ -230,8 +246,26 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 			return Outcome{}, err
 		}
 	}
-	snmp, hasSNMP := s.snmp(d)
-	dec := Decide(Input{Device: d, Current: cur, HasSNMP: hasSNMP})
+	snmp, snmpProblem := s.snmp(d)
+	dec := Decide(Input{Device: d, Current: cur, HasSNMP: snmpProblem == "", SNMPProblem: snmpProblem})
+
+	// Marcos de saída: a carência conta do primeiro evento de saída, e
+	// recomeça se o device voltou e saiu de novo (R8).
+	mark, _, hasMark, err := s.Rec.LastMarker(ctx, netboxID)
+	if err != nil {
+		return Outcome{}, err
+	}
+	leaving := d == nil || d.Status == StatusDecommissioning
+	switch {
+	case dec.ScheduleRemoval && (!hasMark || mark != MarkDecommission):
+		if err := s.mark(ctx, netboxID, t.name, MarkDecommission); err != nil {
+			return Outcome{}, err
+		}
+	case !leaving && hasMark && mark == MarkDecommission:
+		if err := s.mark(ctx, netboxID, t.name, MarkRestore); err != nil {
+			return Outcome{}, err
+		}
+	}
 
 	if d != nil {
 		if len(dec.Blocked) > 0 {
@@ -267,10 +301,9 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 			err = s.Monitor.Disable(ctx, libreID, s.Mode)
 		case Action{Netdisco, ActionDiscover}:
 			// O IP do Netdisco: netdisco_ip, se houver; senão o primário.
+			// O netdisco_ip não é gravado a partir da descoberta: sem ele,
+			// a identidade acompanha a troca de IP primário.
 			err = s.Topology.EnsureDiscovered(ctx, t.netdiscoIP, s.Mode)
-			if err == nil && s.Mode == model.Apply && t.netdiscoIP != d.IDs.NetdiscoIP {
-				learned.NetdiscoIP = t.netdiscoIP
-			}
 		default:
 			err = fmt.Errorf("ação %s/%s fora da tabela 3.3", a.Target, a.Kind)
 		}
@@ -282,25 +315,27 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		}
 	}
 
-	if d != nil && (learned.LibreNMS != 0 || learned.NetdiscoIP.IsValid()) {
+	if d != nil && learned.LibreNMS != 0 {
 		if err := s.NetBox.SetDeviceIDs(ctx, netboxID, learned, s.Mode); err != nil {
 			errs = append(errs, fmt.Errorf("gravar os vínculos no netbox: %w", err))
 		}
-		if s.Mode == model.Apply {
-			learned.NetBox = netboxID
-			if err := s.Rec.SaveIDs(ctx, t.name, learned); err != nil {
-				errs = append(errs, err)
-			}
+	}
+	if d != nil && s.Mode == model.Apply && (learned.LibreNMS != 0 || out.Provisioned) {
+		// id_map com o IP do Netdisco, para desprovisionar depois da exclusão.
+		ids := model.ExternalIDs{NetBox: netboxID, LibreNMS: cmp.Or(learned.LibreNMS, libreID), NetdiscoIP: t.netdiscoIP}
+		if err := s.Rec.SaveIDs(ctx, t.name, ids); err != nil {
+			errs = append(errs, err)
 		}
 	}
 	return out, errors.Join(errs...)
 }
 
 // Remove executa a remoção agendada (R8): só remove se o device continua
-// em decommissioning ou foi excluído do NetBox, e se a última desativação
-// já tem a carência inteira; senão devolve quanto falta (wait > 0), para o
-// job esperar de novo. Um device que voltou a active e saiu de novo conta
-// a carência da nova desativação.
+// em decommissioning ou foi excluído do NetBox e se o marco de saída já tem
+// a carência inteira; senão devolve quanto falta (wait > 0), para o job
+// esperar de novo. Um device que voltou e saiu de novo conta a carência da
+// nova saída. Se o device ainda está ativo no LibreNMS (a desativação
+// falhou), desativa agora e espera a carência inteira.
 func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) (wait time.Duration, err error) {
 	d, err := s.NetBox.Device(ctx, netboxID)
 	if err != nil {
@@ -318,15 +353,34 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) (wait 
 	if len(acts) == 0 && d != nil {
 		s.Log.InfoContext(ctx, "remoção cancelada: o device não está mais em decommissioning", "device", t.name, "status", d.Status)
 	}
-	if len(acts) > 0 && s.Grace > 0 {
-		last, ok, err := s.Rec.LastDisabled(ctx, netboxID)
-		if err != nil {
+	if len(acts) == 0 {
+		return 0, nil
+	}
+	if cur.LibreNMS == LibreNMSActive {
+		err := s.Monitor.Disable(ctx, libreID, s.Mode)
+		if err := s.record(ctx, netboxID, Action{LibreNMS, ActionDisable}, map[string]any{"device": t.name}, err); err != nil {
 			return 0, err
 		}
-		if left := last.Add(s.Grace).Sub(s.now()); ok && left > 0 {
-			s.Log.InfoContext(ctx, "remoção adiada: a carência conta da última desativação (R8)", "device", t.name, "faltam", left.String())
-			return left, nil
+		if err := s.mark(ctx, netboxID, t.name, MarkDecommission); err != nil {
+			return 0, err
 		}
+		s.Log.WarnContext(ctx, "remoção adiada: o device ainda estava ativo no LibreNMS; desativado agora (R8)", "device", t.name)
+		return s.Grace, nil
+	}
+	mark, at, ok, err := s.Rec.LastMarker(ctx, netboxID)
+	if err != nil {
+		return 0, err
+	}
+	if !ok || mark != MarkDecommission {
+		// Sem marco da saída atual: a carência começa agora.
+		if err := s.mark(ctx, netboxID, t.name, MarkDecommission); err != nil {
+			return 0, err
+		}
+		return s.Grace, nil
+	}
+	if left := at.Add(s.Grace).Sub(s.now()); left > 0 {
+		s.Log.InfoContext(ctx, "remoção adiada: a carência conta da saída atual (R8)", "device", t.name, "faltam", left.String())
+		return left, nil
 	}
 	var errs []error
 	for _, a := range acts {

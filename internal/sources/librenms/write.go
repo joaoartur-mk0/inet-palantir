@@ -30,8 +30,11 @@ func (c *Client) DeviceByID(ctx context.Context, id int) (*Device, error) {
 }
 
 // DeviceByIP acha o device cadastrado com o IP como hostname (como o
-// Palantir cadastra) ou, se não houver, com o IP numa interface
-// (list_devices type=ipv4/ipv6). nil, nil quando não acha.
+// Palantir cadastra) ou, se não houver, o único device cujo IP de
+// gerência (campo ip) é esse IP, buscado por list_devices type=ipv4/ipv6.
+// Um IP que aparece só numa interface de outro device, ou em mais de um
+// device, não serve: o resultado vira alvo de desativação e remoção.
+// nil, nil quando não acha.
 func (c *Client) DeviceByIP(ctx context.Context, ip netip.Addr) (*Device, error) {
 	ip = ip.Unmap()
 	d, err := c.getDevice(ctx, ip.String())
@@ -48,10 +51,16 @@ func (c *Client) DeviceByIP(ctx context.Context, ip netip.Addr) (*Device, error)
 	if err := notFoundIsEmpty(c.api.Get(ctx, "/api/v0/devices", url.Values{"type": {typ}, "query": {ip.String()}}, &r)); err != nil {
 		return nil, err
 	}
-	if len(r.Devices) == 0 {
-		return nil, nil
+	var found *Device
+	for i := range r.Devices {
+		if a, err := netip.ParseAddr(string(r.Devices[i].IP)); err == nil && a.Unmap() == ip {
+			if found != nil {
+				return nil, nil // ambíguo
+			}
+			found = &r.Devices[i]
+		}
 	}
-	return &r.Devices[0], nil
+	return found, nil
 }
 
 func (c *Client) getDevice(ctx context.Context, hostname string) (*Device, error) {

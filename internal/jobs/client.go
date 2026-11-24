@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -36,7 +37,9 @@ type Client struct {
 	// desistir no próprio prazo se um Start estiver preso esperando o banco.
 	lock    chan struct{}
 	started bool
-	stopped bool // depois de Stop, Start não inicia mais
+	// stopped é marcado por Stop antes de esperar o lock: um Start preso
+	// que termina depois do desligamento para o River na hora.
+	stopped atomic.Bool
 }
 
 // errStopped: Start depois de Stop (desligamento em andamento).
@@ -92,7 +95,7 @@ func (c *Client) Start(ctx context.Context) error {
 	}
 	c.lock <- struct{}{}
 	defer func() { <-c.lock }()
-	if c.stopped {
+	if c.stopped.Load() {
 		return errStopped
 	}
 	if c.started {
@@ -101,9 +104,19 @@ func (c *Client) Start(ctx context.Context) error {
 	if err := c.River.Start(ctx); err != nil {
 		return fmt.Errorf("iniciar river: %w", err)
 	}
+	if c.stopped.Load() {
+		// O desligamento começou enquanto o início esperava o banco.
+		sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), lateStopTimeout)
+		defer cancel()
+		_ = c.River.Stop(sctx)
+		return errStopped
+	}
 	c.started = true
 	return nil
 }
+
+// lateStopTimeout limita a parada de um River que iniciou depois de Stop.
+const lateStopTimeout = 5 * time.Second
 
 // StartRetrying inicia o processamento e, se o banco não responder, tenta
 // de novo a cada every até conseguir ou ctx acabar (R12: com intervalo).
@@ -132,13 +145,13 @@ func (c *Client) Stop(ctx context.Context) error {
 	if !c.working {
 		return nil
 	}
+	c.stopped.Store(true)
 	select {
 	case c.lock <- struct{}{}:
 		defer func() { <-c.lock }()
 	case <-ctx.Done():
 		return fmt.Errorf("parar river: um início em andamento não terminou: %w", ctx.Err())
 	}
-	c.stopped = true
 	if !c.started {
 		return nil
 	}

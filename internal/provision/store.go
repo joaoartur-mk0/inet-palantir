@@ -74,9 +74,15 @@ func (r StoreRecorder) ResolvePending(ctx context.Context, kind, key string) err
 }
 
 // SaveIDs grava o vínculo do device em id_map; valores vazios não apagam os
-// já conhecidos (R3).
+// já conhecidos (R3). A linha é a do mesmo netbox_id, se houver; um nome
+// repetido em outro site (outro netbox_id) ganha chave própria, para um
+// device não sobrescrever o vínculo do outro.
 func (r StoreRecorder) SaveIDs(ctx context.Context, name string, ids model.ExternalIDs) error {
-	p := store.UpsertIDMapParams{Kind: model.KindDevice, CanonicalKey: name, NetboxID: ptr32(ids.NetBox), LibrenmsID: ptr32(ids.LibreNMS)}
+	key, err := r.idMapKey(ctx, name, ids.NetBox)
+	if err != nil {
+		return err
+	}
+	p := store.UpsertIDMapParams{Kind: model.KindDevice, CanonicalKey: key, NetboxID: ptr32(ids.NetBox), LibrenmsID: ptr32(ids.LibreNMS)}
 	if ids.NetdiscoIP.IsValid() {
 		p.NetdiscoKey = new(ids.NetdiscoIP.String())
 	}
@@ -84,6 +90,30 @@ func (r StoreRecorder) SaveIDs(ctx context.Context, name string, ids model.Exter
 		return fmt.Errorf("id_map %s: %w", name, err)
 	}
 	return nil
+}
+
+func (r StoreRecorder) idMapKey(ctx context.Context, name string, netboxID int) (string, error) {
+	id := ptr32(netboxID)
+	if id == nil {
+		return name, nil
+	}
+	m, err := r.Q.GetDeviceIDMapByNetBoxID(ctx, id)
+	if err == nil {
+		return m.CanonicalKey, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("id_map do device %d: %w", netboxID, err)
+	}
+	m, err = r.Q.GetIDMap(ctx, store.GetIDMapParams{Kind: model.KindDevice, CanonicalKey: name})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return name, nil
+	case err != nil:
+		return "", fmt.Errorf("id_map %s: %w", name, err)
+	case m.NetboxID != nil && *m.NetboxID != *id:
+		return fmt.Sprintf("%s#%d", name, netboxID), nil
+	}
+	return name, nil
 }
 
 // IDsByNetBoxID acha o vínculo de um device pelo id do NetBox.
@@ -111,15 +141,18 @@ func (r StoreRecorder) IDsByNetBoxID(ctx context.Context, id int) (string, model
 	return m.CanonicalKey, ids, true, nil
 }
 
-// LastDisabled é o instante da última desativação registrada do device.
-func (r StoreRecorder) LastDisabled(ctx context.Context, netboxID int) (time.Time, bool, error) {
+// LastMarker é o último marco de saída registrado do device.
+func (r StoreRecorder) LastMarker(ctx context.Context, netboxID int) (ActionKind, time.Time, bool, error) {
 	v, err := int32Of(netboxID)
 	if err != nil {
-		return time.Time{}, false, err
+		return "", time.Time{}, false, err
 	}
-	at, err := r.Q.LastDisabled(ctx, v)
+	m, err := r.Q.LastMarker(ctx, v)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", time.Time{}, false, nil
+	}
 	if err != nil {
-		return time.Time{}, false, fmt.Errorf("última desativação do device %d: %w", netboxID, err)
+		return "", time.Time{}, false, fmt.Errorf("marco de saída do device %d: %w", netboxID, err)
 	}
-	return at.Time, at.Valid, nil
+	return ActionKind(m.Action), m.CreatedAt.Time, true, nil
 }

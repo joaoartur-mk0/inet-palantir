@@ -30,7 +30,7 @@ Um lock consultivo do PostgreSQL cobre as duas etapas: execuções simultâneas 
 | `id_map` | Mesmo objeto no NetBox, LibreNMS e Netdisco | `(kind, canonical_key)` | 00001 |
 | `pending_items` | Pendências da reconciliação (decisão humana) | `(kind, object_key)` só entre as abertas (status fora de `resolved`/`applied`) | 00001, 00002 |
 | `vlan_paths` | Caminhos de VLAN calculados | `(vlan_group, vlan_id)` | 00001 |
-| `provisioning_log` | Cada ação de provisionamento, com modo e resultado | — | 00001 |
+| `provisioning_log` | Cada ação de provisionamento, com modo e resultado; também os marcos de saída do device (`target = netbox`, `action` `decommission` ou `restore`), de onde conta a carência (R8) | — | 00001 |
 | `findings` | Inconsistências técnicas | `(kind, object_key)` só entre os abertos (`resolved_at` nulo) | 00001, 00002 |
 | `webhook_events` | Webhooks recebidos (deduplicação e auditoria) | `(request_id, model, object_id, event)` | 00001, 00003 |
 

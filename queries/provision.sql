@@ -19,9 +19,12 @@ WHERE kind = 'device' AND netbox_id = @netbox_id
 ORDER BY updated_at DESC
 LIMIT 1;
 
--- name: LastDisabled :one
--- Última desativação do device no LibreNMS (início da carência, R8),
--- também em dry-run. NULL quando nunca foi desativado.
-SELECT max(created_at)::timestamptz AS at
+-- name: LastMarker :one
+-- Último marco de saída do device (target netbox): decommission quando o
+-- device passou a sair (decommissioning ou exclusão), restore quando
+-- voltou. A carência da remoção conta do decommission (R8).
+SELECT action, created_at
 FROM provisioning_log
-WHERE netbox_id = @netbox_id AND target = 'librenms' AND action = 'disable' AND result IN ('ok', 'skipped');
+WHERE netbox_id = @netbox_id AND target = 'netbox' AND action IN ('decommission', 'restore')
+ORDER BY id DESC
+LIMIT 1;

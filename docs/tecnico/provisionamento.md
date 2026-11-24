@@ -23,14 +23,22 @@ Pré-requisitos (R7): status `active`, IP primário, platform e tag `monitorar`.
 
 ## Identidade nas ferramentas
 
-- **LibreNMS:** pelo `librenms_id` do device; sem ele, pelo IP primário (o device é cadastrado com o IP como hostname). Um device que já estava no LibreNMS sem o vínculo não é cadastrado de novo: o Palantir só grava o `librenms_id`.
-- **Netdisco:** pelo `netdisco_ip`; sem ele, pelo IP primário. A descoberta é pedida para esse mesmo IP, e o `netdisco_ip` existente não é reescrito.
-- Os vínculos novos vão para os custom fields do device (só `librenms_id` e `netdisco_ip`, num PATCH; nome, tags e agrupamentos não mudam, R5) e para o `id_map`. O PATCH é feito pelo usuário `palantir`, e o webhook que ele gera é ignorado (R6).
+- **LibreNMS:** pelo `librenms_id` do device; sem ele, pelo IP primário como hostname (como o Palantir cadastra) ou pelo único device cujo IP de gerência (`ip`) é o primário. Um IP que só aparece numa interface de outro device, ou em mais de um, não identifica nada: o resultado seria alvo de desativação e remoção. Um device que já estava no LibreNMS sem o vínculo não é cadastrado de novo: o Palantir só grava o `librenms_id`.
+- **Netdisco:** pelo `netdisco_ip`; sem ele, pelo IP primário. A descoberta é pedida para esse mesmo IP. O Palantir não grava o `netdisco_ip` a partir da descoberta: sem ele, a identidade acompanha a troca do IP primário. O `netdisco_ip` vem da importação (o IP canônico que o Netdisco informa).
+- O `librenms_id` novo vai para o custom field do device (num PATCH só com ele; nome, tags e agrupamentos não mudam, R5), e os vínculos com o IP do Netdisco vão para o `id_map`, na linha do mesmo `netbox_id` (um nome repetido em outro site ganha linha própria). O PATCH é feito pelo usuário `palantir`, e o webhook que ele gera é ignorado (R6).
 - **Device excluído:** o webhook traz o último estado (nome, IP primário, `librenms_id`), que o Palantir guarda no `id_map` na hora; sem ele, o vínculo vem do `id_map`. Sem nenhum dos dois, não há o que desprovisionar.
 
 ## Carência (R8)
 
-`decommissioning` e exclusão desativam na hora e agendam o `remove_device` para depois de `provision.removal_grace` (padrão 7 dias, mínimo 1 h). Na hora de remover, o estado é lido de novo: se o device voltou para outro status, nada é removido. A carência conta da **última** desativação registrada em `provisioning_log`: um device que voltou a `active` e saiu de novo espera a carência inteira outra vez (o job adia a si mesmo, sem gastar tentativa). Há no máximo uma remoção agendada por device.
+`decommissioning` e exclusão desativam na hora e agendam o `remove_device` para depois de `provision.removal_grace` (padrão 7 dias, mínimo 1 h). A carência conta do **marco de saída**: na primeira vez que o Palantir vê o device saindo, registra `decommission` em `provisioning_log` (`target = netbox`); quando ele volta, `restore`. Assim vale também para device só no Netdisco, e um device que voltou e saiu de novo espera a carência inteira outra vez.
+
+Na hora de remover, o estado é lido de novo:
+
+- o device voltou para outro status: nada é removido;
+- ainda está ativo no LibreNMS (a desativação na saída falhou): é desativado agora, e a remoção espera a carência inteira;
+- a carência do marco ainda não acabou: o job se adia pelo tempo que falta, sem gastar tentativa.
+
+Há no máximo uma remoção agendada por device.
 
 ## Conferência depois do cadastro (`post_provision_check`)
 

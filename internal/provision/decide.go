@@ -16,10 +16,11 @@ const (
 // Target é a ferramenta provisionada.
 type Target string
 
-// Ferramentas provisionadas.
+// Ferramentas provisionadas. NetBox só aparece nos marcos de saída.
 const (
-	LibreNMS Target = "librenms"
-	Netdisco Target = "netdisco"
+	LibreNMS     Target = "librenms"
+	Netdisco     Target = "netdisco"
+	TargetNetBox Target = "netbox"
 )
 
 // ActionKind é o que fazer numa ferramenta.
@@ -32,6 +33,10 @@ const (
 	ActionDisable  ActionKind = "disable"  // desativa no LibreNMS
 	ActionDiscover ActionKind = "discover" // pede descoberta ao Netdisco
 	ActionRemove   ActionKind = "remove"   // remove, só após a carência (R8)
+
+	// Marcos de saída (target netbox), não ações nas ferramentas.
+	MarkDecommission ActionKind = "decommission" // o device passou a sair: início da carência
+	MarkRestore      ActionKind = "restore"      // o device voltou
 )
 
 // Action é uma ação numa ferramenta.
@@ -61,9 +66,11 @@ type Input struct {
 	// Device é o estado atual no NetBox; nil quando foi excluído.
 	Device  *model.Device
 	Current Current
-	// HasSNMP: o credential_profile do device tem SNMP em secrets.yaml,
-	// necessário para cadastrar no LibreNMS.
+	// HasSNMP: o credential_profile do device tem SNMP v1 ou v2c em
+	// secrets.yaml, necessário para cadastrar no LibreNMS.
 	HasSNMP bool
+	// SNMPProblem diz por que não há SNMP utilizável (vazio = genérico).
+	SNMPProblem string
 }
 
 // Decision é o resultado da tabela 3.3.
@@ -118,7 +125,11 @@ func Decide(in Input) Decision {
 		case in.Current.LibreNMS == LibreNMSAbsent && in.HasSNMP:
 			dec.Actions = append(dec.Actions, Action{LibreNMS, ActionEnsure})
 		case in.Current.LibreNMS == LibreNMSAbsent:
-			dec.Blocked = append(dec.Blocked, fmt.Sprintf("librenms: credential_profile %q sem snmp em secrets.yaml", in.Device.CredentialProfile))
+			why := in.SNMPProblem
+			if why == "" {
+				why = "sem snmp em secrets.yaml"
+			}
+			dec.Blocked = append(dec.Blocked, fmt.Sprintf("librenms: credential_profile %q %s", in.Device.CredentialProfile, why))
 		}
 		if !in.Current.NetdiscoKnown {
 			dec.Actions = append(dec.Actions, Action{Netdisco, ActionDiscover})
