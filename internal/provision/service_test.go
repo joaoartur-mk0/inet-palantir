@@ -14,6 +14,7 @@ import (
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+	"github.com/joaoartur-mk0/inet-palantir/internal/sources/librenms"
 )
 
 // fakeWorld simula o NetBox, o LibreNMS, o Netdisco e o banco. Em dry-run,
@@ -582,17 +583,28 @@ func TestRecusaDoCadastroViraPendencia(t *testing.T) {
 	w := newWorld(t, model.Apply)
 	w.devices[42] = deviceOK()
 	svc := w.service()
-	svc.Monitor = refusing{w}
+	svc.Monitor = refusing{fakeWorld: w}
 	_, err := svc.Provision(t.Context(), 42, nil)
-	require.Error(t, err, "o job tenta de novo")
+	require.NoError(t, err, "recusa não repete o job (não sonda o device de novo)")
 	detail, _ := w.pending[PendingBlocked+"|netbox-device:42"].(map[string]any)
 	assert.Contains(t, fmt.Sprint(detail["motivos"]), "librenms recusou o cadastro")
+	assert.Contains(t, w.calls, "netdisco.EnsureDiscovered(apply)", "o Netdisco segue")
+
+	svc.Monitor = refusing{w, errors.New("librenms: POST /api/v0/devices: HTTP 503")}
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.Error(t, err, "falha de transporte repete")
 }
 
-type refusing struct{ *fakeWorld }
+type refusing struct {
+	*fakeWorld
+	err error
+}
 
-func (refusing) Ensure(context.Context, model.Device, config.SNMPCredential, model.Mode) (int, error) {
-	return 0, errors.New("librenms: POST /api/v0/devices: HTTP 500: Could not connect to 192.0.2.10, please check the snmp details")
+func (r refusing) Ensure(context.Context, model.Device, config.SNMPCredential, model.Mode) (int, error) {
+	if r.err != nil {
+		return 0, r.err
+	}
+	return 0, fmt.Errorf("%w: Could not connect to 192.0.2.10, please check the snmp details", librenms.ErrRejected)
 }
 
 func TestExcluidoSemLibreNMSIDNaoTocaODonoAtualDoIP(t *testing.T) {
@@ -651,4 +663,55 @@ func TestExcluidoConfereODonoDoIPPrimario(t *testing.T) {
 	_, err := svc.Provision(t.Context(), 10, &Deleted{Name: "A", PrimaryIP: primario})
 	require.NoError(t, err)
 	assert.NotContains(t, w.calls, "librenms.Disable(apply)", "achado pelo IP primário, que é do device novo")
+}
+
+func TestActiveNaoSeLigaAoDeviceDoLibreNMSDeOutro(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	ip := netip.MustParseAddr("192.0.2.10")
+	w.libre[20], w.libreIP[ip] = true, 20 // de B, desativado
+	b := deviceOK()
+	b.IDs.NetBox, b.Status = 11, "planned"
+	w.devices[11] = b
+	w.devices[42] = deviceOK() // A, com o mesmo IP numa migração
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.calls, "librenms.Enable(apply)", "não reativa o device de outro")
+	assert.NotContains(t, w.calls, "netbox.SetDeviceIDs(apply)", "nem grava o librenms_id dele")
+	detail, _ := w.pending[PendingBlocked+"|netbox-device:42"].(map[string]any)
+	assert.Contains(t, fmt.Sprint(detail["motivos"]), "já é de outro device do NetBox")
+}
+
+func TestSaindoNaoDesativaODeviceDoLibreNMSDeOutro(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	ip := netip.MustParseAddr("192.0.2.10")
+	w.libre[20], w.libreIP[ip] = false, 20 // de B, ativo
+	b := deviceOK()
+	b.IDs.NetBox = 11
+	w.devices[11] = b
+	a := deviceOK()
+	a.Status = StatusDecommissioning
+	w.devices[42] = a
+	_, err := w.service().Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.calls, "librenms.Disable(apply)")
+	assert.False(t, w.libre[20])
+}
+
+func TestExcluidoComIDVelhoNaoPegaODeviceNovoPeloIP(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	ip := netip.MustParseAddr("192.0.2.10")
+	w.libre[20], w.libreIP[ip] = false, 20 // B; o 10 de A foi apagado à mão
+	b := deviceOK()
+	b.IDs.NetBox, b.Tags = 11, nil
+	w.devices[11] = b
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 10, &Deleted{Name: "A", PrimaryIP: ip, LibreNMSID: 10})
+	require.NoError(t, err)
+	assert.NotContains(t, w.calls, "librenms.Disable(apply)")
+	w.clock = w.clock.Add(8 * 24 * time.Hour)
+	w.calls = nil
+	remove(t, svc, 10, nil)
+	assert.NotContains(t, w.calls, "librenms.Remove(apply)")
+	assert.Contains(t, w.libre, 20)
 }

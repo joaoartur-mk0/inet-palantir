@@ -13,6 +13,7 @@ import (
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+	"github.com/joaoartur-mk0/inet-palantir/internal/sources/librenms"
 )
 
 // PendingBlocked é o kind da pendência de device active que não pode ser
@@ -241,11 +242,11 @@ func (s *Service) snmp(d *model.Device) (config.SNMPCredential, string) {
 type claims struct{ libre, ip bool }
 
 // claimed confere os vínculos. knownLibreID é o librenms_id que o device
-// tinha (custom field, webhook ou id_map); libreID é o achado no LibreNMS,
-// pelo IP primário (libreIP) quando não havia id: aí o device do LibreNMS
-// é do dono atual desse IP. ndIP é o IP usado no Netdisco.
+// tinha (custom field, webhook ou id_map); libreID é o achado no LibreNMS.
+// Quando os dois diferem, o achado veio pelo IP primário (libreIP) e é do
+// dono atual desse IP. ndIP é o IP usado no Netdisco.
 func (s *Service) claimed(ctx context.Context, netboxID, knownLibreID, libreID int, libreIP, ndIP netip.Addr) (c claims, err error) {
-	if knownLibreID == 0 && libreID != 0 && libreIP.IsValid() {
+	if libreID != 0 && libreID != knownLibreID && libreIP.IsValid() {
 		taken, err := s.ipTaken(ctx, netboxID, libreIP)
 		if err != nil {
 			return c, err
@@ -341,13 +342,18 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	if err != nil {
 		return Outcome{}, err
 	}
+	// Device saindo, ou device do LibreNMS achado pelo IP: o device do
+	// LibreNMS e o IP podem ser de outro device do NetBox (recriado, IP
+	// compartilhado numa migração). O que for de outro não é desativado,
+	// removido, reativado nem ligado a este device.
+	leaving := d == nil || d.Status == StatusDecommissioning
 	var c claims
-	if d == nil {
-		// Excluído: o device do LibreNMS e o IP podem já ser de um device
-		// recriado; o que for dele não é desativado, removido nem guardado.
+	if leaving || (libreID != 0 && libreID != t.libreID) {
 		if c, err = s.claimed(ctx, netboxID, t.libreID, libreID, t.ip, t.netdiscoIP); err != nil {
 			return Outcome{}, err
 		}
+	}
+	if d == nil {
 		// O último estado do device excluído só vem neste evento: fica no
 		// id_map para a remoção após a carência (banco do Palantir, não
 		// gravação externa).
@@ -364,10 +370,14 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	}
 	snmp, snmpProblem := s.snmp(d)
 	dec := Decide(Input{Device: d, Current: cur, HasSNMP: snmpProblem == "", SNMPProblem: snmpProblem})
-	if d == nil && len(dec.Actions) > 0 {
+	switch {
+	case leaving && len(dec.Actions) > 0:
 		if dec.Actions, err = s.keep(ctx, netboxID, t.name, dec.Actions, c); err != nil {
 			return Outcome{}, err
 		}
+	case !leaving && c.libre:
+		dec.Actions = slices.DeleteFunc(dec.Actions, func(a Action) bool { return a.Target == LibreNMS })
+		dec.Blocked = append(dec.Blocked, fmt.Sprintf("librenms: o device com o IP %s já é de outro device do NetBox", t.ip))
 	}
 
 	// Marcos de saída: a carência conta do primeiro evento de saída, e
@@ -376,7 +386,6 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	if err != nil {
 		return Outcome{}, err
 	}
-	leaving := d == nil || d.Status == StatusDecommissioning
 	switch {
 	case dec.ScheduleRemoval && (!hasMark || mark != MarkDecommission):
 		if err := s.mark(ctx, netboxID, t.name, MarkDecommission); err != nil {
@@ -390,7 +399,7 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 
 	out := Outcome{ScheduleRemoval: dec.ScheduleRemoval}
 	learned := model.ExternalIDs{}
-	if d != nil && libreID != 0 && libreID != d.IDs.LibreNMS {
+	if d != nil && libreID != 0 && libreID != d.IDs.LibreNMS && !c.libre {
 		learned.LibreNMS = libreID // já estava no LibreNMS sem o vínculo no NetBox
 	}
 	var errs []error
@@ -405,10 +414,13 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 				learned.LibreNMS = id
 				detail["librenms_id"] = id
 			}
-			if err != nil {
-				// Recusa do LibreNMS (SNMP sem resposta, duplicado...): a
-				// pendência mostra o motivo; o job ainda tenta de novo.
-				dec.Blocked = append(dec.Blocked, "librenms recusou o cadastro: "+err.Error())
+			if errors.Is(err, librenms.ErrRejected) {
+				// Recusa do LibreNMS (SNMP sem resposta, duplicado): vira
+				// pendência e não é repetida, para não sondar o device de
+				// novo a cada tentativa; o próximo evento tenta outra vez.
+				dec.Blocked = append(dec.Blocked, err.Error())
+				_ = s.record(ctx, netboxID, a, detail, err)
+				continue
 			}
 		case Action{LibreNMS, ActionEnable}:
 			err = s.Monitor.Enable(ctx, libreID, s.Mode)
@@ -448,7 +460,11 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	}
 	if d != nil && s.Mode == model.Apply && (learned.LibreNMS != 0 || out.Provisioned) {
 		// id_map com o IP do Netdisco, para desprovisionar depois da exclusão.
-		ids := model.ExternalIDs{NetBox: netboxID, LibreNMS: cmp.Or(learned.LibreNMS, libreID), NetdiscoIP: t.netdiscoIP}
+		libre := learned.LibreNMS
+		if !c.libre {
+			libre = cmp.Or(libre, libreID)
+		}
+		ids := model.ExternalIDs{NetBox: netboxID, LibreNMS: libre, NetdiscoIP: t.netdiscoIP}
 		if err := s.Rec.SaveIDs(ctx, t.name, ids); err != nil {
 			errs = append(errs, err)
 		}

@@ -37,7 +37,13 @@ type Provisioning struct {
 	PostCheck PostChecker
 	// PostCheckDelay é a espera entre o cadastro e a conferência.
 	PostCheckDelay time.Duration
+	// Concurrency e JobTimeout limitam os jobs da fila provision (R12).
+	Concurrency int
+	JobTimeout  time.Duration
 }
+
+// timeout é o prazo de um job de provisionamento (0 = padrão do River).
+func (p *Provisioning) timeout() time.Duration { return p.JobTimeout }
 
 // PostChecker é o post_provision_check (provision.PostCheck).
 type PostChecker interface {
@@ -73,7 +79,7 @@ func (ProvisionDeviceArgs) Kind() string { return "provision_device" }
 
 // InsertOpts: fila default, até 5 tentativas.
 func (ProvisionDeviceArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{Queue: QueueDefault, MaxAttempts: maxAttempts}
+	return river.InsertOpts{Queue: QueueProvision, MaxAttempts: maxAttempts}
 }
 
 // RemoveDeviceArgs é a remoção agendada para depois da carência (R8).
@@ -87,7 +93,7 @@ func (RemoveDeviceArgs) Kind() string { return "remove_device" }
 
 // InsertOpts: fila default, até 5 tentativas, uma remoção pendente por device.
 func (RemoveDeviceArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{Queue: QueueDefault, MaxAttempts: maxAttempts,
+	return river.InsertOpts{Queue: QueueProvision, MaxAttempts: maxAttempts,
 		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}}
 }
 
@@ -102,7 +108,7 @@ func (PostProvisionCheckArgs) Kind() string { return "post_provision_check" }
 // InsertOpts: fila default, até 5 tentativas, uma conferência pendente por
 // device.
 func (PostProvisionCheckArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{Queue: QueueDefault, MaxAttempts: maxAttempts,
+	return river.InsertOpts{Queue: QueueProvision, MaxAttempts: maxAttempts,
 		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}}
 }
 
@@ -245,6 +251,21 @@ type postProvisionCheckWorker struct {
 
 func (w *postProvisionCheckWorker) Work(ctx context.Context, job *river.Job[PostProvisionCheckArgs]) error {
 	return w.prov.PostCheck.Run(ctx, job.Args.NetBoxID)
+}
+
+// Timeout: prazo de cada job da fila provision (R12).
+func (w *provisionDeviceWorker) Timeout(*river.Job[ProvisionDeviceArgs]) time.Duration {
+	return w.prov.timeout()
+}
+
+// Timeout: prazo de cada job da fila provision (R12).
+func (w *removeDeviceWorker) Timeout(*river.Job[RemoveDeviceArgs]) time.Duration {
+	return w.prov.timeout()
+}
+
+// Timeout: prazo de cada job da fila provision (R12).
+func (w *postProvisionCheckWorker) Timeout(*river.Job[PostProvisionCheckArgs]) time.Duration {
+	return w.prov.timeout()
 }
 
 func addProvisionWorkers(workers *river.Workers, prov *Provisioning, pool *pgxpool.Pool, log *slog.Logger) int {

@@ -21,6 +21,9 @@ const (
 	QueueDefault = river.QueueDefault
 	QueueObserve = "observe"
 	QueueCollect = "collect"
+	// QueueProvision é a fila dos jobs que gravam no LibreNMS e no
+	// Netdisco, com provision.concurrency (R12).
+	QueueProvision = "provision"
 )
 
 // softStopTimeout é quanto os jobs em andamento têm para terminar no desligamento.
@@ -73,6 +76,9 @@ func NewClient(pool *pgxpool.Pool, conc config.Concurrency, log *slog.Logger, pr
 			QueueDefault: {MaxWorkers: 10},
 			QueueObserve: {MaxWorkers: 2},
 			QueueCollect: {MaxWorkers: conc.Collectors},
+		}
+		if prov != nil {
+			cfg.Queues[QueueProvision] = river.QueueConfig{MaxWorkers: max(prov.Concurrency, 1)}
 		}
 	}
 

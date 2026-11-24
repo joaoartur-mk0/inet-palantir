@@ -11,6 +11,7 @@ Os jobs rodam no River, com a fila guardada no próprio PostgreSQL do Palantir (
 | `default` | 10 | eventos do NetBox, provisionamento, reconciliação, cálculo, portal, resumo, retenção |
 | `observe` | 2 | leitura do Netdisco e do LibreNMS |
 | `collect` | `concurrency.collectors` (padrão 8) | coleta direta por equipamento (R12) |
+| `provision` | `provision.concurrency` (padrão 4) | `provision_device`, `remove_device` e `post_provision_check`, com prazo `provision.job_timeout` por job (padrão 5 min, R12) |
 
 ## Ciclo de vida
 

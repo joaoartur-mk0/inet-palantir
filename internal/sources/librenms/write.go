@@ -20,6 +20,10 @@ import (
 // nada é enviado (R2). force_add nunca é usado: device que não responde ao
 // SNMP é recusado pelo LibreNMS e vira erro, não cadastro forçado.
 
+// ErrRejected indica que o LibreNMS recusou o cadastro com uma mensagem
+// (SNMP sem resposta, device duplicado): repetir na hora não adianta.
+var ErrRejected = errors.New("librenms recusou o cadastro")
+
 // ErrSNMPVersion indica versão SNMP sem suporte no cadastro (só v1 e v2c,
 // com community).
 var ErrSNMPVersion = errors.New("versão snmp sem suporte (v1 ou v2c)")
@@ -111,6 +115,11 @@ func (c *Client) AddDevice(ctx context.Context, d model.Device, snmp config.SNMP
 		Devices []Device `json:"devices"`
 	}
 	if err := c.api.Send(ctx, http.MethodPost, "/api/v0/devices", body, &r); err != nil {
+		var se *httpapi.StatusError
+		if errors.As(err, &se) && se.Message != "" && (se.Status == http.StatusBadRequest || se.Status == http.StatusConflict ||
+			se.Status == http.StatusUnprocessableEntity || se.Status == http.StatusInternalServerError) {
+			return 0, redact(fmt.Errorf("%w: %s", ErrRejected, se.Message), snmp.Community)
+		}
 		return 0, redact(err, snmp.Community)
 	}
 	if len(r.Devices) == 0 || r.Devices[0].ID <= 0 {

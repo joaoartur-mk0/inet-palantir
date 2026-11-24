@@ -241,6 +241,8 @@ func TestValidate(t *testing.T) {
 		{"sem usuário de serviço", "netbox: { url: \"http://nb\", service_username: \"\" }\n", "netbox.service_username"},
 		{"origem do webhook inválida", "netbox: { url: \"http://nb\", service_username: palantir, webhook_sources: [\"netbox.local\"] }\n", "netbox.webhook_sources[0]"},
 		{"carência curta demais", "provision: { removal_grace: 10m }\n", "provision.removal_grace"},
+		{"provisionamento sem limite", "provision: { concurrency: 0 }\n", "provision.concurrency"},
+		{"job sem prazo", "provision: { job_timeout: 0s }\n", "provision.job_timeout"},
 		{"local gravando fora dos fakes", "env: local\nmodes: { provision: apply }\nnetdisco: { url: \"http://netdisco.producao\" }\nlibrenms: { url: \"http://fakes:9001\" }\n", "modes.provision"},
 		{"proxy confiável inválido", "trusted_proxies: [\"10.0.0.0/33\"]\n", "trusted_proxies[0]"},
 	}

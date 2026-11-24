@@ -121,7 +121,18 @@ type Provision struct {
 	// RemovalGrace é a carência entre desativar um device em
 	// decommissioning (ou excluído do NetBox) e removê-lo (R8).
 	RemovalGrace time.Duration `yaml:"removal_grace"`
+	// Concurrency é o máximo de jobs de provisionamento ao mesmo tempo
+	// (fila provision, R12).
+	Concurrency int `yaml:"concurrency"`
+	// JobTimeout é o prazo de cada job de provisionamento (R12).
+	JobTimeout time.Duration `yaml:"job_timeout"`
 }
+
+// Limites do provisionamento (R12).
+const (
+	maxProvisionConcurrency = 32
+	maxProvisionJobTimeout  = 30 * time.Minute
+)
 
 // minRemovalGrace impede remoção quase imediata (R8).
 const minRemovalGrace = time.Hour
@@ -263,7 +274,7 @@ func Defaults() Config {
 			PerDeviceTimeout: 60 * time.Second,
 		},
 		Telegram:  Telegram{Mode: TelegramLog},
-		Provision: Provision{RemovalGrace: 7 * 24 * time.Hour},
+		Provision: Provision{RemovalGrace: 7 * 24 * time.Hour, Concurrency: 4, JobTimeout: 5 * time.Minute},
 		Portal:    Portal{OutputDir: "/var/lib/inet-palantir/portal"},
 		Import:    Import{OutputDir: "/var/lib/inet-palantir/import"},
 	}
@@ -459,6 +470,12 @@ func (c *Config) Validate() error {
 
 	if c.Provision.RemovalGrace < minRemovalGrace {
 		add("provision.removal_grace: %s é menor que o mínimo de %s (R8)", c.Provision.RemovalGrace, minRemovalGrace)
+	}
+	if c.Provision.Concurrency < 1 || c.Provision.Concurrency > maxProvisionConcurrency {
+		add("provision.concurrency: deve estar entre 1 e %d (R12)", maxProvisionConcurrency)
+	}
+	if c.Provision.JobTimeout <= 0 || c.Provision.JobTimeout > maxProvisionJobTimeout {
+		add("provision.job_timeout: deve ser maior que zero e no máximo %s (R12)", maxProvisionJobTimeout)
 	}
 	// O ambiente local pode ler o Netdisco e o LibreNMS de produção, mas
 	// nunca gravar neles: lá, provisionar de fato só contra os fakes.

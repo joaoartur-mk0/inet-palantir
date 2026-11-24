@@ -81,5 +81,6 @@ func provisioning(cfg *config.Config, pool *pgxpool.Pool, c *sourceClients, log 
 	return &jobs.Provisioning{
 		Service: svc, RemovalGrace: cfg.Provision.RemovalGrace, Debounce: jobs.DefaultDebounce,
 		PostCheck: pc, PostCheckDelay: jobs.DefaultPostCheckDelay,
+		Concurrency: cfg.Provision.Concurrency, JobTimeout: cfg.Provision.JobTimeout,
 	}
 }

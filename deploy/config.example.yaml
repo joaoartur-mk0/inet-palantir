@@ -29,6 +29,8 @@ modes:                           # dry-run | apply (R2)
 
 provision:
   removal_grace: 168h            # carência entre desativar e remover (R8); mínimo 1h
+  concurrency: 4                 # jobs de provisionamento ao mesmo tempo (R12)
+  job_timeout: 5m                # prazo de cada job de provisionamento (R12)
 
 collectors:                      # coleta direta (R13): tudo desligado por padrão
   enabled: false
