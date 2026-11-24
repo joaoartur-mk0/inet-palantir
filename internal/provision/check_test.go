@@ -35,7 +35,7 @@ type notifier struct {
 	err  error
 }
 
-func (n *notifier) Send(_ context.Context, m notify.Message) error {
+func (n *notifier) Send(_ context.Context, m notify.Message, _ model.Mode) error {
 	n.sent = append(n.sent, m.Text)
 	return n.err
 }

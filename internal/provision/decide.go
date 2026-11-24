@@ -37,6 +37,7 @@ const (
 	// Marcos de saída (target netbox), não ações nas ferramentas.
 	MarkDecommission ActionKind = "decommission" // o device passou a sair: início da carência
 	MarkRestore      ActionKind = "restore"      // o device voltou
+	MarkRemoved      ActionKind = "removed"      // remoção pedida, a conferir
 )
 
 // Action é uma ação numa ferramenta.

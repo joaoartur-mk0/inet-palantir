@@ -10,7 +10,7 @@ A `docs/concepcao.md` ainda não foi exportada; esta tabela foi aprovada em 2026
 
 | Situação no NetBox | LibreNMS | Netdisco |
 | --- | --- | --- |
-| `active` com os pré-requisitos (R7), ainda não cadastrado | cadastra (`add_device` com a SNMP do `credential_profile`, sem `force_add`) e grava `librenms_id` | pede descoberta (job `discover`) e grava `netdisco_ip` |
+| `active` com os pré-requisitos (R7), ainda não cadastrado | cadastra (`add_device` com a SNMP do `credential_profile`, sem `force_add`) e grava `librenms_id` | pede descoberta (job `discover`); o IP vai para o `id_map` (o custom field `netdisco_ip` não é gravado) |
 | `active` com os pré-requisitos, já cadastrado | nada; reativa se estava desativado | nada; descobre se ainda não conhece |
 | `active` sem algum pré-requisito | nada | nada |
 | `planned`, `staged`, `inventory`, `offline`, `failed` | nada (o que já está cadastrado continua) | nada |
@@ -41,10 +41,11 @@ Na hora de remover, o estado é lido de novo:
 - o device voltou para outro status: nada é removido;
 - ainda está ativo no LibreNMS (a desativação na saída falhou ou não pegou): vira a pendência `provision_disable_failed`, é desativado de novo, e a remoção espera a carência inteira, mesmo se esta desativação falhar (a remoção nunca se perde por esgotar as tentativas); a pendência fecha quando a remoção acontece;
 - a carência do marco ainda não acabou: o job se adia pelo tempo que falta, sem gastar tentativa;
+- a remoção foi pedida: o LibreNMS remove na hora, mas o Netdisco só põe o `delete` na fila (que falha em silêncio); o job volta em 30 minutos para conferir, e se o device ainda estiver lá vira a pendência `provision_remove_failed` e o `delete` é pedido de novo;
 - a remoção falha (ferramenta, NetBox ou banco fora): vira a pendência `provision_remove_failed` e o job tenta de novo a cada hora, sem nunca ser descartado; nenhum outro evento agendaria a remoção de novo;
 - o device excluído não tem vínculo conhecido: vira a mesma pendência, para conferir à mão.
 
-Um device excluído sempre ganha o `remove_device`, mesmo se o `provision_device` da exclusão falhar: a remoção desativa o que ainda estiver ativo antes de remover.
+Um device excluído sempre ganha o `remove_device`, mesmo se o `provision_device` da exclusão falhar: a remoção desativa o que ainda estiver ativo antes de remover. O último estado do webhook vai para o `id_map` antes de qualquer leitura que possa falhar. Sem marco de saída (a exclusão falhou antes de gravá-lo), a carência conta de quando a remoção foi agendada. Um `provision_device` que chega à última tentativa com erro não é descartado: tenta de novo a cada hora. Com uma troca de IP não concluída, a remoção tira do Netdisco o IP atual e o antigo.
 
 As pendências da saída (`provision_disable_failed` e `provision_remove_failed`) fecham quando a remoção acontece, quando o device volta ou quando ele não está mais em nenhuma ferramenta; a de troca de IP fecha quando o device é excluído ou removido.
 
@@ -60,7 +61,7 @@ Quando um `provision_device` faz o primeiro cadastro de fato (`apply`): um devic
 - Netdisco: número de interfaces (cada fonte lida pelo IP com que conhece o device) ou, se ainda não descobriu, o status do último job `discover` da fila;
 - número de divergências entre as fontes no device (R9) e as fontes que não responderam.
 
-Device excluído ou que já não está `active` na hora da conferência não é anunciado. A mensagem vai para o journal do device no NetBox (`info` quando tudo bate, `warning` quando algo pede atenção) e para o Telegram (`telegram.mode: send`) ou só para o log (`log`, padrão). Falha no Telegram não repete o job, porque o journal já foi escrito. Em `dry-run` não há conferência: nada foi cadastrado.
+Device excluído ou que já não está `active` na hora da conferência não é anunciado. A mensagem vai para o journal (em `apply`; o Telegram também recebe o `Mode`) do device no NetBox (`info` quando tudo bate, `warning` quando algo pede atenção) e para o Telegram (`telegram.mode: send`) ou só para o log (`log`, padrão). Falha no Telegram não repete o job, porque o journal já foi escrito. Em `dry-run` não há conferência: nada foi cadastrado.
 
 ## Falhas e repetição
 

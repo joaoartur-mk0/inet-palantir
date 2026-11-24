@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
+	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 )
 
 // Message é um aviso, em português.
@@ -21,9 +22,11 @@ type Message struct {
 	Text string
 }
 
-// Notifier envia avisos (desenvolvimento.md, seção 4.3).
+// Notifier envia avisos (desenvolvimento.md, seção 4.3). Enviar ao
+// Telegram é gravar fora do Palantir: recebe o Mode, e em dry-run não envia
+// (R2).
 type Notifier interface {
-	Send(ctx context.Context, m Message) error
+	Send(ctx context.Context, m Message, mode model.Mode) error
 }
 
 // New escolhe o notificador por telegram.mode: send manda ao Telegram; log
@@ -38,9 +41,9 @@ func New(cfg config.Telegram, token config.Secret, log *slog.Logger) Notifier {
 // Log registra o aviso no log em vez de enviar (telegram.mode: log).
 type Log struct{ Log *slog.Logger }
 
-// Send registra a mensagem.
-func (l Log) Send(ctx context.Context, m Message) error {
-	l.Log.InfoContext(ctx, "aviso (telegram.mode: log)", "mensagem", m.Text)
+// Send registra a mensagem (também em dry-run: não grava fora).
+func (l Log) Send(ctx context.Context, m Message, mode model.Mode) error {
+	l.Log.InfoContext(ctx, "aviso (telegram.mode: log)", "mensagem", m.Text, "mode", string(mode))
 	return nil
 }
 
@@ -67,8 +70,11 @@ func NewTelegram(base string, token config.Secret, chatID string) *Telegram {
 	return &Telegram{base: strings.TrimRight(base, "/"), token: token, chatID: chatID, hc: &http.Client{Timeout: telegramTimeout}}
 }
 
-// Send manda a mensagem ao chat configurado.
-func (t *Telegram) Send(ctx context.Context, m Message) error {
+// Send manda a mensagem ao chat configurado; em dry-run, não chama a API.
+func (t *Telegram) Send(ctx context.Context, m Message, mode model.Mode) error {
+	if mode != model.Apply {
+		return nil
+	}
 	text := m.Text
 	if r := []rune(text); len(r) > maxText {
 		text = string(r[:maxText-1]) + "…"

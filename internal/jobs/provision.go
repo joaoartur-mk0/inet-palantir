@@ -22,7 +22,7 @@ type Provisioner interface {
 	Provision(ctx context.Context, netboxID int, del *provision.Deleted) (provision.Outcome, error)
 	// Remove devolve wait > 0 quando a carência da última desativação
 	// ainda não acabou (R8).
-	Remove(ctx context.Context, netboxID int, del *provision.Deleted) (wait time.Duration, err error)
+	Remove(ctx context.Context, netboxID int, del *provision.Deleted, since time.Time) (wait time.Duration, err error)
 }
 
 // Provisioning liga os jobs de provisionamento (0.4) ao serviço.
@@ -84,8 +84,10 @@ func (ProvisionDeviceArgs) InsertOpts() river.InsertOpts {
 
 // RemoveDeviceArgs é a remoção agendada para depois da carência (R8).
 type RemoveDeviceArgs struct {
-	NetBoxID int                `json:"netbox_id" river:"unique"`
-	Deleted  *provision.Deleted `json:"deleted,omitempty"`
+	NetBoxID int `json:"netbox_id" river:"unique"`
+	// Deleted entra na unicidade: a remoção agendada na exclusão, com o
+	// último estado, não é descartada por uma agendada antes, sem ele.
+	Deleted *provision.Deleted `json:"deleted,omitempty" river:"unique"`
 }
 
 // Kind é o nome do job no River.
@@ -214,9 +216,10 @@ type provisionDeviceWorker struct {
 	river.WorkerDefaults[ProvisionDeviceArgs]
 	prov *Provisioning
 	pool *pgxpool.Pool
+	log  *slog.Logger
 }
 
-func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[ProvisionDeviceArgs]) error {
+func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[ProvisionDeviceArgs]) (err error) {
 	release, ok, err := lockDevice(ctx, w.pool, job.Args.NetBoxID)
 	if err != nil {
 		return err
@@ -226,6 +229,13 @@ func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[Provisi
 	}
 	defer release()
 	out, err := w.prov.Service.Provision(ctx, job.Args.NetBoxID, job.Args.Deleted)
+	if err != nil && job.Attempt >= job.MaxAttempts {
+		// Última tentativa: o job não é descartado, porque nenhum outro
+		// evento do device pode chegar (decommissioning ou exclusão com a
+		// ferramenta fora). Tenta de novo a cada hora.
+		w.log.WarnContext(ctx, "provisionamento falhou nas tentativas; nova tentativa em 1 h", "netbox_id", job.Args.NetBoxID, "erro", err.Error())
+		defer func() { err = river.JobSnooze(provision.RemoveRetry) }()
+	}
 	client := river.ClientFromContext[pgx.Tx](ctx)
 	// Um device excluído sempre ganha a remoção agendada, mesmo se esta
 	// execução falhou: não haverá outro evento dele, e a remoção desativa o
@@ -261,7 +271,8 @@ func (w *removeDeviceWorker) Work(ctx context.Context, job *river.Job[RemoveDevi
 		return river.JobSnooze(lockedRetry)
 	}
 	defer release()
-	wait, err := w.prov.Service.Remove(ctx, job.Args.NetBoxID, job.Args.Deleted)
+	// A carência sem marco conta de quando a remoção foi agendada.
+	wait, err := w.prov.Service.Remove(ctx, job.Args.NetBoxID, job.Args.Deleted, job.CreatedAt)
 	if err != nil {
 		// Ferramenta ou banco fora: a remoção não pode ser descartada ao
 		// fim das tentativas, porque nenhum evento a agenda de novo.
@@ -301,7 +312,7 @@ func (w *postProvisionCheckWorker) Timeout(*river.Job[PostProvisionCheckArgs]) t
 
 func addProvisionWorkers(workers *river.Workers, prov *Provisioning, pool *pgxpool.Pool, log *slog.Logger) int {
 	river.AddWorker(workers, &netboxEventWorker{prov: prov, log: log})
-	river.AddWorker(workers, &provisionDeviceWorker{prov: prov, pool: pool})
+	river.AddWorker(workers, &provisionDeviceWorker{prov: prov, pool: pool, log: log})
 	river.AddWorker(workers, &removeDeviceWorker{prov: prov, pool: pool, log: log})
 	n := 3
 	if prov.PostCheck != nil {

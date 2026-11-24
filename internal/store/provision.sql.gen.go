@@ -81,7 +81,7 @@ func (q *Queries) InsertProvisioningLog(ctx context.Context, arg InsertProvision
 const lastMarker = `-- name: LastMarker :one
 SELECT action, created_at
 FROM provisioning_log
-WHERE netbox_id = $1 AND target = 'netbox' AND action IN ('decommission', 'restore')
+WHERE netbox_id = $1 AND target = 'netbox' AND action IN ('decommission', 'restore', 'removed')
   AND mode = $2
 ORDER BY id DESC
 LIMIT 1

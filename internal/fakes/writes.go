@@ -22,6 +22,9 @@ type Write struct {
 	Body   any    `json:"body,omitempty"`
 }
 
+// maxWrites limita as gravações guardadas pelo fake.
+const maxWrites = 1000
+
 // writeLog guarda as gravações do fake, em memória.
 type writeLog struct {
 	mu   sync.Mutex
@@ -39,6 +42,9 @@ func (w *writeLog) record(c *gin.Context) any {
 	}
 	w.mu.Lock()
 	w.list = append(w.list, Write{Method: c.Request.Method, Path: c.Request.URL.Path, Body: body})
+	if len(w.list) > maxWrites {
+		w.list = w.list[len(w.list)-maxWrites:] // só as mais recentes
+	}
 	w.mu.Unlock()
 	return body
 }

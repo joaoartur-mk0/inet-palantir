@@ -34,7 +34,7 @@ func (f *fakeProvisioner) Provision(_ context.Context, id int, del *provision.De
 	return f.out, f.err
 }
 
-func (f *fakeProvisioner) Remove(_ context.Context, id int, _ *provision.Deleted) (time.Duration, error) {
+func (f *fakeProvisioner) Remove(_ context.Context, id int, _ *provision.Deleted, _ time.Time) (time.Duration, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.removed = append(f.removed, id)
@@ -238,4 +238,17 @@ func (f *fakeProvisioner) removedCount() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return len(f.removed)
+}
+
+func TestProvisionDeviceNaUltimaTentativaNaoEDescartado(t *testing.T) {
+	fp := &fakeProvisioner{err: errors.New("librenms fora")}
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: fp, RemovalGrace: time.Hour})
+	require.NoError(t, c.Start(ctx))
+	t.Cleanup(func() { _ = c.Stop(context.WithoutCancel(ctx)) })
+	_, err := c.River.Insert(ctx, ProvisionDeviceArgs{NetBoxID: 42}, &river.InsertOpts{MaxAttempts: 1})
+	require.NoError(t, err)
+	var later bool
+	require.Eventually(t, func() bool {
+		return c.pool.QueryRow(ctx, `SELECT state = 'scheduled' AND scheduled_at > now() + interval '50 minutes' FROM river_job WHERE kind = 'provision_device'`).Scan(&later) == nil && later
+	}, 20*time.Second, 200*time.Millisecond, "adiado 1 h em vez de descartado")
 }

@@ -1,6 +1,7 @@
 package provision
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -182,11 +183,17 @@ func (w *fakeWorld) DevicesWithIP(_ context.Context, ip netip.Addr) ([]int, erro
 	return out, nil
 }
 
-// remove roda a remoção e exige que a carência já tenha acabado.
+// remove roda a remoção (e a conferência do Netdisco, 30 min depois) e
+// exige que a carência já tenha acabado.
 func remove(t *testing.T, svc *Service, id int, del *Deleted) {
 	t.Helper()
-	wait, err := svc.Remove(t.Context(), id, del)
+	wait, err := svc.Remove(t.Context(), id, del, time.Time{})
 	require.NoError(t, err)
+	if wait == VerifyDelay {
+		svc.Now = func(now time.Time) func() time.Time { return func() time.Time { return now } }(svc.now().Add(wait))
+		wait, err = svc.Remove(t.Context(), id, del, time.Time{})
+		require.NoError(t, err)
+	}
 	require.Zero(t, wait)
 }
 
@@ -200,8 +207,15 @@ func (w *fakeWorld) ResolvePending(_ context.Context, kind, key string) error {
 	return nil
 }
 
+// SaveIDs segue o UpsertIDMap: valores vazios não apagam os já conhecidos.
 func (w *fakeWorld) SaveIDs(_ context.Context, name string, ids model.ExternalIDs) error {
-	w.ids[name] = ids
+	cur := w.ids[name]
+	cur.NetBox = cmp.Or(ids.NetBox, cur.NetBox)
+	cur.LibreNMS = cmp.Or(ids.LibreNMS, cur.LibreNMS)
+	if ids.NetdiscoIP.IsValid() {
+		cur.NetdiscoIP = ids.NetdiscoIP
+	}
+	w.ids[name] = cur
 	return nil
 }
 
@@ -408,7 +422,7 @@ func TestR8_CarenciaContaDaUltimaDesativacao(t *testing.T) {
 	// Dia 7: a remoção agendada na primeira saída espera a nova carência.
 	w.clock = w.clock.Add(3 * time.Hour)
 	w.calls = nil
-	wait, err := svc.Remove(t.Context(), 42, nil)
+	wait, err := svc.Remove(t.Context(), 42, nil, time.Time{})
 	require.NoError(t, err)
 	assert.Equal(t, 7*24*time.Hour-3*time.Hour, wait)
 	assert.Empty(t, w.calls, "nada removido antes da carência")
@@ -483,7 +497,7 @@ func TestR8_RemocaoComDeviceAindaAtivoDesativaEEspera(t *testing.T) {
 	// agendada desativa agora e espera a carência inteira.
 	w.clock = w.clock.Add(7 * 24 * time.Hour)
 	w.calls = nil
-	wait, err := svc.Remove(t.Context(), 42, nil)
+	wait, err := svc.Remove(t.Context(), 42, nil, time.Time{})
 	require.NoError(t, err)
 	assert.Equal(t, 7*24*time.Hour, wait)
 	assert.Equal(t, []string{"librenms.Disable(apply)"}, w.calls, "não remove o que ainda estava ativo")
@@ -514,7 +528,7 @@ func TestR8_CarenciaDeDeviceSoNoNetdisco(t *testing.T) {
 	_, err = svc.Provision(t.Context(), 42, nil)
 	require.NoError(t, err)
 	w.clock = w.clock.Add(time.Hour)
-	wait, err := svc.Remove(t.Context(), 42, nil)
+	wait, err := svc.Remove(t.Context(), 42, nil, time.Time{})
 	require.NoError(t, err)
 	assert.Equal(t, 7*24*time.Hour-time.Hour, wait, "sem desativação no LibreNMS, a carência conta do marco de saída")
 	assert.True(t, w.nd[ip], "nada removido")
@@ -778,7 +792,7 @@ func TestDeviceSemNomeNaoEProvisionado(t *testing.T) {
 	out, err := svc.Provision(t.Context(), 5, nil)
 	require.NoError(t, err, "sem erro repetido no job")
 	assert.Equal(t, Outcome{}, out)
-	wait, err := svc.Remove(t.Context(), 5, nil)
+	wait, err := svc.Remove(t.Context(), 5, nil, time.Time{})
 	require.NoError(t, err)
 	assert.Zero(t, wait)
 	assert.Empty(t, w.calls)
@@ -848,7 +862,7 @@ func TestR8_DesativacaoQueFalhaNaRemocaoEsperaENaoSePerde(t *testing.T) {
 	svc.Monitor = failingDisable{w}
 	_, _ = svc.Provision(t.Context(), 42, nil) // a desativação na saída falha
 	w.clock = w.clock.Add(7 * 24 * time.Hour)
-	wait, err := svc.Remove(t.Context(), 42, nil)
+	wait, err := svc.Remove(t.Context(), 42, nil, time.Time{})
 	require.NoError(t, err, "não esgota as tentativas do job")
 	assert.Equal(t, 7*24*time.Hour, wait)
 	assert.Contains(t, w.pending, PendingDisableFailed+"|netbox-device:42")
@@ -889,7 +903,7 @@ func TestR8_RemocaoQueFalhaViraPendenciaENaoSePerde(t *testing.T) {
 	require.NoError(t, err)
 	svc.Monitor = failingRemove{w}
 	w.clock = w.clock.Add(7 * 24 * time.Hour)
-	wait, err := svc.Remove(t.Context(), 42, nil)
+	wait, err := svc.Remove(t.Context(), 42, nil, time.Time{})
 	require.NoError(t, err, "o job não esgota as tentativas")
 	assert.Equal(t, time.Hour, wait)
 	assert.Contains(t, w.pending, PendingRemoveFailed+"|netbox-device:42")
@@ -904,7 +918,7 @@ func TestR8_RemocaoQueFalhaViraPendenciaENaoSePerde(t *testing.T) {
 
 func TestRemocaoSemVinculoViraPendencia(t *testing.T) {
 	w := newWorld(t, model.Apply)
-	wait, err := w.service().Remove(t.Context(), 99, nil)
+	wait, err := w.service().Remove(t.Context(), 99, nil, time.Time{})
 	require.NoError(t, err)
 	assert.Zero(t, wait)
 	assert.Contains(t, w.pending, PendingRemoveFailed+"|netbox-device:99", "não some em silêncio")
@@ -921,7 +935,59 @@ func TestExclusaoFechaAPendenciaDeTrocaDeIP(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42")
 	delete(w.devices, 42)
+	ultimo := &Deleted{Name: "SW-TESTE-01", PrimaryIP: netip.MustParseAddr("192.0.2.11")}
+	_, err = svc.Provision(t.Context(), 42, ultimo)
+	require.NoError(t, err)
+	assert.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42", "segue aberta até a remoção tirar os dois IPs")
+	w.nd[netip.MustParseAddr("192.0.2.11")] = true
+	w.clock = w.clock.Add(8 * 24 * time.Hour)
+	w.calls = nil
+	remove(t, svc, 42, ultimo)
+	assert.Empty(t, w.nd, "o IP antigo e o novo saem do Netdisco")
+	assert.NotContains(t, w.pending, PendingIPChanged+"|netbox-device:42")
+}
+
+// stickyND aceita o delete mas o device continua no Netdisco.
+type stickyND struct{ topology }
+
+func (s stickyND) Remove(_ context.Context, _ netip.Addr, mode model.Mode) error {
+	s.w.write("netdisco.Remove", mode)
+	return nil
+}
+
+func TestR9_DeleteDoNetdiscoQueNaoPegaViraPendencia(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.devices[42].Status = StatusDecommissioning
 	_, err = svc.Provision(t.Context(), 42, nil)
 	require.NoError(t, err)
-	assert.NotContains(t, w.pending, PendingIPChanged+"|netbox-device:42")
+	svc.Topology = stickyND{topology{w}}
+	w.clock = w.clock.Add(7 * 24 * time.Hour)
+	wait, err := svc.Remove(t.Context(), 42, nil, time.Time{})
+	require.NoError(t, err)
+	assert.Equal(t, VerifyDelay, wait, "confere depois")
+	assert.NotContains(t, w.pending, PendingRemoveFailed+"|netbox-device:42")
+
+	w.clock = w.clock.Add(wait)
+	_, err = svc.Remove(t.Context(), 42, nil, time.Time{})
+	require.NoError(t, err)
+	assert.Contains(t, w.pending, PendingRemoveFailed+"|netbox-device:42", "o device segue no Netdisco: não fica em silêncio")
+}
+
+func TestR8_SemMarcoACarenciaContaDoAgendamento(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	ip := netip.MustParseAddr("192.0.2.10")
+	w.nd[ip] = true
+	w.ids["A"] = model.ExternalIDs{NetBox: 10, NetdiscoIP: ip}
+	svc := w.service()
+	agendada := w.clock
+	w.clock = w.clock.Add(7 * 24 * time.Hour) // a exclusão falhou antes do marco
+	w.calls = nil
+	wait, err := svc.Remove(t.Context(), 10, nil, agendada)
+	require.NoError(t, err)
+	assert.Equal(t, VerifyDelay, wait, "a carência do agendamento já passou: remove, sem esperar outra")
+	assert.Contains(t, w.calls, "netdisco.Remove(apply)")
 }

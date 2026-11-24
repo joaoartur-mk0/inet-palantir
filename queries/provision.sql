@@ -32,7 +32,7 @@ WHERE kind = 'device' AND librenms_id = @librenms_id
 -- voltou. A carência da remoção conta do decommission (R8).
 SELECT action, created_at
 FROM provisioning_log
-WHERE netbox_id = @netbox_id AND target = 'netbox' AND action IN ('decommission', 'restore')
+WHERE netbox_id = @netbox_id AND target = 'netbox' AND action IN ('decommission', 'restore', 'removed')
   AND mode = @mode
 ORDER BY id DESC
 LIMIT 1;

@@ -153,32 +153,36 @@ type target struct {
 	libreID    int
 	ip         netip.Addr
 	netdiscoIP netip.Addr
+	// oldNetdiscoIP é o IP guardado no id_map quando difere do atual (troca
+	// de IP não concluída): na saída, os dois são removidos do Netdisco.
+	oldNetdiscoIP netip.Addr
 }
 
 func (s *Service) identify(ctx context.Context, netboxID int, d *model.Device, del *Deleted) (target, bool, error) {
 	if d != nil {
 		t := target{name: d.Name, libreID: d.IDs.LibreNMS, ip: d.MgmtIP, netdiscoIP: d.IDs.NetdiscoIP}
-		if t.libreID == 0 || !t.ip.IsValid() || !t.netdiscoIP.IsValid() {
-			// O que falta no NetBox (device que perdeu o IP primário ao
-			// sair, librenms_id que não foi gravado) vem do id_map.
-			_, ids, ok, err := s.Rec.IDsByNetBoxID(ctx, netboxID)
-			if err != nil {
-				return t, false, err
-			}
-			if ok {
-				t.libreID = cmp.Or(t.libreID, ids.LibreNMS)
-				if !t.ip.IsValid() {
-					// O IP guardado (o de descoberta) serve para achar o
-					// device nas duas ferramentas.
-					t.ip = ids.NetdiscoIP
-					if !t.netdiscoIP.IsValid() {
-						t.netdiscoIP = ids.NetdiscoIP
-					}
+		// O que falta no NetBox (device que perdeu o IP primário ao sair,
+		// librenms_id que não foi gravado) vem do id_map.
+		_, ids, ok, err := s.Rec.IDsByNetBoxID(ctx, netboxID)
+		if err != nil {
+			return t, false, err
+		}
+		if ok {
+			t.libreID = cmp.Or(t.libreID, ids.LibreNMS)
+			if !t.ip.IsValid() {
+				// O IP guardado (o de descoberta) serve para achar o device
+				// nas duas ferramentas.
+				t.ip = ids.NetdiscoIP
+				if !t.netdiscoIP.IsValid() {
+					t.netdiscoIP = ids.NetdiscoIP
 				}
 			}
 		}
 		if !t.netdiscoIP.IsValid() {
 			t.netdiscoIP = t.ip
+		}
+		if ok && ids.NetdiscoIP.IsValid() && ids.NetdiscoIP != t.netdiscoIP {
+			t.oldNetdiscoIP = ids.NetdiscoIP
 		}
 		return t, true, nil
 	}
@@ -195,8 +199,13 @@ func (s *Service) identify(ctx context.Context, netboxID int, d *model.Device, d
 		if t.libreID == 0 {
 			t.libreID = ids.LibreNMS
 		}
-		if ids.NetdiscoIP.IsValid() && (del == nil || !del.NetdiscoIP.IsValid()) {
+		switch {
+		case !t.netdiscoIP.IsValid():
 			t.netdiscoIP = ids.NetdiscoIP
+		case ids.NetdiscoIP.IsValid() && ids.NetdiscoIP != t.netdiscoIP:
+			// O webhook traz o IP atual e o id_map, o de antes de uma troca
+			// não concluída: os dois saem do Netdisco.
+			t.oldNetdiscoIP = ids.NetdiscoIP
 		}
 		if !t.ip.IsValid() {
 			// Sem o último estado do webhook: o IP guardado acha o device
@@ -391,6 +400,24 @@ func (s *Service) mark(ctx context.Context, netboxID int, name string, m ActionK
 // job tentar de novo, e a repetição é idempotente (R3): a situação atual é
 // lida de novo antes de decidir.
 func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Outcome, error) {
+	if del != nil {
+		// O último estado só vem neste evento: vai para o id_map antes de
+		// qualquer leitura que possa falhar. Só o que o próprio device
+		// tinha; o achado nas ferramentas é conferido depois.
+		ids := model.ExternalIDs{NetBox: netboxID, LibreNMS: del.LibreNMSID, NetdiscoIP: cmp.Or(del.NetdiscoIP, del.PrimaryIP)}
+		_, known, ok, err := s.Rec.IDsByNetBoxID(ctx, netboxID)
+		if err != nil {
+			return Outcome{}, err
+		}
+		if ok && known.NetdiscoIP.IsValid() {
+			// O IP já guardado (de antes de uma troca não concluída) fica:
+			// a remoção tira os dois.
+			ids.NetdiscoIP = netip.Addr{}
+		}
+		if err := s.Rec.SaveIDs(ctx, cmpOr(del.Name, fmt.Sprintf("netbox-id-%d", netboxID)), ids); err != nil {
+			return Outcome{}, err
+		}
+	}
 	d, err := s.NetBox.Device(ctx, netboxID)
 	if errors.Is(err, model.ErrUnnamedDevice) {
 		s.Log.InfoContext(ctx, "device sem nome no netbox: não é provisionado", "netbox_id", netboxID)
@@ -404,9 +431,9 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		return Outcome{}, err
 	}
 	if d == nil {
-		// Device excluído: as pendências de pré-requisitos e de troca de IP
-		// não valem mais.
-		for _, k := range []string{PendingBlocked, PendingIPChanged} {
+		// Device excluído: a pendência de pré-requisitos não vale mais (a de
+		// troca de IP fecha quando a remoção tira os dois IPs).
+		for _, k := range []string{PendingBlocked} {
 			if err := s.Rec.ResolvePending(ctx, k, pendingKey(netboxID)); err != nil {
 				return Outcome{}, err
 			}
@@ -416,20 +443,15 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		s.Log.InfoContext(ctx, "device excluído sem vínculo conhecido: nada a desprovisionar", "netbox_id", netboxID)
 		return Outcome{}, nil
 	}
-	if d == nil && del != nil && del.PrimaryIP.IsValid() && del.PrimaryIP != t.netdiscoIP && !del.NetdiscoIP.IsValid() {
-		// O id_map pode ter um IP antigo (troca de IP não concluída): vale
-		// o IP primário do webhook se o Netdisco o conhece.
-		known, err := s.Topology.Known(ctx, del.PrimaryIP)
-		if err != nil {
-			return Outcome{}, fmt.Errorf("ler o device no netdisco: %w", err)
-		}
-		if known {
-			t.netdiscoIP = del.PrimaryIP
-		}
-	}
+
 	cur, libreID, err := s.current(ctx, t)
 	if err != nil {
 		return Outcome{}, err
+	}
+	if (d == nil || d.Status == StatusDecommissioning) && !cur.NetdiscoKnown && t.oldNetdiscoIP.IsValid() {
+		if cur.NetdiscoKnown, err = s.Topology.Known(ctx, t.oldNetdiscoIP); err != nil {
+			return Outcome{}, fmt.Errorf("ler o device no netdisco: %w", err)
+		}
 	}
 	oldIP, err := s.ipChanged(ctx, netboxID, d)
 	if err != nil {
@@ -454,7 +476,9 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		if !c.libre {
 			ids.LibreNMS = libreID
 		}
-		if !c.ip {
+		if !c.ip && !t.oldNetdiscoIP.IsValid() {
+			// Com um IP antigo guardado (troca não concluída), ele fica: a
+			// remoção usa o do webhook e o guardado.
 			ids.NetdiscoIP = t.netdiscoIP
 		}
 		if err := s.Rec.SaveIDs(ctx, t.name, ids); err != nil {
@@ -480,7 +504,7 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		return Outcome{}, err
 	}
 	switch {
-	case dec.ScheduleRemoval && (!hasMark || mark != MarkDecommission):
+	case dec.ScheduleRemoval && (!hasMark || (mark != MarkDecommission && mark != MarkRemoved)):
 		if err := s.mark(ctx, netboxID, t.name, MarkDecommission); err != nil {
 			return Outcome{}, err
 		}
@@ -592,18 +616,27 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	return out, errors.Join(errs...)
 }
 
+// VerifyDelay é a espera entre pedir a remoção ao Netdisco (um job da
+// fila dele, que falha em silêncio) e conferir que o device saiu.
+const VerifyDelay = 30 * time.Minute
+
 // Remove executa a remoção agendada (R8): só remove se o device continua
-// em decommissioning ou foi excluído do NetBox e se o marco de saída já tem
-// a carência inteira; senão devolve quanto falta (wait > 0), para o job
-// esperar de novo. Um device que voltou e saiu de novo conta a carência da
-// nova saída. Se o device ainda está ativo no LibreNMS (a desativação
-// falhou), desativa agora e espera a carência inteira.
-func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) (wait time.Duration, err error) {
+// em decommissioning ou foi excluído do NetBox e se a saída já tem a
+// carência inteira; senão devolve quanto falta (wait > 0), para o job
+// esperar de novo. A carência conta do marco de saída ou, sem ele, de since
+// (quando a remoção foi agendada). Um device que voltou e saiu de novo conta
+// a carência da nova saída. Se o device ainda está ativo no LibreNMS (a
+// desativação falhou), desativa agora e espera a carência inteira. Depois de
+// pedir a remoção ao Netdisco, volta em VerifyDelay para conferir.
+func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted, since time.Time) (wait time.Duration, err error) {
 	defer func() {
 		if err != nil {
-			// Melhor esforço: a falha aparece como pendência; o job se adia.
-			_ = s.Rec.OpenPending(ctx, PendingRemoveFailed, pendingKey(netboxID), map[string]any{"netbox_id": netboxID, "erro": err.Error(),
-				"motivo": "a remoção agendada não conseguiu ler o device; nova tentativa a cada hora"})
+			// A falha aparece como pendência; o job se adia.
+			perr := s.Rec.OpenPending(ctx, PendingRemoveFailed, pendingKey(netboxID), map[string]any{"netbox_id": netboxID, "erro": err.Error(),
+				"motivo": "a remoção agendada falhou; nova tentativa a cada hora"})
+			if perr != nil {
+				s.Log.ErrorContext(ctx, "pendência da remoção não gravada", "netbox_id", netboxID, "erro", perr.Error())
+			}
 		}
 	}()
 	d, err := s.NetBox.Device(ctx, netboxID)
@@ -627,9 +660,14 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) (wait 
 	if err != nil {
 		return 0, err
 	}
+	ndIPs, err := s.netdiscoTargets(ctx, netboxID, t)
+	if err != nil {
+		return 0, err
+	}
+	cur.NetdiscoKnown = len(ndIPs) > 0
 	acts := DecideRemoval(Input{Device: d, Current: cur})
 	if len(acts) > 0 {
-		c, err := s.claimed(ctx, netboxID, t.libreID, libreID, t.ip, t.netdiscoIP)
+		c, err := s.claimed(ctx, netboxID, t.libreID, libreID, t.ip, netip.Addr{})
 		if err != nil {
 			return 0, err
 		}
@@ -671,27 +709,46 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) (wait 
 	if err != nil {
 		return 0, err
 	}
-	if !ok || mark != MarkDecommission {
-		// Sem marco da saída atual: a carência começa agora.
-		if err := s.mark(ctx, netboxID, t.name, MarkDecommission); err != nil {
+	switch {
+	case ok && mark == MarkRemoved:
+		// Conferência: a remoção já foi pedida e o device ainda está numa
+		// ferramenta (o delete do Netdisco falha em silêncio).
+		if err := s.Rec.OpenPending(ctx, PendingRemoveFailed, pendingKey(netboxID), map[string]any{"device": t.name, "netbox_id": netboxID,
+			"motivo": "a remoção foi pedida e o device ainda está no Netdisco ou no LibreNMS; pedida de novo"}); err != nil {
 			return 0, err
 		}
-		return s.Grace, nil
-	}
-	if left := at.Add(s.Grace).Sub(s.now()); left > 0 {
-		s.Log.InfoContext(ctx, "remoção adiada: a carência conta da saída atual (R8)", "device", t.name, "faltam", left.String())
-		return left, nil
+	case ok && mark == MarkDecommission:
+		if left := at.Add(s.Grace).Sub(s.now()); left > 0 {
+			s.Log.InfoContext(ctx, "remoção adiada: a carência conta da saída atual (R8)", "device", t.name, "faltam", left.String())
+			return left, nil
+		}
+	default:
+		// Sem marco da saída atual (a exclusão falhou antes de gravá-lo): a
+		// carência conta de quando a remoção foi agendada.
+		start := since
+		if start.IsZero() {
+			start = s.now()
+		}
+		if left := start.Add(s.Grace).Sub(s.now()); left > 0 {
+			return left, nil
+		}
 	}
 	var errs []error
+	askedNetdisco := false
 	for _, a := range acts {
-		var err error
 		if a.Target == LibreNMS {
-			err = s.Monitor.Remove(ctx, libreID, s.Mode)
-		} else {
-			err = s.Topology.Remove(ctx, t.netdiscoIP, s.Mode)
+			err := s.Monitor.Remove(ctx, libreID, s.Mode)
+			if err := s.record(ctx, netboxID, a, map[string]any{"device": t.name}, err); err != nil {
+				errs = append(errs, err)
+			}
+			continue
 		}
-		if err := s.record(ctx, netboxID, a, map[string]any{"device": t.name}, err); err != nil {
-			errs = append(errs, err)
+		for _, ip := range ndIPs {
+			err := s.Topology.Remove(ctx, ip, s.Mode)
+			if err := s.record(ctx, netboxID, a, map[string]any{"device": t.name, "ip": ip.String()}, err); err != nil {
+				errs = append(errs, err)
+			}
+			askedNetdisco = true
 		}
 	}
 	if len(errs) > 0 {
@@ -705,7 +762,42 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) (wait 
 		s.Log.WarnContext(ctx, "remoção falhou; nova tentativa em 1 h", "device", t.name, "erro", errors.Join(errs...).Error())
 		return RemoveRetry, nil
 	}
+	if askedNetdisco && s.Mode == model.Apply {
+		// O Netdisco só põe o delete na fila: confere daqui a pouco.
+		if err := s.mark(ctx, netboxID, t.name, MarkRemoved); err != nil {
+			return 0, err
+		}
+		return VerifyDelay, nil
+	}
 	return 0, s.resolveExit(ctx, netboxID)
+}
+
+// netdiscoTargets são os IPs que o Netdisco conhece do device saindo e que
+// não estão em outro device: o atual e o de antes de uma troca de IP.
+func (s *Service) netdiscoTargets(ctx context.Context, netboxID int, t target) ([]netip.Addr, error) {
+	var out []netip.Addr
+	for _, ip := range []netip.Addr{t.netdiscoIP, t.oldNetdiscoIP} {
+		if !ip.IsValid() || slices.Contains(out, ip) {
+			continue
+		}
+		known, err := s.Topology.Known(ctx, ip)
+		if err != nil {
+			return nil, fmt.Errorf("ler o device no netdisco: %w", err)
+		}
+		if !known {
+			continue
+		}
+		taken, err := s.ipTaken(ctx, netboxID, ip)
+		if err != nil {
+			return nil, err
+		}
+		if taken {
+			s.Log.WarnContext(ctx, "IP do Netdisco agora é de outro device do netbox: não removido", "device", t.name, "ip", ip.String())
+			continue
+		}
+		out = append(out, ip)
+	}
+	return out, nil
 }
 
 // resolveExit fecha as pendências do device que saiu: a da desativação, a

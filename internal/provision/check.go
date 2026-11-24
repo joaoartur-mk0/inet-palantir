@@ -89,7 +89,7 @@ func (p *PostCheck) Run(ctx context.Context, netboxID int) error {
 	if err := p.Journal.Journal(ctx, netboxID, kind, msg, p.Mode); err != nil {
 		return fmt.Errorf("journal do device %s: %w", d.Name, err)
 	}
-	if err := p.Notifier.Send(ctx, notify.Message{Text: msg}); err != nil {
+	if err := p.Notifier.Send(ctx, notify.Message{Text: msg}, p.Mode); err != nil {
 		// O journal já foi escrito: repetir o job o escreveria de novo.
 		p.Log.WarnContext(ctx, "aviso do post_provision_check não enviado", "device", d.Name, "erro", err.Error())
 	}

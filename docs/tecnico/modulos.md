@@ -76,7 +76,7 @@ NetBox → LibreNMS e Netdisco ([provisionamento.md](provisionamento.md)). `Deci
 
 ### `internal/notify`
 
-`Notifier` com dois modos, por `telegram.mode`: `Log` só registra; `Telegram` manda pela Bot API (`POST /bot<token>/sendMessage`, texto até 4096 caracteres). O token vai no caminho da URL, por isso nenhum erro devolvido tem a URL e o token é tirado de qualquer mensagem (R10).
+`Notifier.Send` recebe o `Mode` (em dry-run, o Telegram não é chamado), com dois modos por `telegram.mode`: `Log` só registra; `Telegram` manda pela Bot API (`POST /bot<token>/sendMessage`, texto até 4096 caracteres). O token vai no caminho da URL, por isso nenhum erro devolvido tem a URL e o token é tirado de qualquer mensagem (R10).
 
 ### `internal/importer`
 
