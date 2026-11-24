@@ -594,3 +594,25 @@ type refusing struct{ *fakeWorld }
 func (refusing) Ensure(context.Context, model.Device, config.SNMPCredential, model.Mode) (int, error) {
 	return 0, errors.New("librenms: POST /api/v0/devices: HTTP 500: Could not connect to 192.0.2.10, please check the snmp details")
 }
+
+func TestExcluidoSemLibreNMSIDNaoTocaODonoAtualDoIP(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	ip := netip.MustParseAddr("192.0.2.10")
+	w.libre[50], w.libreIP[ip], w.nd[ip] = false, 50, true
+	// B foi recriado com o IP de A e ainda não foi provisionado (sem id_map).
+	b := deviceOK()
+	b.IDs.NetBox = 11
+	b.Tags = nil
+	w.devices[11] = b
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 10, &Deleted{Name: "A", PrimaryIP: ip})
+	require.NoError(t, err)
+	assert.NotContains(t, w.calls, "librenms.Disable(apply)", "o device do LibreNMS achado pelo IP é do B")
+	assert.Zero(t, w.ids["A"].LibreNMS, "nem vai para o id_map do A")
+
+	w.clock = w.clock.Add(8 * 24 * time.Hour)
+	w.calls = nil
+	remove(t, svc, 10, nil)
+	assert.Empty(t, w.calls)
+	assert.Contains(t, w.libre, 50)
+}

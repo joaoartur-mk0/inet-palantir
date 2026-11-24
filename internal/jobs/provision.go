@@ -111,26 +111,30 @@ const deviceLockClass = 0x50414c
 // lockedRetry é a espera de um job cujo device já está sendo provisionado.
 const lockedRetry = 10 * time.Second
 
-// lockDevice pega a trava do device numa conexão própria; ok falso quando
-// outro job do mesmo device está rodando.
+// lockDevice pega a trava do device numa conexão dedicada, fora do pool
+// (como o store.Migrate): o job continua usando o pool, e os jobs com
+// trava não esgotam as conexões de que eles e o River precisam. ok é
+// falso quando outro job do mesmo device está rodando. release fecha a
+// conexão, o que solta a trava mesmo se o unlock falhar.
 func lockDevice(ctx context.Context, pool *pgxpool.Pool, netboxID int) (release func(), ok bool, err error) {
 	id, err := int32Of(netboxID)
 	if err != nil {
 		return nil, false, err
 	}
-	conn, err := pool.Acquire(ctx)
+	conn, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig.Copy())
 	if err != nil {
 		return nil, false, fmt.Errorf("trava do device %d: %w", netboxID, err)
 	}
+	closeConn := func() { _ = conn.Close(context.WithoutCancel(ctx)) }
 	q := store.New(conn)
 	locked, err := q.TryLockDevice(ctx, store.TryLockDeviceParams{Class: deviceLockClass, NetboxID: id})
 	if err != nil || !locked {
-		conn.Release()
+		closeConn()
 		return nil, false, err
 	}
 	return func() {
 		_ = q.UnlockDevice(context.WithoutCancel(ctx), store.UnlockDeviceParams{Class: deviceLockClass, NetboxID: id})
-		conn.Release()
+		closeConn()
 	}, true, nil
 }
 

@@ -226,8 +226,15 @@ func (s *Service) snmp(d *model.Device) (config.SNMPCredential, string) {
 // outro device). O que é de outro não é desativado nem removido.
 type claims struct{ libre, ip bool }
 
-func (s *Service) claimed(ctx context.Context, netboxID, libreID int, ip netip.Addr) (claims, error) {
-	var c claims
+// claimed confere os vínculos. knownLibreID é o librenms_id que o device
+// tinha (custom field, webhook ou id_map); libreID é o achado no LibreNMS.
+// Achado só pelo IP, o device do LibreNMS é do dono atual do IP.
+func (s *Service) claimed(ctx context.Context, netboxID, knownLibreID, libreID int, ip netip.Addr) (c claims, err error) {
+	defer func() {
+		if err == nil && knownLibreID == 0 && c.ip {
+			c.libre = true
+		}
+	}()
 	if libreID != 0 {
 		others, err := s.Rec.OtherDevicesWithLibreNMSID(ctx, libreID, netboxID)
 		if err != nil {
@@ -309,11 +316,23 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	if err != nil {
 		return Outcome{}, err
 	}
+	var c claims
 	if d == nil {
+		// Excluído: o device do LibreNMS e o IP podem já ser de um device
+		// recriado; o que for dele não é desativado, removido nem guardado.
+		if c, err = s.claimed(ctx, netboxID, t.libreID, libreID, t.netdiscoIP); err != nil {
+			return Outcome{}, err
+		}
 		// O último estado do device excluído só vem neste evento: fica no
 		// id_map para a remoção após a carência (banco do Palantir, não
 		// gravação externa).
-		ids := model.ExternalIDs{NetBox: netboxID, LibreNMS: libreID, NetdiscoIP: t.netdiscoIP}
+		ids := model.ExternalIDs{NetBox: netboxID}
+		if !c.libre {
+			ids.LibreNMS = libreID
+		}
+		if !c.ip {
+			ids.NetdiscoIP = t.netdiscoIP
+		}
 		if err := s.Rec.SaveIDs(ctx, t.name, ids); err != nil {
 			return Outcome{}, err
 		}
@@ -321,11 +340,6 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	snmp, snmpProblem := s.snmp(d)
 	dec := Decide(Input{Device: d, Current: cur, HasSNMP: snmpProblem == "", SNMPProblem: snmpProblem})
 	if d == nil && len(dec.Actions) > 0 {
-		// Excluído: o device do LibreNMS pode já ser de um device recriado.
-		c, err := s.claimed(ctx, netboxID, libreID, t.netdiscoIP)
-		if err != nil {
-			return Outcome{}, err
-		}
 		if dec.Actions, err = s.keep(ctx, netboxID, t.name, dec.Actions, c); err != nil {
 			return Outcome{}, err
 		}
@@ -438,7 +452,7 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) (wait 
 	}
 	acts := DecideRemoval(Input{Device: d, Current: cur})
 	if len(acts) > 0 {
-		c, err := s.claimed(ctx, netboxID, libreID, t.netdiscoIP)
+		c, err := s.claimed(ctx, netboxID, t.libreID, libreID, t.netdiscoIP)
 		if err != nil {
 			return 0, err
 		}
