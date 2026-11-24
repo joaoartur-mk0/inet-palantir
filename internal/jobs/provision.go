@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -202,13 +203,13 @@ func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[Provisi
 	if out.ScheduleRemoval {
 		rm := RemoveDeviceArgs{NetBoxID: job.Args.NetBoxID, Deleted: job.Args.Deleted}
 		if _, ierr := client.Insert(ctx, rm, &river.InsertOpts{ScheduledAt: time.Now().Add(w.prov.RemovalGrace)}); ierr != nil {
-			return fmt.Errorf("agendar a remoção do device %d: %w", job.Args.NetBoxID, ierr)
+			return errors.Join(err, fmt.Errorf("agendar a remoção do device %d: %w", job.Args.NetBoxID, ierr))
 		}
 	}
 	if out.Provisioned && w.prov.PostCheck != nil {
 		pc := PostProvisionCheckArgs{NetBoxID: job.Args.NetBoxID}
 		if _, ierr := client.Insert(ctx, pc, &river.InsertOpts{ScheduledAt: time.Now().Add(w.prov.PostCheckDelay)}); ierr != nil {
-			return fmt.Errorf("agendar o post_provision_check do device %d: %w", job.Args.NetBoxID, ierr)
+			return errors.Join(err, fmt.Errorf("agendar o post_provision_check do device %d: %w", job.Args.NetBoxID, ierr))
 		}
 	}
 	return err

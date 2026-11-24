@@ -83,13 +83,11 @@ type Decision struct {
 	ScheduleRemoval bool
 }
 
-// Prerequisites devolve o que falta para provisionar o device (R7): status
-// active, IP primário, platform e tag monitorar. Vazio = pode provisionar.
+// Prerequisites devolve o que falta num device active para provisioná-lo
+// (R7): IP primário, platform e tag monitorar. Vazio = pode provisionar.
+// Device em outro status não é provisionado nem vira pendência (tabela 3.3).
 func Prerequisites(d model.Device) []string {
 	var miss []string
-	if d.Status != StatusActive {
-		miss = append(miss, fmt.Sprintf("status %q, não active", d.Status))
-	}
 	if !d.MgmtIP.IsValid() {
 		miss = append(miss, "sem IP primário")
 	}

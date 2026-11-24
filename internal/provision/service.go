@@ -135,6 +135,20 @@ type target struct {
 func (s *Service) identify(ctx context.Context, netboxID int, d *model.Device, del *Deleted) (target, bool, error) {
 	if d != nil {
 		t := target{name: d.Name, libreID: d.IDs.LibreNMS, ip: d.MgmtIP, netdiscoIP: d.IDs.NetdiscoIP}
+		if t.libreID == 0 || !t.ip.IsValid() || !t.netdiscoIP.IsValid() {
+			// O que falta no NetBox (device que perdeu o IP primário ao
+			// sair, librenms_id que não foi gravado) vem do id_map.
+			_, ids, ok, err := s.Rec.IDsByNetBoxID(ctx, netboxID)
+			if err != nil {
+				return t, false, err
+			}
+			if ok {
+				t.libreID = cmp.Or(t.libreID, ids.LibreNMS)
+				if !t.netdiscoIP.IsValid() && !t.ip.IsValid() {
+					t.netdiscoIP = ids.NetdiscoIP
+				}
+			}
+		}
 		if !t.netdiscoIP.IsValid() {
 			t.netdiscoIP = t.ip
 		}
@@ -227,14 +241,17 @@ func (s *Service) snmp(d *model.Device) (config.SNMPCredential, string) {
 type claims struct{ libre, ip bool }
 
 // claimed confere os vínculos. knownLibreID é o librenms_id que o device
-// tinha (custom field, webhook ou id_map); libreID é o achado no LibreNMS.
-// Achado só pelo IP, o device do LibreNMS é do dono atual do IP.
-func (s *Service) claimed(ctx context.Context, netboxID, knownLibreID, libreID int, ip netip.Addr) (c claims, err error) {
-	defer func() {
-		if err == nil && knownLibreID == 0 && c.ip {
-			c.libre = true
+// tinha (custom field, webhook ou id_map); libreID é o achado no LibreNMS,
+// pelo IP primário (libreIP) quando não havia id: aí o device do LibreNMS
+// é do dono atual desse IP. ndIP é o IP usado no Netdisco.
+func (s *Service) claimed(ctx context.Context, netboxID, knownLibreID, libreID int, libreIP, ndIP netip.Addr) (c claims, err error) {
+	if knownLibreID == 0 && libreID != 0 && libreIP.IsValid() {
+		taken, err := s.ipTaken(ctx, netboxID, libreIP)
+		if err != nil {
+			return c, err
 		}
-	}()
+		c.libre = taken
+	}
 	if libreID != 0 {
 		others, err := s.Rec.OtherDevicesWithLibreNMSID(ctx, libreID, netboxID)
 		if err != nil {
@@ -251,14 +268,22 @@ func (s *Service) claimed(ctx context.Context, netboxID, knownLibreID, libreID i
 			}
 		}
 	}
-	if ip.IsValid() {
-		ids, err := s.NetBox.DevicesWithIP(ctx, ip)
-		if err != nil {
+	if ndIP.IsValid() {
+		if c.ip, err = s.ipTaken(ctx, netboxID, ndIP); err != nil {
 			return c, err
 		}
-		c.ip = slices.ContainsFunc(ids, func(id int) bool { return id != netboxID })
 	}
 	return c, nil
+}
+
+// ipTaken informa se o IP está em outro objeto do NetBox: outro device ou
+// algo que não é device (VM, FHRP), que DevicesWithIP devolve como 0.
+func (s *Service) ipTaken(ctx context.Context, netboxID int, ip netip.Addr) (bool, error) {
+	ids, err := s.NetBox.DevicesWithIP(ctx, ip)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(ids, func(id int) bool { return id != netboxID }), nil
 }
 
 // keep filtra as ações sobre vínculos que já são de outro device e
@@ -320,7 +345,7 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	if d == nil {
 		// Excluído: o device do LibreNMS e o IP podem já ser de um device
 		// recriado; o que for dele não é desativado, removido nem guardado.
-		if c, err = s.claimed(ctx, netboxID, t.libreID, libreID, t.netdiscoIP); err != nil {
+		if c, err = s.claimed(ctx, netboxID, t.libreID, libreID, t.ip, t.netdiscoIP); err != nil {
 			return Outcome{}, err
 		}
 		// O último estado do device excluído só vem neste evento: fica no
@@ -452,7 +477,7 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) (wait 
 	}
 	acts := DecideRemoval(Input{Device: d, Current: cur})
 	if len(acts) > 0 {
-		c, err := s.claimed(ctx, netboxID, t.libreID, libreID, t.netdiscoIP)
+		c, err := s.claimed(ctx, netboxID, t.libreID, libreID, t.ip, t.netdiscoIP)
 		if err != nil {
 			return 0, err
 		}

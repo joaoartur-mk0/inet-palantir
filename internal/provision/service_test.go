@@ -616,3 +616,39 @@ func TestExcluidoSemLibreNMSIDNaoTocaODonoAtualDoIP(t *testing.T) {
 	assert.Empty(t, w.calls)
 	assert.Contains(t, w.libre, 50)
 }
+
+func TestDeviceQuePerdeuOIPAoSairUsaOIDMap(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	ip := netip.MustParseAddr("192.0.2.10")
+	// Ao aposentar: decommissioning, sem IP primário e sem librenms_id no
+	// NetBox (o PATCH do vínculo tinha falhado).
+	d := w.devices[42]
+	d.Status, d.MgmtIP, d.IDs.LibreNMS = StatusDecommissioning, netip.Addr{}, 0
+	w.calls = nil
+	out, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.True(t, out.ScheduleRemoval)
+	assert.Equal(t, []string{"librenms.Disable(apply)", "netbox.SetDeviceIDs(apply)"}, w.calls, "desativa e devolve o librenms_id ao NetBox")
+	w.clock = w.clock.Add(7 * 24 * time.Hour)
+	remove(t, svc, 42, nil)
+	assert.NotContains(t, w.nd, ip, "o Netdisco também, pelo IP do id_map")
+}
+
+func TestExcluidoConfereODonoDoIPPrimario(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	primario, loop := netip.MustParseAddr("192.0.2.10"), netip.MustParseAddr("10.0.0.9")
+	w.libre[60], w.libreIP[primario] = false, 60 // é do device novo
+	novo := deviceOK()
+	novo.IDs.NetBox = 11
+	novo.Tags = nil
+	w.devices[11] = novo
+	w.ids["A"] = model.ExternalIDs{NetBox: 10, NetdiscoIP: loop}
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 10, &Deleted{Name: "A", PrimaryIP: primario})
+	require.NoError(t, err)
+	assert.NotContains(t, w.calls, "librenms.Disable(apply)", "achado pelo IP primário, que é do device novo")
+}

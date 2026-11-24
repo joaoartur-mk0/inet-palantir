@@ -35,8 +35,10 @@ func (i inspector) Inspect(ctx context.Context, d model.Device, _ int) (provisio
 	if d.IDs.NetdiscoIP.IsValid() {
 		ndIP = d.IDs.NetdiscoIP
 	}
-	scope := sources.Scope{Devices: []string{d.MgmtIP.String(), ndIP.String()}}
-	o := observeSources(ctx, []string{sourceLibreNMS, sourceNetdisco}, observers, scope)
+	// Cada fonte pelo IP com que conhece o device.
+	ol := observeSources(ctx, []string{sourceLibreNMS}, observers, sources.Scope{Devices: []string{d.MgmtIP.String()}})
+	on := observeSources(ctx, []string{sourceNetdisco}, observers, sources.Scope{Devices: []string{ndIP.String()}})
+	o := observed{obs: append(ol.obs, on.obs...), unavailable: append(ol.unavailable, on.unavailable...)}
 	for _, obs := range o.obs {
 		switch obs.Source {
 		case model.OriginLibreNMS:

@@ -96,29 +96,45 @@ func (s *Store) Journal(ctx context.Context, deviceID int, kind, msg string, mod
 	return nil
 }
 
-// DevicesWithIP devolve os ids dos devices com o IP numa interface
-// (GET /api/ipam/ip-addresses/?address=<ip>, qualquer máscara). Usado
-// antes de desativar ou remover: um IP de um device excluído pode já ser
-// de outro device.
+// DevicesWithIP devolve quem usa o IP no NetBox
+// (GET /api/ipam/ip-addresses/?address=<ip>, qualquer máscara, todas as
+// páginas): o id do device de cada interface com o IP e 0 para o IP em
+// outro objeto (interface de VM, grupo FHRP). Usado antes de desativar ou
+// remover: o IP de um device excluído pode já estar em uso. IP cadastrado
+// sem atribuição não conta.
 func (s *Store) DevicesWithIP(ctx context.Context, ip netip.Addr) ([]int, error) {
 	addr := []string{ip.Unmap().String()}
-	limit := 50
-	r, err := s.api.IpamIpAddressesListWithResponse(ctx, &nbapi.IpamIpAddressesListParams{Address: &addr, Limit: &limit})
+	op := "/api/ipam/ip-addresses/?address=" + addr[0]
+	ips, err := pages(ctx, op, func(ctx context.Context, limit, offset int) (listPage[nbapi.IPAddress], error) {
+		r, err := s.api.IpamIpAddressesListWithResponse(ctx, &nbapi.IpamIpAddressesListParams{Address: &addr, Limit: &limit, Offset: &offset})
+		if err != nil {
+			return listPage[nbapi.IPAddress]{}, err
+		}
+		if r.JSON200 == nil {
+			return page[nbapi.IPAddress](r.StatusCode(), r.Body, nil), nil
+		}
+		return page(r.StatusCode(), r.Body, paginated(r.JSON200.Count, r.JSON200.Results)), nil
+	})
 	if err != nil {
-		return nil, fmt.Errorf("netbox: GET /api/ipam/ip-addresses/?address=%s: %w", addr[0], err)
-	}
-	if r.StatusCode() != http.StatusOK || r.JSON200 == nil {
-		return nil, statusError("GET /api/ipam/ip-addresses/?address="+addr[0], r.StatusCode(), r.Body)
+		return nil, err
 	}
 	var ids []int
-	for _, a := range r.JSON200.Results {
-		if deref(a.AssignedObjectType) != "dcim.interface" {
-			continue
+	add := func(id int) {
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
 		}
-		obj, _ := a.AssignedObject.(map[string]any)
-		dev, _ := obj["device"].(map[string]any)
-		if id, ok := dev["id"].(float64); ok && id > 0 && !slices.Contains(ids, int(id)) {
-			ids = append(ids, int(id))
+	}
+	for _, a := range ips {
+		switch deref(a.AssignedObjectType) {
+		case "":
+		case "dcim.interface":
+			obj, _ := a.AssignedObject.(map[string]any)
+			dev, _ := obj["device"].(map[string]any)
+			if id, ok := dev["id"].(float64); ok && id > 0 {
+				add(int(id))
+			}
+		default:
+			add(0)
 		}
 	}
 	return ids, nil
