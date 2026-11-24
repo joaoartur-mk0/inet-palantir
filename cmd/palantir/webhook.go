@@ -50,7 +50,7 @@ func (s webhookSink) Record(ctx context.Context, ev api.WebhookEvent) (bool, err
 	if !ev.Ignored {
 		job = &jobs.NetboxEventArgs{RequestID: ev.RequestID, Model: ev.Model, Event: ev.Event, ObjectID: ev.ObjectID}
 		if d := ev.Deleted; d != nil {
-			job.Deleted = &jobs.DeletedDevice{Name: d.Name, PrimaryIP: d.PrimaryIP, LibreNMSID: d.LibreNMSID}
+			job.Deleted = &jobs.DeletedDevice{Name: d.Name, PrimaryIP: d.PrimaryIP, NetdiscoIP: d.NetdiscoIP, LibreNMSID: d.LibreNMSID}
 		}
 	}
 	return s.jc.RecordWebhook(ctx, row, job)
@@ -83,4 +83,16 @@ func provisioning(cfg *config.Config, pool *pgxpool.Pool, c *sourceClients, log 
 		PostCheck: pc, PostCheckDelay: jobs.DefaultPostCheckDelay,
 		Concurrency: cfg.Provision.Concurrency, JobTimeout: cfg.Provision.JobTimeout,
 	}
+}
+
+// trustedProxies devolve os proxies de trusted_proxies na forma que
+// config.Validate conferiu (sem espaços, IPv4 mapeado em IPv6 como IPv4).
+func trustedProxies(cfg *config.Config) []string {
+	out := make([]string, 0, len(cfg.TrustedProxies))
+	for _, s := range cfg.TrustedProxies {
+		if p, ok := config.ParseSubnet(s); ok {
+			out = append(out, p.String())
+		}
+	}
+	return out
 }

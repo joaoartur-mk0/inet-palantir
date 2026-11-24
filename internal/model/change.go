@@ -1,6 +1,9 @@
 package model
 
-import "slices"
+import (
+	"errors"
+	"slices"
+)
 
 // Tipos de objeto do NetBox que o Palantir cria ou atualiza (ADR 0006).
 const (
@@ -142,3 +145,7 @@ type FailedChange struct {
 	Change
 	Error string `json:"error"`
 }
+
+// ErrUnnamedDevice indica um device sem nome no NetBox (patch panel, PDU,
+// módulo): o Palantir identifica devices pelo nome e não o provisiona.
+var ErrUnnamedDevice = errors.New("device sem nome no netbox")

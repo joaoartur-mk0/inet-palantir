@@ -95,6 +95,7 @@ type Recorder interface {
 type Deleted struct {
 	Name       string     `json:"name,omitempty"`
 	PrimaryIP  netip.Addr `json:"primary_ip,omitzero"`
+	NetdiscoIP netip.Addr `json:"netdisco_ip,omitzero"`
 	LibreNMSID int        `json:"librenms_id,omitempty"`
 }
 
@@ -170,7 +171,7 @@ func (s *Service) identify(ctx context.Context, netboxID int, d *model.Device, d
 	}
 	var t target
 	if del != nil {
-		t = target{name: del.Name, libreID: del.LibreNMSID, ip: del.PrimaryIP, netdiscoIP: del.PrimaryIP}
+		t = target{name: del.Name, libreID: del.LibreNMSID, ip: del.PrimaryIP, netdiscoIP: cmp.Or(del.NetdiscoIP, del.PrimaryIP)}
 	}
 	name, ids, ok, err := s.Rec.IDsByNetBoxID(ctx, netboxID)
 	if err != nil {
@@ -181,7 +182,7 @@ func (s *Service) identify(ctx context.Context, netboxID int, d *model.Device, d
 		if t.libreID == 0 {
 			t.libreID = ids.LibreNMS
 		}
-		if ids.NetdiscoIP.IsValid() {
+		if ids.NetdiscoIP.IsValid() && (del == nil || !del.NetdiscoIP.IsValid()) {
 			t.netdiscoIP = ids.NetdiscoIP
 		}
 	}
@@ -335,6 +336,10 @@ func (s *Service) mark(ctx context.Context, netboxID int, name string, m ActionK
 // lida de novo antes de decidir.
 func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Outcome, error) {
 	d, err := s.NetBox.Device(ctx, netboxID)
+	if errors.Is(err, model.ErrUnnamedDevice) {
+		s.Log.InfoContext(ctx, "device sem nome no netbox: não é provisionado", "netbox_id", netboxID)
+		return Outcome{}, nil
+	}
 	if err != nil {
 		return Outcome{}, fmt.Errorf("ler o device %d no netbox: %w", netboxID, err)
 	}
@@ -509,6 +514,9 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 // falhou), desativa agora e espera a carência inteira.
 func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) (wait time.Duration, err error) {
 	d, err := s.NetBox.Device(ctx, netboxID)
+	if errors.Is(err, model.ErrUnnamedDevice) {
+		return 0, nil
+	}
 	if err != nil {
 		return 0, fmt.Errorf("ler o device %d no netbox: %w", netboxID, err)
 	}

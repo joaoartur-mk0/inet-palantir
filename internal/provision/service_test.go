@@ -764,3 +764,36 @@ func (f forgetful) EnsureDiscovered(_ context.Context, _ netip.Addr, mode model.
 	f.w.write("netdisco.EnsureDiscovered", mode)
 	return nil
 }
+
+type unnamed struct{ *fakeWorld }
+
+func (unnamed) Device(context.Context, int) (*model.Device, error) {
+	return nil, fmt.Errorf("netbox: device 5: %w", model.ErrUnnamedDevice)
+}
+
+func TestDeviceSemNomeNaoEProvisionado(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	svc := w.service()
+	svc.NetBox = unnamed{w}
+	out, err := svc.Provision(t.Context(), 5, nil)
+	require.NoError(t, err, "sem erro repetido no job")
+	assert.Equal(t, Outcome{}, out)
+	wait, err := svc.Remove(t.Context(), 5, nil)
+	require.NoError(t, err)
+	assert.Zero(t, wait)
+	assert.Empty(t, w.calls)
+}
+
+func TestExcluidoUsaONetdiscoIPDoWebhook(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	primario, nd := netip.MustParseAddr("192.0.2.10"), netip.MustParseAddr("10.0.0.9")
+	w.nd[nd] = true
+	svc := w.service()
+	out, err := svc.Provision(t.Context(), 10, &Deleted{Name: "A", PrimaryIP: primario, NetdiscoIP: nd})
+	require.NoError(t, err)
+	assert.True(t, out.ScheduleRemoval)
+	w.clock = w.clock.Add(8 * 24 * time.Hour)
+	remove(t, svc, 10, nil)
+	assert.Contains(t, w.calls, "netdisco.Remove(apply)")
+	assert.False(t, w.nd[nd])
+}

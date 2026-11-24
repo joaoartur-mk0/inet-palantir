@@ -228,3 +228,14 @@ func TestWebhookFalhaAoRegistrar(t *testing.T) {
 	body := evento("updated", "noc")
 	assert.Equal(t, http.StatusInternalServerError, e.post(t, "10.0.0.5:1", body, sign(body)).Code)
 }
+
+func TestWebhookExcluidoDualStackENetdiscoIP(t *testing.T) {
+	e := newWebhookEnv(t)
+	body := `{"event":"deleted","timestamp":"t","object_type":"dcim.device","data":{"id":42,"name":"SW",` +
+		`"primary_ip":{"address":"2001:db8::10/64"},"primary_ip4":{"address":"192.0.2.10/24"},"primary_ip6":{"address":"2001:db8::10/64"},` +
+		`"custom_fields":{"netdisco_ip":"10.0.0.9","librenms_id":null}},"request":{"id":"r-ds","user":"noc"}}`
+	require.Equal(t, http.StatusAccepted, e.post(t, "10.0.0.5:1", body, sign(body)).Code)
+	require.Len(t, e.sink.got, 1)
+	assert.Equal(t, DeletedDevice{Name: "SW", PrimaryIP: netip.MustParseAddr("192.0.2.10"), NetdiscoIP: netip.MustParseAddr("10.0.0.9")}, *e.sink.got[0].Deleted,
+		"IPv4 primeiro, como o resto do Palantir")
+}

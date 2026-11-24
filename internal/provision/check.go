@@ -2,6 +2,7 @@ package provision
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -56,6 +57,9 @@ type PostCheck struct {
 // conferir.
 func (p *PostCheck) Run(ctx context.Context, netboxID int) error {
 	d, err := p.NetBox.Device(ctx, netboxID)
+	if errors.Is(err, model.ErrUnnamedDevice) {
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("ler o device %d no netbox: %w", netboxID, err)
 	}

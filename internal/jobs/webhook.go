@@ -45,7 +45,11 @@ func (c *Client) RecordWebhook(ctx context.Context, ev store.InsertWebhookEventP
 	if err != nil {
 		return false, fmt.Errorf("abrir transação do webhook: %w", err)
 	}
-	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	defer func() {
+		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
+		defer cancel()
+		_ = tx.Rollback(rctx)
+	}()
 
 	n, err := store.New(tx).InsertWebhookEvent(ctx, ev)
 	if err != nil {

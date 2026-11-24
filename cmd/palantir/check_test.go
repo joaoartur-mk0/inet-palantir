@@ -110,3 +110,8 @@ func TestNetdiscoCredenciaisPorPapel(t *testing.T) {
 	cfg.Secrets.NetdiscoToken = config.NewSecret("fixa")
 	assert.Empty(t, netdiscoCredentials(cfg, log, roleCLI).Username, "token fixo vale para os dois")
 }
+
+func TestTrustedProxiesNormalizados(t *testing.T) {
+	cfg := &config.Config{TrustedProxies: []string{" 127.0.0.1", "::ffff:10.0.0.1", "10.0.0.0/8"}}
+	assert.Equal(t, []string{"127.0.0.1/32", "10.0.0.1/32", "10.0.0.0/8"}, trustedProxies(cfg))
+}

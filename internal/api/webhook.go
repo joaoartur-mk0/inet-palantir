@@ -57,6 +57,7 @@ type WebhookEvent struct {
 type DeletedDevice struct {
 	Name       string     `json:"name,omitempty"`
 	PrimaryIP  netip.Addr `json:"primary_ip,omitzero"`
+	NetdiscoIP netip.Addr `json:"netdisco_ip,omitzero"`
 	LibreNMSID int        `json:"librenms_id,omitempty"`
 }
 
@@ -170,12 +171,18 @@ type webhookBody struct {
 
 // webhookData são os campos de data usados pelo Palantir.
 type webhookData struct {
-	ID        int    `json:"id"`
-	Name      string `json:"name"`
-	PrimaryIP *struct {
-		Address string `json:"address"`
-	} `json:"primary_ip"`
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+	// Na ordem do resto do Palantir (netbox.device): primário IPv4, IPv6
+	// e o geral, que o NetBox dá como IPv6 quando há os dois.
+	PrimaryIP4   *webhookIP                 `json:"primary_ip4"`
+	PrimaryIP6   *webhookIP                 `json:"primary_ip6"`
+	PrimaryIP    *webhookIP                 `json:"primary_ip"`
 	CustomFields map[string]json.RawMessage `json:"custom_fields"`
+}
+
+type webhookIP struct {
+	Address string `json:"address"`
 }
 
 func parseWebhook(body []byte) (WebhookEvent, error) {
@@ -222,9 +229,21 @@ func normalizeEvent(e string) (string, bool) {
 
 func deletedDevice(d webhookData) *DeletedDevice {
 	dd := &DeletedDevice{Name: d.Name}
-	if d.PrimaryIP != nil {
-		if p, err := netip.ParsePrefix(d.PrimaryIP.Address); err == nil {
+	for _, ip := range []*webhookIP{d.PrimaryIP4, d.PrimaryIP6, d.PrimaryIP} {
+		if ip == nil {
+			continue
+		}
+		if p, err := netip.ParsePrefix(ip.Address); err == nil {
 			dd.PrimaryIP = p.Addr().Unmap()
+			break
+		}
+	}
+	if raw, ok := d.CustomFields["netdisco_ip"]; ok {
+		var s string
+		if json.Unmarshal(raw, &s) == nil {
+			if a, err := netip.ParseAddr(strings.TrimSpace(s)); err == nil {
+				dd.NetdiscoIP = a.Unmap()
+			}
 		}
 	}
 	if raw, ok := d.CustomFields["librenms_id"]; ok {

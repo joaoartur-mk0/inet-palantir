@@ -93,7 +93,7 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Lis
 
 	gin.SetMode(gin.ReleaseMode)
 	router := api.NewRouter(log)
-	if err := router.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+	if err := router.SetTrustedProxies(trustedProxies(cfg)); err != nil {
 		_ = ln.Close()
 		return fmt.Errorf("trusted_proxies: %w", err)
 	}

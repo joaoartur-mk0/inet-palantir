@@ -41,4 +41,4 @@ O `request_id` do NetBox identifica a requisição HTTP, não o objeto: uma edi�
 
 ## Device excluído
 
-No evento `deleted` de um device, o job leva o último estado mandado pelo NetBox (nome, IP primário e `librenms_id`): depois da exclusão, não há mais de onde lê-los para desativar e remover o device no LibreNMS e no Netdisco.
+No evento `deleted` de um device, o job leva o último estado mandado pelo NetBox (nome, IP primário na ordem `primary_ip4`, `primary_ip6`, `primary_ip`, como o resto do Palantir, e os custom fields `librenms_id` e `netdisco_ip`): depois da exclusão, não há mais de onde lê-los para desativar e remover o device no LibreNMS e no Netdisco.

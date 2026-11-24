@@ -30,7 +30,7 @@ func (s *Store) Device(ctx context.Context, id int) (*model.Device, error) {
 	}
 	d, ok := device(r.JSON200.Results[0])
 	if !ok {
-		return nil, fmt.Errorf("netbox: device %d sem nome", id)
+		return nil, fmt.Errorf("netbox: device %d: %w", id, model.ErrUnnamedDevice)
 	}
 	return &d, nil
 }

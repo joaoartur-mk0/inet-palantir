@@ -132,7 +132,13 @@ func lockDevice(ctx context.Context, pool *pgxpool.Pool, netboxID int) (release 
 	if err != nil {
 		return nil, false, fmt.Errorf("trava do device %d: %w", netboxID, err)
 	}
-	closeConn := func() { _ = conn.Close(context.WithoutCancel(ctx)) }
+	// Soltar a trava tem prazo próprio: com a conexão presa, o job não
+	// segura a vaga da fila além dele.
+	closeConn := func() {
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
+		defer cancel()
+		_ = conn.Close(cctx)
+	}
 	q := store.New(conn)
 	locked, err := q.TryLockDevice(ctx, store.TryLockDeviceParams{Class: deviceLockClass, NetboxID: id})
 	if err != nil || !locked {
@@ -140,10 +146,15 @@ func lockDevice(ctx context.Context, pool *pgxpool.Pool, netboxID int) (release 
 		return nil, false, err
 	}
 	return func() {
-		_ = q.UnlockDevice(context.WithoutCancel(ctx), store.UnlockDeviceParams{Class: deviceLockClass, NetboxID: id})
+		uctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
+		defer cancel()
+		_ = q.UnlockDevice(uctx, store.UnlockDeviceParams{Class: deviceLockClass, NetboxID: id})
 		closeConn()
 	}, true, nil
 }
+
+// releaseTimeout limita soltar a trava do device e o rollback do webhook.
+const releaseTimeout = 5 * time.Second
 
 func int32Of(n int) (int32, error) {
 	if n < 0 || n > math.MaxInt32 {
