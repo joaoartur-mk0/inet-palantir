@@ -72,7 +72,11 @@ Os observadores já entregam os nomes de interface canônicos (`normalize.Canoni
 
 ### `internal/provision`
 
-NetBox → LibreNMS e Netdisco ([provisionamento.md](provisionamento.md)). `Decide` e `DecideRemoval` são a tabela 3.3, puras; `Prerequisites` lista o que falta para a R7. `Service.Provision` lê o device no NetBox (`netbox.Store.Device`) e a situação nas ferramentas (`MonitorRegistry.Lookup`, `TopologyRegistry.Known`), decide, executa com `modes.provision`, grava `provisioning_log`, a pendência `provision_blocked`, os custom fields de vínculo (`netbox.Store.SetDeviceIDs`) e o `id_map`. `Service.Remove` é a remoção após a carência (R8). `StoreRecorder` grava no banco. `LibreNMSRegistry` e `NetdiscoRegistry` ligam o serviço aos clientes das ferramentas.
+NetBox → LibreNMS e Netdisco ([provisionamento.md](provisionamento.md)). `Decide` e `DecideRemoval` são a tabela 3.3, puras; `Prerequisites` lista o que falta para a R7. `Service.Provision` lê o device no NetBox (`netbox.Store.Device`) e a situação nas ferramentas (`MonitorRegistry.Lookup`, `TopologyRegistry.Known`), decide, executa com `modes.provision`, grava `provisioning_log`, a pendência `provision_blocked`, os custom fields de vínculo (`netbox.Store.SetDeviceIDs`) e o `id_map`. `Service.Remove` é a remoção após a carência (R8). `StoreRecorder` grava no banco. `LibreNMSRegistry` e `NetdiscoRegistry` ligam o serviço aos clientes das ferramentas. `PostCheck` é o `post_provision_check`: `Report` monta a mensagem a partir de uma `Inspection` (interfaces em cada fonte, divergências, status do `discover`), escrita no journal (`netbox.Store.Journal`) e enviada pelo `notify.Notifier`.
+
+### `internal/notify`
+
+`Notifier` com dois modos, por `telegram.mode`: `Log` só registra; `Telegram` manda pela Bot API (`POST /bot<token>/sendMessage`, texto até 4096 caracteres). O token vai no caminho da URL, por isso nenhum erro devolvido tem a URL e o token é tirado de qualquer mensagem (R10).
 
 ### `internal/importer`
 
@@ -96,7 +100,6 @@ Os adaptadores de `internal/sources/` são escritos contra os contratos de [docs
 
 | Pacote | Responsabilidade | Versão |
 | --- | --- | --- |
-| `internal/notify` | Telegram e notificador de log | 0.4 |
 | `internal/reconcile` | Observado x NetBox, mudanças automáticas (R5) e pendências | 0.5 |
 | `internal/portal` | Páginas, mapas e assets embutidos | 0.5 |
 | `internal/collectors` (`routeros`, `huawei`, `zte`, `sshexec`) | Coleta direta opcional (R1, R11, R12, R13) | 0.6 |

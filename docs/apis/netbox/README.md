@@ -53,8 +53,9 @@ O NetBox é a fonte da verdade (estado pretendido). O Palantir lê dele o cadast
 | 0.3 | Atualizar objetos existentes conforme a visão mesclada (R5, ADR 0006): serial, firmware (`custom_fields.firmware_version`), modelo, interfaces (estado, descrição, VLANs, LAG), IPs, cabos; nunca nome, tags e agrupamentos | `PATCH` na rota do objeto |
 | 0.3 | Tags atuais de uma interface, relidas antes de gravar `porta-inativa` | `GET /api/dcim/interfaces/{id}/` |
 | 0.3 | `palantir netbox-init`: cadastro base, só criação, com token de administrador informado na hora (M2.5). Choice set: `name` e `extra_choices` (`[[valor, rótulo]]`); custom field: `name`, `type`, `object_types` (`["dcim.device"]`), `label`, `choice_set` (id) e `default`; role: `name`, `slug`, `color` | `POST /api/extras/custom-field-choice-sets/`, `/api/extras/custom-fields/`, `/api/extras/tags/`, `/api/dcim/manufacturers/`, `/api/dcim/platforms/`, `/api/dcim/device-roles/` |
-| 0.3 | Vínculos entre ferramentas | `PATCH /api/dcim/devices/{id}/` com `custom_fields.librenms_id` e `custom_fields.netdisco_ip` |
-| 0.4 | Registro no journal do device | `POST /api/extras/journal-entries/`: obrigatórios `assigned_object_type` (`dcim.device`), `assigned_object_id` e `comments`; opcional `kind` |
+| 0.3, 0.4 | Vínculos entre ferramentas (também depois do cadastro no LibreNMS e no Netdisco) | `PATCH /api/dcim/devices/{id}/` só com `custom_fields.librenms_id` e `custom_fields.netdisco_ip` |
+| 0.4 | Registro no journal do device (`post_provision_check`) | `POST /api/extras/journal-entries/`: obrigatórios `assigned_object_type` (`dcim.device`), `assigned_object_id` e `comments`; `kind` `info` ou `warning`. Exige `add` em journal entry para o usuário `palantir` |
+| 0.4 | Um device para o provisionamento | `GET /api/dcim/devices/?id=<id>` (lista vazia = excluído) |
 | 0.5 | Reconciliação periódica: as mesmas atualizações da 0.3, em ciclo, e `last_seen` | `PATCH` na rota do objeto |
 
 ### Webhook (0.4)

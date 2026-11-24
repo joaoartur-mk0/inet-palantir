@@ -121,3 +121,33 @@ func TestStartDepoisDeStopNaoInicia(t *testing.T) {
 	require.ErrorIs(t, c.Start(ctx), errStopped)
 	c.StartRetrying(ctx, time.Millisecond) // volta na hora, sem laço
 }
+
+type fakePostCheck struct {
+	mu  sync.Mutex
+	ids []int
+}
+
+func (f *fakePostCheck) Run(_ context.Context, id int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ids = append(f.ids, id)
+	return nil
+}
+
+func (f *fakePostCheck) calls() []int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]int(nil), f.ids...)
+}
+
+func TestPostProvisionCheckDepoisDoCadastro(t *testing.T) {
+	fp := &fakeProvisioner{out: provision.Outcome{Provisioned: true}}
+	pc := &fakePostCheck{}
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: fp, RemovalGrace: time.Hour, PostCheck: pc})
+	require.NoError(t, c.Start(ctx))
+	t.Cleanup(func() { _ = c.Stop(context.WithoutCancel(ctx)) })
+
+	evento(ctx, t, c, "p1", "dcim.device", 42, nil)
+	require.Eventually(t, func() bool { return len(pc.calls()) == 1 }, 20*time.Second, 100*time.Millisecond)
+	assert.Equal(t, []int{42}, pc.calls())
+}

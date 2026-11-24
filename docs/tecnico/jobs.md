@@ -42,5 +42,6 @@ Registrados pelo `serve`, com `modes.provision` ([provisionamento.md](provisiona
 | `netbox_event` | webhook, na mesma transação de `webhook_events` | a de `webhook_events` (por evento) | evento de device vira `provision_device`; outros modelos encerram |
 | `provision_device` | `netbox_event`, para rodar 30 s depois | um por device ainda por rodar ou rodando | aplica a tabela 3.3 com o estado lido na hora |
 | `remove_device` | `provision_device`, para depois de `provision.removal_grace` | um por device ainda por rodar | remove do LibreNMS e do Netdisco se o device continua saindo (R8) |
+| `post_provision_check` | `provision_device` que cadastrou de fato, para 30 min depois | um por device ainda por rodar | confere a descoberta, escreve no journal do device e avisa no Telegram |
 
 A espera de 30 s junta os eventos próximos do mesmo device (criar e logo pôr a tag `monitorar`, por exemplo): o job lê o estado de então. A unicidade vale só para jobs ainda por rodar ou rodando (o River exige `running` na lista); depois de concluído, o próximo evento enfileira de novo. O evento de exclusão não é juntado a outro, porque é o único que traz o último estado do device.

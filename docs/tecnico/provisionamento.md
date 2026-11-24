@@ -32,6 +32,16 @@ Pré-requisitos (R7): status `active`, IP primário, platform e tag `monitorar`.
 
 `decommissioning` e exclusão desativam na hora e agendam o `remove_device` para depois de `provision.removal_grace` (padrão 7 dias, mínimo 1 h). Na hora de remover, o estado é lido de novo: se o device voltou para outro status, nada é removido. Há no máximo uma remoção agendada por device.
 
+## Conferência depois do cadastro (`post_provision_check`)
+
+Quando um `provision_device` cadastra, reativa ou pede descoberta de fato (`apply`), o `post_provision_check` é agendado para 30 minutos depois. Ele lê o device de novo nas duas ferramentas, com os mesmos observadores do `palantir collect`, e monta uma mensagem com:
+
+- LibreNMS: cadastrado ou não, `librenms_id` e número de interfaces;
+- Netdisco: número de interfaces ou, se ainda não descobriu, o status do último job `discover` da fila;
+- número de divergências entre as fontes no device (R9) e as fontes que não responderam.
+
+A mensagem vai para o journal do device no NetBox (`info` quando tudo bate, `warning` quando algo pede atenção) e para o Telegram (`telegram.mode: send`) ou só para o log (`log`, padrão). Falha no Telegram não repete o job, porque o journal já foi escrito. Em `dry-run` não há conferência: nada foi cadastrado.
+
 ## Falhas e repetição
 
 Falha numa ferramenta não impede a outra; o erro faz o job tentar de novo (até 5 vezes, com o backoff do River). A repetição é idempotente (R3): antes de decidir, a situação atual é lida de novo, e o que já foi feito não é refeito.

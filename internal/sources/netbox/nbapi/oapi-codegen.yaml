@@ -44,3 +44,6 @@ output-options:
     - extras_custom_field_choice_sets_create
     - extras_custom_fields_create
     - dcim_device_roles_create
+    # Provisionamento (0.4): registro do post_provision_check no journal do
+    # device. Nenhuma rota de exclusão (R4).
+    - extras_journal_entries_create

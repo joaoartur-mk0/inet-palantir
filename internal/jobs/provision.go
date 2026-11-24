@@ -27,10 +27,22 @@ type Provisioning struct {
 	// Debounce junta os eventos do mesmo device: o provision_device roda
 	// depois desse tempo e lê o estado de então do NetBox.
 	Debounce time.Duration
+	// PostCheck confere a primeira descoberta (M3.5); nil desliga.
+	PostCheck PostChecker
+	// PostCheckDelay é a espera entre o cadastro e a conferência.
+	PostCheckDelay time.Duration
 }
 
-// DefaultDebounce é a espera padrão do provision_device.
-const DefaultDebounce = 30 * time.Second
+// PostChecker é o post_provision_check (provision.PostCheck).
+type PostChecker interface {
+	Run(ctx context.Context, netboxID int) error
+}
+
+// Esperas padrão (seção 6.1).
+const (
+	DefaultDebounce       = 30 * time.Second
+	DefaultPostCheckDelay = 30 * time.Minute
+)
 
 // activeStates: um job do mesmo device ainda por rodar (ou rodando) impede
 // outro; depois de concluído, o próximo evento enfileira de novo. O River
@@ -65,6 +77,21 @@ func (RemoveDeviceArgs) Kind() string { return "remove_device" }
 
 // InsertOpts: fila default, até 5 tentativas, uma remoção pendente por device.
 func (RemoveDeviceArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: QueueDefault, MaxAttempts: maxAttempts,
+		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}}
+}
+
+// PostProvisionCheckArgs é o job post_provision_check.
+type PostProvisionCheckArgs struct {
+	NetBoxID int `json:"netbox_id" river:"unique"`
+}
+
+// Kind é o nome do job no River.
+func (PostProvisionCheckArgs) Kind() string { return "post_provision_check" }
+
+// InsertOpts: fila default, até 5 tentativas, uma conferência pendente por
+// device.
+func (PostProvisionCheckArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{Queue: QueueDefault, MaxAttempts: maxAttempts,
 		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}}
 }
@@ -105,10 +132,17 @@ type provisionDeviceWorker struct {
 
 func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[ProvisionDeviceArgs]) error {
 	out, err := w.prov.Service.Provision(ctx, job.Args.NetBoxID, job.Args.Deleted)
+	client := river.ClientFromContext[pgx.Tx](ctx)
 	if out.ScheduleRemoval {
 		rm := RemoveDeviceArgs(job.Args)
-		if _, ierr := river.ClientFromContext[pgx.Tx](ctx).Insert(ctx, rm, &river.InsertOpts{ScheduledAt: time.Now().Add(w.prov.RemovalGrace)}); ierr != nil {
+		if _, ierr := client.Insert(ctx, rm, &river.InsertOpts{ScheduledAt: time.Now().Add(w.prov.RemovalGrace)}); ierr != nil {
 			return fmt.Errorf("agendar a remoção do device %d: %w", job.Args.NetBoxID, ierr)
+		}
+	}
+	if out.Provisioned && w.prov.PostCheck != nil {
+		pc := PostProvisionCheckArgs{NetBoxID: job.Args.NetBoxID}
+		if _, ierr := client.Insert(ctx, pc, &river.InsertOpts{ScheduledAt: time.Now().Add(w.prov.PostCheckDelay)}); ierr != nil {
+			return fmt.Errorf("agendar o post_provision_check do device %d: %w", job.Args.NetBoxID, ierr)
 		}
 	}
 	return err
@@ -123,9 +157,23 @@ func (w *removeDeviceWorker) Work(ctx context.Context, job *river.Job[RemoveDevi
 	return w.prov.Service.Remove(ctx, job.Args.NetBoxID, job.Args.Deleted)
 }
 
+type postProvisionCheckWorker struct {
+	river.WorkerDefaults[PostProvisionCheckArgs]
+	prov *Provisioning
+}
+
+func (w *postProvisionCheckWorker) Work(ctx context.Context, job *river.Job[PostProvisionCheckArgs]) error {
+	return w.prov.PostCheck.Run(ctx, job.Args.NetBoxID)
+}
+
 func addProvisionWorkers(workers *river.Workers, prov *Provisioning, log *slog.Logger) int {
 	river.AddWorker(workers, &netboxEventWorker{prov: prov, log: log})
 	river.AddWorker(workers, &provisionDeviceWorker{prov: prov})
 	river.AddWorker(workers, &removeDeviceWorker{prov: prov})
-	return 3
+	n := 3
+	if prov.PostCheck != nil {
+		river.AddWorker(workers, &postProvisionCheckWorker{prov: prov})
+		n++
+	}
+	return n
 }

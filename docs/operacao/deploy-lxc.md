@@ -13,12 +13,13 @@
 
 ## No NetBox, antes da instalação (manual)
 
-Usuário de serviço `palantir`, sem senha, com um token v2 (vai no `palantir setup`) e duas permissões (Admin → Permissions), as mesmas que o ambiente local cria em `deploy/docker/seed/base.py`:
+Usuário de serviço `palantir`, sem senha, com um token v2 (vai no `palantir setup`) e três permissões (Admin → Permissions), as mesmas que o ambiente local cria em `deploy/docker/seed/base.py`:
 
 | Permissão | Ações | Objetos |
 | --- | --- | --- |
-| leitura | `view` | DCIM: device, interface, cable, site, device role, platform, device type, manufacturer; IPAM: IP address, VLAN, VLAN group, prefix; Extras: custom field, tag |
+| leitura | `view` | DCIM: device, interface, cable, site, device role, platform, device type, manufacturer; IPAM: IP address, VLAN, VLAN group, prefix; Extras: custom field, tag, journal entry |
 | importação | `add`, `change` (nunca `delete`, R4) | DCIM: device, interface, cable, platform, device type, manufacturer; IPAM: IP address, VLAN; Extras: tag |
+| journal (0.4) | `add` | Extras: journal entry (resultado do `post_provision_check`) |
 
 Os **sites** também são manuais. O resto do cadastro base (custom fields, tags, fabricantes, platforms e roles) é criado pelo `palantir netbox-init` depois da instalação, com um token de administrador que não é gravado.
 

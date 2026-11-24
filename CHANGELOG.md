@@ -41,9 +41,16 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   sobe assim mesmo e inicia os jobs quando o banco voltar (M3.2).
 - `netdisco_cli_username` e `netdisco_cli_password`: usuário de login dos
   comandos manuais, para não derrubar a chave do `serve` (M3.4).
+- `post_provision_check`, 30 minutos depois do cadastro: interfaces no
+  LibreNMS e no Netdisco, status do `discover` e divergências entre as
+  fontes, no journal do device e no Telegram (M3.5).
+- Notificador do Telegram pela Bot API, com o token fora de qualquer erro,
+  e modo `log`, padrão (M3.5, R10).
 
 ### Outros
 
+- Seed local e permissões do LXC: `add` em journal entry para o usuário
+  `palantir` (M3.5).
 - Migração 00003: `webhook_events` deduplica por `(request_id, model,
   object_id, event)`, pois o `request_id` do NetBox é da requisição (M3.1).
 - Caddy de exemplo deixa o webhook fora da autenticação básica; passo

@@ -4494,6 +4494,54 @@ func (e InterfaceTypeValue) Valid() bool {
 	}
 }
 
+// Defines values for JournalEntryKindLabel.
+const (
+	JournalEntryKindLabelDanger  JournalEntryKindLabel = "Danger"
+	JournalEntryKindLabelInfo    JournalEntryKindLabel = "Info"
+	JournalEntryKindLabelSuccess JournalEntryKindLabel = "Success"
+	JournalEntryKindLabelWarning JournalEntryKindLabel = "Warning"
+)
+
+// Valid indicates whether the value is a known member of the JournalEntryKindLabel enum.
+func (e JournalEntryKindLabel) Valid() bool {
+	switch e {
+	case JournalEntryKindLabelDanger:
+		return true
+	case JournalEntryKindLabelInfo:
+		return true
+	case JournalEntryKindLabelSuccess:
+		return true
+	case JournalEntryKindLabelWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for JournalEntryKindValue.
+const (
+	JournalEntryKindValueDanger  JournalEntryKindValue = "danger"
+	JournalEntryKindValueInfo    JournalEntryKindValue = "info"
+	JournalEntryKindValueSuccess JournalEntryKindValue = "success"
+	JournalEntryKindValueWarning JournalEntryKindValue = "warning"
+)
+
+// Valid indicates whether the value is a known member of the JournalEntryKindValue enum.
+func (e JournalEntryKindValue) Valid() bool {
+	switch e {
+	case JournalEntryKindValueDanger:
+		return true
+	case JournalEntryKindValueInfo:
+		return true
+	case JournalEntryKindValueSuccess:
+		return true
+	case JournalEntryKindValueWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PatchedWritableDeviceRequestAirflow.
 const (
 	PatchedWritableDeviceRequestAirflowBottomToTop PatchedWritableDeviceRequestAirflow = "bottom-to-top"
@@ -8559,6 +8607,30 @@ func (e WritableInterfaceRequestType) Valid() bool {
 	}
 }
 
+// Defines values for WritableJournalEntryRequestKind.
+const (
+	WritableJournalEntryRequestKindDanger  WritableJournalEntryRequestKind = "danger"
+	WritableJournalEntryRequestKindInfo    WritableJournalEntryRequestKind = "info"
+	WritableJournalEntryRequestKindSuccess WritableJournalEntryRequestKind = "success"
+	WritableJournalEntryRequestKindWarning WritableJournalEntryRequestKind = "warning"
+)
+
+// Valid indicates whether the value is a known member of the WritableJournalEntryRequestKind enum.
+func (e WritableJournalEntryRequestKind) Valid() bool {
+	switch e {
+	case WritableJournalEntryRequestKindDanger:
+		return true
+	case WritableJournalEntryRequestKindInfo:
+		return true
+	case WritableJournalEntryRequestKindSuccess:
+		return true
+	case WritableJournalEntryRequestKindWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WritableVLANRequestQinqRole.
 const (
 	WritableVLANRequestQinqRoleCvlan       WritableVLANRequestQinqRole = "cvlan"
@@ -11893,6 +11965,41 @@ type InterfaceTypeLabel string
 // * `hpe-synergy-interconnect-link` - HPE Synergy Interconnect Link
 // * `other` - Other
 type InterfaceTypeValue string
+
+// JournalEntry Adds support for custom fields and tags.
+type JournalEntry struct {
+	AssignedObject     interface{}             `json:"assigned_object,omitempty"`
+	AssignedObjectId   int64                   `json:"assigned_object_id"`
+	AssignedObjectType string                  `json:"assigned_object_type"`
+	Comments           string                  `json:"comments"`
+	Created            *time.Time              `json:"created,omitempty"`
+	CreatedBy          *int64                  `json:"created_by,omitempty"`
+	CustomFields       *map[string]interface{} `json:"custom_fields,omitempty"`
+	Display            *string                 `json:"display,omitempty"`
+	DisplayUrl         *string                 `json:"display_url,omitempty"`
+	Id                 *int64                  `json:"id,omitempty"`
+	Kind               *struct {
+		Label *JournalEntryKindLabel `json:"label,omitempty"`
+
+		// Value * `info` - Info
+		// * `success` - Success
+		// * `warning` - Warning
+		// * `danger` - Danger
+		Value *JournalEntryKindValue `json:"value,omitempty"`
+	} `json:"kind,omitempty"`
+	LastUpdated *time.Time   `json:"last_updated,omitempty"`
+	Tags        *[]NestedTag `json:"tags,omitempty"`
+	Url         *string      `json:"url,omitempty"`
+}
+
+// JournalEntryKindLabel defines model for JournalEntry.Kind.Label.
+type JournalEntryKindLabel string
+
+// JournalEntryKindValue * `info` - Info
+// * `success` - Success
+// * `warning` - Warning
+// * `danger` - Danger
+type JournalEntryKindValue string
 
 // Manufacturer Base serializer class for models inheriting from OrganizationalModel.
 type Manufacturer struct {
@@ -15930,6 +16037,28 @@ type WritableInterfaceRequest_Vrf struct {
 	union json.RawMessage
 }
 
+// WritableJournalEntryRequest Adds support for custom fields and tags.
+type WritableJournalEntryRequest struct {
+	AssignedObjectId   int64                   `json:"assigned_object_id"`
+	AssignedObjectType string                  `json:"assigned_object_type"`
+	Comments           string                  `json:"comments"`
+	CreatedBy          *int64                  `json:"created_by,omitempty"`
+	CustomFields       *map[string]interface{} `json:"custom_fields,omitempty"`
+
+	// Kind * `info` - Info
+	// * `success` - Success
+	// * `warning` - Warning
+	// * `danger` - Danger
+	Kind *WritableJournalEntryRequestKind `json:"kind,omitempty"`
+	Tags *[]NestedTagRequest              `json:"tags,omitempty"`
+}
+
+// WritableJournalEntryRequestKind * `info` - Info
+// * `success` - Success
+// * `warning` - Warning
+// * `danger` - Danger
+type WritableJournalEntryRequestKind string
+
 // WritablePlatformRequest Base serializer class for models inheriting from NestedGroupModel.
 type WritablePlatformRequest struct {
 	Comments       *string                                 `json:"comments,omitempty"`
@@ -19462,6 +19591,30 @@ type ExtrasCustomFieldsCreate400JSONResponseBody struct {
 	union json.RawMessage
 }
 
+// ExtrasJournalEntriesCreateJSONBody defines parameters for ExtrasJournalEntriesCreate.
+type ExtrasJournalEntriesCreateJSONBody struct {
+	union json.RawMessage
+}
+
+// ExtrasJournalEntriesCreateMultipartBody defines parameters for ExtrasJournalEntriesCreate.
+type ExtrasJournalEntriesCreateMultipartBody struct {
+	union json.RawMessage
+}
+
+// ExtrasJournalEntriesCreateJSONBody1 defines parameters for ExtrasJournalEntriesCreate.
+type ExtrasJournalEntriesCreateJSONBody1 = []WritableJournalEntryRequest
+
+// ExtrasJournalEntriesCreateMultipartBody1 defines parameters for ExtrasJournalEntriesCreate.
+type ExtrasJournalEntriesCreateMultipartBody1 = []WritableJournalEntryRequest
+
+// ExtrasJournalEntriesCreate400JSONResponseBody0 defines parameters for ExtrasJournalEntriesCreate.
+type ExtrasJournalEntriesCreate400JSONResponseBody0 map[string]interface{}
+
+// ExtrasJournalEntriesCreate400JSONResponseBody defines parameters for ExtrasJournalEntriesCreate.
+type ExtrasJournalEntriesCreate400JSONResponseBody struct {
+	union json.RawMessage
+}
+
 // ExtrasTagsListParams defines parameters for ExtrasTagsList.
 type ExtrasTagsListParams struct {
 	// Brief Return only brief fields for each object.
@@ -20532,6 +20685,12 @@ type ExtrasCustomFieldsCreateJSONRequestBody ExtrasCustomFieldsCreateJSONBody
 
 // ExtrasCustomFieldsCreateMultipartRequestBody defines body for ExtrasCustomFieldsCreate for multipart/form-data ContentType.
 type ExtrasCustomFieldsCreateMultipartRequestBody ExtrasCustomFieldsCreateMultipartBody
+
+// ExtrasJournalEntriesCreateJSONRequestBody defines body for ExtrasJournalEntriesCreate for application/json ContentType.
+type ExtrasJournalEntriesCreateJSONRequestBody ExtrasJournalEntriesCreateJSONBody
+
+// ExtrasJournalEntriesCreateMultipartRequestBody defines body for ExtrasJournalEntriesCreate for multipart/form-data ContentType.
+type ExtrasJournalEntriesCreateMultipartRequestBody ExtrasJournalEntriesCreateMultipartBody
 
 // ExtrasTagsCreateJSONRequestBody defines body for ExtrasTagsCreate for application/json ContentType.
 type ExtrasTagsCreateJSONRequestBody ExtrasTagsCreateJSONBody
@@ -27129,6 +27288,192 @@ func (t *ExtrasCustomFieldsCreate400JSONResponseBody) UnmarshalJSON(b []byte) er
 	return err
 }
 
+// AsWritableJournalEntryRequest returns the union data inside the ExtrasJournalEntriesCreateJSONBody as a WritableJournalEntryRequest
+func (t ExtrasJournalEntriesCreateJSONBody) AsWritableJournalEntryRequest() (WritableJournalEntryRequest, error) {
+	var body WritableJournalEntryRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableJournalEntryRequest overwrites any union data inside the ExtrasJournalEntriesCreateJSONBody as the provided WritableJournalEntryRequest
+func (t *ExtrasJournalEntriesCreateJSONBody) FromWritableJournalEntryRequest(v WritableJournalEntryRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableJournalEntryRequest performs a merge with any union data inside the ExtrasJournalEntriesCreateJSONBody, using the provided WritableJournalEntryRequest
+func (t *ExtrasJournalEntriesCreateJSONBody) MergeWritableJournalEntryRequest(v WritableJournalEntryRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsExtrasJournalEntriesCreateJSONBody1 returns the union data inside the ExtrasJournalEntriesCreateJSONBody as a ExtrasJournalEntriesCreateJSONBody1
+func (t ExtrasJournalEntriesCreateJSONBody) AsExtrasJournalEntriesCreateJSONBody1() (ExtrasJournalEntriesCreateJSONBody1, error) {
+	var body ExtrasJournalEntriesCreateJSONBody1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExtrasJournalEntriesCreateJSONBody1 overwrites any union data inside the ExtrasJournalEntriesCreateJSONBody as the provided ExtrasJournalEntriesCreateJSONBody1
+func (t *ExtrasJournalEntriesCreateJSONBody) FromExtrasJournalEntriesCreateJSONBody1(v ExtrasJournalEntriesCreateJSONBody1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExtrasJournalEntriesCreateJSONBody1 performs a merge with any union data inside the ExtrasJournalEntriesCreateJSONBody, using the provided ExtrasJournalEntriesCreateJSONBody1
+func (t *ExtrasJournalEntriesCreateJSONBody) MergeExtrasJournalEntriesCreateJSONBody1(v ExtrasJournalEntriesCreateJSONBody1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ExtrasJournalEntriesCreateJSONBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ExtrasJournalEntriesCreateJSONBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsWritableJournalEntryRequest returns the union data inside the ExtrasJournalEntriesCreateMultipartBody as a WritableJournalEntryRequest
+func (t ExtrasJournalEntriesCreateMultipartBody) AsWritableJournalEntryRequest() (WritableJournalEntryRequest, error) {
+	var body WritableJournalEntryRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableJournalEntryRequest overwrites any union data inside the ExtrasJournalEntriesCreateMultipartBody as the provided WritableJournalEntryRequest
+func (t *ExtrasJournalEntriesCreateMultipartBody) FromWritableJournalEntryRequest(v WritableJournalEntryRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableJournalEntryRequest performs a merge with any union data inside the ExtrasJournalEntriesCreateMultipartBody, using the provided WritableJournalEntryRequest
+func (t *ExtrasJournalEntriesCreateMultipartBody) MergeWritableJournalEntryRequest(v WritableJournalEntryRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsExtrasJournalEntriesCreateMultipartBody1 returns the union data inside the ExtrasJournalEntriesCreateMultipartBody as a ExtrasJournalEntriesCreateMultipartBody1
+func (t ExtrasJournalEntriesCreateMultipartBody) AsExtrasJournalEntriesCreateMultipartBody1() (ExtrasJournalEntriesCreateMultipartBody1, error) {
+	var body ExtrasJournalEntriesCreateMultipartBody1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExtrasJournalEntriesCreateMultipartBody1 overwrites any union data inside the ExtrasJournalEntriesCreateMultipartBody as the provided ExtrasJournalEntriesCreateMultipartBody1
+func (t *ExtrasJournalEntriesCreateMultipartBody) FromExtrasJournalEntriesCreateMultipartBody1(v ExtrasJournalEntriesCreateMultipartBody1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExtrasJournalEntriesCreateMultipartBody1 performs a merge with any union data inside the ExtrasJournalEntriesCreateMultipartBody, using the provided ExtrasJournalEntriesCreateMultipartBody1
+func (t *ExtrasJournalEntriesCreateMultipartBody) MergeExtrasJournalEntriesCreateMultipartBody1(v ExtrasJournalEntriesCreateMultipartBody1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ExtrasJournalEntriesCreateMultipartBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ExtrasJournalEntriesCreateMultipartBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsExtrasJournalEntriesCreate400JSONResponseBody0 returns the union data inside the ExtrasJournalEntriesCreate400JSONResponseBody as a ExtrasJournalEntriesCreate400JSONResponseBody0
+func (t ExtrasJournalEntriesCreate400JSONResponseBody) AsExtrasJournalEntriesCreate400JSONResponseBody0() (ExtrasJournalEntriesCreate400JSONResponseBody0, error) {
+	var body ExtrasJournalEntriesCreate400JSONResponseBody0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExtrasJournalEntriesCreate400JSONResponseBody0 overwrites any union data inside the ExtrasJournalEntriesCreate400JSONResponseBody as the provided ExtrasJournalEntriesCreate400JSONResponseBody0
+func (t *ExtrasJournalEntriesCreate400JSONResponseBody) FromExtrasJournalEntriesCreate400JSONResponseBody0(v ExtrasJournalEntriesCreate400JSONResponseBody0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExtrasJournalEntriesCreate400JSONResponseBody0 performs a merge with any union data inside the ExtrasJournalEntriesCreate400JSONResponseBody, using the provided ExtrasJournalEntriesCreate400JSONResponseBody0
+func (t *ExtrasJournalEntriesCreate400JSONResponseBody) MergeExtrasJournalEntriesCreate400JSONResponseBody0(v ExtrasJournalEntriesCreate400JSONResponseBody0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBulkOperationError returns the union data inside the ExtrasJournalEntriesCreate400JSONResponseBody as a BulkOperationError
+func (t ExtrasJournalEntriesCreate400JSONResponseBody) AsBulkOperationError() (BulkOperationError, error) {
+	var body BulkOperationError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBulkOperationError overwrites any union data inside the ExtrasJournalEntriesCreate400JSONResponseBody as the provided BulkOperationError
+func (t *ExtrasJournalEntriesCreate400JSONResponseBody) FromBulkOperationError(v BulkOperationError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBulkOperationError performs a merge with any union data inside the ExtrasJournalEntriesCreate400JSONResponseBody, using the provided BulkOperationError
+func (t *ExtrasJournalEntriesCreate400JSONResponseBody) MergeBulkOperationError(v BulkOperationError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ExtrasJournalEntriesCreate400JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ExtrasJournalEntriesCreate400JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsTagRequest returns the union data inside the ExtrasTagsCreateJSONBody as a TagRequest
 func (t ExtrasTagsCreateJSONBody) AsTagRequest() (TagRequest, error) {
 	var body TagRequest
@@ -27948,6 +28293,18 @@ type ClientInterface interface {
 	// Post a list of custom field objects.
 	ExtrasCustomFieldsCreate(ctx context.Context, body ExtrasCustomFieldsCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ExtrasJournalEntriesCreateWithBody performs a POST /api/extras/journal-entries/ (the `ExtrasJournalEntriesCreate` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Post a list of journal entry objects.
+	ExtrasJournalEntriesCreateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExtrasJournalEntriesCreate performs a POST /api/extras/journal-entries/ (the `ExtrasJournalEntriesCreate` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Post a list of journal entry objects.
+	ExtrasJournalEntriesCreate(ctx context.Context, body ExtrasJournalEntriesCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ExtrasTagsList performs a GET /api/extras/tags/ (the `ExtrasTagsList` operationId) request.
 	//
 	// Get a list of tag objects.
@@ -28529,6 +28886,38 @@ func (c *Client) ExtrasCustomFieldsCreateWithBody(ctx context.Context, contentTy
 // Post a list of custom field objects.
 func (c *Client) ExtrasCustomFieldsCreate(ctx context.Context, body ExtrasCustomFieldsCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewExtrasCustomFieldsCreateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExtrasJournalEntriesCreateWithBody performs a POST /api/extras/journal-entries/ (the `ExtrasJournalEntriesCreate` operationId) request,
+// with any type of body and a specified content type.
+//
+// Post a list of journal entry objects.
+func (c *Client) ExtrasJournalEntriesCreateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExtrasJournalEntriesCreateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExtrasJournalEntriesCreate performs a POST /api/extras/journal-entries/ (the `ExtrasJournalEntriesCreate` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Post a list of journal entry objects.
+func (c *Client) ExtrasJournalEntriesCreate(ctx context.Context, body ExtrasJournalEntriesCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExtrasJournalEntriesCreateRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -53413,6 +53802,46 @@ func NewExtrasCustomFieldsCreateRequestWithBody(server string, contentType strin
 	return req, nil
 }
 
+// NewExtrasJournalEntriesCreateRequest calls the generic ExtrasJournalEntriesCreate builder with application/json body
+func NewExtrasJournalEntriesCreateRequest(server string, body ExtrasJournalEntriesCreateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewExtrasJournalEntriesCreateRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewExtrasJournalEntriesCreateRequestWithBody constructs an http.Request for the ExtrasJournalEntriesCreate method, with any body, and a specified content type
+func NewExtrasJournalEntriesCreateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/extras/journal-entries/")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewExtrasTagsListRequest constructs an http.Request for the ExtrasTagsList method
 func NewExtrasTagsListRequest(server string, params *ExtrasTagsListParams) (*http.Request, error) {
 	var err error
@@ -60449,6 +60878,20 @@ type ClientWithResponsesInterface interface {
 	// Post a list of custom field objects.
 	ExtrasCustomFieldsCreateWithResponse(ctx context.Context, body ExtrasCustomFieldsCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*ExtrasCustomFieldsCreateResponse, error)
 
+	// ExtrasJournalEntriesCreateWithBodyWithResponse performs a POST /api/extras/journal-entries/ (the `ExtrasJournalEntriesCreate` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Post a list of journal entry objects.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ExtrasJournalEntriesCreateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExtrasJournalEntriesCreateResponse, error)
+
+	// ExtrasJournalEntriesCreateWithResponse performs a POST /api/extras/journal-entries/ (the `ExtrasJournalEntriesCreate` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Post a list of journal entry objects.
+	ExtrasJournalEntriesCreateWithResponse(ctx context.Context, body ExtrasJournalEntriesCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*ExtrasJournalEntriesCreateResponse, error)
+
 	// ExtrasTagsListWithResponse performs a GET /api/extras/tags/ (the `ExtrasTagsList` operationId) request.
 	//
 	// Get a list of tag objects.
@@ -61569,6 +62012,61 @@ func (r ExtrasCustomFieldsCreateResponse) ContentType() string {
 	return ""
 }
 
+type ExtrasJournalEntriesCreateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *JournalEntry
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ExtrasJournalEntriesCreate400JSONResponseBody
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *BulkOperationError
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ExtrasJournalEntriesCreateResponse) GetJSON201() *JournalEntry {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ExtrasJournalEntriesCreateResponse) GetJSON400() *ExtrasJournalEntriesCreate400JSONResponseBody {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ExtrasJournalEntriesCreateResponse) GetJSON403() *BulkOperationError {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r ExtrasJournalEntriesCreateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ExtrasJournalEntriesCreateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ExtrasJournalEntriesCreateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ExtrasJournalEntriesCreateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ExtrasTagsListResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -62407,6 +62905,32 @@ func (c *ClientWithResponses) ExtrasCustomFieldsCreateWithResponse(ctx context.C
 		return nil, err
 	}
 	return ParseExtrasCustomFieldsCreateResponse(rsp)
+}
+
+// ExtrasJournalEntriesCreateWithBodyWithResponse performs a POST /api/extras/journal-entries/ (the `ExtrasJournalEntriesCreate` operationId) request,
+// with any type of body and a specified content type.
+//
+// Post a list of journal entry objects.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ExtrasJournalEntriesCreateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExtrasJournalEntriesCreateResponse, error) {
+	rsp, err := c.ExtrasJournalEntriesCreateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExtrasJournalEntriesCreateResponse(rsp)
+}
+
+// ExtrasJournalEntriesCreateWithResponse performs a POST /api/extras/journal-entries/ (the `ExtrasJournalEntriesCreate` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Post a list of journal entry objects.
+func (c *ClientWithResponses) ExtrasJournalEntriesCreateWithResponse(ctx context.Context, body ExtrasJournalEntriesCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*ExtrasJournalEntriesCreateResponse, error) {
+	rsp, err := c.ExtrasJournalEntriesCreate(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExtrasJournalEntriesCreateResponse(rsp)
 }
 
 // ExtrasTagsListWithResponse performs a GET /api/extras/tags/ (the `ExtrasTagsList` operationId) request.
@@ -63259,6 +63783,46 @@ func ParseExtrasCustomFieldsCreateResponse(rsp *http.Response) (*ExtrasCustomFie
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest ExtrasCustomFieldsCreate400JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest BulkOperationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseExtrasJournalEntriesCreateResponse parses an HTTP response from a ExtrasJournalEntriesCreateWithResponse call
+func ParseExtrasJournalEntriesCreateResponse(rsp *http.Response) (*ExtrasJournalEntriesCreateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ExtrasJournalEntriesCreateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest JournalEntry
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ExtrasJournalEntriesCreate400JSONResponseBody
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

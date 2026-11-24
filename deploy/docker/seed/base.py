@@ -33,7 +33,7 @@ leitura.object_types.set([
         ("dcim", "device"), ("dcim", "interface"), ("dcim", "cable"), ("dcim", "site"),
         ("dcim", "devicerole"), ("dcim", "platform"), ("dcim", "devicetype"), ("dcim", "manufacturer"),
         ("ipam", "ipaddress"), ("ipam", "vlan"), ("ipam", "vlangroup"), ("ipam", "prefix"),
-        ("extras", "customfield"), ("extras", "tag"),
+        ("extras", "customfield"), ("extras", "tag"), ("extras", "journalentry"),
     ]
 ])
 leitura.users.add(palantir_user)
@@ -50,5 +50,12 @@ escrita.object_types.set([
     ]
 ])
 escrita.users.add(palantir_user)
+
+# Journal do device (0.4): o post_provision_check registra o resultado.
+# Só criar.
+journal = upsert(ObjectPermission, {"name": "palantir-journal"}, actions=["add"], enabled=True,
+                 description="Registro do provisionamento no journal do device")
+journal.object_types.set([ObjectType.objects.get_by_natural_key("extras", "journalentry")])
+journal.users.add(palantir_user)
 
 print("usuário palantir e permissões prontos")

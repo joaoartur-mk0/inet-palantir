@@ -10,6 +10,7 @@ import (
 	"github.com/joaoartur-mk0/inet-palantir/internal/api"
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
 	"github.com/joaoartur-mk0/inet-palantir/internal/jobs"
+	"github.com/joaoartur-mk0/inet-palantir/internal/notify"
 	"github.com/joaoartur-mk0/inet-palantir/internal/provision"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 )
@@ -67,5 +68,17 @@ func provisioning(cfg *config.Config, pool *pgxpool.Pool, c *sourceClients, log 
 		Mode:     cfg.Modes.Provision,
 		Log:      log.With("component", "provision"),
 	}
-	return &jobs.Provisioning{Service: svc, RemovalGrace: cfg.Provision.RemovalGrace, Debounce: jobs.DefaultDebounce}
+	pc := &provision.PostCheck{
+		NetBox:    c.netbox,
+		Monitor:   svc.Monitor,
+		Inspector: inspector{cfg: cfg, clients: c, log: log.With("component", "post_provision_check")},
+		Journal:   c.netbox,
+		Notifier:  notify.New(cfg.Telegram, cfg.Secrets.TelegramBotToken, log.With("component", "notify")),
+		Mode:      cfg.Modes.Provision,
+		Log:       log.With("component", "post_provision_check"),
+	}
+	return &jobs.Provisioning{
+		Service: svc, RemovalGrace: cfg.Provision.RemovalGrace, Debounce: jobs.DefaultDebounce,
+		PostCheck: pc, PostCheckDelay: jobs.DefaultPostCheckDelay,
+	}
 }

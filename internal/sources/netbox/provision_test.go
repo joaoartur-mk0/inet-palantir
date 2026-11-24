@@ -60,3 +60,21 @@ func TestR2_SetDeviceIDsDryRunNaoGrava(t *testing.T) {
 	require.NoError(t, s.SetDeviceIDs(t.Context(), 42, model.ExternalIDs{}, model.Apply))
 	assert.Zero(t, f.calls, "sem vínculo novo, sem PATCH")
 }
+
+func TestJournalDoDevice(t *testing.T) {
+	var body map[string]any
+	calls := 0
+	s := newStore(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		assert.Equal(t, http.MethodPost, r.Method)
+		assert.Equal(t, "/api/extras/journal-entries/", r.URL.Path)
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"id":1}`))
+	}))
+	require.NoError(t, s.Journal(t.Context(), 42, JournalInfo, "provisionado", model.DryRun))
+	assert.Zero(t, calls, "dry-run não grava (R2)")
+	require.NoError(t, s.Journal(t.Context(), 42, JournalWarning, "netdisco ainda não descobriu", model.Apply))
+	assert.Equal(t, map[string]any{"assigned_object_type": "dcim.device", "assigned_object_id": float64(42), "kind": "warning", "comments": "netdisco ainda não descobriu"}, body)
+}

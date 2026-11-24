@@ -61,3 +61,35 @@ func (s *Store) SetDeviceIDs(ctx context.Context, id int, ids model.ExternalIDs,
 	}
 	return nil
 }
+
+// Tipos de registro do journal do NetBox.
+const (
+	JournalInfo    = "info"
+	JournalWarning = "warning"
+)
+
+// Journal registra uma mensagem no journal do device
+// (POST /api/extras/journal-entries/). Em dry-run, não chama a API (R2).
+func (s *Store) Journal(ctx context.Context, deviceID int, kind, msg string, mode model.Mode) error {
+	if mode != model.Apply {
+		return nil
+	}
+	raw, err := json.Marshal(map[string]any{
+		"assigned_object_type": "dcim.device",
+		"assigned_object_id":   deviceID,
+		"kind":                 kind,
+		"comments":             msg,
+	})
+	if err != nil {
+		return err
+	}
+	const path = "/api/extras/journal-entries/"
+	status, body, err := send(s.api.ExtrasJournalEntriesCreateWithBody(ctx, jsonContentType, bytes.NewReader(raw))) //nolint:bodyclose // send fecha o corpo
+	if err != nil {
+		return fmt.Errorf("netbox: POST %s: %w", path, err)
+	}
+	if status != http.StatusCreated {
+		return statusError("POST "+path, status, body)
+	}
+	return nil
+}
