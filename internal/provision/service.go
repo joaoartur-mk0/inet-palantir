@@ -20,6 +20,11 @@ import (
 // provisionado (R7).
 const PendingBlocked = "provision_blocked"
 
+// PendingDisableFailed é o kind da pendência de device que a remoção
+// agendada achou ainda ativo no LibreNMS: a desativação falhou ou não
+// pegou (R8, nada resolvido em silêncio).
+const PendingDisableFailed = "provision_disable_failed"
+
 // NetBox é o que o provisionamento lê e grava no NetBox.
 type NetBox interface {
 	// Device lê o device pelo id; nil, nil quando não existe mais.
@@ -78,6 +83,9 @@ type Recorder interface {
 	// MarkRestore) registrado em provisioning_log no modo dado: marcos de
 	// dry-run não contam para a carência do apply.
 	LastMarker(ctx context.Context, netboxID int, mode model.Mode) (mark ActionKind, at time.Time, ok bool, err error)
+	// FirstDiscover informa se o discover acabado de registrar é o primeiro
+	// com sucesso do device (apply).
+	FirstDiscover(ctx context.Context, netboxID int) (bool, error)
 	// OtherDevicesWithLibreNMSID lista os outros devices do NetBox ligados
 	// ao mesmo device do LibreNMS no id_map.
 	OtherDevicesWithLibreNMSID(ctx context.Context, libreID, exceptNetBoxID int) ([]int, error)
@@ -282,14 +290,15 @@ func (s *Service) claimed(ctx context.Context, netboxID, knownLibreID, libreID i
 	return c, nil
 }
 
-// ipTaken informa se o IP está em outro objeto do NetBox: outro device ou
-// algo que não é device (VM, FHRP), que DevicesWithIP devolve como 0.
+// ipTaken informa se o IP está numa interface de outro device do NetBox.
+// IP também em FHRP ou VM não conta: um IP virtual compartilhado não muda o
+// dono do device.
 func (s *Service) ipTaken(ctx context.Context, netboxID int, ip netip.Addr) (bool, error) {
 	ids, err := s.NetBox.DevicesWithIP(ctx, ip)
 	if err != nil {
 		return false, err
 	}
-	return slices.ContainsFunc(ids, func(id int) bool { return id != netboxID }), nil
+	return slices.ContainsFunc(ids, func(id int) bool { return id > 0 && id != netboxID }), nil
 }
 
 // keep filtra as ações sobre vínculos que já são de outro device e
@@ -444,8 +453,21 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		if err := s.record(ctx, netboxID, a, detail, err); err != nil {
 			errs = append(errs, err)
 		}
-		if err == nil && s.Mode == model.Apply && a.Kind != ActionDisable {
-			out.Provisioned = true
+		// A conferência é do primeiro cadastro: um device novo no LibreNMS
+		// ou a descoberta pedida a um Netdisco que não o conhecia. Repetir o
+		// discover (Netdisco ainda sem o device) ou reativar não anuncia de
+		// novo.
+		if err == nil && s.Mode == model.Apply {
+			switch a {
+			case Action{LibreNMS, ActionEnsure}:
+				out.Provisioned = true
+			case Action{Netdisco, ActionDiscover}:
+				first, ferr := s.Rec.FirstDiscover(ctx, netboxID)
+				if ferr != nil {
+					errs = append(errs, ferr)
+				}
+				out.Provisioned = out.Provisioned || first
+			}
 		}
 	}
 
@@ -511,15 +533,19 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) (wait 
 			return 0, err
 		}
 	}
-	if len(acts) == 0 && d != nil {
-		s.Log.InfoContext(ctx, "remoção cancelada: o device não está mais em decommissioning", "device", t.name, "status", d.Status)
-	}
 	if len(acts) == 0 {
+		if d != nil && d.Status != StatusDecommissioning {
+			s.Log.InfoContext(ctx, "remoção cancelada: o device não está mais em decommissioning", "device", t.name, "status", d.Status)
+		}
 		return 0, nil
 	}
 	if cur.LibreNMS == LibreNMSActive && s.Mode == model.Apply {
 		// Em dry-run a desativação na saída foi simulada: o LibreNMS segue
 		// ativo e a remoção simulada segue o marco.
+		if err := s.Rec.OpenPending(ctx, PendingDisableFailed, pendingKey(netboxID), map[string]any{"device": t.name, "netbox_id": netboxID, "librenms_id": libreID,
+			"motivo": "a remoção agendada achou o device ainda ativo no LibreNMS; desativado de novo e a carência recomeça"}); err != nil {
+			return 0, err
+		}
 		err := s.Monitor.Disable(ctx, libreID, s.Mode)
 		if err := s.record(ctx, netboxID, Action{LibreNMS, ActionDisable}, map[string]any{"device": t.name}, err); err != nil {
 			return 0, err
@@ -554,6 +580,11 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) (wait 
 			err = s.Topology.Remove(ctx, t.netdiscoIP, s.Mode)
 		}
 		if err := s.record(ctx, netboxID, a, map[string]any{"device": t.name}, err); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if len(errs) == 0 {
+		if err := s.Rec.ResolvePending(ctx, PendingDisableFailed, pendingKey(netboxID)); err != nil {
 			errs = append(errs, err)
 		}
 	}

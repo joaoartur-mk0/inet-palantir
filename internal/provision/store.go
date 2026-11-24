@@ -178,3 +178,17 @@ func (r StoreRecorder) OtherDevicesWithLibreNMSID(ctx context.Context, libreID, 
 	}
 	return out, nil
 }
+
+// FirstDiscover informa se há exatamente um discover com sucesso (apply)
+// do device: o que acabou de ser registrado.
+func (r StoreRecorder) FirstDiscover(ctx context.Context, netboxID int) (bool, error) {
+	v, err := int32Of(netboxID)
+	if err != nil {
+		return false, err
+	}
+	n, err := r.Q.CountDiscovers(ctx, v)
+	if err != nil {
+		return false, fmt.Errorf("discovers do device %d: %w", netboxID, err)
+	}
+	return n == 1, nil
+}

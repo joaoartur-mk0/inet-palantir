@@ -92,5 +92,5 @@ func TestDevicesWithIP(t *testing.T) {
 	ids, err := s.DevicesWithIP(t.Context(), netip.MustParseAddr("192.0.2.10"))
 	require.NoError(t, err)
 	assert.Contains(t, query, "address=192.0.2.10")
-	assert.Equal(t, []int{11, 0}, ids, "IP em interface de VM conta como em uso (0)")
+	assert.Equal(t, []int{11}, ids, "só interfaces de device")
 }

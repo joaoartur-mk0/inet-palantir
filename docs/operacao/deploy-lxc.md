@@ -30,6 +30,8 @@ A partir da 0.4, o NetBox avisa o Palantir de cada mudança de device. Em Operat
 1. **Webhook**: URL `https://<palantir>/api/v1/webhooks/netbox`, método `POST`, content type `application/json`, sem body template (o Palantir lê o corpo padrão) e **secret** igual ao `netbox_webhook_secret` do `secrets.yaml`.
 2. **Event rule**: object type `DCIM > Device`, eventos *created*, *updated* e *deleted*, ação *Webhook* com o webhook acima.
 
+O NetBox não reenvia um webhook recusado, por padrão: um evento que chega com o banco do Palantir fora (resposta 500) se perde. Defina `RQ_RETRY_MAX` (ex.: `5`) e `RQ_RETRY_INTERVAL` na configuração do NetBox para ele tentar de novo; a reconciliação periódica (0.5) cobre o que ainda escapar.
+
 No `config.yaml`, `netbox.webhook_sources` recebe o IP de onde o NetBox sai para o Palantir. O Caddy deixa a rota do webhook fora da autenticação básica (`deploy/lxc/Caddyfile.example`); ela é protegida pela assinatura e pela origem ([webhook.md](../tecnico/webhook.md)). Para conferir: editar um device no NetBox e procurar `webhook do netbox enfileirado` no `journalctl -u inet-palantir`.
 
 ## Layout

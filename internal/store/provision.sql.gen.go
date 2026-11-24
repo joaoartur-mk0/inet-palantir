@@ -11,6 +11,21 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countDiscovers = `-- name: CountDiscovers :one
+SELECT count(*) FROM provisioning_log
+WHERE netbox_id = $1 AND target = 'netdisco' AND action = 'discover'
+  AND mode = 'apply' AND result = 'ok'
+`
+
+// Discovers com sucesso (apply) do device no Netdisco: o primeiro marca o
+// cadastro a conferir no post_provision_check.
+func (q *Queries) CountDiscovers(ctx context.Context, netboxID int32) (int64, error) {
+	row := q.db.QueryRow(ctx, countDiscovers, netboxID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const getDeviceIDMapByNetBoxID = `-- name: GetDeviceIDMapByNetBoxID :one
 SELECT id, kind, canonical_key, netbox_id, librenms_id, netdisco_key, updated_at FROM id_map
 WHERE kind = 'device' AND netbox_id = $1

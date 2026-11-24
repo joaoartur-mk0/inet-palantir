@@ -96,12 +96,11 @@ func (s *Store) Journal(ctx context.Context, deviceID int, kind, msg string, mod
 	return nil
 }
 
-// DevicesWithIP devolve quem usa o IP no NetBox
+// DevicesWithIP devolve os devices com o IP numa interface
 // (GET /api/ipam/ip-addresses/?address=<ip>, qualquer máscara, todas as
-// páginas): o id do device de cada interface com o IP e 0 para o IP em
-// outro objeto (interface de VM, grupo FHRP). Usado antes de desativar ou
-// remover: o IP de um device excluído pode já estar em uso. IP cadastrado
-// sem atribuição não conta.
+// páginas). Usado antes de desativar ou remover: o IP de um device
+// excluído pode já ser de outro device. IP sem atribuição, em VM ou em
+// grupo FHRP não conta.
 func (s *Store) DevicesWithIP(ctx context.Context, ip netip.Addr) ([]int, error) {
 	addr := []string{ip.Unmap().String()}
 	op := "/api/ipam/ip-addresses/?address=" + addr[0]
@@ -125,16 +124,13 @@ func (s *Store) DevicesWithIP(ctx context.Context, ip netip.Addr) ([]int, error)
 		}
 	}
 	for _, a := range ips {
-		switch deref(a.AssignedObjectType) {
-		case "":
-		case "dcim.interface":
-			obj, _ := a.AssignedObject.(map[string]any)
-			dev, _ := obj["device"].(map[string]any)
-			if id, ok := dev["id"].(float64); ok && id > 0 {
-				add(int(id))
-			}
-		default:
-			add(0)
+		if deref(a.AssignedObjectType) != "dcim.interface" {
+			continue
+		}
+		obj, _ := a.AssignedObject.(map[string]any)
+		dev, _ := obj["device"].(map[string]any)
+		if id, ok := dev["id"].(float64); ok && id > 0 {
+			add(int(id))
 		}
 	}
 	return ids, nil

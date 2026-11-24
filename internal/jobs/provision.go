@@ -180,7 +180,10 @@ func (w *netboxEventWorker) Work(ctx context.Context, job *river.Job[NetboxEvent
 	if err != nil {
 		return fmt.Errorf("enfileirar provision_device %d: %w", a.ObjectID, err)
 	}
-	if res.UniqueSkippedAsDuplicate && res.Job != nil && res.Job.State == rivertype.JobStateRunning {
+	// Um job rodando pode ter lido o NetBox antes da mudança, e um em
+	// retryable pode ser descartado ao fim das tentativas: nos dois casos
+	// a mudança ganha um job de acompanhamento.
+	if res.UniqueSkippedAsDuplicate && res.Job != nil && (res.Job.State == rivertype.JobStateRunning || res.Job.State == rivertype.JobStateRetryable) {
 		args.After = res.Job.ID
 		if _, err := client.Insert(ctx, args, opts); err != nil {
 			return fmt.Errorf("enfileirar provision_device %d depois do job %d: %w", a.ObjectID, res.Job.ID, err)

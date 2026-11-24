@@ -44,3 +44,10 @@ SELECT pg_try_advisory_lock(@class::int, @netbox_id::int) AS locked;
 
 -- name: UnlockDevice :exec
 SELECT pg_advisory_unlock(@class::int, @netbox_id::int);
+
+-- name: CountDiscovers :one
+-- Discovers com sucesso (apply) do device no Netdisco: o primeiro marca o
+-- cadastro a conferir no post_provision_check.
+SELECT count(*) FROM provisioning_log
+WHERE netbox_id = @netbox_id AND target = 'netdisco' AND action = 'discover'
+  AND mode = 'apply' AND result = 'ok';

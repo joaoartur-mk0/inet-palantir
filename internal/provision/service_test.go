@@ -152,6 +152,16 @@ func (w *fakeWorld) LastMarker(_ context.Context, id int, _ model.Mode) (ActionK
 	return m.kind, m.at, ok, nil
 }
 
+func (w *fakeWorld) FirstDiscover(_ context.Context, id int) (bool, error) {
+	n := 0
+	for _, l := range w.logs {
+		if l.NetBoxID == id && l.Target == Netdisco && l.Action == ActionDiscover && l.Mode == model.Apply && l.Result == ResultOK {
+			n++
+		}
+	}
+	return n == 1, nil
+}
+
 func (w *fakeWorld) OtherDevicesWithLibreNMSID(_ context.Context, libreID, except int) ([]int, error) {
 	var out []int
 	for _, ids := range w.ids {
@@ -477,6 +487,10 @@ func TestR8_RemocaoComDeviceAindaAtivoDesativaEEspera(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 7*24*time.Hour, wait)
 	assert.Equal(t, []string{"librenms.Disable(apply)"}, w.calls, "não remove o que ainda estava ativo")
+	assert.Contains(t, w.pending, PendingDisableFailed+"|netbox-device:42", "não fica em silêncio")
+	w.clock = w.clock.Add(wait)
+	remove(t, svc, 42, nil)
+	assert.NotContains(t, w.pending, PendingDisableFailed+"|netbox-device:42", "fecha quando a remoção acontece")
 }
 
 func TestR8_CarenciaDeDeviceSoNoNetdisco(t *testing.T) {
@@ -727,4 +741,26 @@ func TestSemIPPrimarioAchaOLibreNMSPeloIPDoIDMap(t *testing.T) {
 	_, err := w.service().Provision(t.Context(), 42, nil)
 	require.NoError(t, err)
 	assert.Contains(t, w.calls, "librenms.Disable(apply)")
+}
+
+func TestDiscoverRepetidoNaoAnunciaDeNovo(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	svc.Topology = forgetful{topology{w}}
+	out, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.True(t, out.Provisioned, "primeiro cadastro")
+	// O Netdisco ainda não descobriu; uma edição no NetBox pede de novo.
+	out, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.False(t, out.Provisioned, "sem novo post_provision_check")
+}
+
+// forgetful é um Netdisco que aceita o discover mas não descobre.
+type forgetful struct{ topology }
+
+func (f forgetful) EnsureDiscovered(_ context.Context, _ netip.Addr, mode model.Mode) error {
+	f.w.write("netdisco.EnsureDiscovered", mode)
+	return nil
 }

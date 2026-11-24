@@ -27,7 +27,7 @@ Pré-requisitos (R7): status `active`, IP primário, platform e tag `monitorar`.
 - **Netdisco:** pelo `netdisco_ip`; sem ele, pelo IP primário. A descoberta é pedida para esse mesmo IP. O Palantir não grava o `netdisco_ip` a partir da descoberta: sem ele, a identidade acompanha a troca do IP primário. O `netdisco_ip` vem da importação (o IP canônico que o Netdisco informa).
 - O `librenms_id` novo vai para o custom field do device (num PATCH só com ele; nome, tags e agrupamentos não mudam, R5), e os vínculos com o IP do Netdisco vão para o `id_map`, na linha do mesmo `netbox_id` (um nome repetido em outro site ganha linha própria). O PATCH é feito pelo usuário `palantir`, e o webhook que ele gera é ignorado (R6).
 - **Device que perdeu dados ao sair:** o que falta no NetBox (o IP primário, tirado ao aposentar o device, ou um `librenms_id` que não foi gravado) vem do `id_map`; sem IP primário, o IP guardado serve para achar o device nas duas ferramentas.
-- **Vínculo de outro device:** um device do LibreNMS achado pelo IP (sem o `librenms_id` do device, ou com um que não existe mais) é do dono atual desse IP. Num device `active`, ele não é reativado nem ligado ao device (pendência "já é de outro device do NetBox"). Antes de desativar ou remover um device saindo ou excluído (ou de remover após a carência), o Palantir confere se o device do LibreNMS já está ligado a outro device do NetBox (`id_map`) e se o IP primário e o do Netdisco já estão em outro objeto do NetBox: interface de outro device, de VM ou grupo FHRP (`GET /api/ipam/ip-addresses/?address=`, todas as páginas). O que já é de outro device, por exemplo um device recriado com o mesmo IP, não é tocado, e a ação fica em `provisioning_log` como `skipped`. Um device do LibreNMS achado só pelo IP é de quem tem o IP agora: se o IP já está noutro device, nem ele nem o IP vão para o `id_map` do device excluído. Na remoção, um `librenms_id` que não existe mais não cai para a busca pelo IP.
+- **Vínculo de outro device:** um device do LibreNMS achado pelo IP (sem o `librenms_id` do device, ou com um que não existe mais) é do dono atual desse IP. Num device `active`, ele não é reativado nem ligado ao device (pendência "já é de outro device do NetBox"). Antes de desativar ou remover um device saindo ou excluído (ou de remover após a carência), o Palantir confere se o device do LibreNMS já está ligado a outro device do NetBox (`id_map`) e se o IP primário e o do Netdisco já estão numa interface de outro device (`GET /api/ipam/ip-addresses/?address=`, todas as páginas). IP também em grupo FHRP ou VM não muda o dono. O que já é de outro device, por exemplo um device recriado com o mesmo IP, não é tocado, e a ação fica em `provisioning_log` como `skipped`. Um device do LibreNMS achado só pelo IP é de quem tem o IP agora: se o IP já está noutro device, nem ele nem o IP vão para o `id_map` do device excluído. Na remoção, um `librenms_id` que não existe mais não cai para a busca pelo IP.
 - **Device excluído:** o webhook traz o último estado (nome, IP primário, `librenms_id`), que o Palantir guarda no `id_map` na hora; sem ele, o vínculo vem do `id_map`. Sem nenhum dos dois, não há o que desprovisionar.
 
 ## Carência (R8)
@@ -37,7 +37,7 @@ Pré-requisitos (R7): status `active`, IP primário, platform e tag `monitorar`.
 Na hora de remover, o estado é lido de novo:
 
 - o device voltou para outro status: nada é removido;
-- ainda está ativo no LibreNMS (a desativação na saída falhou): é desativado agora, e a remoção espera a carência inteira;
+- ainda está ativo no LibreNMS (a desativação na saída falhou ou não pegou): vira a pendência `provision_disable_failed`, é desativado de novo, e a remoção espera a carência inteira; a pendência fecha quando a remoção acontece;
 - a carência do marco ainda não acabou: o job se adia pelo tempo que falta, sem gastar tentativa.
 
 Os marcos valem por modo: os de `dry-run` não contam para a carência do `apply`. Em `dry-run`, a remoção simulada segue o marco e termina, sem reagendar.
@@ -46,7 +46,7 @@ Há no máximo uma remoção agendada por device, e um `provision_device` ou `re
 
 ## Conferência depois do cadastro (`post_provision_check`)
 
-Quando um `provision_device` cadastra, reativa ou pede descoberta de fato (`apply`), o `post_provision_check` é agendado para 30 minutos depois. Ele lê o device de novo nas duas ferramentas, com os mesmos observadores do `palantir collect`, e monta uma mensagem com:
+Quando um `provision_device` faz o primeiro cadastro de fato (`apply`): um device novo no LibreNMS ou o primeiro `discover` com sucesso no Netdisco, o `post_provision_check` é agendado para 30 minutos depois. Reativar ou repetir o `discover` (o Netdisco ainda sem o device) não anuncia de novo. Ele lê o device de novo nas duas ferramentas, com os mesmos observadores do `palantir collect`, e monta uma mensagem com:
 
 - LibreNMS: cadastrado ou não, `librenms_id` e número de interfaces;
 - Netdisco: número de interfaces (cada fonte lida pelo IP com que conhece o device) ou, se ainda não descobriu, o status do último job `discover` da fila;
