@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"testing"
@@ -22,6 +23,7 @@ type fakeProvisioner struct {
 	deleted   []*provision.Deleted
 	removed   []int
 	out       provision.Outcome
+	err       error // devolvido por Provision e Remove
 }
 
 func (f *fakeProvisioner) Provision(_ context.Context, id int, del *provision.Deleted) (provision.Outcome, error) {
@@ -29,14 +31,14 @@ func (f *fakeProvisioner) Provision(_ context.Context, id int, del *provision.De
 	defer f.mu.Unlock()
 	f.provision = append(f.provision, id)
 	f.deleted = append(f.deleted, del)
-	return f.out, nil
+	return f.out, f.err
 }
 
 func (f *fakeProvisioner) Remove(_ context.Context, id int, _ *provision.Deleted) (time.Duration, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.removed = append(f.removed, id)
-	return 0, nil
+	return 0, f.err
 }
 
 func (f *fakeProvisioner) calls() []int {
@@ -214,4 +216,26 @@ func TestEventoDeIPProvisionaODevice(t *testing.T) {
 	require.NoError(t, err)
 	require.Eventually(t, func() bool { return len(fp.calls()) == 1 }, 20*time.Second, 100*time.Millisecond)
 	assert.Equal(t, []int{42}, fp.calls())
+}
+
+func TestExclusaoQueFalhaAgendaARemocaoERemocaoNaoSePerde(t *testing.T) {
+	fp := &fakeProvisioner{err: errors.New("librenms fora")}
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: fp, RemovalGrace: 0})
+	require.NoError(t, c.Start(ctx))
+	t.Cleanup(func() { _ = c.Stop(context.WithoutCancel(ctx)) })
+	evento(ctx, t, c, "del", "dcim.device", 42, &provision.Deleted{Name: "A"})
+	// A remoção (carência 0 no teste) falha e se adia em vez de ser descartada.
+	var state string
+	require.Eventually(t, func() bool {
+		return c.pool.QueryRow(ctx, `SELECT state FROM river_job WHERE kind = 'remove_device'`).Scan(&state) == nil && state == "scheduled" && fp.removedCount() > 0
+	}, 30*time.Second, 200*time.Millisecond)
+	var scheduledLater bool
+	require.NoError(t, c.pool.QueryRow(ctx, `SELECT scheduled_at > now() + interval '50 minutes' FROM river_job WHERE kind = 'remove_device'`).Scan(&scheduledLater))
+	assert.True(t, scheduledLater, "nova tentativa em 1 h")
+}
+
+func (f *fakeProvisioner) removedCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.removed)
 }

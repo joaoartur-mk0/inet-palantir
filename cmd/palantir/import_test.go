@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -29,6 +30,14 @@ type fakeDB struct {
 	pending  []store.UpsertPendingItemParams
 	findings []store.UpsertFindingParams
 	resolved int
+}
+
+func (f *fakeDB) GetDeviceIDMapByNetBoxID(context.Context, *int32) (store.IDMap, error) {
+	return store.IDMap{}, pgx.ErrNoRows
+}
+
+func (f *fakeDB) GetIDMap(context.Context, store.GetIDMapParams) (store.IDMap, error) {
+	return store.IDMap{}, pgx.ErrNoRows
 }
 
 func (f *fakeDB) UpsertIDMap(_ context.Context, a store.UpsertIDMapParams) (store.IDMap, error) {

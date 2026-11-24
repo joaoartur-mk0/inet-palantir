@@ -14,6 +14,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -25,6 +26,9 @@ const WebhookPath = "/api/v1/webhooks/netbox"
 
 // SignatureHeader é o cabeçalho com o HMAC-SHA512 do corpo, em hexadecimal.
 const SignatureHeader = "X-Hook-Signature"
+
+// recordTimeout limita a gravação do evento no banco.
+const recordTimeout = 10 * time.Second
 
 // maxWebhookBody limita o corpo aceito. O NetBox manda o objeto e os
 // snapshots antes e depois da mudança; um device cabe com folga.
@@ -123,7 +127,9 @@ func handleWebhook(c *gin.Context, wc WebhookConfig) {
 	}
 	ev.Ignored = ev.Username == wc.ServiceUsername
 
-	dup, err := wc.Sink.Record(ctx, ev)
+	rctx, cancel := context.WithTimeout(ctx, recordTimeout)
+	defer cancel()
+	dup, err := wc.Sink.Record(rctx, ev)
 	if err != nil {
 		wc.Log.ErrorContext(ctx, "registrar webhook do netbox", "request_id", ev.RequestID, "model", ev.Model, "object_id", ev.ObjectID, "erro", err.Error())
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "falha ao registrar o evento"})

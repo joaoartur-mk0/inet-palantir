@@ -93,27 +93,7 @@ func (r StoreRecorder) SaveIDs(ctx context.Context, name string, ids model.Exter
 }
 
 func (r StoreRecorder) idMapKey(ctx context.Context, name string, netboxID int) (string, error) {
-	id := ptr32(netboxID)
-	if id == nil {
-		return name, nil
-	}
-	m, err := r.Q.GetDeviceIDMapByNetBoxID(ctx, id)
-	if err == nil {
-		return m.CanonicalKey, nil
-	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return "", fmt.Errorf("id_map do device %d: %w", netboxID, err)
-	}
-	m, err = r.Q.GetIDMap(ctx, store.GetIDMapParams{Kind: model.KindDevice, CanonicalKey: name})
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		return name, nil
-	case err != nil:
-		return "", fmt.Errorf("id_map %s: %w", name, err)
-	case m.NetboxID != nil && *m.NetboxID != *id:
-		return fmt.Sprintf("%s#%d", name, netboxID), nil
-	}
-	return name, nil
+	return store.DeviceIDMapKey(ctx, r.Q, model.KindDevice, name, ptr32(netboxID))
 }
 
 // IDsByNetBoxID acha o vínculo de um device pelo id do NetBox.

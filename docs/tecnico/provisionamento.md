@@ -41,9 +41,12 @@ Na hora de remover, o estado é lido de novo:
 - o device voltou para outro status: nada é removido;
 - ainda está ativo no LibreNMS (a desativação na saída falhou ou não pegou): vira a pendência `provision_disable_failed`, é desativado de novo, e a remoção espera a carência inteira, mesmo se esta desativação falhar (a remoção nunca se perde por esgotar as tentativas); a pendência fecha quando a remoção acontece;
 - a carência do marco ainda não acabou: o job se adia pelo tempo que falta, sem gastar tentativa;
-- a remoção falha (ferramenta fora): vira a pendência `provision_remove_failed` e o job tenta de novo a cada hora, sem se perder.
+- a remoção falha (ferramenta, NetBox ou banco fora): vira a pendência `provision_remove_failed` e o job tenta de novo a cada hora, sem nunca ser descartado; nenhum outro evento agendaria a remoção de novo;
+- o device excluído não tem vínculo conhecido: vira a mesma pendência, para conferir à mão.
 
-As pendências da saída (`provision_disable_failed` e `provision_remove_failed`) fecham quando a remoção acontece, quando o device volta ou quando ele não está mais em nenhuma ferramenta.
+Um device excluído sempre ganha o `remove_device`, mesmo se o `provision_device` da exclusão falhar: a remoção desativa o que ainda estiver ativo antes de remover.
+
+As pendências da saída (`provision_disable_failed` e `provision_remove_failed`) fecham quando a remoção acontece, quando o device volta ou quando ele não está mais em nenhuma ferramenta; a de troca de IP fecha quando o device é excluído ou removido.
 
 Os marcos valem por modo: os de `dry-run` não contam para a carência do `apply`. Em `dry-run`, a remoção simulada segue o marco e termina, sem reagendar.
 

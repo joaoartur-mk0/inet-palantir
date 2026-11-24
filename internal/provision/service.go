@@ -35,8 +35,8 @@ const PendingIPChanged = "provision_ip_changed"
 // carência: o job se adia e tenta de novo a cada removeRetry.
 const PendingRemoveFailed = "provision_remove_failed"
 
-// removeRetry é a espera entre tentativas de uma remoção que falhou.
-const removeRetry = time.Hour
+// RemoveRetry é a espera entre tentativas de uma remoção que falhou.
+const RemoveRetry = time.Hour
 
 // NetBox é o que o provisionamento lê e grava no NetBox.
 type NetBox interface {
@@ -404,9 +404,12 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		return Outcome{}, err
 	}
 	if d == nil {
-		// Device excluído: a pendência de pré-requisitos dele não vale mais.
-		if err := s.Rec.ResolvePending(ctx, PendingBlocked, pendingKey(netboxID)); err != nil {
-			return Outcome{}, err
+		// Device excluído: as pendências de pré-requisitos e de troca de IP
+		// não valem mais.
+		for _, k := range []string{PendingBlocked, PendingIPChanged} {
+			if err := s.Rec.ResolvePending(ctx, k, pendingKey(netboxID)); err != nil {
+				return Outcome{}, err
+			}
 		}
 	}
 	if d == nil && !known {
@@ -487,9 +490,12 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		}
 	}
 	if !leaving {
-		// Voltou: as pendências da saída não valem mais.
-		if err := s.resolveExit(ctx, netboxID); err != nil {
-			return Outcome{}, err
+		// Voltou: as pendências da saída não valem mais (a de troca de IP
+		// segue com ipChanged).
+		for _, k := range []string{PendingDisableFailed, PendingRemoveFailed} {
+			if err := s.Rec.ResolvePending(ctx, k, pendingKey(netboxID)); err != nil {
+				return Outcome{}, err
+			}
 		}
 	}
 
@@ -593,6 +599,13 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 // nova saída. Se o device ainda está ativo no LibreNMS (a desativação
 // falhou), desativa agora e espera a carência inteira.
 func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) (wait time.Duration, err error) {
+	defer func() {
+		if err != nil {
+			// Melhor esforço: a falha aparece como pendência; o job se adia.
+			_ = s.Rec.OpenPending(ctx, PendingRemoveFailed, pendingKey(netboxID), map[string]any{"netbox_id": netboxID, "erro": err.Error(),
+				"motivo": "a remoção agendada não conseguiu ler o device; nova tentativa a cada hora"})
+		}
+	}()
 	d, err := s.NetBox.Device(ctx, netboxID)
 	if errors.Is(err, model.ErrUnnamedDevice) {
 		return 0, nil
@@ -601,8 +614,14 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) (wait 
 		return 0, fmt.Errorf("ler o device %d no netbox: %w", netboxID, err)
 	}
 	t, known, err := s.identify(ctx, netboxID, d, del)
-	if err != nil || (d == nil && !known) {
+	if err != nil {
 		return 0, err
+	}
+	if d == nil && !known {
+		// Nada a remover que se saiba: não some em silêncio (R9).
+		s.Log.WarnContext(ctx, "remoção sem vínculo conhecido do device excluído", "netbox_id", netboxID)
+		return 0, s.Rec.OpenPending(ctx, PendingRemoveFailed, pendingKey(netboxID), map[string]any{"netbox_id": netboxID,
+			"motivo": "device excluído sem vínculo conhecido (librenms_id, IP): confira à mão no LibreNMS e no Netdisco"})
 	}
 	cur, libreID, err := s.current(ctx, t)
 	if err != nil {
@@ -684,14 +703,15 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) (wait 
 			return 0, errors.Join(append(errs, err)...)
 		}
 		s.Log.WarnContext(ctx, "remoção falhou; nova tentativa em 1 h", "device", t.name, "erro", errors.Join(errs...).Error())
-		return removeRetry, nil
+		return RemoveRetry, nil
 	}
 	return 0, s.resolveExit(ctx, netboxID)
 }
 
-// resolveExit fecha as pendências da saída do device.
+// resolveExit fecha as pendências do device que saiu: a da desativação, a
+// da remoção e a de troca de IP.
 func (s *Service) resolveExit(ctx context.Context, netboxID int) error {
-	for _, k := range []string{PendingDisableFailed, PendingRemoveFailed} {
+	for _, k := range []string{PendingDisableFailed, PendingRemoveFailed, PendingIPChanged} {
 		if err := s.Rec.ResolvePending(ctx, k, pendingKey(netboxID)); err != nil {
 			return err
 		}

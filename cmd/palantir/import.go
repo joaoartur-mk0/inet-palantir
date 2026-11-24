@@ -27,6 +27,8 @@ import (
 // importStore é o que a importação grava no banco do Palantir (M2.4).
 type importStore interface {
 	UpsertIDMap(ctx context.Context, arg store.UpsertIDMapParams) (store.IDMap, error)
+	GetDeviceIDMapByNetBoxID(ctx context.Context, netboxID *int32) (store.IDMap, error)
+	GetIDMap(ctx context.Context, arg store.GetIDMapParams) (store.IDMap, error)
 	UpsertPendingItem(ctx context.Context, arg store.UpsertPendingItemParams) error
 	ResolveStalePendingItems(ctx context.Context, arg store.ResolveStalePendingItemsParams) (int64, error)
 	UpsertFinding(ctx context.Context, arg store.UpsertFindingParams) error
@@ -194,7 +196,14 @@ func persist(ctx context.Context, db importStore, log *slog.Logger, view *model.
 		if !ok {
 			continue // criação falhou: sem id
 		}
-		p := store.UpsertIDMapParams{Kind: model.KindDevice, CanonicalKey: key, NetboxID: int32Ptr(id), LibrenmsID: int32Ptr(d.IDs.LibreNMS)}
+		// Mesma chave do provisionamento: a linha de um device excluído com o
+		// mesmo nome não é tomada pelo novo.
+		idKey, err := store.DeviceIDMapKey(ctx, db, model.KindDevice, key, int32Ptr(id))
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		p := store.UpsertIDMapParams{Kind: model.KindDevice, CanonicalKey: idKey, NetboxID: int32Ptr(id), LibrenmsID: int32Ptr(d.IDs.LibreNMS)}
 		if d.IDs.NetdiscoIP.IsValid() {
 			p.NetdiscoKey = new(d.IDs.NetdiscoIP.String())
 		}

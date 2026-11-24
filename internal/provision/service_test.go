@@ -901,3 +901,27 @@ func TestR8_RemocaoQueFalhaViraPendenciaENaoSePerde(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, w.pending, PendingRemoveFailed+"|netbox-device:42")
 }
+
+func TestRemocaoSemVinculoViraPendencia(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	wait, err := w.service().Remove(t.Context(), 99, nil)
+	require.NoError(t, err)
+	assert.Zero(t, wait)
+	assert.Contains(t, w.pending, PendingRemoveFailed+"|netbox-device:99", "não some em silêncio")
+}
+
+func TestExclusaoFechaAPendenciaDeTrocaDeIP(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.devices[42].MgmtIP = netip.MustParseAddr("192.0.2.11")
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	require.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42")
+	delete(w.devices, 42)
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.pending, PendingIPChanged+"|netbox-device:42")
+}

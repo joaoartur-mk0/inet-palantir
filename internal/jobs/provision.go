@@ -227,7 +227,10 @@ func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[Provisi
 	defer release()
 	out, err := w.prov.Service.Provision(ctx, job.Args.NetBoxID, job.Args.Deleted)
 	client := river.ClientFromContext[pgx.Tx](ctx)
-	if out.ScheduleRemoval {
+	// Um device excluído sempre ganha a remoção agendada, mesmo se esta
+	// execução falhou: não haverá outro evento dele, e a remoção desativa o
+	// que ainda estiver ativo antes de remover (R8).
+	if out.ScheduleRemoval || (job.Args.Deleted != nil && err != nil) {
 		rm := RemoveDeviceArgs{NetBoxID: job.Args.NetBoxID, Deleted: job.Args.Deleted}
 		if _, ierr := client.Insert(ctx, rm, &river.InsertOpts{ScheduledAt: time.Now().Add(w.prov.RemovalGrace)}); ierr != nil {
 			return errors.Join(err, fmt.Errorf("agendar a remoção do device %d: %w", job.Args.NetBoxID, ierr))
@@ -246,6 +249,7 @@ type removeDeviceWorker struct {
 	river.WorkerDefaults[RemoveDeviceArgs]
 	prov *Provisioning
 	pool *pgxpool.Pool
+	log  *slog.Logger
 }
 
 func (w *removeDeviceWorker) Work(ctx context.Context, job *river.Job[RemoveDeviceArgs]) error {
@@ -258,11 +262,17 @@ func (w *removeDeviceWorker) Work(ctx context.Context, job *river.Job[RemoveDevi
 	}
 	defer release()
 	wait, err := w.prov.Service.Remove(ctx, job.Args.NetBoxID, job.Args.Deleted)
-	if err == nil && wait > 0 {
+	if err != nil {
+		// Ferramenta ou banco fora: a remoção não pode ser descartada ao
+		// fim das tentativas, porque nenhum evento a agenda de novo.
+		w.log.WarnContext(ctx, "remoção falhou; nova tentativa em 1 h", "netbox_id", job.Args.NetBoxID, "erro", err.Error())
+		return river.JobSnooze(provision.RemoveRetry)
+	}
+	if wait > 0 {
 		// Snooze não gasta tentativa: espera o resto da carência.
 		return river.JobSnooze(wait)
 	}
-	return err
+	return nil
 }
 
 type postProvisionCheckWorker struct {
@@ -292,7 +302,7 @@ func (w *postProvisionCheckWorker) Timeout(*river.Job[PostProvisionCheckArgs]) t
 func addProvisionWorkers(workers *river.Workers, prov *Provisioning, pool *pgxpool.Pool, log *slog.Logger) int {
 	river.AddWorker(workers, &netboxEventWorker{prov: prov, log: log})
 	river.AddWorker(workers, &provisionDeviceWorker{prov: prov, pool: pool})
-	river.AddWorker(workers, &removeDeviceWorker{prov: prov, pool: pool})
+	river.AddWorker(workers, &removeDeviceWorker{prov: prov, pool: pool, log: log})
 	n := 3
 	if prov.PostCheck != nil {
 		river.AddWorker(workers, &postProvisionCheckWorker{prov: prov})
