@@ -39,6 +39,10 @@ A origem é o IP da conexão. O `X-Forwarded-For` só vale quando a conexão vem
 
 O `request_id` do NetBox identifica a requisição HTTP, não o objeto: uma edição em lote ou a criação de um device com interfaces gera vários webhooks com o mesmo `request_id`. Um evento é identificado por `(request_id, model, object_id, event)` (migração 00003).
 
+## Evento de IP
+
+Num evento de `ipam.ipaddress` atribuído a uma interface de device, o job leva o id do device (`data.assigned_object.device.id`) e provisiona esse device: mudar o IP primário no IPAM não gera evento de device. Os outros modelos ficam registrados e não provisionam.
+
 ## Device excluído
 
 No evento `deleted` de um device, o job leva o último estado mandado pelo NetBox (nome, IP primário na ordem `primary_ip4`, `primary_ip6`, `primary_ip`, como o resto do Palantir, e os custom fields `librenms_id` e `netdisco_ip`): depois da exclusão, não há mais de onde lê-los para desativar e remover o device no LibreNMS e no Netdisco.

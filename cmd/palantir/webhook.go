@@ -48,7 +48,7 @@ func (s webhookSink) Record(ctx context.Context, ev api.WebhookEvent) (bool, err
 	}
 	var job *jobs.NetboxEventArgs
 	if !ev.Ignored {
-		job = &jobs.NetboxEventArgs{RequestID: ev.RequestID, Model: ev.Model, Event: ev.Event, ObjectID: ev.ObjectID}
+		job = &jobs.NetboxEventArgs{RequestID: ev.RequestID, Model: ev.Model, Event: ev.Event, ObjectID: ev.ObjectID, DeviceID: ev.DeviceID}
 		if d := ev.Deleted; d != nil {
 			job.Deleted = &jobs.DeletedDevice{Name: d.Name, PrimaryIP: d.PrimaryIP, NetdiscoIP: d.NetdiscoIP, LibreNMSID: d.LibreNMSID}
 		}

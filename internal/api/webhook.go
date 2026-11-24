@@ -51,6 +51,10 @@ type WebhookEvent struct {
 	// Deleted guarda o que o NetBox mandou do device excluído: depois da
 	// exclusão, não há mais de onde ler o IP e o librenms_id.
 	Deleted *DeletedDevice
+	// DeviceID é o device de um evento de IP (ipam.ipaddress numa
+	// interface de device): mudar o IP primário no IPAM não gera evento de
+	// device.
+	DeviceID int
 }
 
 // DeletedDevice é o último estado de um device excluído do NetBox.
@@ -179,6 +183,13 @@ type webhookData struct {
 	PrimaryIP6   *webhookIP                 `json:"primary_ip6"`
 	PrimaryIP    *webhookIP                 `json:"primary_ip"`
 	CustomFields map[string]json.RawMessage `json:"custom_fields"`
+	// Num evento de IP: o objeto a que ele está atribuído.
+	AssignedObjectType string `json:"assigned_object_type"`
+	AssignedObject     *struct {
+		Device *struct {
+			ID int `json:"id"`
+		} `json:"device"`
+	} `json:"assigned_object"`
 }
 
 type webhookIP struct {
@@ -215,6 +226,11 @@ func parseWebhook(body []byte) (WebhookEvent, error) {
 	}
 	if event == EventDeleted && ev.Model == "dcim.device" {
 		ev.Deleted = deletedDevice(d)
+	}
+	if ev.Model == "ipam.ipaddress" && d.AssignedObjectType == "dcim.interface" && d.AssignedObject != nil && d.AssignedObject.Device != nil {
+		if id := d.AssignedObject.Device.ID; id > 0 && id <= math.MaxInt32 {
+			ev.DeviceID = id
+		}
 	}
 	return ev, nil
 }

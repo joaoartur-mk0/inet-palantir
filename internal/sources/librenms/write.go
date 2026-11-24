@@ -117,7 +117,8 @@ func (c *Client) AddDevice(ctx context.Context, d model.Device, snmp config.SNMP
 	}
 	if err := c.api.Send(ctx, http.MethodPost, "/api/v0/devices", body, &r); err != nil {
 		if se, ok := errors.AsType[*httpapi.StatusError](err); ok && rejected(se) {
-			return 0, redact(fmt.Errorf("%w: %s", ErrRejected, se.Message), snmp.Community)
+			// Tira a community da mensagem sem perder o ErrRejected.
+			return 0, fmt.Errorf("%w: %s", ErrRejected, redactText(se.Message, snmp.Community))
 		}
 		return 0, redact(err, snmp.Community)
 	}
@@ -181,6 +182,13 @@ func (c *Client) DeleteDevice(ctx context.Context, id int, mode model.Mode) erro
 
 // redact tira o segredo do texto do erro (R10): a mensagem do LibreNMS não
 // deveria repetir a community, mas não se confia nisso.
+func redactText(msg string, s config.Secret) string {
+	if v := s.Reveal(); v != "" {
+		return strings.ReplaceAll(msg, v, "[segredo]")
+	}
+	return msg
+}
+
 func redact(err error, s config.Secret) error {
 	v := s.Reveal()
 	if err == nil || v == "" || !strings.Contains(err.Error(), v) {

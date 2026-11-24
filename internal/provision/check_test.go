@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/netip"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -101,4 +102,25 @@ func TestPostCheckNaoAnunciaDeviceSaindo(t *testing.T) {
 	pc := &PostCheck{NetBox: w, Monitor: w, Inspector: fakeInspector{}, Journal: &journal{}, Notifier: n, Mode: model.Apply, Log: slog.New(slog.DiscardHandler)}
 	require.NoError(t, pc.Run(t.Context(), 42))
 	assert.Empty(t, n.sent)
+}
+
+type lookupSpy struct {
+	*fakeWorld
+	ips []netip.Addr
+}
+
+func (l *lookupSpy) Lookup(ctx context.Context, id int, ip netip.Addr) (LibreNMSState, int, error) {
+	l.ips = append(l.ips, ip)
+	return l.fakeWorld.Lookup(ctx, id, ip)
+}
+
+func TestPostCheckNaoCaiParaOIPComLibreNMSID(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	d := deviceOK()
+	d.IDs.LibreNMS = 57
+	w.devices[42] = d
+	spy := &lookupSpy{fakeWorld: w}
+	pc := &PostCheck{NetBox: w, Monitor: spy, Inspector: fakeInspector{}, Journal: &journal{}, Notifier: &notifier{}, Mode: model.Apply, Log: slog.New(slog.DiscardHandler)}
+	require.NoError(t, pc.Run(t.Context(), 42))
+	assert.Equal(t, []netip.Addr{{}}, spy.ips)
 }

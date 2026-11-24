@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"strings"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
@@ -67,7 +68,12 @@ func (p *PostCheck) Run(ctx context.Context, netboxID int) error {
 		// Excluído ou já saindo: não há cadastro a anunciar.
 		return nil
 	}
-	state, libreID, err := p.Monitor.Lookup(ctx, d.IDs.LibreNMS, d.MgmtIP)
+	// Com librenms_id conhecido, nunca pelo IP (como Service.current).
+	ip := d.MgmtIP
+	if d.IDs.LibreNMS != 0 {
+		ip = netip.Addr{}
+	}
+	state, libreID, err := p.Monitor.Lookup(ctx, d.IDs.LibreNMS, ip)
 	if err != nil {
 		return fmt.Errorf("ler o device no librenms: %w", err)
 	}

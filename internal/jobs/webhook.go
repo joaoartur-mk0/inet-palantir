@@ -20,6 +20,8 @@ type NetboxEventArgs struct {
 	ObjectID  int    `json:"object_id"`
 	// Deleted é o último estado do device excluído (só em deleted).
 	Deleted *DeletedDevice `json:"deleted,omitempty"`
+	// DeviceID é o device de um evento de IP (ipam.ipaddress).
+	DeviceID int `json:"device_id,omitempty"`
 }
 
 // DeletedDevice é o que o webhook trouxe de um device excluído do NetBox.

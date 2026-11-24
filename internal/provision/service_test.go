@@ -853,3 +853,51 @@ func TestR8_DesativacaoQueFalhaNaRemocaoEsperaENaoSePerde(t *testing.T) {
 	assert.Equal(t, 7*24*time.Hour, wait)
 	assert.Contains(t, w.pending, PendingDisableFailed+"|netbox-device:42")
 }
+
+func TestTrocaDeIPFechaQuandoONetdiscoTemSoONovo(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	velho, novo := netip.MustParseAddr("192.0.2.10"), netip.MustParseAddr("192.0.2.11")
+	w.devices[42].MgmtIP = novo
+	_, err = svc.Provision(t.Context(), 42, nil) // discover do novo; o velho segue no Netdisco
+	require.NoError(t, err)
+	require.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42")
+	delete(w.nd, velho) // o operador removeu o antigo
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.pending, PendingIPChanged+"|netbox-device:42")
+	assert.Equal(t, novo, w.ids["SW-TESTE-01"].NetdiscoIP, "o id_map passa ao IP novo")
+}
+
+type failingRemove struct{ *fakeWorld }
+
+func (failingRemove) Remove(context.Context, int, model.Mode) error {
+	return errors.New("librenms: DELETE: HTTP 503")
+}
+
+func TestR8_RemocaoQueFalhaViraPendenciaENaoSePerde(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.devices[42].Status = StatusDecommissioning
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	svc.Monitor = failingRemove{w}
+	w.clock = w.clock.Add(7 * 24 * time.Hour)
+	wait, err := svc.Remove(t.Context(), 42, nil)
+	require.NoError(t, err, "o job não esgota as tentativas")
+	assert.Equal(t, time.Hour, wait)
+	assert.Contains(t, w.pending, PendingRemoveFailed+"|netbox-device:42")
+
+	// Voltou a active: as pendências da saída fecham.
+	svc.Monitor = w
+	w.devices[42].Status = StatusActive
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.pending, PendingRemoveFailed+"|netbox-device:42")
+}

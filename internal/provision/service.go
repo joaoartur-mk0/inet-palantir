@@ -31,6 +31,13 @@ const PendingDisableFailed = "provision_disable_failed"
 // remove o antigo sozinho (R9).
 const PendingIPChanged = "provision_ip_changed"
 
+// PendingRemoveFailed é o kind da pendência de remoção que falhou depois da
+// carência: o job se adia e tenta de novo a cada removeRetry.
+const PendingRemoveFailed = "provision_remove_failed"
+
+// removeRetry é a espera entre tentativas de uma remoção que falhou.
+const removeRetry = time.Hour
+
 // NetBox é o que o provisionamento lê e grava no NetBox.
 type NetBox interface {
 	// Device lê o device pelo id; nil, nil quando não existe mais.
@@ -275,6 +282,24 @@ func (s *Service) ipChanged(ctx context.Context, netboxID int, d *model.Device) 
 	if !ok || !ids.NetdiscoIP.IsValid() || ids.NetdiscoIP == d.MgmtIP {
 		return netip.Addr{}, s.Rec.ResolvePending(ctx, PendingIPChanged, pendingKey(netboxID))
 	}
+	// A troca está concluída quando o Netdisco já conhece o IP novo e não
+	// conhece mais o antigo: o id_map passa ao IP novo e a pendência fecha.
+	newKnown, err := s.Topology.Known(ctx, d.MgmtIP)
+	if err != nil {
+		return netip.Addr{}, fmt.Errorf("ler o device no netdisco: %w", err)
+	}
+	oldKnown, err := s.Topology.Known(ctx, ids.NetdiscoIP)
+	if err != nil {
+		return netip.Addr{}, fmt.Errorf("ler o device no netdisco: %w", err)
+	}
+	if newKnown && !oldKnown {
+		if s.Mode == model.Apply {
+			if err := s.Rec.SaveIDs(ctx, d.Name, model.ExternalIDs{NetBox: netboxID, NetdiscoIP: d.MgmtIP}); err != nil {
+				return netip.Addr{}, err
+			}
+		}
+		return netip.Addr{}, s.Rec.ResolvePending(ctx, PendingIPChanged, pendingKey(netboxID))
+	}
 	detail := map[string]any{"device": d.Name, "netbox_id": netboxID, "ip_antigo": ids.NetdiscoIP.String(), "ip_novo": d.MgmtIP.String(),
 		"motivo": "IP primário mudou: troque o hostname no LibreNMS e remova o device antigo do Netdisco à mão"}
 	s.Log.WarnContext(ctx, "IP primário mudou depois do provisionamento", "device", d.Name, "antigo", ids.NetdiscoIP.String(), "novo", d.MgmtIP.String())
@@ -388,6 +413,17 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		s.Log.InfoContext(ctx, "device excluído sem vínculo conhecido: nada a desprovisionar", "netbox_id", netboxID)
 		return Outcome{}, nil
 	}
+	if d == nil && del != nil && del.PrimaryIP.IsValid() && del.PrimaryIP != t.netdiscoIP && !del.NetdiscoIP.IsValid() {
+		// O id_map pode ter um IP antigo (troca de IP não concluída): vale
+		// o IP primário do webhook se o Netdisco o conhece.
+		known, err := s.Topology.Known(ctx, del.PrimaryIP)
+		if err != nil {
+			return Outcome{}, fmt.Errorf("ler o device no netdisco: %w", err)
+		}
+		if known {
+			t.netdiscoIP = del.PrimaryIP
+		}
+	}
 	cur, libreID, err := s.current(ctx, t)
 	if err != nil {
 		return Outcome{}, err
@@ -447,6 +483,12 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		}
 	case !leaving && hasMark && mark == MarkDecommission:
 		if err := s.mark(ctx, netboxID, t.name, MarkRestore); err != nil {
+			return Outcome{}, err
+		}
+	}
+	if !leaving {
+		// Voltou: as pendências da saída não valem mais.
+		if err := s.resolveExit(ctx, netboxID); err != nil {
 			return Outcome{}, err
 		}
 	}
@@ -583,7 +625,8 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) (wait 
 		if d != nil && d.Status != StatusDecommissioning {
 			s.Log.InfoContext(ctx, "remoção cancelada: o device não está mais em decommissioning", "device", t.name, "status", d.Status)
 		}
-		return 0, nil
+		// Voltou, ou não está mais em nenhuma ferramenta.
+		return 0, s.resolveExit(ctx, netboxID)
 	}
 	if cur.LibreNMS == LibreNMSActive && s.Mode == model.Apply {
 		// Em dry-run a desativação na saída foi simulada: o LibreNMS segue
@@ -632,12 +675,28 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted) (wait 
 			errs = append(errs, err)
 		}
 	}
-	if len(errs) == 0 {
-		if err := s.Rec.ResolvePending(ctx, PendingDisableFailed, pendingKey(netboxID)); err != nil {
-			errs = append(errs, err)
+	if len(errs) > 0 {
+		// A remoção não pode se perder por esgotar as tentativas do job: vira
+		// pendência e o job se adia (R8, R9).
+		detail := map[string]any{"device": t.name, "netbox_id": netboxID, "erro": errors.Join(errs...).Error(),
+			"motivo": "a remoção depois da carência falhou; nova tentativa a cada hora"}
+		if err := s.Rec.OpenPending(ctx, PendingRemoveFailed, pendingKey(netboxID), detail); err != nil {
+			return 0, errors.Join(append(errs, err)...)
+		}
+		s.Log.WarnContext(ctx, "remoção falhou; nova tentativa em 1 h", "device", t.name, "erro", errors.Join(errs...).Error())
+		return removeRetry, nil
+	}
+	return 0, s.resolveExit(ctx, netboxID)
+}
+
+// resolveExit fecha as pendências da saída do device.
+func (s *Service) resolveExit(ctx context.Context, netboxID int) error {
+	for _, k := range []string{PendingDisableFailed, PendingRemoveFailed} {
+		if err := s.Rec.ResolvePending(ctx, k, pendingKey(netboxID)); err != nil {
+			return err
 		}
 	}
-	return 0, errors.Join(errs...)
+	return nil
 }
 
 // record grava a ação em provisioning_log e devolve o erro da ação, com

@@ -203,3 +203,15 @@ func TestProvisionDeviceEsperaOutroJobDoMesmoDevice(t *testing.T) {
 	assert.Empty(t, fp.calls())
 	release()
 }
+
+func TestEventoDeIPProvisionaODevice(t *testing.T) {
+	fp := &fakeProvisioner{}
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: fp, RemovalGrace: time.Hour})
+	require.NoError(t, c.Start(ctx))
+	t.Cleanup(func() { _ = c.Stop(context.WithoutCancel(ctx)) })
+	_, err := c.RecordWebhook(ctx, store.InsertWebhookEventParams{RequestID: "ip", Model: "ipam.ipaddress", Event: "updated", ObjectID: 7, Username: "noc"},
+		&NetboxEventArgs{RequestID: "ip", Model: "ipam.ipaddress", Event: "updated", ObjectID: 7, DeviceID: 42})
+	require.NoError(t, err)
+	require.Eventually(t, func() bool { return len(fp.calls()) == 1 }, 20*time.Second, 100*time.Millisecond)
+	assert.Equal(t, []int{42}, fp.calls())
+}

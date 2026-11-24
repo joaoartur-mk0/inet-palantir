@@ -173,11 +173,18 @@ type netboxEventWorker struct {
 
 func (w *netboxEventWorker) Work(ctx context.Context, job *river.Job[NetboxEventArgs]) error {
 	a := job.Args
-	if a.Model != "dcim.device" {
+	device := a.ObjectID
+	switch {
+	case a.Model == "dcim.device":
+	case a.Model == "ipam.ipaddress" && a.DeviceID > 0:
+		// Um IP mudado no IPAM pode ser o primário do device.
+		device = a.DeviceID
+		a.Deleted = nil
+	default:
 		w.log.DebugContext(ctx, "evento do netbox sem provisionamento", "model", a.Model, "object_id", a.ObjectID)
 		return nil
 	}
-	args := ProvisionDeviceArgs{NetBoxID: a.ObjectID}
+	args := ProvisionDeviceArgs{NetBoxID: device}
 	opts := &river.InsertOpts{ScheduledAt: time.Now().Add(w.prov.Debounce),
 		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}}
 	if a.Deleted != nil {
@@ -189,7 +196,7 @@ func (w *netboxEventWorker) Work(ctx context.Context, job *river.Job[NetboxEvent
 	client := river.ClientFromContext[pgx.Tx](ctx)
 	res, err := client.Insert(ctx, args, opts)
 	if err != nil {
-		return fmt.Errorf("enfileirar provision_device %d: %w", a.ObjectID, err)
+		return fmt.Errorf("enfileirar provision_device %d: %w", device, err)
 	}
 	// Um job rodando pode ter lido o NetBox antes da mudança, e um em
 	// retryable pode ser descartado ao fim das tentativas: nos dois casos
@@ -197,7 +204,7 @@ func (w *netboxEventWorker) Work(ctx context.Context, job *river.Job[NetboxEvent
 	if res.UniqueSkippedAsDuplicate && res.Job != nil && (res.Job.State == rivertype.JobStateRunning || res.Job.State == rivertype.JobStateRetryable) {
 		args.After = res.Job.ID
 		if _, err := client.Insert(ctx, args, opts); err != nil {
-			return fmt.Errorf("enfileirar provision_device %d depois do job %d: %w", a.ObjectID, res.Job.ID, err)
+			return fmt.Errorf("enfileirar provision_device %d depois do job %d: %w", device, res.Job.ID, err)
 		}
 	}
 	return nil

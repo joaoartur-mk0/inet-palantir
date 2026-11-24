@@ -35,6 +35,9 @@ rule, _ = EventRule.objects.update_or_create(
         action_object_id=hook.pk,
     ),
 )
-rule.object_types.set([ObjectType.objects.get_by_natural_key("dcim", "device")])
+rule.object_types.set([
+    ObjectType.objects.get_by_natural_key("dcim", "device"),
+    ObjectType.objects.get_by_natural_key("ipam", "ipaddress"),
+])
 
 print("webhook do palantir pronto")

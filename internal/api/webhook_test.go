@@ -239,3 +239,13 @@ func TestWebhookExcluidoDualStackENetdiscoIP(t *testing.T) {
 	assert.Equal(t, DeletedDevice{Name: "SW", PrimaryIP: netip.MustParseAddr("192.0.2.10"), NetdiscoIP: netip.MustParseAddr("10.0.0.9")}, *e.sink.got[0].Deleted,
 		"IPv4 primeiro, como o resto do Palantir")
 }
+
+func TestWebhookDeIPLevaODevice(t *testing.T) {
+	e := newWebhookEnv(t)
+	body := `{"event":"updated","timestamp":"t","object_type":"ipam.ipaddress","data":{"id":7,"address":"192.0.2.11/24",` +
+		`"assigned_object_type":"dcim.interface","assigned_object":{"id":5,"name":"MEth0","device":{"id":42,"name":"SW"}}},"request":{"id":"r-ip","user":"noc"}}`
+	require.Equal(t, http.StatusAccepted, e.post(t, "10.0.0.5:1", body, sign(body)).Code)
+	require.Len(t, e.sink.got, 1)
+	assert.Equal(t, "ipam.ipaddress", e.sink.got[0].Model)
+	assert.Equal(t, 42, e.sink.got[0].DeviceID)
+}

@@ -217,3 +217,13 @@ func TestAddDeviceSo500ComRecusaConhecidaEDefinitivo(t *testing.T) {
 		assert.Equal(t, recusa, errors.Is(err, ErrRejected), msg)
 	}
 }
+
+func TestR10_RecusaComCommunityContinuaRecusa(t *testing.T) {
+	f := &fakeEscrita{addResp: func(w http.ResponseWriter) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"status":"error","message":"Could not connect with community ` + comunidade + `"}`))
+	}}
+	_, err := clienteEscrita(t, f).AddDevice(t.Context(), device, snmp, model.Apply)
+	require.ErrorIs(t, err, ErrRejected)
+	assert.NotContains(t, err.Error(), comunidade)
+}
