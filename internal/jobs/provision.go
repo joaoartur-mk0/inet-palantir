@@ -225,7 +225,10 @@ type provisionDeviceWorker struct {
 func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[ProvisionDeviceArgs]) (err error) {
 	release, ok, err := lockDevice(ctx, w.pool, job.Args.NetBoxID)
 	if err != nil {
-		return err
+		// Banco com problema: o job se adia em vez de gastar tentativas; a
+		// remoção e o último estado de um excluído não podem se perder.
+		w.log.WarnContext(ctx, "trava do device indisponível; nova tentativa depois", "netbox_id", job.Args.NetBoxID, "erro", err.Error())
+		return river.JobSnooze(lockedRetry)
 	}
 	if !ok {
 		return river.JobSnooze(lockedRetry) // outro job do device rodando
@@ -274,7 +277,10 @@ type removeDeviceWorker struct {
 func (w *removeDeviceWorker) Work(ctx context.Context, job *river.Job[RemoveDeviceArgs]) error {
 	release, ok, err := lockDevice(ctx, w.pool, job.Args.NetBoxID)
 	if err != nil {
-		return err
+		// Banco com problema: o job se adia em vez de gastar tentativas; a
+		// remoção e o último estado de um excluído não podem se perder.
+		w.log.WarnContext(ctx, "trava do device indisponível; nova tentativa depois", "netbox_id", job.Args.NetBoxID, "erro", err.Error())
+		return river.JobSnooze(lockedRetry)
 	}
 	if !ok {
 		return river.JobSnooze(lockedRetry)

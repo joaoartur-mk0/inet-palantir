@@ -14,9 +14,9 @@ type LibreNMSRegistry struct{ C *librenms.Client }
 
 var _ MonitorRegistry = LibreNMSRegistry{}
 
-// Lookup acha o device pelo librenms_id e, se ele não existir mais lá,
-// pelo IP de gerência. Um device apagado à mão no LibreNMS volta a ser
-// cadastrado.
+// Lookup acha o device pelo librenms_id ou, só sem ele, pelo IP de
+// gerência. Um librenms_id que não existe mais não cai para o IP: o IP
+// pode já ser de outro device; o device é cadastrado de novo.
 func (l LibreNMSRegistry) Lookup(ctx context.Context, id int, ip netip.Addr) (LibreNMSState, int, error) {
 	var d *librenms.Device
 	var err error
@@ -25,7 +25,7 @@ func (l LibreNMSRegistry) Lookup(ctx context.Context, id int, ip netip.Addr) (Li
 			return LibreNMSAbsent, 0, err
 		}
 	}
-	if d == nil && ip.IsValid() {
+	if id <= 0 && ip.IsValid() {
 		if d, err = l.C.DeviceByIP(ctx, ip); err != nil {
 			return LibreNMSAbsent, 0, err
 		}

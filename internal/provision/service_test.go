@@ -238,6 +238,8 @@ func (t topology) Known(ctx context.Context, ip netip.Addr) (bool, error) { retu
 func (t topology) EnsureDiscovered(ctx context.Context, ip netip.Addr, mode model.Mode) error {
 	return t.w.EnsureDiscovered(ctx, ip, mode)
 }
+func (t topology) RemovePending(context.Context, netip.Addr) (bool, error) { return false, nil }
+
 func (t topology) Remove(_ context.Context, ip netip.Addr, mode model.Mode) error {
 	if t.w.write("netdisco.Remove", mode) {
 		delete(t.w.nd, ip)
@@ -1108,4 +1110,48 @@ func TestR2_DryRunNaoFechaPendenciasReais(t *testing.T) {
 	w.clock = w.clock.Add(8 * 24 * time.Hour)
 	remove(t, svc, 42, nil)
 	assert.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42", "nada saiu de fato")
+}
+
+// queuedND: o delete foi aceito e ainda espera na fila do Netdisco.
+type queuedND struct{ stickyND }
+
+func (queuedND) RemovePending(context.Context, netip.Addr) (bool, error) { return true, nil }
+
+func TestDeleteAindaNaFilaNaoViraPendencia(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.devices[42].Status = StatusDecommissioning
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	svc.Topology = queuedND{stickyND{topology{w}}}
+	w.clock = w.clock.Add(7 * 24 * time.Hour)
+	_, err = svc.Remove(t.Context(), 42, nil, time.Time{})
+	require.NoError(t, err)
+	w.clock = w.clock.Add(VerifyDelay)
+	wait, err := svc.Remove(t.Context(), 42, nil, time.Time{})
+	require.NoError(t, err)
+	assert.Equal(t, VerifyDelay, wait, "espera a fila do Netdisco")
+	assert.NotContains(t, w.pending, PendingRemoveFailed+"|netbox-device:42")
+}
+
+func TestTrocaNaoConcluidaESaidaRemovemOsDoisIPs(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	velho, novo := netip.MustParseAddr("192.0.2.10"), netip.MustParseAddr("192.0.2.11")
+	w.devices[42].MgmtIP = novo
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.devices[42].Status = StatusDecommissioning
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Equal(t, velho, w.ids["SW-TESTE-01"].NetdiscoIP, "o IP antigo segue no id_map com o device saindo")
+	w.clock = w.clock.Add(7 * 24 * time.Hour)
+	remove(t, svc, 42, nil)
+	assert.Empty(t, w.nd, "os dois IPs saem do Netdisco")
 }

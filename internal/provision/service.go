@@ -65,6 +65,9 @@ type TopologyRegistry interface {
 	Known(ctx context.Context, ip netip.Addr) (bool, error)
 	EnsureDiscovered(ctx context.Context, ip netip.Addr, mode model.Mode) error
 	Remove(ctx context.Context, ip netip.Addr, mode model.Mode) error
+	// RemovePending informa se um delete do device ainda está na fila do
+	// Netdisco (queued ou running).
+	RemovePending(ctx context.Context, ip netip.Addr) (bool, error)
 }
 
 // LogEntry é uma linha de provisioning_log.
@@ -626,8 +629,10 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 			libre = cmp.Or(libre, libreID)
 		}
 		ids := model.ExternalIDs{NetBox: netboxID, LibreNMS: libre, NetdiscoIP: t.netdiscoIP}
-		if oldIP.IsValid() {
-			ids.NetdiscoIP = netip.Addr{} // o IP antigo fica no id_map até a pendência ser resolvida
+		if oldIP.IsValid() || t.oldNetdiscoIP.IsValid() {
+			// O IP antigo de uma troca não concluída fica no id_map (também
+			// com o device saindo): a remoção tira os dois.
+			ids.NetdiscoIP = netip.Addr{}
 		}
 		if err := s.Rec.SaveIDs(ctx, t.name, ids); err != nil {
 			errs = append(errs, err)
@@ -651,8 +656,11 @@ const VerifyDelay = 30 * time.Minute
 func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted, since time.Time) (wait time.Duration, err error) {
 	defer func() {
 		if err != nil {
-			// A falha aparece como pendência; o job se adia.
-			perr := s.Rec.OpenPending(ctx, PendingRemoveFailed, pendingKey(netboxID), map[string]any{"netbox_id": netboxID, "erro": err.Error(),
+			// A falha aparece como pendência; o job se adia. Contexto novo:
+			// o do job pode ter estourado o prazo.
+			pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			defer cancel()
+			perr := s.Rec.OpenPending(pctx, PendingRemoveFailed, pendingKey(netboxID), map[string]any{"netbox_id": netboxID, "erro": err.Error(),
 				"motivo": "a remoção agendada falhou; nova tentativa a cada hora"})
 			if perr != nil {
 				s.Log.ErrorContext(ctx, "pendência da remoção não gravada", "netbox_id", netboxID, "erro", perr.Error())
@@ -754,7 +762,18 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted, since 
 	switch {
 	case ok && mark == MarkRemoved:
 		// Conferência: a remoção já foi pedida e o device ainda está numa
-		// ferramenta (o delete do Netdisco falha em silêncio).
+		// ferramenta. Com o delete ainda na fila do Netdisco, só espera.
+		for _, ip := range ndIPs {
+			pending, err := s.Topology.RemovePending(ctx, ip)
+			if err != nil {
+				return 0, err
+			}
+			if pending {
+				s.Log.InfoContext(ctx, "delete ainda na fila do netdisco; confere de novo depois", "device", t.name, "ip", ip.String())
+				return VerifyDelay, nil
+			}
+		}
+		// O delete rodou (ou falhou em silêncio) e o device segue lá.
 		if err := s.Rec.OpenPending(ctx, PendingRemoveFailed, pendingKey(netboxID), map[string]any{"device": t.name, "netbox_id": netboxID,
 			"motivo": "a remoção foi pedida e o device ainda está no Netdisco ou no LibreNMS; pedida de novo"}); err != nil {
 			return 0, err

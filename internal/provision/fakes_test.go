@@ -123,3 +123,16 @@ func TestDeviceJaMonitoradoNosFakesNaoRecadastra(t *testing.T) {
 	assert.Empty(t, writes(t, e.nd))
 	assert.Equal(t, 4, e.w.nbIDs[42].LibreNMS, "só aprende o vínculo")
 }
+
+func TestRemovePendingPelaFilaDoNetdisco(t *testing.T) {
+	e := newFakesEnv(t, model.Apply)
+	ip := netip.MustParseAddr("198.51.100.1")
+	reg := e.svc.Topology
+	pending, err := reg.RemovePending(t.Context(), ip)
+	require.NoError(t, err)
+	assert.False(t, pending, "sem delete na fila")
+	require.NoError(t, reg.Remove(t.Context(), ip, model.Apply))
+	pending, err = reg.RemovePending(t.Context(), ip)
+	require.NoError(t, err)
+	assert.True(t, pending, "o fake deixa o job queued")
+}

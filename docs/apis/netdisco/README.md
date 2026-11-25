@@ -61,7 +61,7 @@ Para checagem de saúde autenticada no `/readyz` (0.2): `GET /api/v1/statistics`
 | Saber se o device é conhecido (`Known`) | `GET /api/v1/object/device/{ip}` | — (404 = não conhece) |
 | Pedir descoberta de um device (`EnsureDiscovered`) | `POST /api/v1/queue/jobs` | `[{"action": "discover", "device": "<ip>"}]` |
 | Remover após a carência (`Remove`, R8) | `POST /api/v1/queue/jobs` | `[{"action": "delete", "device": "<ip>"}]` |
-| Acompanhar o job (`post_provision_check`) | `GET /api/v1/queue/jobs` | filtros `device`, `action`, `limit` |
+| Acompanhar o job (`post_provision_check` e a conferência da remoção) | `GET /api/v1/queue/jobs` | filtros `device`, `action` (`discover`, `delete`), `limit` |
 
 Com `netdisco.auth: login`, a gravação passa pela mesma renovação de chave da leitura. Uma descoberta pedida para um IP que o Netdisco conhece como alias de outro device não cria device novo.
 
