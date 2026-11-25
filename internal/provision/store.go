@@ -172,3 +172,16 @@ func (r StoreRecorder) FirstDiscover(ctx context.Context, netboxID int) (bool, e
 	}
 	return n == 1, nil
 }
+
+// CountRemovedSinceExit conta os pedidos de remoção no ciclo de saída atual.
+func (r StoreRecorder) CountRemovedSinceExit(ctx context.Context, netboxID int, mode model.Mode) (int, error) {
+	v, err := int32Of(netboxID)
+	if err != nil {
+		return 0, err
+	}
+	n, err := r.Q.CountRemovedSinceExit(ctx, store.CountRemovedSinceExitParams{NetboxID: v, Mode: string(mode)})
+	if err != nil {
+		return 0, fmt.Errorf("pedidos de remoção do device %d: %w", netboxID, err)
+	}
+	return int(n), nil
+}

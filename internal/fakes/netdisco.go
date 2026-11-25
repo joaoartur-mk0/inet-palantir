@@ -80,7 +80,8 @@ func NewNetdisco(fixtures fs.FS) http.Handler {
 		out := []gin.H{}
 		for i := len(queue) - 1; i >= 0; i-- {
 			j := queue[i]
-			if (c.Query("device") == "" || j["device"] == c.Query("device")) && (c.Query("action") == "" || j["action"] == c.Query("action")) {
+			if (c.Query("device") == "" || j["device"] == c.Query("device")) && (c.Query("action") == "" || j["action"] == c.Query("action")) &&
+				(c.Query("status") == "" || j["status"] == c.Query("status")) {
 				out = append(out, j)
 			}
 		}

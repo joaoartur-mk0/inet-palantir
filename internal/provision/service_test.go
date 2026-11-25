@@ -170,6 +170,22 @@ func (w *fakeWorld) LastMarker(_ context.Context, id int, _ model.Mode) (ActionK
 	return m.kind, m.at, ok, nil
 }
 
+func (w *fakeWorld) CountRemovedSinceExit(_ context.Context, id int, _ model.Mode) (int, error) {
+	n := 0
+	for _, l := range w.logs {
+		if l.NetBoxID != id || l.Target != TargetNetBox {
+			continue
+		}
+		switch l.Action {
+		case MarkDecommission:
+			n = 0
+		case MarkRemoved:
+			n++
+		}
+	}
+	return n, nil
+}
+
 func (w *fakeWorld) FirstDiscover(_ context.Context, id int) (bool, error) {
 	n := 0
 	for _, l := range w.logs {
@@ -1243,4 +1259,42 @@ func TestFalhaPermanenteViraPendenciaEFechaNoSucesso(t *testing.T) {
 	_, err := svc.Provision(t.Context(), 42, nil)
 	require.NoError(t, err)
 	assert.NotContains(t, w.pending, PendingFailed+"|netbox-device:42")
+}
+
+func TestDeviceQueVoltaAoNetdiscoParaDePedirRemocao(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.devices[42].Status = StatusDecommissioning
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	svc.Topology = stickyND{topology{w}} // redescoberto pelos vizinhos
+	w.clock = w.clock.Add(7 * 24 * time.Hour)
+	var wait time.Duration
+	for range maxRedeletes + 1 {
+		wait, err = svc.Remove(t.Context(), 42, nil, time.Time{})
+		require.NoError(t, err)
+		w.clock = w.clock.Add(VerifyDelay)
+	}
+	assert.Zero(t, wait, "para de pedir: só a pendência fica")
+	detail, _ := w.pending[PendingRemoveFailed+"|netbox-device:42"].(map[string]any)
+	assert.Contains(t, fmt.Sprint(detail["motivo"]), "volta ao Netdisco")
+}
+
+func TestPendenciaOrfaFechaQuandoOConflitoSome(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	ip := netip.MustParseAddr("192.0.2.10")
+	w.libre[90], w.libreIP[ip] = false, 90
+	svc := w.service()
+	del := &Deleted{Name: "A", PrimaryIP: ip, LibreNMSID: 57}
+	_, err := svc.Provision(t.Context(), 10, del)
+	require.NoError(t, err)
+	require.Contains(t, w.pending, PendingLibreNMSOrphan+"|netbox-device:10")
+	delete(w.libre, 90)
+	delete(w.libreIP, ip)
+	_, err = svc.Provision(t.Context(), 10, del)
+	require.NoError(t, err)
+	assert.NotContains(t, w.pending, PendingLibreNMSOrphan+"|netbox-device:10")
 }

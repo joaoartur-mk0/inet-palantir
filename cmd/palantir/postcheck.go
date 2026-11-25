@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/netip"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
@@ -44,7 +45,14 @@ func (i inspector) Inspect(ctx context.Context, d model.Device, libreID int) (pr
 			return in, fmt.Errorf("ler o device no librenms: %w", err)
 		}
 		if ld != nil {
-			libreScope = append(libreScope, string(ld.IP), string(ld.Hostname))
+			// Só o endereço do próprio device: outro com o mesmo IP ou nome
+			// não entra na contagem.
+			libreScope = nil
+			if a, err := netip.ParseAddr(string(ld.IP)); err == nil {
+				libreScope = append(libreScope, a.Unmap().String())
+			} else {
+				libreScope = append(libreScope, string(ld.Hostname))
+			}
 		}
 	}
 	ol := observeSources(ctx, []string{sourceLibreNMS}, observers, sources.Scope{Devices: libreScope})

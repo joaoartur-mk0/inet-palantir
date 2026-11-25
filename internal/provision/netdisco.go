@@ -3,7 +3,6 @@ package provision
 import (
 	"context"
 	"net/netip"
-	"strings"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/sources/netdisco"
@@ -26,13 +25,11 @@ func (n NetdiscoRegistry) EnsureDiscovered(ctx context.Context, ip netip.Addr, m
 
 // RemovePending informa se o último delete do device ainda não rodou.
 func (n NetdiscoRegistry) RemovePending(ctx context.Context, ip netip.Addr) (bool, error) {
-	job, err := n.C.LatestJob(ctx, netdisco.ActionDelete, ip)
-	if err != nil || job == nil {
-		return false, err
-	}
-	switch strings.ToLower(string(job.Status)) {
-	case "queued", "running":
-		return true, nil
+	for _, st := range []string{"queued", "running"} {
+		ok, err := n.C.HasJob(ctx, netdisco.ActionDelete, ip, st)
+		if err != nil || ok {
+			return ok, err
+		}
 	}
 	return false, nil
 }

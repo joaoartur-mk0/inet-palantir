@@ -78,6 +78,18 @@ func (c *Client) Jobs(ctx context.Context, action string, ip netip.Addr, limit i
 	return out, err
 }
 
+// HasJob informa se há job do device e ação com o status dado (queued,
+// running...): filtrar por status não depende da ordem da lista.
+func (c *Client) HasJob(ctx context.Context, action string, ip netip.Addr, status string) (bool, error) {
+	var out []QueuedJob
+	q := url.Values{"device": {ip.Unmap().String()}, "action": {action}, "status": {status}, "limit": {"1"}}
+	err := c.get(ctx, c.api, "/api/v1/queue/jobs", q, &out)
+	if httpapi.IsNotFound(err) {
+		return false, nil
+	}
+	return len(out) > 0, err
+}
+
 // latestScan é quantos jobs LatestJob lê para achar o mais recente.
 const latestScan = 50
 

@@ -12,9 +12,12 @@ type Querier interface {
 	// Lock consultivo de sessão que serializa palantir migrate (River e goose).
 	// É liberado ao fechar a conexão dedicada que o obteve.
 	AcquireMigrationLock(ctx context.Context, key int64) error
-	// Discovers com sucesso (apply) do device no Netdisco: o primeiro marca o
-	// cadastro a conferir no post_provision_check.
+	// Discovers com sucesso (apply) do device no Netdisco desde o fim do último
+	// ciclo de saída (marco restore ou removed): o primeiro marca o cadastro a
+	// conferir no post_provision_check.
 	CountDiscovers(ctx context.Context, netboxID int32) (int64, error)
+	// Pedidos de remoção (marco removed) desde o último decommission do device.
+	CountRemovedSinceExit(ctx context.Context, arg CountRemovedSinceExitParams) (int64, error)
 	// Vínculo de um device pelo id do NetBox, para desprovisionar um device já
 	// excluído de lá.
 	GetDeviceIDMapByNetBoxID(ctx context.Context, netboxID *int32) (IDMap, error)

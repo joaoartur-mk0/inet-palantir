@@ -49,9 +49,17 @@ SELECT pg_advisory_unlock(@class::int, @netbox_id::int);
 -- Discovers com sucesso (apply) do device no Netdisco desde o fim do último
 -- ciclo de saída (marco restore ou removed): o primeiro marca o cadastro a
 -- conferir no post_provision_check.
-SELECT count(*) FROM provisioning_log
-WHERE netbox_id = @netbox_id AND target = 'netdisco' AND action = 'discover'
-  AND mode = 'apply' AND result = 'ok'
-  AND id > coalesce((SELECT max(p.id) FROM provisioning_log p
-                     WHERE p.netbox_id = @netbox_id AND p.target = 'netbox'
-                       AND p.action IN ('restore', 'removed') AND p.mode = 'apply'), 0);
+SELECT count(*) FROM provisioning_log l
+WHERE l.netbox_id = @netbox_id AND l.target = 'netdisco' AND l.action = 'discover'
+  AND l.mode = 'apply' AND l.result = 'ok'
+  AND l.id > coalesce((SELECT max(p.id) FROM provisioning_log p
+                       WHERE p.netbox_id = @netbox_id AND p.target = 'netbox'
+                         AND p.action IN ('restore', 'removed') AND p.mode = 'apply'), 0);
+
+-- name: CountRemovedSinceExit :one
+-- Pedidos de remoção (marco removed) desde o último decommission do device.
+SELECT count(*) FROM provisioning_log l
+WHERE l.netbox_id = @netbox_id AND l.target = 'netbox' AND l.action = 'removed' AND l.mode = @mode
+  AND l.id > coalesce((SELECT max(p.id) FROM provisioning_log p
+                       WHERE p.netbox_id = @netbox_id AND p.target = 'netbox'
+                         AND p.action = 'decommission' AND p.mode = @mode), 0);

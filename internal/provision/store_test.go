@@ -71,3 +71,39 @@ func TestMarcoDeSaidaNoBanco(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []int{2}, others)
 }
+
+func TestConsultasDoCicloDeSaidaNoBanco(t *testing.T) {
+	ctx, r := recorderDeTeste(t)
+	log := func(target Target, action ActionKind) {
+		t.Helper()
+		require.NoError(t, r.LogAction(ctx, LogEntry{NetBoxID: 42, Target: target, Action: action, Mode: model.Apply, Result: ResultOK}))
+	}
+	log(Netdisco, ActionDiscover)
+	first, err := r.FirstDiscover(ctx, 42)
+	require.NoError(t, err)
+	assert.True(t, first, "primeiro discover")
+	log(Netdisco, ActionDiscover)
+	first, err = r.FirstDiscover(ctx, 42)
+	require.NoError(t, err)
+	assert.False(t, first, "repetido no mesmo ciclo")
+
+	// Saída: decommission, dois pedidos de remoção; depois volta e redescobre.
+	log(TargetNetBox, MarkDecommission)
+	log(TargetNetBox, MarkRemoved)
+	log(TargetNetBox, MarkRemoved)
+	n, err := r.CountRemovedSinceExit(ctx, 42, model.Apply)
+	require.NoError(t, err)
+	assert.Equal(t, 2, n)
+	n, err = r.CountRemovedSinceExit(ctx, 42, model.DryRun)
+	require.NoError(t, err)
+	assert.Zero(t, n, "por modo")
+	log(TargetNetBox, MarkRestore)
+	log(Netdisco, ActionDiscover)
+	first, err = r.FirstDiscover(ctx, 42)
+	require.NoError(t, err)
+	assert.True(t, first, "primeiro discover do novo ciclo")
+	log(TargetNetBox, MarkDecommission)
+	n, err = r.CountRemovedSinceExit(ctx, 42, model.Apply)
+	require.NoError(t, err)
+	assert.Zero(t, n, "nova saída zera a contagem")
+}

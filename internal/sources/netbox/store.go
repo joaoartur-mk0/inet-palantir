@@ -431,7 +431,7 @@ func device(d nbapi.Device) (model.Device, bool) {
 			continue
 		}
 		if p, err := netip.ParsePrefix(ip.Address); err == nil {
-			md.MgmtIP = p.Addr()
+			md.MgmtIP = p.Addr().Unmap()
 			break
 		}
 	}
@@ -450,7 +450,7 @@ func device(d nbapi.Device) (model.Device, bool) {
 	md.Collect = cfString(cf["palantir_collect"])
 	md.IDs.LibreNMS = cfInt(cf["librenms_id"])
 	if a, err := netip.ParseAddr(cfString(cf["netdisco_ip"])); err == nil {
-		md.IDs.NetdiscoIP = a
+		md.IDs.NetdiscoIP = a.Unmap()
 	}
 	return md, true
 }

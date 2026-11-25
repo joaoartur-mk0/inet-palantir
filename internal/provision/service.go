@@ -113,6 +113,9 @@ type Recorder interface {
 	// MarkRestore) registrado em provisioning_log no modo dado: marcos de
 	// dry-run não contam para a carência do apply.
 	LastMarker(ctx context.Context, netboxID int, mode model.Mode) (mark ActionKind, at time.Time, ok bool, err error)
+	// CountRemovedSinceExit conta os marcos removed desde o último
+	// decommission do device (pedidos de remoção no ciclo de saída atual).
+	CountRemovedSinceExit(ctx context.Context, netboxID int, mode model.Mode) (int, error)
 	// FirstDiscover informa se o discover acabado de registrar é o primeiro
 	// com sucesso do device (apply).
 	FirstDiscover(ctx context.Context, netboxID int) (bool, error)
@@ -303,7 +306,7 @@ func (s *Service) orphanCheck(ctx context.Context, netboxID int, t target) error
 		return fmt.Errorf("ler o device no librenms: %w", err)
 	}
 	if found == 0 {
-		return nil
+		return s.Rec.ResolvePending(ctx, PendingLibreNMSOrphan, pendingKey(netboxID))
 	}
 	s.Log.WarnContext(ctx, "librenms_id antigo e um device do LibreNMS com o IP do device saindo", "device", t.name, "librenms_id", t.libreID, "encontrado", found)
 	return s.Rec.OpenPending(ctx, PendingLibreNMSOrphan, pendingKey(netboxID), map[string]any{"device": t.name, "netbox_id": netboxID,
@@ -616,7 +619,7 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	if !leaving {
 		// Voltou: as pendências da saída não valem mais (a de troca de IP
 		// segue com ipChanged).
-		for _, k := range []string{PendingDisableFailed, PendingRemoveFailed} {
+		for _, k := range []string{PendingDisableFailed, PendingRemoveFailed, PendingLibreNMSOrphan} {
 			if err := s.Rec.ResolvePending(ctx, k, pendingKey(netboxID)); err != nil {
 				return Outcome{}, err
 			}
@@ -726,6 +729,9 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	return out, errors.Join(errs...)
 }
 
+// maxRedeletes limita os pedidos de remoção num ciclo de saída.
+const maxRedeletes = 3
+
 // VerifyDelay é a espera entre pedir a remoção ao Netdisco (um job da
 // fila dele, que falha em silêncio) e conferir que o device saiu.
 const VerifyDelay = 30 * time.Minute
@@ -797,7 +803,7 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted, since 
 		if d != nil && d.Status != StatusDecommissioning {
 			s.Log.InfoContext(ctx, "remoção cancelada: o device não está mais em decommissioning", "device", t.name, "status", d.Status)
 			// Voltou: a troca de IP, se houver, segue com ipChanged.
-			for _, k := range []string{PendingDisableFailed, PendingRemoveFailed} {
+			for _, k := range []string{PendingDisableFailed, PendingRemoveFailed, PendingLibreNMSOrphan} {
 				if err := s.Rec.ResolvePending(ctx, k, pendingKey(netboxID)); err != nil {
 					return 0, err
 				}
@@ -856,7 +862,21 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted, since 
 				return VerifyDelay, nil
 			}
 		}
-		// O delete rodou (ou falhou em silêncio) e o device segue lá.
+		// O delete rodou (ou falhou em silêncio) e o device segue lá. Um
+		// device ainda cabeado volta pela descoberta dos vizinhos: depois de
+		// maxRedeletes pedidos no ciclo, só a pendência fica, sem laço.
+		asked, err := s.Rec.CountRemovedSinceExit(ctx, netboxID, s.Mode)
+		if err != nil {
+			return 0, err
+		}
+		if asked >= maxRedeletes {
+			if err := s.Rec.OpenPending(ctx, PendingRemoveFailed, pendingKey(netboxID), map[string]any{"device": t.name, "netbox_id": netboxID,
+				"motivo": "o device volta ao Netdisco depois de cada remoção (ainda cabeado? descoberta pelos vizinhos): remova à mão ou desligue a descoberta dele"}); err != nil {
+				return 0, err
+			}
+			s.Log.WarnContext(ctx, "device volta ao netdisco depois de cada remoção; o palantir para de pedir", "device", t.name)
+			return 0, nil
+		}
 		if err := s.Rec.OpenPending(ctx, PendingRemoveFailed, pendingKey(netboxID), map[string]any{"device": t.name, "netbox_id": netboxID,
 			"motivo": "a remoção foi pedida e o device ainda está no Netdisco ou no LibreNMS; pedida de novo"}); err != nil {
 			return 0, err
@@ -954,7 +974,7 @@ func (s *Service) netdiscoTargets(ctx context.Context, netboxID int, t target) (
 // resolveExit fecha as pendências do device que saiu: a da desativação, a
 // da remoção e a de troca de IP.
 func (s *Service) resolveExit(ctx context.Context, netboxID int) error {
-	for _, k := range []string{PendingDisableFailed, PendingRemoveFailed, PendingIPChanged} {
+	for _, k := range []string{PendingDisableFailed, PendingRemoveFailed, PendingIPChanged, PendingLibreNMSOrphan} {
 		if err := s.Rec.ResolvePending(ctx, k, pendingKey(netboxID)); err != nil {
 			return err
 		}

@@ -12,15 +12,40 @@ import (
 )
 
 const countDiscovers = `-- name: CountDiscovers :one
-SELECT count(*) FROM provisioning_log
-WHERE netbox_id = $1 AND target = 'netdisco' AND action = 'discover'
-  AND mode = 'apply' AND result = 'ok'
+SELECT count(*) FROM provisioning_log l
+WHERE l.netbox_id = $1 AND l.target = 'netdisco' AND l.action = 'discover'
+  AND l.mode = 'apply' AND l.result = 'ok'
+  AND l.id > coalesce((SELECT max(p.id) FROM provisioning_log p
+                       WHERE p.netbox_id = $1 AND p.target = 'netbox'
+                         AND p.action IN ('restore', 'removed') AND p.mode = 'apply'), 0)
 `
 
-// Discovers com sucesso (apply) do device no Netdisco: o primeiro marca o
-// cadastro a conferir no post_provision_check.
+// Discovers com sucesso (apply) do device no Netdisco desde o fim do último
+// ciclo de saída (marco restore ou removed): o primeiro marca o cadastro a
+// conferir no post_provision_check.
 func (q *Queries) CountDiscovers(ctx context.Context, netboxID int32) (int64, error) {
 	row := q.db.QueryRow(ctx, countDiscovers, netboxID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countRemovedSinceExit = `-- name: CountRemovedSinceExit :one
+SELECT count(*) FROM provisioning_log l
+WHERE l.netbox_id = $1 AND l.target = 'netbox' AND l.action = 'removed' AND l.mode = $2
+  AND l.id > coalesce((SELECT max(p.id) FROM provisioning_log p
+                       WHERE p.netbox_id = $1 AND p.target = 'netbox'
+                         AND p.action = 'decommission' AND p.mode = $2), 0)
+`
+
+type CountRemovedSinceExitParams struct {
+	NetboxID int32
+	Mode     string
+}
+
+// Pedidos de remoção (marco removed) desde o último decommission do device.
+func (q *Queries) CountRemovedSinceExit(ctx context.Context, arg CountRemovedSinceExitParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countRemovedSinceExit, arg.NetboxID, arg.Mode)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
