@@ -7,10 +7,19 @@ cd "$(dirname "$0")"
 compose=(docker compose -f docker-compose.yml)
 nbshell=(/opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py nbshell)
 
-NETBOX_WEBHOOK_SECRET=$(sed -n 's/^netbox_webhook_secret:[[:space:]]*"\{0,1\}\([^"#]*\)"\{0,1\}.*/\1/p' .local/secrets.yaml | head -1 | tr -d '[:space:]')
-if [ -z "$NETBOX_WEBHOOK_SECRET" ]; then
+# Valor cru da linha, sem as aspas das pontas: só um valor simples é aceito,
+# senão o NetBox receberia um segredo diferente do que o Palantir usa.
+raw=$(sed -n 's/^netbox_webhook_secret:[[:space:]]*//p' .local/secrets.yaml | head -1 | sed 's/[[:space:]]*$//')
+raw=${raw#\"}
+raw=${raw%\"}
+if [ -z "$raw" ]; then
   echo "netbox_webhook_secret vazio em .local/secrets.yaml"
   exit 1
 fi
+if ! [[ "$raw" =~ ^[A-Za-z0-9._~+/=-]+$ ]]; then
+  echo "netbox_webhook_secret local com caracteres que este script não lê (use letras, números e ._~+/=-, sem comentário na linha)"
+  exit 1
+fi
+NETBOX_WEBHOOK_SECRET=$raw
 export NETBOX_WEBHOOK_SECRET
 "${compose[@]}" exec -T -e NETBOX_WEBHOOK_SECRET netbox "${nbshell[@]}" -c "$(cat seed/webhook.py)"

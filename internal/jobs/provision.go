@@ -203,7 +203,10 @@ func (w *netboxEventWorker) Work(ctx context.Context, job *river.Job[NetboxEvent
 	// Um job rodando pode ter lido o NetBox antes da mudança, e um em
 	// retryable pode ser descartado ao fim das tentativas: nos dois casos
 	// a mudança ganha um job de acompanhamento.
-	if res.UniqueSkippedAsDuplicate && res.Job != nil && (res.Job.State == rivertype.JobStateRunning || res.Job.State == rivertype.JobStateRetryable) {
+	// O mesmo vale para um job adiado bem além da espera normal (depois
+	// das tentativas, de hora em hora): a mudança não espera por ele.
+	late := res.Job != nil && res.Job.State == rivertype.JobStateScheduled && res.Job.ScheduledAt.After(time.Now().Add(w.prov.Debounce+time.Minute))
+	if res.UniqueSkippedAsDuplicate && res.Job != nil && (res.Job.State == rivertype.JobStateRunning || res.Job.State == rivertype.JobStateRetryable || late) {
 		args.After = res.Job.ID
 		if _, err := client.Insert(ctx, args, opts); err != nil {
 			return fmt.Errorf("enfileirar provision_device %d depois do job %d: %w", device, res.Job.ID, err)

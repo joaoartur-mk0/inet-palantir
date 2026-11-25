@@ -34,7 +34,7 @@ Pré-requisitos (R7): status `active`, IP primário, platform e tag `monitorar`.
 
 ## Carência (R8)
 
-`decommissioning` e exclusão desativam na hora e agendam o `remove_device` para depois de `provision.removal_grace` (padrão 7 dias, mínimo 1 h). A carência conta do **marco de saída**: na primeira vez que o Palantir vê o device saindo, registra `decommission` em `provisioning_log` (`target = netbox`); quando ele volta, `restore`. Assim vale também para device só no Netdisco, e um device que voltou e saiu de novo espera a carência inteira outra vez.
+`decommissioning` e exclusão desativam na hora e agendam o `remove_device` para depois de `provision.removal_grace` (padrão 7 dias, mínimo 1 h). A carência conta do **marco de saída**: na primeira vez que o Palantir vê o device saindo, registra `decommission` em `provisioning_log` (`target = netbox`); quando ele volta, `restore` (também depois de uma remoção completa, para a próxima saída contar a carência inteira). Assim vale também para device só no Netdisco, e um device que voltou e saiu de novo espera a carência inteira outra vez.
 
 Na hora de remover, o estado é lido de novo:
 
@@ -43,9 +43,9 @@ Na hora de remover, o estado é lido de novo:
 - a carência do marco ainda não acabou: o job se adia pelo tempo que falta, sem gastar tentativa;
 - a remoção foi pedida: o LibreNMS remove na hora, mas o Netdisco só põe o `delete` na fila (que falha em silêncio); o job volta em 30 minutos para conferir, e se o device ainda estiver lá vira a pendência `provision_remove_failed` e o `delete` é pedido de novo;
 - a remoção falha (ferramenta, NetBox ou banco fora): vira a pendência `provision_remove_failed` e o job tenta de novo a cada hora, sem nunca ser descartado; nenhum outro evento agendaria a remoção de novo;
-- o device excluído não tem vínculo conhecido: vira a mesma pendência, para conferir à mão.
+- o device excluído não tem vínculo conhecido, ou o device ficou sem nome no NetBox: vira a mesma pendência, para conferir à mão.
 
-Um device excluído sempre ganha o `remove_device`, mesmo se o `provision_device` da exclusão falhar: a remoção desativa o que ainda estiver ativo antes de remover. O último estado do webhook vai para o `id_map` antes de qualquer leitura que possa falhar. Sem marco de saída (a exclusão falhou antes de gravá-lo), a carência conta de quando a remoção foi agendada. Um `provision_device` que chega à última tentativa com erro não é descartado: tenta de novo a cada hora. Com uma troca de IP não concluída, a remoção tira do Netdisco o IP atual e o antigo.
+Um device excluído sempre ganha o `remove_device`, mesmo se o `provision_device` da exclusão falhar: a remoção desativa o que ainda estiver ativo antes de remover. O IP do último estado do webhook vai para o `id_map` antes de qualquer leitura que possa falhar; o `librenms_id` só depois da conferência de dono (a remoção agendada leva o webhook inteiro). Sem marco de saída (a exclusão falhou antes de gravá-lo), a carência conta de quando a remoção foi agendada. Um `provision_device` que chega à última tentativa com erro não é descartado: tenta de novo a cada hora. Com uma troca de IP não concluída, a remoção tira do Netdisco o IP atual e o antigo.
 
 As pendências da saída (`provision_disable_failed` e `provision_remove_failed`) fecham quando a remoção acontece, quando o device volta ou quando ele não está mais em nenhuma ferramenta; a de troca de IP fecha quando o device é excluído ou removido.
 

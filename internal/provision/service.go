@@ -404,7 +404,9 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		// O último estado só vem neste evento: vai para o id_map antes de
 		// qualquer leitura que possa falhar. Só o que o próprio device
 		// tinha; o achado nas ferramentas é conferido depois.
-		ids := model.ExternalIDs{NetBox: netboxID, LibreNMS: del.LibreNMSID, NetdiscoIP: cmp.Or(del.NetdiscoIP, del.PrimaryIP)}
+		// O librenms_id do webhook só entra depois da conferência de dono
+		// (pode ser de outro device); a remoção agendada leva o webhook.
+		ids := model.ExternalIDs{NetBox: netboxID, NetdiscoIP: cmp.Or(del.NetdiscoIP, del.PrimaryIP)}
 		_, known, ok, err := s.Rec.IDsByNetBoxID(ctx, netboxID)
 		if err != nil {
 			return Outcome{}, err
@@ -508,7 +510,9 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		if err := s.mark(ctx, netboxID, t.name, MarkDecommission); err != nil {
 			return Outcome{}, err
 		}
-	case !leaving && hasMark && mark == MarkDecommission:
+	case !leaving && hasMark && (mark == MarkDecommission || mark == MarkRemoved):
+		// Voltou (também depois de uma remoção completa): a próxima saída
+		// conta a carência inteira de novo.
 		if err := s.mark(ctx, netboxID, t.name, MarkRestore); err != nil {
 			return Outcome{}, err
 		}
@@ -641,7 +645,9 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted, since 
 	}()
 	d, err := s.NetBox.Device(ctx, netboxID)
 	if errors.Is(err, model.ErrUnnamedDevice) {
-		return 0, nil
+		// Perdeu o nome durante a carência: não some em silêncio (R9).
+		return 0, s.Rec.OpenPending(ctx, PendingRemoveFailed, pendingKey(netboxID), map[string]any{"netbox_id": netboxID,
+			"motivo": "o device ficou sem nome no NetBox: a remoção agendada não é feita; dê um nome ou remova à mão do LibreNMS e do Netdisco"})
 	}
 	if err != nil {
 		return 0, fmt.Errorf("ler o device %d no netbox: %w", netboxID, err)
@@ -682,7 +688,16 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted, since 
 		if d != nil && d.Status != StatusDecommissioning {
 			s.Log.InfoContext(ctx, "remoção cancelada: o device não está mais em decommissioning", "device", t.name, "status", d.Status)
 		}
-		// Voltou, ou não está mais em nenhuma ferramenta.
+		if d != nil && d.Status != StatusDecommissioning {
+			// Voltou: a troca de IP, se houver, segue com ipChanged.
+			for _, k := range []string{PendingDisableFailed, PendingRemoveFailed} {
+				if err := s.Rec.ResolvePending(ctx, k, pendingKey(netboxID)); err != nil {
+					return 0, err
+				}
+			}
+			return 0, nil
+		}
+		// Não está mais em nenhuma ferramenta.
 		return 0, s.resolveExit(ctx, netboxID)
 	}
 	if cur.LibreNMS == LibreNMSActive && s.Mode == model.Apply {

@@ -252,3 +252,19 @@ func TestProvisionDeviceNaUltimaTentativaNaoEDescartado(t *testing.T) {
 		return c.pool.QueryRow(ctx, `SELECT state = 'scheduled' AND scheduled_at > now() + interval '50 minutes' FROM river_job WHERE kind = 'provision_device'`).Scan(&later) == nil && later
 	}, 20*time.Second, 200*time.Millisecond, "adiado 1 h em vez de descartado")
 }
+
+func TestEventoComJobAdiadoGanhaAcompanhamento(t *testing.T) {
+	fp := &fakeProvisioner{}
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: fp, RemovalGrace: time.Hour, Debounce: time.Second})
+	// O job do device foi adiado 1 h depois de esgotar as tentativas.
+	res, err := c.River.Insert(ctx, ProvisionDeviceArgs{NetBoxID: 42}, &river.InsertOpts{ScheduledAt: time.Now().Add(time.Hour),
+		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}})
+	require.NoError(t, err)
+	require.NoError(t, c.Start(ctx))
+	t.Cleanup(func() { _ = c.Stop(context.WithoutCancel(ctx)) })
+	evento(ctx, t, c, "tarde", "dcim.device", 42, nil)
+	require.Eventually(t, func() bool { return len(fp.calls()) == 1 }, 20*time.Second, 100*time.Millisecond, "a mudança não espera 1 h")
+	var after int64
+	require.NoError(t, c.pool.QueryRow(ctx, `SELECT coalesce(max((args->>'after')::bigint), 0) FROM river_job WHERE kind = 'provision_device'`).Scan(&after))
+	assert.Equal(t, res.Job.ID, after)
+}

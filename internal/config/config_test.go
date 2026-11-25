@@ -427,3 +427,22 @@ netdisco_password: "`+sentinela+`-ndpw"`, 1)
 	_, err = carregar(t, mesclar(configMinima, "netdisco: { auth: senha }\n"), segredosMinimos)
 	require.ErrorContains(t, err, `netdisco.auth: "senha" inválido`)
 }
+
+func TestR8_CarenciaMinimaNaConfig(t *testing.T) {
+	_, err := carregar(t, mesclar(configMinima, "provision: { removal_grace: 59m }\n"), segredosMinimos)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "provision.removal_grace")
+	_, err = carregar(t, mesclar(configMinima, "provision: { removal_grace: 1h }\n"), segredosMinimos)
+	require.NoError(t, err)
+}
+
+func TestR12_ProvisionComLimiteEPrazo(t *testing.T) {
+	for _, extra := range []string{"provision: { concurrency: 0 }\n", "provision: { concurrency: 33 }\n", "provision: { job_timeout: 0s }\n", "provision: { job_timeout: 31m }\n"} {
+		_, err := carregar(t, mesclar(configMinima, extra), segredosMinimos)
+		require.Error(t, err, extra)
+	}
+	cfg, err := carregar(t, configMinima, segredosMinimos)
+	require.NoError(t, err)
+	assert.Equal(t, 4, cfg.Provision.Concurrency)
+	assert.Equal(t, 5*time.Minute, cfg.Provision.JobTimeout)
+}

@@ -190,8 +190,10 @@ func remove(t *testing.T, svc *Service, id int, del *Deleted) {
 	wait, err := svc.Remove(t.Context(), id, del, time.Time{})
 	require.NoError(t, err)
 	if wait == VerifyDelay {
-		svc.Now = func(now time.Time) func() time.Time { return func() time.Time { return now } }(svc.now().Add(wait))
+		prev, later := svc.Now, svc.now().Add(wait)
+		svc.Now = func() time.Time { return later }
 		wait, err = svc.Remove(t.Context(), id, del, time.Time{})
+		svc.Now = prev
 		require.NoError(t, err)
 	}
 	require.Zero(t, wait)
@@ -990,4 +992,45 @@ func TestR8_SemMarcoACarenciaContaDoAgendamento(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, VerifyDelay, wait, "a carência do agendamento já passou: remove, sem esperar outra")
 	assert.Contains(t, w.calls, "netdisco.Remove(apply)")
+}
+
+func TestR8_DepoisDeRemovidoAProximaSaidaContaACarencia(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.devices[42].Status = StatusDecommissioning
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.clock = w.clock.Add(7 * 24 * time.Hour)
+	remove(t, svc, 42, nil) // removido e conferido
+
+	// Volta, é provisionado de novo e sai outra vez.
+	w.devices[42].Status = StatusActive
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.devices[42].Status = StatusDecommissioning
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.clock = w.clock.Add(time.Hour)
+	wait, err := svc.Remove(t.Context(), 42, nil, time.Time{})
+	require.NoError(t, err)
+	assert.Equal(t, 7*24*time.Hour-time.Hour, wait, "a nova saída tem a carência inteira")
+	assert.NotContains(t, w.pending, PendingRemoveFailed+"|netbox-device:42")
+}
+
+func TestRemocaoCanceladaNaoFechaATrocaDeIP(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.devices[42].MgmtIP = netip.MustParseAddr("192.0.2.11")
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	require.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42")
+	_, err = svc.Remove(t.Context(), 42, nil, time.Time{}) // device active: cancelada
+	require.NoError(t, err)
+	assert.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42")
 }
