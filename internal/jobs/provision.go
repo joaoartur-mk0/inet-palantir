@@ -245,12 +245,19 @@ func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[Provisi
 		// evento do device pode chegar (decommissioning ou exclusão com a
 		// ferramenta fora). Tenta de novo a cada hora.
 		w.log.WarnContext(ctx, "provisionamento falhou nas tentativas; nova tentativa em 1 h", "netbox_id", job.Args.NetBoxID, "erro", err.Error())
-		if ferr := w.prov.Service.Failed(ctx, job.Args.NetBoxID, err); ferr != nil {
+		// Contexto novo: o do job pode ter estourado o prazo.
+		fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
+		defer cancel()
+		if ferr := w.prov.Service.Failed(fctx, job.Args.NetBoxID, err); ferr != nil {
 			w.log.ErrorContext(ctx, "pendência do provisionamento não gravada", "netbox_id", job.Args.NetBoxID, "erro", ferr.Error())
 		}
 		defer func() { err = river.JobSnooze(provision.RemoveRetry) }()
 	}
 	client := river.ClientFromContext[pgx.Tx](ctx)
+	// Os agendamentos usam contexto novo: o do job pode ter estourado o
+	// prazo, e a remoção não pode se perder.
+	ictx, icancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
+	defer icancel()
 	// Um device excluído sempre ganha a remoção agendada, mesmo se esta
 	// execução falhou: não haverá outro evento dele, e a remoção desativa o
 	// que ainda estiver ativo antes de remover (R8).
@@ -262,12 +269,12 @@ func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[Provisi
 			// ativo e só remove depois da carência (contada do agendamento).
 			at = time.Now().Add(w.prov.Debounce)
 		}
-		res, ierr := client.Insert(ctx, rm, &river.InsertOpts{ScheduledAt: at})
+		res, ierr := client.Insert(ictx, rm, &river.InsertOpts{ScheduledAt: at})
 		if ierr == nil && res.UniqueSkippedAsDuplicate && res.Job != nil && res.Job.State == rivertype.JobStateRunning {
 			// Um remove_device que já terminou o trabalho ainda consta
 			// rodando: a nova saída ganha a própria remoção.
 			rm.After = res.Job.ID
-			_, ierr = client.Insert(ctx, rm, &river.InsertOpts{ScheduledAt: at})
+			_, ierr = client.Insert(ictx, rm, &river.InsertOpts{ScheduledAt: at})
 		}
 		if ierr != nil {
 			return errors.Join(err, fmt.Errorf("agendar a remoção do device %d: %w", job.Args.NetBoxID, ierr))
@@ -275,7 +282,7 @@ func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[Provisi
 	}
 	if out.Provisioned && w.prov.PostCheck != nil {
 		pc := PostProvisionCheckArgs{NetBoxID: job.Args.NetBoxID}
-		if _, ierr := client.Insert(ctx, pc, &river.InsertOpts{ScheduledAt: time.Now().Add(w.prov.PostCheckDelay)}); ierr != nil {
+		if _, ierr := client.Insert(ictx, pc, &river.InsertOpts{ScheduledAt: time.Now().Add(w.prov.PostCheckDelay)}); ierr != nil {
 			return errors.Join(err, fmt.Errorf("agendar o post_provision_check do device %d: %w", job.Args.NetBoxID, ierr))
 		}
 	}

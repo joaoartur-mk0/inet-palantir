@@ -1298,3 +1298,45 @@ func TestPendenciaOrfaFechaQuandoOConflitoSome(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, w.pending, PendingLibreNMSOrphan+"|netbox-device:10")
 }
+
+func TestTrocaDeIPSemONetdiscoConhecerOAntigoNaoViraPendencia(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	svc.Topology = forgetful{topology{w}} // o Netdisco nunca descobriu o device
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	novo := netip.MustParseAddr("192.0.2.11")
+	w.devices[42].MgmtIP = novo
+	w.libreAddr[101] = novo // o LibreNMS já está no IP novo
+	out, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.pending, PendingIPChanged+"|netbox-device:42", "nada a remover do Netdisco")
+	assert.Equal(t, novo, w.ids["SW-TESTE-01"].NetdiscoIP)
+	assert.True(t, out.Provisioned, "a descoberta do IP novo é conferida")
+}
+
+func TestR8_JobAntigoContaACarenciaDaVolta(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	ip := netip.MustParseAddr("192.0.2.10")
+	w.nd[ip] = true
+	w.ids["A"] = model.ExternalIDs{NetBox: 10, NetdiscoIP: ip}
+	svc := w.service()
+	agendado := w.clock // job da primeira saída
+	w.clock = w.clock.Add(24 * time.Hour)
+	require.NoError(t, svc.mark(t.Context(), 10, "A", MarkRestore)) // voltou no dia 1
+	w.clock = w.clock.Add(6 * 24 * time.Hour)                       // dia 7: excluído, sem marco novo
+	wait, err := svc.Remove(t.Context(), 10, nil, agendado)
+	require.NoError(t, err)
+	assert.Equal(t, 24*time.Hour, wait, "conta da volta, não do job antigo")
+}
+
+func TestR2_PendenciaDeFalhaFechaEmDryRun(t *testing.T) {
+	w := newWorld(t, model.DryRun)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	require.NoError(t, svc.Failed(t.Context(), 42, errors.New("librenms fora")))
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.pending, PendingFailed+"|netbox-device:42")
+}
