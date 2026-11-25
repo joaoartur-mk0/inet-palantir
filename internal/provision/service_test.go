@@ -38,12 +38,14 @@ type fakeWorld struct {
 	// clock é o relógio do serviço e das desativações registradas.
 	clock   time.Time
 	markers map[int]marker
+	// libreAddr sobrepõe o IP que o LibreNMS consulta (hostname não trocado).
+	libreAddr map[int]netip.Addr
 }
 
 func newWorld(t *testing.T, mode model.Mode) *fakeWorld {
 	return &fakeWorld{t: t, mode: mode, devices: map[int]*model.Device{}, libre: map[int]bool{}, libreIP: map[netip.Addr]int{},
 		nextID: 100, nd: map[netip.Addr]bool{}, pending: map[string]any{}, ids: map[string]model.ExternalIDs{}, nbIDs: map[int]model.ExternalIDs{},
-		clock: time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC), markers: map[int]marker{}}
+		clock: time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC), markers: map[int]marker{}, libreAddr: map[int]netip.Addr{}}
 }
 
 func (w *fakeWorld) write(op string, mode model.Mode) bool {
@@ -114,6 +116,18 @@ func (w *fakeWorld) Disable(_ context.Context, id int, mode model.Mode) error {
 		w.libre[id] = true
 	}
 	return nil
+}
+
+func (w *fakeWorld) Address(_ context.Context, id int) (netip.Addr, error) {
+	for ip, lid := range w.libreIP {
+		if lid == id {
+			if a, ok := w.libreAddr[id]; ok {
+				return a, nil
+			}
+			return ip, nil
+		}
+	}
+	return netip.Addr{}, nil
 }
 
 func (w *fakeWorld) Remove(_ context.Context, id int, mode model.Mode) error {
@@ -890,7 +904,11 @@ func TestTrocaDeIPFechaQuandoONetdiscoTemSoONovo(t *testing.T) {
 	_, err = svc.Provision(t.Context(), 42, nil) // discover do novo; o velho segue no Netdisco
 	require.NoError(t, err)
 	require.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42")
-	delete(w.nd, velho) // o operador removeu o antigo
+	delete(w.nd, velho) // o operador removeu o antigo do Netdisco...
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	require.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42", "o LibreNMS ainda consulta o IP antigo")
+	w.libreAddr[101] = novo // ...e trocou o hostname no LibreNMS
 	_, err = svc.Provision(t.Context(), 42, nil)
 	require.NoError(t, err)
 	assert.NotContains(t, w.pending, PendingIPChanged+"|netbox-device:42")
@@ -1154,4 +1172,14 @@ func TestTrocaNaoConcluidaESaidaRemovemOsDoisIPs(t *testing.T) {
 	w.clock = w.clock.Add(7 * 24 * time.Hour)
 	remove(t, svc, 42, nil)
 	assert.Empty(t, w.nd, "os dois IPs saem do Netdisco")
+}
+
+func TestExcluidoForaDasFerramentasFechaAsPendencias(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.ids["A"] = model.ExternalIDs{NetBox: 10, NetdiscoIP: netip.MustParseAddr("192.0.2.10")}
+	w.pending[PendingIPChanged+"|netbox-device:10"] = "aberta"
+	out, err := w.service().Provision(t.Context(), 10, &Deleted{Name: "A"})
+	require.NoError(t, err)
+	assert.False(t, out.ScheduleRemoval)
+	assert.NotContains(t, w.pending, PendingIPChanged+"|netbox-device:10")
 }

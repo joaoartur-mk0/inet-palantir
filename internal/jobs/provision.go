@@ -85,6 +85,9 @@ func (ProvisionDeviceArgs) InsertOpts() river.InsertOpts {
 // RemoveDeviceArgs é a remoção agendada para depois da carência (R8).
 type RemoveDeviceArgs struct {
 	NetBoxID int `json:"netbox_id" river:"unique"`
+	// After é o remove_device que ainda constava rodando quando esta
+	// remoção foi agendada (a conclusão do River é assíncrona).
+	After int64 `json:"after,omitempty" river:"unique"`
 	// Deleted entra na unicidade: a remoção agendada na exclusão, com o
 	// último estado, não é descartada por uma agendada antes, sem ele.
 	Deleted *provision.Deleted `json:"deleted,omitempty" river:"unique"`
@@ -254,7 +257,14 @@ func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[Provisi
 			// ativo e só remove depois da carência (contada do agendamento).
 			at = time.Now().Add(w.prov.Debounce)
 		}
-		if _, ierr := client.Insert(ctx, rm, &river.InsertOpts{ScheduledAt: at}); ierr != nil {
+		res, ierr := client.Insert(ctx, rm, &river.InsertOpts{ScheduledAt: at})
+		if ierr == nil && res.UniqueSkippedAsDuplicate && res.Job != nil && res.Job.State == rivertype.JobStateRunning {
+			// Um remove_device que já terminou o trabalho ainda consta
+			// rodando: a nova saída ganha a própria remoção.
+			rm.After = res.Job.ID
+			_, ierr = client.Insert(ctx, rm, &river.InsertOpts{ScheduledAt: at})
+		}
+		if ierr != nil {
 			return errors.Join(err, fmt.Errorf("agendar a remoção do device %d: %w", job.Args.NetBoxID, ierr))
 		}
 	}

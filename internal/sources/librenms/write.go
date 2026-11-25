@@ -59,8 +59,8 @@ func (c *Client) DeviceByIP(ctx context.Context, ip netip.Addr) (*Device, error)
 	var found *Device
 	for i := range r.Devices {
 		if a, err := netip.ParseAddr(string(r.Devices[i].IP)); err == nil && a.Unmap() == ip {
-			if found != nil {
-				return nil, nil // ambíguo
+			if found != nil && found.ID != r.Devices[i].ID {
+				return nil, nil // ambíguo: devices diferentes
 			}
 			found = &r.Devices[i]
 		}

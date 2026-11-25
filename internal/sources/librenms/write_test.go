@@ -227,3 +227,22 @@ func TestR10_RecusaComCommunityContinuaRecusa(t *testing.T) {
 	require.ErrorIs(t, err, ErrRejected)
 	assert.NotContains(t, err.Error(), comunidade)
 }
+
+func TestDeviceByIPMesmoDeviceEmDuasLinhasNaoEAmbiguo(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/api/v0/devices" {
+			_, _ = w.Write([]byte(`{"status":"ok","count":2,"devices":[{"device_id":"70","ip":"192.0.2.30"},{"device_id":"70","ip":"192.0.2.30"}]}`))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"status":"error","message":"Device does not exist"}`))
+	}))
+	t.Cleanup(srv.Close)
+	c, err := NewClient(srv.URL, config.API{Concurrency: 1, Timeout: 5 * time.Second}, config.NewSecret("tok"))
+	require.NoError(t, err)
+	d, err := c.DeviceByIP(t.Context(), netip.MustParseAddr("192.0.2.30"))
+	require.NoError(t, err)
+	require.NotNil(t, d)
+	assert.Equal(t, 70, int(d.ID))
+}

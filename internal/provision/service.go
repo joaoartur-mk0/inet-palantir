@@ -57,6 +57,8 @@ type MonitorRegistry interface {
 	Enable(ctx context.Context, id int, mode model.Mode) error
 	Disable(ctx context.Context, id int, mode model.Mode) error
 	Remove(ctx context.Context, id int, mode model.Mode) error
+	// Address é o IP que o LibreNMS consulta para o device (campo ip).
+	Address(ctx context.Context, id int) (netip.Addr, error)
 }
 
 // TopologyRegistry é o Netdisco (seção 4.3). Enlaces manuais ficam só no
@@ -313,7 +315,17 @@ func (s *Service) ipChanged(ctx context.Context, netboxID int, d *model.Device) 
 	if err != nil {
 		return netip.Addr{}, fmt.Errorf("ler o device no netdisco: %w", err)
 	}
-	if newKnown && !oldKnown {
+	libreDone := true
+	if d.IDs.LibreNMS != 0 && d.MgmtIP.IsValid() {
+		// O LibreNMS também precisa estar no IP novo: o hostname é trocado
+		// à mão (R9).
+		addr, err := s.Monitor.Address(ctx, d.IDs.LibreNMS)
+		if err != nil {
+			return netip.Addr{}, fmt.Errorf("ler o device no librenms: %w", err)
+		}
+		libreDone = !addr.IsValid() || addr == d.MgmtIP
+	}
+	if newKnown && !oldKnown && libreDone {
 		if s.Mode == model.Apply {
 			if err := s.Rec.SaveIDs(ctx, d.Name, model.ExternalIDs{NetBox: netboxID, NetdiscoIP: cur}); err != nil {
 				return netip.Addr{}, err
@@ -459,6 +471,9 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	}
 	if d == nil && !known {
 		s.Log.InfoContext(ctx, "device excluído sem vínculo conhecido: nada a desprovisionar", "netbox_id", netboxID)
+		if s.Mode == model.Apply {
+			return Outcome{}, s.resolveExit(ctx, netboxID)
+		}
 		return Outcome{}, nil
 	}
 
@@ -505,6 +520,12 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	}
 	snmp, snmpProblem := s.snmp(d)
 	dec := Decide(Input{Device: d, Current: cur, HasSNMP: snmpProblem == "", SNMPProblem: snmpProblem})
+	if d == nil && !dec.ScheduleRemoval && s.Mode == model.Apply {
+		// Excluído e em nenhuma ferramenta: as pendências dele fecham.
+		if err := s.resolveExit(ctx, netboxID); err != nil {
+			return Outcome{}, err
+		}
+	}
 	switch {
 	case leaving && len(dec.Actions) > 0:
 		if dec.Actions, err = s.keep(ctx, netboxID, t.name, dec.Actions, c); err != nil {
@@ -711,8 +732,6 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted, since 
 	if len(acts) == 0 {
 		if d != nil && d.Status != StatusDecommissioning {
 			s.Log.InfoContext(ctx, "remoção cancelada: o device não está mais em decommissioning", "device", t.name, "status", d.Status)
-		}
-		if d != nil && d.Status != StatusDecommissioning {
 			// Voltou: a troca de IP, se houver, segue com ipChanged.
 			for _, k := range []string{PendingDisableFailed, PendingRemoveFailed} {
 				if err := s.Rec.ResolvePending(ctx, k, pendingKey(netboxID)); err != nil {
