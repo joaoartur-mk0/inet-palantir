@@ -24,6 +24,7 @@ type fakeProvisioner struct {
 	removed   []int
 	out       provision.Outcome
 	err       error // devolvido por Provision e Remove
+	failed    int
 }
 
 func (f *fakeProvisioner) Provision(_ context.Context, id int, del *provision.Deleted) (provision.Outcome, error) {
@@ -39,6 +40,13 @@ func (f *fakeProvisioner) Remove(_ context.Context, id int, _ *provision.Deleted
 	defer f.mu.Unlock()
 	f.removed = append(f.removed, id)
 	return 0, f.err
+}
+
+func (f *fakeProvisioner) Failed(context.Context, int, error) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.failed++
+	return nil
 }
 
 func (f *fakeProvisioner) calls() []int {
@@ -251,6 +259,9 @@ func TestProvisionDeviceNaUltimaTentativaNaoEDescartado(t *testing.T) {
 	require.Eventually(t, func() bool {
 		return c.pool.QueryRow(ctx, `SELECT state = 'scheduled' AND scheduled_at > now() + interval '50 minutes' FROM river_job WHERE kind = 'provision_device'`).Scan(&later) == nil && later
 	}, 20*time.Second, 200*time.Millisecond, "adiado 1 h em vez de descartado")
+	fp.mu.Lock()
+	defer fp.mu.Unlock()
+	assert.Equal(t, 1, fp.failed, "vira pendência")
 }
 
 func TestEventoComJobAdiadoGanhaAcompanhamento(t *testing.T) {

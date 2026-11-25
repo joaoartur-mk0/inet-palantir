@@ -21,7 +21,7 @@ type inspector struct {
 	log     *slog.Logger
 }
 
-func (i inspector) Inspect(ctx context.Context, d model.Device, _ int) (provision.Inspection, error) {
+func (i inspector) Inspect(ctx context.Context, d model.Device, libreID int) (provision.Inspection, error) {
 	var in provision.Inspection
 	if !d.MgmtIP.IsValid() {
 		return in, fmt.Errorf("device %s sem IP de gerência", d.Name)
@@ -35,8 +35,19 @@ func (i inspector) Inspect(ctx context.Context, d model.Device, _ int) (provisio
 	if d.IDs.NetdiscoIP.IsValid() {
 		ndIP = d.IDs.NetdiscoIP
 	}
-	// Cada fonte pelo IP com que conhece o device.
-	ol := observeSources(ctx, []string{sourceLibreNMS}, observers, sources.Scope{Devices: []string{d.MgmtIP.String()}})
+	// Cada fonte pelo IP com que conhece o device; o LibreNMS pelo do
+	// próprio librenms_id (hostname DNS ou troca de IP não concluída).
+	libreScope := []string{d.MgmtIP.String()}
+	if libreID != 0 {
+		ld, err := i.clients.librenms.DeviceByID(ctx, libreID)
+		if err != nil {
+			return in, fmt.Errorf("ler o device no librenms: %w", err)
+		}
+		if ld != nil {
+			libreScope = append(libreScope, string(ld.IP), string(ld.Hostname))
+		}
+	}
+	ol := observeSources(ctx, []string{sourceLibreNMS}, observers, sources.Scope{Devices: libreScope})
 	on := observeSources(ctx, []string{sourceNetdisco}, observers, sources.Scope{Devices: []string{ndIP.String()}})
 	o := observed{obs: append(ol.obs, on.obs...), unavailable: append(ol.unavailable, on.unavailable...)}
 	for _, obs := range o.obs {

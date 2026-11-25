@@ -865,7 +865,7 @@ func TestTrocaDeIPPrimarioViraPendencia(t *testing.T) {
 	require.NoError(t, err)
 	detail, ok := w.pending[PendingIPChanged+"|netbox-device:42"].(map[string]any)
 	require.True(t, ok)
-	assert.Equal(t, "192.0.2.10", detail["ip_antigo"])
+	assert.Equal(t, "192.0.2.10", detail["netdisco_ip_antigo"])
 	assert.Equal(t, velho, w.ids["SW-TESTE-01"].NetdiscoIP, "o IP antigo fica no id_map")
 
 	w.devices[42].MgmtIP = velho
@@ -1202,4 +1202,45 @@ func TestTrocaDeIPComLibreNMSSoNoIDMapNaoFechaSozinha(t *testing.T) {
 	_, err = svc.Provision(t.Context(), 42, nil)
 	require.NoError(t, err)
 	assert.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42", "o LibreNMS (achado pelo id_map) ainda está no IP antigo")
+}
+
+func TestFrotaImportadaComNetdiscoIPAvisaATrocaDoPrimario(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	ip := netip.MustParseAddr("192.0.2.10")
+	w.libre[15], w.libreIP[ip], w.nd[ip] = false, 15, true
+	d := deviceOK()
+	d.IDs.LibreNMS, d.IDs.NetdiscoIP = 15, ip // como a importação grava
+	w.devices[42] = d
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.devices[42].MgmtIP = netip.MustParseAddr("192.0.2.99") // o netdisco_ip não muda
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	detail, ok := w.pending[PendingIPChanged+"|netbox-device:42"].(map[string]any)
+	require.True(t, ok, "o LibreNMS segue no IP antigo")
+	assert.Equal(t, "192.0.2.10", detail["librenms_ip"])
+}
+
+func TestSaindoComLibreNMSIDVelhoEDeviceNoIPViraPendencia(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	ip := netip.MustParseAddr("192.0.2.10")
+	w.libre[90], w.libreIP[ip] = false, 90 // recadastrado à mão com outro id
+	_, err := w.service().Provision(t.Context(), 10, &Deleted{Name: "A", PrimaryIP: ip, LibreNMSID: 57})
+	require.NoError(t, err)
+	assert.NotContains(t, w.calls, "librenms.Disable(apply)", "não desativa sozinho")
+	detail, ok := w.pending[PendingLibreNMSOrphan+"|netbox-device:10"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, 90, detail["librenms_id_com_o_ip"])
+}
+
+func TestFalhaPermanenteViraPendenciaEFechaNoSucesso(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	require.NoError(t, svc.Failed(t.Context(), 42, errors.New("netbox: PATCH: HTTP 403")))
+	require.Contains(t, w.pending, PendingFailed+"|netbox-device:42")
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.pending, PendingFailed+"|netbox-device:42")
 }

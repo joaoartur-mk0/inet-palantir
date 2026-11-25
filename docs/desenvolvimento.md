@@ -363,11 +363,12 @@ type IntendedStore interface {
 
 // LibreNMS: monitoramento (internal/provision)
 type MonitorRegistry interface {
-    Lookup(ctx context.Context, id int, ip netip.Addr) (state LibreNMSState, foundID int, err error)
+    Lookup(ctx context.Context, id int, ip netip.Addr) (state LibreNMSState, foundID int, err error) // pelo IP só sem id
     Ensure(ctx context.Context, d model.Device, snmp config.SNMPCredential, mode Mode) (id int, err error)
     Enable(ctx context.Context, id int, mode Mode) error
     Disable(ctx context.Context, id int, mode Mode) error
     Remove(ctx context.Context, id int, mode Mode) error
+    Address(ctx context.Context, id int) (addr netip.Addr, exists bool, err error) // IP que o LibreNMS consulta
 }
 
 // Netdisco: topologia. Enlaces manuais ficam só no NetBox: a API do
@@ -376,10 +377,11 @@ type TopologyRegistry interface {
     Known(ctx context.Context, ip netip.Addr) (bool, error)
     EnsureDiscovered(ctx context.Context, ip netip.Addr, mode Mode) error
     Remove(ctx context.Context, ip netip.Addr, mode Mode) error
+    RemovePending(ctx context.Context, ip netip.Addr) (bool, error) // delete ainda na fila
 }
 
 type Notifier interface {
-    Send(ctx context.Context, m Message) error
+    Send(ctx context.Context, m Message, mode Mode) error // em dry-run não envia ao Telegram
 }
 ```
 

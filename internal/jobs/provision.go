@@ -20,6 +20,8 @@ import (
 // Provisioner aplica a tabela 3.3 a um device (provision.Service).
 type Provisioner interface {
 	Provision(ctx context.Context, netboxID int, del *provision.Deleted) (provision.Outcome, error)
+	// Failed registra que o provisionamento falhou em todas as tentativas.
+	Failed(ctx context.Context, netboxID int, cause error) error
 	// Remove devolve wait > 0 quando a carência da última desativação
 	// ainda não acabou (R8).
 	Remove(ctx context.Context, netboxID int, del *provision.Deleted, since time.Time) (wait time.Duration, err error)
@@ -243,6 +245,9 @@ func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[Provisi
 		// evento do device pode chegar (decommissioning ou exclusão com a
 		// ferramenta fora). Tenta de novo a cada hora.
 		w.log.WarnContext(ctx, "provisionamento falhou nas tentativas; nova tentativa em 1 h", "netbox_id", job.Args.NetBoxID, "erro", err.Error())
+		if ferr := w.prov.Service.Failed(ctx, job.Args.NetBoxID, err); ferr != nil {
+			w.log.ErrorContext(ctx, "pendência do provisionamento não gravada", "netbox_id", job.Args.NetBoxID, "erro", ferr.Error())
+		}
 		defer func() { err = river.JobSnooze(provision.RemoveRetry) }()
 	}
 	client := river.ClientFromContext[pgx.Tx](ctx)
