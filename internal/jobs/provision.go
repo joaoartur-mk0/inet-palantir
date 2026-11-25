@@ -245,7 +245,13 @@ func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[Provisi
 	// que ainda estiver ativo antes de remover (R8).
 	if out.ScheduleRemoval || (job.Args.Deleted != nil && err != nil) {
 		rm := RemoveDeviceArgs{NetBoxID: job.Args.NetBoxID, Deleted: job.Args.Deleted}
-		if _, ierr := client.Insert(ctx, rm, &river.InsertOpts{ScheduledAt: time.Now().Add(w.prov.RemovalGrace)}); ierr != nil {
+		at := time.Now().Add(w.prov.RemovalGrace)
+		if err != nil {
+			// A exclusão falhou: a remoção roda já, desativa o que estiver
+			// ativo e só remove depois da carência (contada do agendamento).
+			at = time.Now().Add(w.prov.Debounce)
+		}
+		if _, ierr := client.Insert(ctx, rm, &river.InsertOpts{ScheduledAt: at}); ierr != nil {
 			return errors.Join(err, fmt.Errorf("agendar a remoção do device %d: %w", job.Args.NetBoxID, ierr))
 		}
 	}

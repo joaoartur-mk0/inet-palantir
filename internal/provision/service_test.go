@@ -603,9 +603,16 @@ func TestR2_RemocaoEmDryRunTerminaSemReagendar(t *testing.T) {
 	require.NoError(t, err)
 	w.clock = w.clock.Add(7 * 24 * time.Hour)
 	remove(t, svc, 42, nil)
-	last := w.logs[len(w.logs)-1]
-	assert.Equal(t, ActionRemove, last.Action)
-	assert.Equal(t, ResultSkipped, last.Result)
+	var removes []LogEntry
+	for _, l := range w.logs {
+		if l.Action == ActionRemove {
+			removes = append(removes, l)
+		}
+	}
+	require.NotEmpty(t, removes)
+	for _, l := range removes {
+		assert.Equal(t, ResultSkipped, l.Result)
+	}
 	assert.False(t, w.libre[15], "nada gravado")
 }
 
@@ -866,7 +873,7 @@ func TestR8_DesativacaoQueFalhaNaRemocaoEsperaENaoSePerde(t *testing.T) {
 	w.clock = w.clock.Add(7 * 24 * time.Hour)
 	wait, err := svc.Remove(t.Context(), 42, nil, time.Time{})
 	require.NoError(t, err, "não esgota as tentativas do job")
-	assert.Equal(t, 7*24*time.Hour, wait)
+	assert.Equal(t, RemoveRetry, wait, "tenta desativar de novo em 1 h, sem esperar a carência com o device monitorado")
 	assert.Contains(t, w.pending, PendingDisableFailed+"|netbox-device:42")
 }
 
@@ -1033,4 +1040,72 @@ func TestRemocaoCanceladaNaoFechaATrocaDeIP(t *testing.T) {
 	_, err = svc.Remove(t.Context(), 42, nil, time.Time{}) // device active: cancelada
 	require.NoError(t, err)
 	assert.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42")
+}
+
+func TestDeviceSemNomeNoIDMapContaComoDono(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	ip := netip.MustParseAddr("192.0.2.10")
+	w.libre[12], w.libreIP[ip] = false, 12
+	w.ids["painel"] = model.ExternalIDs{NetBox: 77, LibreNMS: 12}
+	svc := w.service()
+	svc.NetBox = unnamedOnly{w, 77}
+	_, err := svc.Provision(t.Context(), 10, &Deleted{Name: "A", LibreNMSID: 12})
+	require.NoError(t, err, "o device sem nome não trava o outro")
+	assert.NotContains(t, w.calls, "librenms.Disable(apply)", "o 12 é do device sem nome")
+}
+
+// unnamedOnly devolve ErrUnnamedDevice só para o id dado.
+type unnamedOnly struct {
+	*fakeWorld
+	id int
+}
+
+func (u unnamedOnly) Device(ctx context.Context, id int) (*model.Device, error) {
+	if id == u.id {
+		return nil, fmt.Errorf("netbox: device %d: %w", id, model.ErrUnnamedDevice)
+	}
+	return u.fakeWorld.Device(ctx, id)
+}
+
+func TestFrotaImportadaGanhaOIPDoNetdiscoNoIDMap(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	ip := netip.MustParseAddr("192.0.2.10")
+	w.libre[15], w.libreIP[ip], w.nd[ip] = false, 15, true
+	d := deviceOK()
+	d.IDs.LibreNMS = 15
+	w.devices[42] = d
+	_, err := w.service().Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Equal(t, ip, w.ids["SW-TESTE-01"].NetdiscoIP)
+}
+
+func TestTrocaDoNetdiscoIPViraPendencia(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	d := deviceOK()
+	d.IDs.NetdiscoIP = netip.MustParseAddr("10.0.0.1")
+	w.devices[42] = d
+	w.nd[d.IDs.NetdiscoIP] = true
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.devices[42].IDs.NetdiscoIP = netip.MustParseAddr("10.0.0.9")
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42")
+}
+
+func TestR2_DryRunNaoFechaPendenciasReais(t *testing.T) {
+	w := newWorld(t, model.DryRun)
+	ip := netip.MustParseAddr("192.0.2.10")
+	w.nd[ip] = true
+	d := deviceOK()
+	d.Status = StatusDecommissioning
+	w.devices[42] = d
+	w.pending[PendingIPChanged+"|netbox-device:42"] = "aberta"
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.clock = w.clock.Add(8 * 24 * time.Hour)
+	remove(t, svc, 42, nil)
+	assert.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42", "nada saiu de fato")
 }
