@@ -57,8 +57,9 @@ type MonitorRegistry interface {
 	Enable(ctx context.Context, id int, mode model.Mode) error
 	Disable(ctx context.Context, id int, mode model.Mode) error
 	Remove(ctx context.Context, id int, mode model.Mode) error
-	// Address é o IP que o LibreNMS consulta para o device (campo ip).
-	Address(ctx context.Context, id int) (netip.Addr, error)
+	// Address é o IP que o LibreNMS consulta para o device (campo ip, ou o
+	// hostname se for IP); exists é falso se o device não existe mais lá.
+	Address(ctx context.Context, id int) (addr netip.Addr, exists bool, err error)
 }
 
 // TopologyRegistry é o Netdisco (seção 4.3). Enlaces manuais ficam só no
@@ -285,7 +286,7 @@ func (s *Service) snmp(d *model.Device) (config.SNMPCredential, string) {
 // ipChanged devolve o IP antigo quando o IP primário de um device active
 // (sem netdisco_ip, que segue o primário) não é mais o guardado no id_map,
 // e abre ou fecha a pendência PendingIPChanged.
-func (s *Service) ipChanged(ctx context.Context, netboxID int, d *model.Device) (netip.Addr, error) {
+func (s *Service) ipChanged(ctx context.Context, netboxID int, d *model.Device, libreID int) (netip.Addr, error) {
 	if d == nil || d.Status != StatusActive {
 		return netip.Addr{}, nil
 	}
@@ -316,14 +317,15 @@ func (s *Service) ipChanged(ctx context.Context, netboxID int, d *model.Device) 
 		return netip.Addr{}, fmt.Errorf("ler o device no netdisco: %w", err)
 	}
 	libreDone := true
-	if d.IDs.LibreNMS != 0 && d.MgmtIP.IsValid() {
+	if libreID != 0 && d.MgmtIP.IsValid() {
 		// O LibreNMS também precisa estar no IP novo: o hostname é trocado
-		// à mão (R9).
-		addr, err := s.Monitor.Address(ctx, d.IDs.LibreNMS)
+		// à mão (R9). Um endereço que não dá para ler (hostname DNS sem ip)
+		// não conta como concluído.
+		addr, exists, err := s.Monitor.Address(ctx, libreID)
 		if err != nil {
 			return netip.Addr{}, fmt.Errorf("ler o device no librenms: %w", err)
 		}
-		libreDone = !addr.IsValid() || addr == d.MgmtIP
+		libreDone = !exists || addr == d.MgmtIP
 	}
 	if newKnown && !oldKnown && libreDone {
 		if s.Mode == model.Apply {
@@ -486,7 +488,7 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 			return Outcome{}, fmt.Errorf("ler o device no netdisco: %w", err)
 		}
 	}
-	oldIP, err := s.ipChanged(ctx, netboxID, d)
+	oldIP, err := s.ipChanged(ctx, netboxID, d, cmp.Or(t.libreID, libreID))
 	if err != nil {
 		return Outcome{}, err
 	}

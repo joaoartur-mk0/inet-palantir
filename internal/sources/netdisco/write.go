@@ -66,8 +66,8 @@ type QueuedJob struct {
 	Log    httpapi.Str `json:"log"`
 }
 
-// Jobs lista os jobs da fila de um device e ação, mais recentes primeiro
-// conforme o Netdisco devolve (usado pelo post_provision_check).
+// Jobs lista os jobs da fila de um device e ação (até limit). O contrato não
+// diz a ordem: use LatestJob para o mais recente.
 func (c *Client) Jobs(ctx context.Context, action string, ip netip.Addr, limit int) ([]QueuedJob, error) {
 	var out []QueuedJob
 	q := url.Values{"device": {ip.Unmap().String()}, "action": {action}, "limit": {strconv.Itoa(limit)}}
@@ -76,4 +76,23 @@ func (c *Client) Jobs(ctx context.Context, action string, ip netip.Addr, limit i
 		return nil, nil
 	}
 	return out, err
+}
+
+// latestScan é quantos jobs LatestJob lê para achar o mais recente.
+const latestScan = 50
+
+// LatestJob devolve o job mais recente (maior id) do device e ação, ou nil.
+// O contrato não diz a ordem de GET /api/v1/queue/jobs.
+func (c *Client) LatestJob(ctx context.Context, action string, ip netip.Addr) (*QueuedJob, error) {
+	jobs, err := c.Jobs(ctx, action, ip, latestScan)
+	if err != nil || len(jobs) == 0 {
+		return nil, err
+	}
+	latest := &jobs[0]
+	for i := range jobs {
+		if jobs[i].ID > latest.ID {
+			latest = &jobs[i]
+		}
+	}
+	return latest, nil
 }

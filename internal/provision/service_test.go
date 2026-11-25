@@ -118,16 +118,19 @@ func (w *fakeWorld) Disable(_ context.Context, id int, mode model.Mode) error {
 	return nil
 }
 
-func (w *fakeWorld) Address(_ context.Context, id int) (netip.Addr, error) {
+func (w *fakeWorld) Address(_ context.Context, id int) (netip.Addr, bool, error) {
+	if _, ok := w.libre[id]; !ok {
+		return netip.Addr{}, false, nil
+	}
+	if a, ok := w.libreAddr[id]; ok {
+		return a, true, nil
+	}
 	for ip, lid := range w.libreIP {
 		if lid == id {
-			if a, ok := w.libreAddr[id]; ok {
-				return a, nil
-			}
-			return ip, nil
+			return ip, true, nil
 		}
 	}
-	return netip.Addr{}, nil
+	return netip.Addr{}, true, nil
 }
 
 func (w *fakeWorld) Remove(_ context.Context, id int, mode model.Mode) error {
@@ -1182,4 +1185,21 @@ func TestExcluidoForaDasFerramentasFechaAsPendencias(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, out.ScheduleRemoval)
 	assert.NotContains(t, w.pending, PendingIPChanged+"|netbox-device:10")
+}
+
+func TestTrocaDeIPComLibreNMSSoNoIDMapNaoFechaSozinha(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.devices[42].IDs.LibreNMS = 0 // o custom field foi limpo; o id_map guarda o 101
+	velho, novo := netip.MustParseAddr("192.0.2.10"), netip.MustParseAddr("192.0.2.11")
+	w.devices[42].MgmtIP = novo
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	delete(w.nd, velho)
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42", "o LibreNMS (achado pelo id_map) ainda está no IP antigo")
 }

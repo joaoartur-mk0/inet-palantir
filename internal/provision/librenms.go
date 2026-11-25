@@ -40,18 +40,18 @@ func (l LibreNMSRegistry) Lookup(ctx context.Context, id int, ip netip.Addr) (Li
 }
 
 // Address é o IP que o LibreNMS consulta para o device: o campo ip ou,
-// sem ele, o hostname se for um IP. Zero se o device não existe.
-func (l LibreNMSRegistry) Address(ctx context.Context, id int) (netip.Addr, error) {
+// sem ele, o hostname se for um IP; exists falso se o device não existe.
+func (l LibreNMSRegistry) Address(ctx context.Context, id int) (netip.Addr, bool, error) {
 	d, err := l.C.DeviceByID(ctx, id)
 	if err != nil || d == nil {
-		return netip.Addr{}, err
+		return netip.Addr{}, false, err
 	}
 	for _, v := range []string{string(d.IP), string(d.Hostname)} {
 		if a, err := netip.ParseAddr(v); err == nil {
-			return a.Unmap(), nil
+			return a.Unmap(), true, nil
 		}
 	}
-	return netip.Addr{}, nil
+	return netip.Addr{}, true, nil
 }
 
 // Ensure cadastra o device (add_device, sem force_add).

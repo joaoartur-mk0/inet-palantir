@@ -26,11 +26,11 @@ func (n NetdiscoRegistry) EnsureDiscovered(ctx context.Context, ip netip.Addr, m
 
 // RemovePending informa se o último delete do device ainda não rodou.
 func (n NetdiscoRegistry) RemovePending(ctx context.Context, ip netip.Addr) (bool, error) {
-	jobs, err := n.C.Jobs(ctx, netdisco.ActionDelete, ip, 1)
-	if err != nil || len(jobs) == 0 {
+	job, err := n.C.LatestJob(ctx, netdisco.ActionDelete, ip)
+	if err != nil || job == nil {
 		return false, err
 	}
-	switch strings.ToLower(string(jobs[0].Status)) {
+	switch strings.ToLower(string(job.Status)) {
 	case "queued", "running":
 		return true, nil
 	}

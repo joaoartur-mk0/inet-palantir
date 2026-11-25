@@ -58,12 +58,12 @@ func (i inspector) Inspect(ctx context.Context, d model.Device, _ int) (provisio
 	}
 	in.NetdiscoKnown = known
 	if !known {
-		jobs, err := i.clients.netdisco.Jobs(ctx, netdisco.ActionDiscover, ndIP, 1)
+		job, err := i.clients.netdisco.LatestJob(ctx, netdisco.ActionDiscover, ndIP)
 		if err != nil {
 			return in, fmt.Errorf("ler a fila do netdisco: %w", err)
 		}
-		if len(jobs) > 0 {
-			in.DiscoverStatus = string(jobs[0].Status)
+		if job != nil {
+			in.DiscoverStatus = string(job.Status)
 		}
 	}
 	return in, nil
