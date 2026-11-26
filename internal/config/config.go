@@ -286,7 +286,7 @@ func Defaults() Config {
 func Load(configPath, secretsPath string) (*Config, error) {
 	cfg := Defaults()
 
-	raw, err := os.ReadFile(configPath)
+	raw, err := os.ReadFile(configPath) // #nosec G304 -- caminho informado pelo operador (--config)
 	if err != nil {
 		return nil, fmt.Errorf("ler configuração: %w", err)
 	}
@@ -297,7 +297,7 @@ func Load(configPath, secretsPath string) (*Config, error) {
 	if err := checkSecretsPermission(secretsPath); err != nil {
 		return nil, err
 	}
-	raw, err = os.ReadFile(secretsPath)
+	raw, err = os.ReadFile(secretsPath) // #nosec G304 -- caminho informado pelo operador (--secrets), permissão conferida acima
 	if err != nil {
 		return nil, fmt.Errorf("ler segredos: %w", err)
 	}
@@ -342,7 +342,7 @@ type Database struct {
 // apenas env e database_url. Não lê secrets.yaml.
 func LoadDatabase(configPath string) (*Database, error) {
 	cfg := Defaults()
-	raw, err := os.ReadFile(configPath) //nolint:gosec // caminho informado pelo operador
+	raw, err := os.ReadFile(configPath) // #nosec G304 -- caminho informado pelo operador
 	if err != nil {
 		return nil, fmt.Errorf("ler configuração: %w", err)
 	}

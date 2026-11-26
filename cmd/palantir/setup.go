@@ -128,7 +128,7 @@ func runSetup(_ context.Context, args []string, stdout io.Writer) error {
 	// Com --force, os segredos atuais valem como padrão: trocar um endereço
 	// não pode girar o segredo do webhook nem exigir os tokens de novo.
 	var old setupAnswers
-	oldSecrets, err := os.ReadFile(secPath) //nolint:gosec // caminho do próprio secrets.yaml que será substituído
+	oldSecrets, err := os.ReadFile(secPath) // #nosec G304 -- caminho do próprio secrets.yaml que será substituído
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		// Existe mas não dá para ler: regerar perderia o que o instalador
 		// não pergunta.
@@ -151,7 +151,7 @@ func runSetup(_ context.Context, args []string, stdout io.Writer) error {
 	// A forma de autenticação no Netdisco também vem do config.yaml atual:
 	// --force sem --netdisco-auth não pode trocar login por token.
 	oldAuth := string(config.NetdiscoAuthToken)
-	if raw, err := os.ReadFile(cfgPath); err == nil { //nolint:gosec // caminho do próprio config.yaml que será substituído
+	if raw, err := os.ReadFile(cfgPath); err == nil { // #nosec G304 -- caminho do próprio config.yaml que será substituído
 		var cur struct {
 			Netdisco struct {
 				Auth string `yaml:"auth"`

@@ -37,7 +37,7 @@ func WriteCSV(dir string, res *Result) ([]string, error) {
 }
 
 func writeSheet(path string, rows [][]string) (err error) {
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640) //nolint:gosec // caminho vem da configuração ou da flag --out
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640) // #nosec G304 G302 -- caminho vem da configuração ou da flag --out; 0640 dentro do diretório 0750 do usuário palantir (deploy-lxc.md), sem segredos
 	if err != nil {
 		return fmt.Errorf("criar %s: %w", path, err)
 	}
