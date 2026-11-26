@@ -709,6 +709,7 @@ Cada tarefa abaixo é uma branch e um PR. A coluna de aceite é o que você conf
 | M4.3 | Aprovar e marcar exceção, com gravação no NetBox e auditoria | Aprovação aparece no changelog do NetBox com o usuário de serviço e o nome de quem aprovou no journal |
 | M4.4 | Mapa físico pelos cabos do NetBox com estado observado (Cytoscape.js) | NOC confere o mapa de 2 POPs |
 | M4.5 | `daily_summary` no Telegram | Resumo com pendências novas, provisionamentos e mudanças |
+| M4.6 | Divergências da importação no PostgreSQL (ADR 0007): `import_runs` e `import_rows`, também em dry-run, retenção de 30 execuções, CSV exportado do banco | `TestR3_ReimportarCriaNovaExecucaoSemDuplicar`; `TestR9_` com as divergências no banco; CSV do banco igual ao gravado direto; dry-run não grava no NetBox (`TestR2_`) |
 
 ### M5 · Coletores
 
