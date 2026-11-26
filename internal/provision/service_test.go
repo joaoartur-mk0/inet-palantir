@@ -1494,3 +1494,29 @@ func TestTrocaDeIPDeDeviceOfflineSegueConferidaEFecha(t *testing.T) {
 	assert.False(t, pending)
 	assert.NotContains(t, w.pending, PendingIPChanged+"|netbox-device:42")
 }
+
+func TestDeviceSemNomeFechaATrocaDeIP(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	svc := w.service()
+	require.NoError(t, svc.Rec.OpenPending(t.Context(), PendingIPChanged, pendingKey(7), map[string]any{}))
+	svc.NetBox = unnamedOnly{w, 7}
+	_, err := svc.Provision(t.Context(), 7, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.pending, PendingIPChanged+"|netbox-device:7", "a conferência termina com o device sem nome")
+}
+
+func TestTrocaDeIPNaoFechaQuandoODevicePerdeOIP(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.devices[42].MgmtIP = netip.MustParseAddr("192.0.2.11")
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	require.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42")
+	w.devices[42].Status, w.devices[42].MgmtIP = "offline", netip.Addr{}
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42", "o IP antigo segue no Netdisco")
+}
