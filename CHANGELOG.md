@@ -45,7 +45,24 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   LibreNMS e no Netdisco, status do `discover` e divergências entre as
   fontes, no journal do device e no Telegram (M3.5).
 - Notificador do Telegram pela Bot API, com o token fora de qualquer erro,
-  e modo `log`, padrão (M3.5, R10).
+  e modo `log`, padrão; recebe o `Mode` e não envia em dry-run (M3.5, R2,
+  R10).
+- Carência pelo marco de saída (`decommission`, `restore`, `removed` em
+  `provisioning_log`, por modo): um device que volta e sai de novo espera
+  a carência inteira; a remoção do Netdisco é conferida 30 minutos depois
+  (M3.2, R8).
+- Conferência de dono antes de desativar ou remover: um device do
+  LibreNMS ou um IP que já é de outro device do NetBox não é tocado; um
+  `librenms_id` conhecido nunca cai para a busca pelo IP (M3.2, M3.3).
+- Pendências do provisionamento: `provision_blocked`, `provision_ip_changed`,
+  `provision_disable_failed`, `provision_remove_failed`,
+  `provision_librenms_orphan` e `provision_failed`; nada resolvido em
+  silêncio (M3.2, R9).
+- Fila `provision` com `provision.concurrency` e `provision.job_timeout`;
+  um job por device ao mesmo tempo (trava consultiva); remoção e
+  provisionamento nunca descartados ao fim das tentativas (M3.2, R12).
+- Evento de IP no IPAM provisiona o device dono do IP; device sem nome no
+  NetBox não é provisionado (M3.1, M3.2).
 
 ### Outros
 
@@ -59,6 +76,10 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   `modes.provision: apply` só é aceito contra os fakes (M3.2).
 - Migração 00003: `webhook_events` deduplica por `(request_id, model,
   object_id, event)`, pois o `request_id` do NetBox é da requisição (M3.1).
+- Migração 00004: índice `provisioning_log (netbox_id, target, id)` (M3.2).
+- `id_map` com a mesma chave na importação e no provisionamento
+  (`store.DeviceIDMapKey`): segue o `netbox_id`, e um nome repetido ganha
+  chave própria (M2.4, M3.2).
 - Caddy de exemplo deixa o webhook fora da autenticação básica; passo
   manual do webhook e da event rule em `docs/operacao/deploy-lxc.md` (M3.1).
 
