@@ -74,6 +74,9 @@ type ProvisionDeviceArgs struct {
 	// chegou: ele pode ter lido o NetBox antes da mudança, então um job de
 	// acompanhamento roda depois (um por job em execução).
 	After int64 `json:"after,omitempty" river:"unique"`
+	// Recheck: conferência de uma troca de IP pendente, sem evento do
+	// NetBox (no máximo uma agendada por device).
+	Recheck bool `json:"recheck,omitempty" river:"unique"`
 }
 
 // Kind é o nome do job no River.
@@ -300,6 +303,22 @@ func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[Provisi
 		}
 		if ierr != nil {
 			return errors.Join(err, fmt.Errorf("agendar a remoção do device %d: %w", job.Args.NetBoxID, ierr))
+		}
+	}
+	if out.Recheck {
+		// A troca de IP é corrigida nas ferramentas, sem evento do NetBox:
+		// confere de novo até a pendência fechar (R12: com intervalo).
+		rc := ProvisionDeviceArgs{NetBoxID: job.Args.NetBoxID, Recheck: true}
+		opts := &river.InsertOpts{ScheduledAt: time.Now().Add(provision.RecheckDelay),
+			UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}}
+		res, ierr := client.Insert(ictx, rc, opts)
+		if ierr == nil && res.UniqueSkippedAsDuplicate && res.Job != nil && res.Job.ID == job.ID {
+			// A conferência que está rodando é esta: a próxima vem depois dela.
+			rc.After = job.ID
+			_, ierr = client.Insert(ictx, rc, opts)
+		}
+		if ierr != nil {
+			return errors.Join(err, fmt.Errorf("agendar a conferência da troca de IP do device %d: %w", job.Args.NetBoxID, ierr))
 		}
 	}
 	if out.Provisioned && w.prov.PostCheck != nil {

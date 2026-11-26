@@ -63,6 +63,8 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   provisionamento nunca descartados ao fim das tentativas (M3.2, R12).
 - Evento de IP no IPAM provisiona o device dono do IP; device sem nome no
   NetBox não é provisionado (M3.1, M3.2).
+- Troca de IP pendente é conferida de novo de hora em hora, sem esperar
+  outro evento do NetBox, até a pendência fechar (M3.2, R9, R12).
 
 ### Outros
 

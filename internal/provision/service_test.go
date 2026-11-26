@@ -1347,3 +1347,89 @@ func TestR2_PendenciaDeFalhaFechaEmDryRun(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, w.pending, PendingFailed+"|netbox-device:42")
 }
+
+func TestOrfaDeExcluidoForaDasFerramentasAgendaAConferencia(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	ip := netip.MustParseAddr("192.0.2.10")
+	w.libre[90], w.libreIP[ip] = false, 90 // recadastrado à mão com outro id
+	svc := w.service()
+	del := &Deleted{Name: "A", PrimaryIP: ip, LibreNMSID: 57}
+	out, err := svc.Provision(t.Context(), 10, del)
+	require.NoError(t, err)
+	require.Contains(t, w.pending, PendingLibreNMSOrphan+"|netbox-device:10")
+	assert.True(t, out.ScheduleRemoval, "sem outro evento do excluído, só a remoção agendada fecha a pendência")
+
+	w.clock = w.clock.Add(7 * 24 * time.Hour)
+	wait, err := svc.Remove(t.Context(), 10, del, time.Time{})
+	require.NoError(t, err)
+	assert.Zero(t, wait)
+	assert.NotContains(t, w.pending, PendingLibreNMSOrphan+"|netbox-device:10", "fecha quando a remoção termina")
+	assert.NotContains(t, w.calls, "librenms.Remove(apply)", "o device do LibreNMS com o IP não é tocado")
+}
+
+func TestTrocaDeIPComHostnameDNSNaoFechaSemConferirOLibreNMS(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	velho, novo := netip.MustParseAddr("192.0.2.10"), netip.MustParseAddr("192.0.2.11")
+	w.libreAddr[101] = netip.Addr{} // hostname DNS, sem o campo ip
+	delete(w.nd, velho)             // o Netdisco não tem mais o IP antigo
+	w.devices[42].MgmtIP = novo
+	for range 2 {
+		_, err = svc.Provision(t.Context(), 42, nil)
+		require.NoError(t, err)
+		require.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42", "o LibreNMS não foi conferido no IP novo")
+		assert.Equal(t, velho, w.ids["SW-TESTE-01"].NetdiscoIP, "o id_map só passa ao IP novo com a troca concluída")
+	}
+	w.libreAddr[101] = novo
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.pending, PendingIPChanged+"|netbox-device:42")
+	assert.Equal(t, novo, w.ids["SW-TESTE-01"].NetdiscoIP)
+}
+
+func TestTrocaDeIPPendentePedeNovaConferencia(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	out, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.False(t, out.Recheck)
+	w.devices[42].MgmtIP = netip.MustParseAddr("192.0.2.11")
+	out, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	require.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42")
+	assert.True(t, out.Recheck, "a correção é feita nas ferramentas, sem evento do NetBox")
+
+	w.devices[42].MgmtIP = netip.MustParseAddr("192.0.2.10")
+	out, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.False(t, out.Recheck, "sem pendência, sem nova conferência")
+}
+
+func TestR2_TrocaDeIPEmDryRunNaoPedeNovaConferencia(t *testing.T) {
+	w := newWorld(t, model.DryRun)
+	w.devices[42] = deviceOK()
+	ip := netip.MustParseAddr("192.0.2.10")
+	w.nd[ip], w.libre[15], w.libreIP[ip] = true, false, 15
+	w.devices[42].IDs.LibreNMS = 15
+	w.ids["SW-TESTE-01"] = model.ExternalIDs{NetBox: 42, LibreNMS: 15, NetdiscoIP: ip}
+	w.devices[42].MgmtIP = netip.MustParseAddr("192.0.2.11")
+	out, err := w.service().Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.False(t, out.Recheck, "em dry-run a pendência não fecha: conferir de novo seria um laço")
+}
+
+func TestDeviceSemNomeFechaAsPendenciasDoProvisionamento(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	svc := w.service()
+	require.NoError(t, svc.Failed(t.Context(), 7, errors.New("librenms fora")))
+	require.NoError(t, svc.Rec.OpenPending(t.Context(), PendingBlocked, pendingKey(7), map[string]any{}))
+	svc.NetBox = unnamedOnly{w, 7}
+	_, err := svc.Provision(t.Context(), 7, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.pending, PendingFailed+"|netbox-device:7", "o job termina e nada mais a fecharia")
+	assert.NotContains(t, w.pending, PendingBlocked+"|netbox-device:7")
+}

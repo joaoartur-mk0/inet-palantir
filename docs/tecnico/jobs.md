@@ -26,7 +26,8 @@ Os jobs rodam no River, com a fila guardada no próprio PostgreSQL do Palantir (
 | Job | Disparo | Fila | Versão |
 | --- | --- | --- | --- |
 | `observe_netdisco`, `observe_librenms` | Periódico, 1 h | `observe` | 0.2 |
-| `netbox_event`, `provision_device`, `remove_device`, `post_provision_check` | Webhook | `default` | 0.4 |
+| `netbox_event` | Webhook | `default` | 0.4 |
+| `provision_device`, `remove_device`, `post_provision_check` | `netbox_event` e os próprios jobs | `provision` | 0.4 |
 | `reconcile`, `render_portal`, `daily_summary` | Periódico e após eventos | `default` | 0.5 |
 | `collect_device` | Periódico por platform | `collect` | 0.6 |
 | `compute_vlan_paths` | Ao fim de `reconcile` | `default` | 0.6 |
@@ -41,7 +42,7 @@ Registrados pelo `serve`, com `modes.provision` ([provisionamento.md](provisiona
 | Job | Inserido por | Unicidade | Faz |
 | --- | --- | --- | --- |
 | `netbox_event` | webhook, na mesma transação de `webhook_events` | a de `webhook_events` (por evento) | evento de device vira `provision_device`; outros modelos encerram |
-| `provision_device` | `netbox_event`, para rodar 30 s depois | um por device ainda por rodar ou rodando | aplica a tabela 3.3 com o estado lido na hora |
+| `provision_device` | `netbox_event`, para rodar 30 s depois; o próprio job, 1 h depois, com troca de IP pendente (`recheck`) | um por device ainda por rodar ou rodando (e uma conferência `recheck`) | aplica a tabela 3.3 com o estado lido na hora |
 | `remove_device` | `provision_device`, para depois de `provision.removal_grace` | um por device ainda por rodar | remove do LibreNMS e do Netdisco se o device continua saindo (R8) |
 | `post_provision_check` | `provision_device` que cadastrou de fato, para 30 min depois | um por device ainda por rodar | confere a descoberta, escreve no journal do device e avisa no Telegram |
 
