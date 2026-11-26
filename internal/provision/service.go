@@ -878,7 +878,9 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted, since 
 				return 0, err
 			}
 			s.Log.WarnContext(ctx, "device volta ao netdisco depois de cada remoção; o palantir para de pedir", "device", t.name)
-			return 0, nil
+			// Sem pedir de novo, segue conferindo: quando o device sair, a
+			// pendência fecha.
+			return RemoveRetry, nil
 		}
 		if err := s.Rec.OpenPending(ctx, PendingRemoveFailed, pendingKey(netboxID), map[string]any{"device": t.name, "netbox_id": netboxID,
 			"motivo": "a remoção foi pedida e o device ainda está no Netdisco ou no LibreNMS; pedida de novo"}); err != nil {

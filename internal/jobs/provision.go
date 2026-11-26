@@ -210,14 +210,36 @@ func (w *netboxEventWorker) Work(ctx context.Context, job *river.Job[NetboxEvent
 	// a mudança ganha um job de acompanhamento.
 	// O mesmo vale para um job adiado bem além da espera normal (depois
 	// das tentativas, de hora em hora): a mudança não espera por ele.
-	late := res.Job != nil && res.Job.State == rivertype.JobStateScheduled && res.Job.ScheduledAt.After(time.Now().Add(w.prov.Debounce+time.Minute))
-	if res.UniqueSkippedAsDuplicate && res.Job != nil && (res.Job.State == rivertype.JobStateRunning || res.Job.State == rivertype.JobStateRetryable || late) {
+	// O acompanhamento também pode estar adiado (falhou nas tentativas):
+	// encadeia, no máximo maxFollowUps vezes.
+	for range maxFollowUps {
+		if !res.UniqueSkippedAsDuplicate || !stale(res.Job, w.prov.Debounce) {
+			return nil
+		}
 		args.After = res.Job.ID
-		if _, err := client.Insert(ctx, args, opts); err != nil {
-			return fmt.Errorf("enfileirar provision_device %d depois do job %d: %w", device, res.Job.ID, err)
+		if res, err = client.Insert(ctx, args, opts); err != nil {
+			return fmt.Errorf("enfileirar provision_device %d depois do job %d: %w", device, args.After, err)
 		}
 	}
 	return nil
+}
+
+// maxFollowUps limita a cadeia de jobs de acompanhamento de um evento.
+const maxFollowUps = 3
+
+// stale: o job que absorveu o evento pode não aplicá-lo logo (rodando com
+// o NetBox já lido, em retryable ou adiado bem além da espera normal).
+func stale(j *rivertype.JobRow, debounce time.Duration) bool {
+	if j == nil {
+		return false
+	}
+	switch j.State {
+	case rivertype.JobStateRunning, rivertype.JobStateRetryable:
+		return true
+	case rivertype.JobStateScheduled:
+		return j.ScheduledAt.After(time.Now().Add(debounce + time.Minute))
+	}
+	return false
 }
 
 type provisionDeviceWorker struct {

@@ -1278,7 +1278,14 @@ func TestDeviceQueVoltaAoNetdiscoParaDePedirRemocao(t *testing.T) {
 		require.NoError(t, err)
 		w.clock = w.clock.Add(VerifyDelay)
 	}
-	assert.Zero(t, wait, "para de pedir: só a pendência fica")
+	assert.Equal(t, RemoveRetry, wait, "para de pedir o delete, mas segue conferindo de hora em hora")
+	n := 0
+	for _, c := range w.calls {
+		if c == "netdisco.Remove(apply)" {
+			n++
+		}
+	}
+	assert.Equal(t, maxRedeletes, n, "nenhum delete além do limite")
 	detail, _ := w.pending[PendingRemoveFailed+"|netbox-device:42"].(map[string]any)
 	assert.Contains(t, fmt.Sprint(detail["motivo"]), "volta ao Netdisco")
 }

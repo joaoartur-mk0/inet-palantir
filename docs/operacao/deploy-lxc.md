@@ -108,6 +108,7 @@ Com `modes.provision: dry-run` (padrão), o `serve` decide e registra em `provis
 
 - **LibreNMS:** o token precisa de permissão para cadastrar, alterar e remover devices (usuário administrador ou de escrita global).
 - **Netdisco:** o usuário do `serve` precisa poder pôr jobs na fila (`POST /api/v1/queue/jobs`); pode exigir `admin` ou `port_control`.
+- **PostgreSQL:** cada job de provisionamento usa uma conexão a mais, fora do pool, para a trava do device (até `provision.concurrency`); o `max_connections` padrão (100) sobra para o LXC.
 - **SNMP:** cada device com a tag `monitorar` precisa do custom field `credential_profile` apontando para um perfil de `secrets.yaml` com `snmp.community`.
 - Conferir em dry-run: `SELECT created_at, target, action, result, detail FROM provisioning_log ORDER BY id DESC LIMIT 20;` mostra o que seria feito; pendências `provision_blocked` mostram os devices que faltam dados.
 
