@@ -42,7 +42,7 @@ Registrados pelo `serve`, com `modes.provision` ([provisionamento.md](provisiona
 | Job | Inserido por | Unicidade | Faz |
 | --- | --- | --- | --- |
 | `netbox_event` | webhook, na mesma transação de `webhook_events` | a de `webhook_events` (por evento) | evento de device vira `provision_device`; outros modelos encerram |
-| `provision_device` | `netbox_event`, para rodar 30 s depois; o próprio job, 1 h depois, com troca de IP pendente (`recheck`) | um por device ainda por rodar ou rodando (e uma conferência `recheck`) | aplica a tabela 3.3 com o estado lido na hora |
+| `provision_device` | `netbox_event`, para rodar 30 s depois; o próprio job, 1 h depois, com troca de IP pendente (`recheck`) | um por device ainda por rodar ou rodando (e uma conferência `recheck`) | aplica a tabela 3.3 com o estado lido na hora; com `recheck`, só confere a troca de IP |
 | `remove_device` | `provision_device`, para depois de `provision.removal_grace` | um por device ainda por rodar | remove do LibreNMS e do Netdisco se o device continua saindo (R8) |
 | `post_provision_check` | `provision_device` que cadastrou de fato, para 30 min depois | um por device ainda por rodar | confere a descoberta, escreve no journal do device e avisa no Telegram |
 

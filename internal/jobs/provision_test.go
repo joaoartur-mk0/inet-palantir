@@ -25,6 +25,16 @@ type fakeProvisioner struct {
 	out       provision.Outcome
 	err       error // devolvido por Provision e Remove
 	failed    int
+	// recheck é o resultado de RecheckIP; rechecks conta as chamadas.
+	recheck  bool
+	rechecks int
+}
+
+func (f *fakeProvisioner) RecheckIP(context.Context, int) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.rechecks++
+	return f.recheck, nil
 }
 
 func (f *fakeProvisioner) Provision(_ context.Context, id int, del *provision.Deleted) (provision.Outcome, error) {
@@ -280,7 +290,7 @@ func TestEventoComJobAdiadoGanhaAcompanhamento(t *testing.T) {
 	assert.Equal(t, res.Job.ID, after)
 }
 
-func TestTrocaDeIPPendenteAgendaUmaConferencia(t *testing.T) {
+func TestR12_TrocaDeIPPendenteAgendaUmaConferencia(t *testing.T) {
 	fp := &fakeProvisioner{out: provision.Outcome{Recheck: true}}
 	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: fp, RemovalGrace: time.Hour, Debounce: time.Millisecond})
 	require.NoError(t, c.Start(ctx))
@@ -303,8 +313,9 @@ func TestTrocaDeIPPendenteAgendaUmaConferencia(t *testing.T) {
 }
 
 func TestConferenciaQueRodaAgendaAProxima(t *testing.T) {
-	fp := &fakeProvisioner{out: provision.Outcome{Recheck: true}}
-	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: fp, RemovalGrace: time.Hour})
+	fp := &fakeProvisioner{recheck: true, out: provision.Outcome{Provisioned: true, ScheduleRemoval: true}}
+	pc := &fakePostCheck{}
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: fp, RemovalGrace: time.Hour, PostCheck: pc})
 	require.NoError(t, c.Start(ctx))
 	t.Cleanup(func() { _ = c.Stop(context.WithoutCancel(ctx)) })
 	res, err := c.River.Insert(ctx, ProvisionDeviceArgs{NetBoxID: 42, Recheck: true}, &river.InsertOpts{
@@ -316,4 +327,25 @@ func TestConferenciaQueRodaAgendaAProxima(t *testing.T) {
 			WHERE kind = 'provision_device' AND (args->>'recheck')::bool AND state = 'scheduled'`).Scan(&after) == nil && after != 0
 	}, 20*time.Second, 100*time.Millisecond)
 	assert.Equal(t, res.Job.ID, after, "a próxima conferência não é engolida pela que está rodando")
+	assert.Empty(t, fp.calls(), "a conferência não roda a tabela 3.3 (cadastro, descoberta)")
+	assert.Empty(t, pc.calls(), "nem anuncia de novo no journal e no Telegram")
+	var n int
+	require.NoError(t, c.pool.QueryRow(ctx, `SELECT count(*) FROM river_job WHERE kind IN ('remove_device', 'post_provision_check')`).Scan(&n))
+	assert.Zero(t, n, "nem agenda remoção ou aviso")
+}
+
+func TestConferenciaFechadaNaoAgendaOutra(t *testing.T) {
+	fp := &fakeProvisioner{}
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: fp, RemovalGrace: time.Hour})
+	require.NoError(t, c.Start(ctx))
+	t.Cleanup(func() { _ = c.Stop(context.WithoutCancel(ctx)) })
+	_, err := c.River.Insert(ctx, ProvisionDeviceArgs{NetBoxID: 42, Recheck: true}, nil)
+	require.NoError(t, err)
+	var state string
+	require.Eventually(t, func() bool {
+		return c.pool.QueryRow(ctx, `SELECT state FROM river_job WHERE kind = 'provision_device'`).Scan(&state) == nil && state == "completed"
+	}, 20*time.Second, 100*time.Millisecond)
+	var n int
+	require.NoError(t, c.pool.QueryRow(ctx, `SELECT count(*) FROM river_job WHERE kind = 'provision_device'`).Scan(&n))
+	assert.Equal(t, 1, n, "a pendência fechou: a cadeia termina")
 }

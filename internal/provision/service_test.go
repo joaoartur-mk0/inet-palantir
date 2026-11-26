@@ -1433,3 +1433,64 @@ func TestDeviceSemNomeFechaAsPendenciasDoProvisionamento(t *testing.T) {
 	assert.NotContains(t, w.pending, PendingFailed+"|netbox-device:7", "o job termina e nada mais a fecharia")
 	assert.NotContains(t, w.pending, PendingBlocked+"|netbox-device:7")
 }
+
+func TestConferenciaDaTrocaDeIPSoLeAsFerramentas(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	velho, novo := netip.MustParseAddr("192.0.2.10"), netip.MustParseAddr("192.0.2.11")
+	w.devices[42].MgmtIP = novo
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	delete(w.nd, novo) // o IP novo ainda não respondeu ao discover
+	w.calls = nil
+	pending, err := svc.RecheckIP(t.Context(), 42)
+	require.NoError(t, err)
+	assert.True(t, pending)
+	assert.Empty(t, w.calls, "nem discover, nem add_device, nem PATCH")
+
+	delete(w.nd, velho) // o operador removeu o antigo do Netdisco
+	w.libreAddr[101] = novo
+	pending, err = svc.RecheckIP(t.Context(), 42)
+	require.NoError(t, err)
+	assert.False(t, pending)
+	assert.NotContains(t, w.pending, PendingIPChanged+"|netbox-device:42")
+	assert.Equal(t, novo, w.ids["SW-TESTE-01"].NetdiscoIP)
+}
+
+func TestConferenciaDaTrocaDeIPTerminaComDeviceSaindoOuExcluido(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = with(func(d *model.Device) { d.Status = StatusDecommissioning })
+	svc := w.service()
+	pending, err := svc.RecheckIP(t.Context(), 42)
+	require.NoError(t, err)
+	assert.False(t, pending, "a remoção cuida do device saindo")
+	pending, err = svc.RecheckIP(t.Context(), 99)
+	require.NoError(t, err)
+	assert.False(t, pending, "excluído: sem remoção duplicada nem nova conferência")
+	assert.Empty(t, w.calls)
+}
+
+func TestTrocaDeIPDeDeviceOfflineSegueConferidaEFecha(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	velho, novo := netip.MustParseAddr("192.0.2.10"), netip.MustParseAddr("192.0.2.11")
+	w.devices[42].MgmtIP = novo
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	w.devices[42].Status = "offline"
+	out, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.True(t, out.Recheck, "offline segue nas ferramentas: a troca continua conferida")
+	delete(w.nd, velho)
+	w.libreAddr[101] = novo
+	pending, err := svc.RecheckIP(t.Context(), 42)
+	require.NoError(t, err)
+	assert.False(t, pending)
+	assert.NotContains(t, w.pending, PendingIPChanged+"|netbox-device:42")
+}

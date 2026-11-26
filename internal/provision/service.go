@@ -322,6 +322,38 @@ func (s *Service) orphanCheck(ctx context.Context, netboxID int, t target) (open
 		"motivo": "o librenms_id do device não existe mais e há outro device do LibreNMS com o IP dele: confira e desative ou remova à mão"})
 }
 
+// RecheckIP é a conferência de uma troca de IP pendente, sem evento do
+// NetBox: só lê o device e as ferramentas e abre ou fecha a pendência
+// PendingIPChanged; não cadastra, não descobre, não desativa e não agenda
+// nada. pending diz se a pendência segue aberta em apply (o job confere de
+// novo depois de RecheckDelay). Device excluído ou saindo: a remoção cuida
+// dele, e a conferência termina.
+func (s *Service) RecheckIP(ctx context.Context, netboxID int) (pending bool, err error) {
+	d, err := s.NetBox.Device(ctx, netboxID)
+	if errors.Is(err, model.ErrUnnamedDevice) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("ler o device %d no netbox: %w", netboxID, err)
+	}
+	if d == nil || d.Status == StatusDecommissioning || s.Mode != model.Apply {
+		return false, nil
+	}
+	t, _, err := s.identify(ctx, netboxID, d, nil)
+	if err != nil {
+		return false, err
+	}
+	_, libreID, err := s.current(ctx, t)
+	if err != nil {
+		return false, err
+	}
+	ipc, err := s.ipChanged(ctx, netboxID, d, cmp.Or(t.libreID, libreID))
+	if err != nil {
+		return false, err
+	}
+	return ipc.pending, nil
+}
+
 // Failed registra um provisionamento que falhou em todas as tentativas.
 func (s *Service) Failed(ctx context.Context, netboxID int, cause error) error {
 	return s.Rec.OpenPending(ctx, PendingFailed, pendingKey(netboxID), map[string]any{"netbox_id": netboxID, "erro": cause.Error(),
@@ -342,8 +374,11 @@ type ipChange struct {
 // (netdisco_ip ou o primário) contra o guardado no id_map, e o IP que o
 // LibreNMS consulta contra o primário. Abre ou fecha a pendência
 // PendingIPChanged; o id_map só passa ao IP novo com a troca concluída.
+// Vale para todo device que segue nas ferramentas (active, planned,
+// offline...); o que sai (decommissioning, excluído) tem os dois IPs
+// removidos na remoção.
 func (s *Service) ipChanged(ctx context.Context, netboxID int, d *model.Device, libreID int) (ipChange, error) {
-	if d == nil || d.Status != StatusActive {
+	if d == nil || d.Status == StatusDecommissioning {
 		return ipChange{}, nil
 	}
 	// Netdisco: o IP com que ele conhece o device (netdisco_ip ou, sem ele,
