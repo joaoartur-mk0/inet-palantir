@@ -68,6 +68,11 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ### Outros
 
+- CI fundido com a seção 8.4: gofmt, golangci-lint, govulncheck, gosec,
+  testes com PostgreSQL 16 (falham sem Docker no CI, em vez de pulados),
+  código gerado em dia, build e opengrep, todos com versão fixa; `make
+  check` ganha o `gosec`, e os falsos positivos dele são justificados com
+  `#nosec` (M0.1).
 - Seed local e permissões do LXC: `add` em journal entry para o usuário
   `palantir` (M3.5).
 - Ambiente local: `make docker-base` cria o webhook e a event rule do

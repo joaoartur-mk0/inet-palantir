@@ -1,4 +1,8 @@
-name: CI/CD - SolaChat
+# CI do INET Palantir (docs/desenvolvimento.md, seção 8.4). Roda o mesmo
+# que o make check (gofmt, golangci-lint, govulncheck, gosec e testes) e,
+# além dele, confere o código gerado, o build e o opengrep. Toda ferramenta
+# tem versão fixa: uma versão nova não muda o resultado sem um commit.
+name: CI
 
 on:
   push:
@@ -8,52 +12,111 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  OPENGREP_VERSION: v2.1.0
+  # Commit fixo das regras comunitárias (github.com/opengrep/opengrep-rules).
+  OPENGREP_RULES_REF: f1d2b562b414783763fd02a6ed2736eaed622efa
+
 jobs:
-  sast-security:
-    name: SAST (Gosec & Opengrep)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-
-      - name: Executar Gosec (AST Security)
-        run: |
-          go install github.com/securego/gosec/v2/cmd/gosec@latest
-          gosec -exclude-generated -severity medium ./...
-
-      - name: Executar Opengrep (Semantic SAST)
-        run: |
-          curl -fsSL https://raw.githubusercontent.com/opengrep/opengrep/main/install.sh | bash
-          export PATH="$HOME/.opengrep/cli/latest:$PATH"
-          
-          # Baixa as regras open-source compatíveis (Semgrep Community Rules)
-          git clone --depth 1 https://github.com/opengrep/opengrep-rules.git /tmp/rules
-          
-          # Executa o scan apontando para as regras de Go e Segurança
-          opengrep scan \
-            -f /tmp/rules/go \
-            -f /tmp/rules/dockerfile \
-            --error .
   lint:
-    name: Lint
+    name: gofmt e golangci-lint
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+      - name: gofmt
+        run: make fmt-check
       - uses: golangci/golangci-lint-action@v8
         with:
           version: v2.15.0
 
-  vuln:
-    name: govulncheck
+  generated:
+    name: Código gerado (sqlc e oapi-codegen)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+      - name: make generate
+        run: make generate
+      - name: Nada mudou
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain)" || { echo "código gerado desatualizado: rode make generate e commite"; git diff; exit 1; }
+
+  test:
+    name: Testes (com PostgreSQL 16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Sem Docker, os testes de banco falham em vez de serem pulados.
+      PALANTIR_REQUIRE_DOCKER: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: make test
+        run: make test
+
+  build:
+    name: Build linux/amd64
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: make build
+        run: make build
+      - name: Versão embutida
+        run: ./bin/palantir --version
+
+  vuln:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: make vuln
+        run: make vuln
+
+  sast:
+    name: SAST (gosec e opengrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: gosec
+        run: make gosec
+      - name: Instalar o opengrep
+        if: ${{ !cancelled() }}
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/opengrep/opengrep/${OPENGREP_VERSION}/install.sh" -o /tmp/opengrep-install.sh
+          bash /tmp/opengrep-install.sh -v "${OPENGREP_VERSION}"
+          echo "$HOME/.opengrep/cli/latest" >> "$GITHUB_PATH"
+      - name: Regras do opengrep
+        if: ${{ !cancelled() }}
+        run: |
+          git init -q /tmp/rules
+          git -C /tmp/rules fetch -q --depth 1 https://github.com/opengrep/opengrep-rules.git "${OPENGREP_RULES_REF}"
+          git -C /tmp/rules checkout -q FETCH_HEAD
+      - name: opengrep
+        if: ${{ !cancelled() }}
+        run: opengrep scan -f /tmp/rules/go -f /tmp/rules/dockerfile --error .
