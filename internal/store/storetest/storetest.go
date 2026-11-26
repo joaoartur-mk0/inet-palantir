@@ -61,6 +61,8 @@ func NewDB(t *testing.T) string {
 		t.Fatalf("conectar ao postgres de teste: %v", err)
 	}
 	defer func() { _ = conn.Close(ctx) }()
+	// CREATE DATABASE não aceita parâmetro; o nome é gerado aqui e sanitizado.
+	// nosemgrep: pgx-sqli
 	if _, err := conn.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{name}.Sanitize()); err != nil {
 		t.Fatalf("criar banco de teste: %v", err)
 	}

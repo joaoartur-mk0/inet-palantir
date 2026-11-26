@@ -232,6 +232,8 @@ func run(rawDir, outDir, leaksFile string, deny []string) error {
 
 	for _, r := range results {
 		dst := filepath.Join(outDir, r.dst)
+		// Diretório de fixtures versionados: precisa do bit x.
+		// nosemgrep: incorrect-default-permission
 		if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
 			return err
 		}

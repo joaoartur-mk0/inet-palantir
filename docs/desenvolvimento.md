@@ -649,6 +649,7 @@ Rodar nos equipamentos de teste, salvar a saída bruta e anonimizar (senhas, com
 - O CI (`.github/workflows/ci.yml`, em push na `main` e em todo PR) roda o mesmo que o `make check`, em jobs separados, e mais: confere que `make generate` não muda nada (código do `sqlc` e do `oapi-codegen` em dia), gera o binário com `make build` e roda o `opengrep` com as regras comunitárias de Go e Dockerfile. Toda ferramenta tem versão fixa (no Makefile ou no workflow): uma versão nova não muda o resultado sem um commit.
 - No CI, `PALANTIR_REQUIRE_DOCKER=1` faz a falta de Docker reprovar os testes de banco em vez de pulá-los; na máquina do desenvolvedor, sem Docker, eles continuam pulados com aviso.
 - Alerta do `gosec` que não procede é marcado na linha com `// #nosec G<regra> -- <justificativa>`: o `gosec` rodado direto não lê `//nolint`, e o `golangci-lint` também respeita o `#nosec`.
+- Achado do `opengrep` que não procede leva, na linha anterior, um comentário com a justificativa e outro só com `nosemgrep: <id-da-regra>` (o fim do ID basta, por exemplo `nosemgrep: pgx-sqli`).
 - Todo PR descreve o que mudou, como foi testado e qual regra R foi afetada.
 - Atualizações de NetBox, Netdisco ou LibreNMS: baixar o novo schema para `docs/apis/`, regenerar clientes e rodar `make test-integration` no laboratório antes de atualizar produção.
 

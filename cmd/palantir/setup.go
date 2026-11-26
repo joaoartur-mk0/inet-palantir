@@ -197,6 +197,8 @@ func runSetup(_ context.Context, args []string, stdout io.Writer) error {
 	}
 
 	for _, d := range []string{*dir, filepath.Dir(cfgPath), filepath.Dir(secPath)} {
+		// Diretório precisa do bit x: 0750 é o layout de deploy-lxc.md.
+		// nosemgrep: incorrect-default-permission
 		if err := os.MkdirAll(d, 0o750); err != nil {
 			return fmt.Errorf("criar %s: %w", d, err)
 		}
