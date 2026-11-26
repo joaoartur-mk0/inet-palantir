@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"math"
 	"net/netip"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -38,11 +40,15 @@ func webhookConfig(cfg *config.Config, jc *jobs.Client, log *slog.Logger) api.We
 type webhookSink struct{ jc *jobs.Client }
 
 func (s webhookSink) Record(ctx context.Context, ev api.WebhookEvent) (bool, error) {
+	objectID, err := objectID32(ev.ObjectID)
+	if err != nil {
+		return false, err
+	}
 	row := store.InsertWebhookEventParams{
 		RequestID: ev.RequestID,
 		Model:     ev.Model,
 		Event:     ev.Event,
-		ObjectID:  int32(ev.ObjectID), //nolint:gosec // parseWebhook limita a math.MaxInt32
+		ObjectID:  objectID,
 		Username:  ev.Username,
 		Ignored:   ev.Ignored,
 	}
@@ -54,6 +60,16 @@ func (s webhookSink) Record(ctx context.Context, ev api.WebhookEvent) (bool, err
 		}
 	}
 	return s.jc.RecordWebhook(ctx, row, job)
+}
+
+// objectID32 converte o id do objeto para a coluna int de webhook_events.
+// O parseWebhook já recusa ids fora do intervalo; a conferência aqui não
+// depende disso.
+func objectID32(id int) (int32, error) {
+	if id < 1 || id > math.MaxInt32 {
+		return 0, fmt.Errorf("webhook: object_id %d fora do intervalo", id)
+	}
+	return int32(id), nil
 }
 
 // provisioning liga o provisionamento (0.4) aos jobs do serve, com
