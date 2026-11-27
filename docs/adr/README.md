@@ -8,3 +8,4 @@
 | [0004](0004-simulacao-padrao.md) | Simulação como padrão para gravações externas | aceita |
 | [0005](0005-coleta-direta-opcional.md) | Coleta direta opcional e desligada por padrão | aceita |
 | [0006](0006-documentacao-automatica.md) | Documentação automática: o observado vence no NetBox, exceto nome, tags e agrupamentos | aceita |
+| [0007](0007-divergencias-no-postgres.md) | Divergências da importação no PostgreSQL, também em dry-run, com CSV como exportação | aceita (0.5) |

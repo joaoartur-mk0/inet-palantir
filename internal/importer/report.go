@@ -18,6 +18,8 @@ var header = []string{"objeto", "campo", "netbox", "netdisco", "librenms", "esco
 // cabeçalho, mesmo vazia. Os mesmos dados dão os mesmos arquivos. Devolve
 // os caminhos gravados.
 func WriteCSV(dir string, res *Result) ([]string, error) {
+	// Diretório precisa do bit x: 0750 é o layout de deploy-lxc.md.
+	// nosemgrep: incorrect-default-permission
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, fmt.Errorf("criar %s: %w", dir, err)
 	}
@@ -37,7 +39,9 @@ func WriteCSV(dir string, res *Result) ([]string, error) {
 }
 
 func writeSheet(path string, rows [][]string) (err error) {
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640) //nolint:gosec // caminho vem da configuração ou da flag --out
+	// 0640 dentro do diretório 0750 do usuário palantir (deploy-lxc.md).
+	// nosemgrep: incorrect-default-permission
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640) // #nosec G304 G302 -- caminho vem da configuração ou da flag --out; 0640 dentro do diretório 0750 do usuário palantir (deploy-lxc.md), sem segredos
 	if err != nil {
 		return fmt.Errorf("criar %s: %w", path, err)
 	}

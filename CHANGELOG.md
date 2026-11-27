@@ -63,9 +63,16 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   provisionamento nunca descartados ao fim das tentativas (M3.2, R12).
 - Evento de IP no IPAM provisiona o device dono do IP; device sem nome no
   NetBox não é provisionado (M3.1, M3.2).
+- Troca de IP pendente é conferida de novo de hora em hora, sem esperar
+  outro evento do NetBox, até a pendência fechar (M3.2, R9, R12).
 
 ### Outros
 
+- CI fundido com a seção 8.4: gofmt, golangci-lint, govulncheck, gosec,
+  testes com PostgreSQL 16 (falham sem Docker no CI, em vez de pulados),
+  código gerado em dia, build e opengrep, todos com versão fixa; `make
+  check` ganha o `gosec`, e os falsos positivos dele são justificados com
+  `#nosec` (M0.1).
 - Seed local e permissões do LXC: `add` em journal entry para o usuário
   `palantir` (M3.5).
 - Ambiente local: `make docker-base` cria o webhook e a event rule do

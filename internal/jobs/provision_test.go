@@ -25,6 +25,16 @@ type fakeProvisioner struct {
 	out       provision.Outcome
 	err       error // devolvido por Provision e Remove
 	failed    int
+	// recheck é o resultado de RecheckIP; rechecks conta as chamadas.
+	recheck  bool
+	rechecks int
+}
+
+func (f *fakeProvisioner) RecheckIP(context.Context, int) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.rechecks++
+	return f.recheck, nil
 }
 
 func (f *fakeProvisioner) Provision(_ context.Context, id int, del *provision.Deleted) (provision.Outcome, error) {
@@ -278,4 +288,64 @@ func TestEventoComJobAdiadoGanhaAcompanhamento(t *testing.T) {
 	var after int64
 	require.NoError(t, c.pool.QueryRow(ctx, `SELECT coalesce(max((args->>'after')::bigint), 0) FROM river_job WHERE kind = 'provision_device'`).Scan(&after))
 	assert.Equal(t, res.Job.ID, after)
+}
+
+func TestR12_TrocaDeIPPendenteAgendaUmaConferencia(t *testing.T) {
+	fp := &fakeProvisioner{out: provision.Outcome{Recheck: true}}
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: fp, RemovalGrace: time.Hour, Debounce: time.Millisecond})
+	require.NoError(t, c.Start(ctx))
+	t.Cleanup(func() { _ = c.Stop(context.WithoutCancel(ctx)) })
+
+	evento(ctx, t, c, "ip1", "dcim.device", 42, nil)
+	require.Eventually(t, func() bool { return len(fp.calls()) == 1 }, 20*time.Second, 100*time.Millisecond)
+	evento(ctx, t, c, "ip2", "dcim.device", 42, nil)
+	require.Eventually(t, func() bool { return len(fp.calls()) == 2 }, 20*time.Second, 100*time.Millisecond)
+	var n int
+	var later bool
+	require.Eventually(t, func() bool {
+		return c.pool.QueryRow(ctx, `SELECT count(*), coalesce(bool_and(scheduled_at > now() + interval '50 minutes'), false)
+			FROM river_job WHERE kind = 'provision_device' AND (args->>'recheck')::bool AND state = 'scheduled'`).Scan(&n, &later) == nil && n == 1
+	}, 10*time.Second, 100*time.Millisecond)
+	assert.True(t, later, "confere de novo em 1 h (R12)")
+	var total int
+	require.NoError(t, c.pool.QueryRow(ctx, `SELECT count(*) FROM river_job WHERE kind = 'provision_device' AND (args->>'recheck')::bool`).Scan(&total))
+	assert.Equal(t, 1, total, "uma conferência por device, mesmo com vários eventos")
+}
+
+func TestConferenciaQueRodaAgendaAProxima(t *testing.T) {
+	fp := &fakeProvisioner{recheck: true, out: provision.Outcome{Provisioned: true, ScheduleRemoval: true}}
+	pc := &fakePostCheck{}
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: fp, RemovalGrace: time.Hour, PostCheck: pc})
+	require.NoError(t, c.Start(ctx))
+	t.Cleanup(func() { _ = c.Stop(context.WithoutCancel(ctx)) })
+	res, err := c.River.Insert(ctx, ProvisionDeviceArgs{NetBoxID: 42, Recheck: true}, &river.InsertOpts{
+		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}})
+	require.NoError(t, err)
+	var after int64
+	require.Eventually(t, func() bool {
+		return c.pool.QueryRow(ctx, `SELECT coalesce(max((args->>'after')::bigint), 0) FROM river_job
+			WHERE kind = 'provision_device' AND (args->>'recheck')::bool AND state = 'scheduled'`).Scan(&after) == nil && after != 0
+	}, 20*time.Second, 100*time.Millisecond)
+	assert.Equal(t, res.Job.ID, after, "a próxima conferência não é engolida pela que está rodando")
+	assert.Empty(t, fp.calls(), "a conferência não roda a tabela 3.3 (cadastro, descoberta)")
+	assert.Empty(t, pc.calls(), "nem anuncia de novo no journal e no Telegram")
+	var n int
+	require.NoError(t, c.pool.QueryRow(ctx, `SELECT count(*) FROM river_job WHERE kind IN ('remove_device', 'post_provision_check')`).Scan(&n))
+	assert.Zero(t, n, "nem agenda remoção ou aviso")
+}
+
+func TestConferenciaFechadaNaoAgendaOutra(t *testing.T) {
+	fp := &fakeProvisioner{}
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: fp, RemovalGrace: time.Hour})
+	require.NoError(t, c.Start(ctx))
+	t.Cleanup(func() { _ = c.Stop(context.WithoutCancel(ctx)) })
+	_, err := c.River.Insert(ctx, ProvisionDeviceArgs{NetBoxID: 42, Recheck: true}, nil)
+	require.NoError(t, err)
+	var state string
+	require.Eventually(t, func() bool {
+		return c.pool.QueryRow(ctx, `SELECT state FROM river_job WHERE kind = 'provision_device'`).Scan(&state) == nil && state == "completed"
+	}, 20*time.Second, 100*time.Millisecond)
+	var n int
+	require.NoError(t, c.pool.QueryRow(ctx, `SELECT count(*) FROM river_job WHERE kind = 'provision_device'`).Scan(&n))
+	assert.Equal(t, 1, n, "a pendência fechou: a cadeia termina")
 }

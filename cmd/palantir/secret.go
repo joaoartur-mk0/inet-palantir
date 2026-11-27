@@ -93,7 +93,7 @@ func parseWithPositionals(fs *flag.FlagSet, args []string) ([]string, error) {
 // nível, para regravar sem perder comentários nem as chaves que o comando
 // não conhece.
 func readSecretsFile(path string) ([]byte, *yaml.Node, error) {
-	raw, err := os.ReadFile(path) //nolint:gosec // caminho do secrets.yaml escolhido pelo operador
+	raw, err := os.ReadFile(path) // #nosec G304 -- caminho do secrets.yaml escolhido pelo operador
 	if err != nil {
 		return nil, nil, fmt.Errorf("ler segredos: %w (crie com palantir setup)", err)
 	}

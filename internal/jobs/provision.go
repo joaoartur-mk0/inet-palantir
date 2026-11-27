@@ -25,6 +25,9 @@ type Provisioner interface {
 	// Remove devolve wait > 0 quando a carência da última desativação
 	// ainda não acabou (R8).
 	Remove(ctx context.Context, netboxID int, del *provision.Deleted, since time.Time) (wait time.Duration, err error)
+	// RecheckIP confere uma troca de IP pendente sem executar a tabela 3.3;
+	// pending diz se ela segue aberta.
+	RecheckIP(ctx context.Context, netboxID int) (pending bool, err error)
 }
 
 // Provisioning liga os jobs de provisionamento (0.4) ao serviço.
@@ -74,6 +77,9 @@ type ProvisionDeviceArgs struct {
 	// chegou: ele pode ter lido o NetBox antes da mudança, então um job de
 	// acompanhamento roda depois (um por job em execução).
 	After int64 `json:"after,omitempty" river:"unique"`
+	// Recheck: conferência de uma troca de IP pendente, sem evento do
+	// NetBox (no máximo uma agendada por device).
+	Recheck bool `json:"recheck,omitempty" river:"unique"`
 }
 
 // Kind é o nome do job no River.
@@ -261,6 +267,9 @@ func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[Provisi
 		return river.JobSnooze(lockedRetry) // outro job do device rodando
 	}
 	defer release()
+	if job.Args.Recheck {
+		return w.recheck(ctx, job)
+	}
 	out, err := w.prov.Service.Provision(ctx, job.Args.NetBoxID, job.Args.Deleted)
 	if err != nil && job.Attempt >= job.MaxAttempts {
 		// Última tentativa: o job não é descartado, porque nenhum outro
@@ -302,6 +311,11 @@ func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[Provisi
 			return errors.Join(err, fmt.Errorf("agendar a remoção do device %d: %w", job.Args.NetBoxID, ierr))
 		}
 	}
+	if out.Recheck {
+		if ierr := scheduleRecheck(ictx, client, job); ierr != nil {
+			return errors.Join(err, ierr)
+		}
+	}
 	if out.Provisioned && w.prov.PostCheck != nil {
 		pc := PostProvisionCheckArgs{NetBoxID: job.Args.NetBoxID}
 		if _, ierr := client.Insert(ictx, pc, &river.InsertOpts{ScheduledAt: time.Now().Add(w.prov.PostCheckDelay)}); ierr != nil {
@@ -309,6 +323,43 @@ func (w *provisionDeviceWorker) Work(ctx context.Context, job *river.Job[Provisi
 		}
 	}
 	return err
+}
+
+// recheck confere a troca de IP pendente (sem a tabela 3.3, sem cadastro,
+// descoberta, aviso nem remoção) e agenda a próxima enquanto ela seguir
+// aberta. Ferramenta ou banco fora: adia em vez de descartar, porque nenhum
+// evento recomeçaria a conferência.
+func (w *provisionDeviceWorker) recheck(ctx context.Context, job *river.Job[ProvisionDeviceArgs]) error {
+	pending, err := w.prov.Service.RecheckIP(ctx, job.Args.NetBoxID)
+	if err != nil {
+		w.log.WarnContext(ctx, "conferência da troca de IP falhou; nova tentativa depois", "netbox_id", job.Args.NetBoxID, "erro", err.Error())
+		return river.JobSnooze(provision.RecheckDelay)
+	}
+	if !pending {
+		return nil
+	}
+	ictx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
+	defer cancel()
+	return scheduleRecheck(ictx, river.ClientFromContext[pgx.Tx](ctx), job)
+}
+
+// scheduleRecheck agenda a conferência da troca de IP para depois de
+// RecheckDelay (R12: com intervalo), no máximo uma por device. A troca é
+// corrigida à mão nas ferramentas, sem evento do NetBox.
+func scheduleRecheck(ctx context.Context, client *river.Client[pgx.Tx], job *river.Job[ProvisionDeviceArgs]) error {
+	rc := ProvisionDeviceArgs{NetBoxID: job.Args.NetBoxID, Recheck: true}
+	opts := &river.InsertOpts{ScheduledAt: time.Now().Add(provision.RecheckDelay),
+		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}}
+	res, err := client.Insert(ctx, rc, opts)
+	if err == nil && res.UniqueSkippedAsDuplicate && res.Job != nil && res.Job.ID == job.ID {
+		// A conferência que está rodando é esta: a próxima vem depois dela.
+		rc.After = job.ID
+		_, err = client.Insert(ctx, rc, opts)
+	}
+	if err != nil {
+		return fmt.Errorf("agendar a conferência da troca de IP do device %d: %w", job.Args.NetBoxID, err)
+	}
+	return nil
 }
 
 type removeDeviceWorker struct {

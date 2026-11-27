@@ -63,7 +63,7 @@ O SQL é escrito à mão em `queries/` e o código Go é gerado em `internal/sto
 
 ## Testes
 
-Os testes de banco usam `internal/store/storetest`: um PostgreSQL 16 em contêiner (testcontainers-go) por pacote de teste, com um banco novo por teste. Sem Docker ou Podman disponível, esses testes são pulados. No Podman rootless, o `make test` define `TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED=true` para que os contêineres sejam removidos ao fim.
+Os testes de banco usam `internal/store/storetest`: um PostgreSQL 16 em contêiner (testcontainers-go) por pacote de teste, com um banco novo por teste. Sem Docker ou Podman disponível, esses testes são pulados, exceto com `PALANTIR_REQUIRE_DOCKER` definida (o CI define), quando falham: um CI verde nunca esconde os testes de banco. No Podman rootless, o `make test` define `TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED=true` para que os contêineres sejam removidos ao fim.
 
 ## Retenção
 

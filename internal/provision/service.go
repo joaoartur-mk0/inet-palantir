@@ -165,7 +165,14 @@ type Outcome struct {
 	// Provisioned: algo foi cadastrado ou descoberto de fato (apply); o
 	// post_provision_check confere depois.
 	Provisioned bool
+	// Recheck: a troca de IP segue pendente (apply). A correção é feita à
+	// mão nas ferramentas, sem evento do NetBox: o job confere de novo
+	// depois de RecheckDelay.
+	Recheck bool
 }
+
+// RecheckDelay é a espera entre conferências de uma troca de IP pendente.
+const RecheckDelay = time.Hour
 
 // target é a identidade do device nas ferramentas.
 type target struct {
@@ -300,18 +307,54 @@ func (s *Service) snmp(d *model.Device) (config.SNMPCredential, string) {
 // orphanCheck: o librenms_id do device saindo não existe mais, mas o
 // LibreNMS pode ter outro device com o IP dele (recadastrado à mão). Sem
 // cair para o IP na decisão, o caso vira pendência (R9).
-func (s *Service) orphanCheck(ctx context.Context, netboxID int, t target) error {
+// open informa se a pendência ficou aberta.
+func (s *Service) orphanCheck(ctx context.Context, netboxID int, t target) (open bool, err error) {
 	_, found, err := s.Monitor.Lookup(ctx, 0, t.ip)
 	if err != nil {
-		return fmt.Errorf("ler o device no librenms: %w", err)
+		return false, fmt.Errorf("ler o device no librenms: %w", err)
 	}
 	if found == 0 {
-		return s.Rec.ResolvePending(ctx, PendingLibreNMSOrphan, pendingKey(netboxID))
+		return false, s.Rec.ResolvePending(ctx, PendingLibreNMSOrphan, pendingKey(netboxID))
 	}
 	s.Log.WarnContext(ctx, "librenms_id antigo e um device do LibreNMS com o IP do device saindo", "device", t.name, "librenms_id", t.libreID, "encontrado", found)
-	return s.Rec.OpenPending(ctx, PendingLibreNMSOrphan, pendingKey(netboxID), map[string]any{"device": t.name, "netbox_id": netboxID,
+	return true, s.Rec.OpenPending(ctx, PendingLibreNMSOrphan, pendingKey(netboxID), map[string]any{"device": t.name, "netbox_id": netboxID,
 		"librenms_id": t.libreID, "librenms_id_com_o_ip": found, "ip": t.ip.String(),
 		"motivo": "o librenms_id do device não existe mais e há outro device do LibreNMS com o IP dele: confira e desative ou remova à mão"})
+}
+
+// RecheckIP é a conferência de uma troca de IP pendente, sem evento do
+// NetBox: só lê o device e as ferramentas e abre ou fecha a pendência
+// PendingIPChanged; não cadastra, não descobre, não desativa e não agenda
+// nada. pending diz se a pendência segue aberta em apply (o job confere de
+// novo depois de RecheckDelay). Device excluído ou saindo: a remoção cuida
+// dele, e a conferência termina.
+func (s *Service) RecheckIP(ctx context.Context, netboxID int) (pending bool, err error) {
+	d, err := s.NetBox.Device(ctx, netboxID)
+	if errors.Is(err, model.ErrUnnamedDevice) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("ler o device %d no netbox: %w", netboxID, err)
+	}
+	if d == nil || d.Status == StatusDecommissioning || s.Mode != model.Apply {
+		return false, nil
+	}
+	t, _, err := s.identify(ctx, netboxID, d, nil)
+	if err != nil {
+		return false, err
+	}
+	libreID := t.libreID
+	if libreID == 0 && t.ip.IsValid() {
+		// Mesma identidade de current: sem librenms_id, pelo IP.
+		if _, libreID, err = s.Monitor.Lookup(ctx, 0, t.ip); err != nil {
+			return false, fmt.Errorf("ler o device no librenms: %w", err)
+		}
+	}
+	ipc, err := s.ipChanged(ctx, netboxID, d, libreID)
+	if err != nil {
+		return false, err
+	}
+	return ipc.pending, nil
 }
 
 // Failed registra um provisionamento que falhou em todas as tentativas.
@@ -320,42 +363,51 @@ func (s *Service) Failed(ctx context.Context, netboxID int, cause error) error {
 		"motivo": "o provisionamento falhou em todas as tentativas; nova tentativa a cada hora"})
 }
 
-// ipChanged devolve o IP antigo quando o IP primário de um device active
-// (sem netdisco_ip, que segue o primário) não é mais o guardado no id_map,
-// e abre ou fecha a pendência PendingIPChanged.
-func (s *Service) ipChanged(ctx context.Context, netboxID int, d *model.Device, libreID int) (netip.Addr, bool, error) {
-	if d == nil || d.Status != StatusActive {
-		return netip.Addr{}, false, nil
+// ipChange é o resultado de ipChanged.
+type ipChange struct {
+	// old é o IP antigo que o Netdisco ainda conhece (remoção à mão).
+	old netip.Addr
+	// moved: o IP do Netdisco não é mais o guardado no id_map.
+	moved bool
+	// pending: a pendência PendingIPChanged ficou aberta.
+	pending bool
+}
+
+// ipChanged confere a troca de IP de um device active: o IP do Netdisco
+// (netdisco_ip ou o primário) contra o guardado no id_map, e o IP que o
+// LibreNMS consulta contra o primário. Abre ou fecha a pendência
+// PendingIPChanged; o id_map só passa ao IP novo com a troca concluída.
+// Vale para todo device que segue nas ferramentas (active, planned,
+// offline...); o que sai (decommissioning, excluído) tem os dois IPs
+// removidos na remoção.
+func (s *Service) ipChanged(ctx context.Context, netboxID int, d *model.Device, libreID int) (ipChange, error) {
+	if d == nil || d.Status == StatusDecommissioning {
+		return ipChange{}, nil
 	}
 	// Netdisco: o IP com que ele conhece o device (netdisco_ip ou, sem ele,
 	// o primário) contra o guardado no id_map. Enquanto o Netdisco ainda
 	// conhece o IP antigo, a troca fica pendente (remoção à mão).
 	cur := cmp.Or(d.IDs.NetdiscoIP, d.MgmtIP)
+	if !cur.IsValid() {
+		// Sem IP atual não há como conferir a troca: a pendência, se houver,
+		// fica como está até o device ganhar um IP (evento do NetBox).
+		return ipChange{}, nil
+	}
 	var ndOld netip.Addr
 	ndChanged := false
-	if cur.IsValid() {
-		_, ids, ok, err := s.Rec.IDsByNetBoxID(ctx, netboxID)
+	_, ids, ok, err := s.Rec.IDsByNetBoxID(ctx, netboxID)
+	if err != nil {
+		return ipChange{}, err
+	}
+	if ok && ids.NetdiscoIP.IsValid() && ids.NetdiscoIP != cur {
+		ndChanged = true
+		oldKnown, err := s.Topology.Known(ctx, ids.NetdiscoIP)
 		if err != nil {
-			return netip.Addr{}, false, err
+			return ipChange{}, fmt.Errorf("ler o device no netdisco: %w", err)
 		}
-		if ok && ids.NetdiscoIP.IsValid() && ids.NetdiscoIP != cur {
-			ndChanged = true
-			oldKnown, err := s.Topology.Known(ctx, ids.NetdiscoIP)
-			if err != nil {
-				return netip.Addr{}, false, fmt.Errorf("ler o device no netdisco: %w", err)
-			}
-			switch {
-			case oldKnown:
-				// O Netdisco ainda tem o device no IP antigo: remover à mão.
-				ndOld = ids.NetdiscoIP
-			case s.Mode == model.Apply:
-				// O IP antigo não está no Netdisco: nada a remover; o id_map
-				// passa ao IP novo, e a descoberta dele é conferida pelo
-				// post_provision_check.
-				if err := s.Rec.SaveIDs(ctx, d.Name, model.ExternalIDs{NetBox: netboxID, NetdiscoIP: cur}); err != nil {
-					return netip.Addr{}, false, err
-				}
-			}
+		if oldKnown {
+			// O Netdisco ainda tem o device no IP antigo: remover à mão.
+			ndOld = ids.NetdiscoIP
 		}
 	}
 	// LibreNMS, por conta própria: o IP que ele consulta deve ser o
@@ -366,7 +418,7 @@ func (s *Service) ipChanged(ctx context.Context, netboxID int, d *model.Device, 
 	if libreID != 0 && d.MgmtIP.IsValid() {
 		addr, exists, err := s.Monitor.Address(ctx, libreID)
 		if err != nil {
-			return netip.Addr{}, false, fmt.Errorf("ler o device no librenms: %w", err)
+			return ipChange{}, fmt.Errorf("ler o device no librenms: %w", err)
 		}
 		switch {
 		case !exists:
@@ -379,9 +431,17 @@ func (s *Service) ipChanged(ctx context.Context, netboxID int, d *model.Device, 
 	}
 	if !ndOld.IsValid() && !libreStale {
 		if s.Mode != model.Apply {
-			return netip.Addr{}, ndChanged, nil // em dry-run nada é atualizado: a pendência fica
+			return ipChange{moved: ndChanged}, nil // em dry-run nada é atualizado: a pendência fica
 		}
-		return netip.Addr{}, ndChanged, s.Rec.ResolvePending(ctx, PendingIPChanged, pendingKey(netboxID))
+		if ndChanged {
+			// Troca concluída (o IP antigo não está no Netdisco e o LibreNMS
+			// consulta o novo): o id_map passa ao IP novo, e a descoberta
+			// dele é conferida pelo post_provision_check.
+			if err := s.Rec.SaveIDs(ctx, d.Name, model.ExternalIDs{NetBox: netboxID, NetdiscoIP: cur}); err != nil {
+				return ipChange{}, err
+			}
+		}
+		return ipChange{moved: ndChanged}, s.Rec.ResolvePending(ctx, PendingIPChanged, pendingKey(netboxID))
 	}
 	detail := map[string]any{"device": d.Name, "netbox_id": netboxID, "ip_novo": d.MgmtIP.String(),
 		"motivo": "o IP do device mudou: troque o hostname no LibreNMS e remova o device antigo do Netdisco à mão"}
@@ -393,7 +453,7 @@ func (s *Service) ipChanged(ctx context.Context, netboxID int, d *model.Device, 
 	}
 	s.Log.WarnContext(ctx, "IP do device mudou depois do provisionamento", "device", d.Name, "novo", d.MgmtIP.String(),
 		"netdisco_antigo", ndOld.String(), "librenms", libreAddr.String())
-	return ndOld, ndChanged, s.Rec.OpenPending(ctx, PendingIPChanged, pendingKey(netboxID), detail)
+	return ipChange{old: ndOld, moved: ndChanged, pending: true}, s.Rec.OpenPending(ctx, PendingIPChanged, pendingKey(netboxID), detail)
 }
 
 // claims diz se o vínculo do device saindo já é de outro device do
@@ -508,6 +568,13 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	d, err := s.NetBox.Device(ctx, netboxID)
 	if errors.Is(err, model.ErrUnnamedDevice) {
 		s.Log.InfoContext(ctx, "device sem nome no netbox: não é provisionado", "netbox_id", netboxID)
+		// O job termina aqui: as pendências do provisionamento não valem
+		// mais e nada mais as fecharia.
+		for _, k := range []string{PendingBlocked, PendingFailed, PendingIPChanged} {
+			if err := s.Rec.ResolvePending(ctx, k, pendingKey(netboxID)); err != nil {
+				return Outcome{}, err
+			}
+		}
 		return Outcome{}, nil
 	}
 	if err != nil {
@@ -543,7 +610,7 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 			return Outcome{}, fmt.Errorf("ler o device no netdisco: %w", err)
 		}
 	}
-	oldIP, ipMoved, err := s.ipChanged(ctx, netboxID, d, cmp.Or(t.libreID, libreID))
+	ipc, err := s.ipChanged(ctx, netboxID, d, cmp.Or(t.libreID, libreID))
 	if err != nil {
 		return Outcome{}, err
 	}
@@ -577,14 +644,20 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	}
 	snmp, snmpProblem := s.snmp(d)
 	dec := Decide(Input{Device: d, Current: cur, HasSNMP: snmpProblem == "", SNMPProblem: snmpProblem})
+	if leaving && t.libreID != 0 && cur.LibreNMS == LibreNMSAbsent && t.ip.IsValid() {
+		orphan, err := s.orphanCheck(ctx, netboxID, t)
+		if err != nil {
+			return Outcome{}, err
+		}
+		if orphan {
+			// Sem nada a remover, nenhum outro job voltaria ao device: a
+			// remoção agendada fecha a pendência quando termina.
+			dec.ScheduleRemoval = true
+		}
+	}
 	if d == nil && !dec.ScheduleRemoval && s.Mode == model.Apply {
 		// Excluído e em nenhuma ferramenta: as pendências dele fecham.
 		if err := s.resolveExit(ctx, netboxID); err != nil {
-			return Outcome{}, err
-		}
-	}
-	if leaving && t.libreID != 0 && cur.LibreNMS == LibreNMSAbsent && t.ip.IsValid() {
-		if err := s.orphanCheck(ctx, netboxID, t); err != nil {
 			return Outcome{}, err
 		}
 	}
@@ -626,7 +699,7 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		}
 	}
 
-	out := Outcome{ScheduleRemoval: dec.ScheduleRemoval}
+	out := Outcome{ScheduleRemoval: dec.ScheduleRemoval, Recheck: ipc.pending && s.Mode == model.Apply}
 	learned := model.ExternalIDs{}
 	if d != nil && libreID != 0 && libreID != d.IDs.LibreNMS && !c.libre {
 		learned.LibreNMS = libreID // já estava no LibreNMS sem o vínculo no NetBox
@@ -683,7 +756,7 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 				}
 				// A descoberta do IP novo depois de uma troca também é
 				// conferida (nenhum outro evento a confirmaria).
-				out.Provisioned = out.Provisioned || first || ipMoved
+				out.Provisioned = out.Provisioned || first || ipc.moved
 			}
 		}
 	}
@@ -714,7 +787,7 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 			libre = cmp.Or(libre, libreID)
 		}
 		ids := model.ExternalIDs{NetBox: netboxID, LibreNMS: libre, NetdiscoIP: t.netdiscoIP}
-		if oldIP.IsValid() || t.oldNetdiscoIP.IsValid() {
+		if ipc.old.IsValid() || t.oldNetdiscoIP.IsValid() {
 			// O IP antigo de uma troca não concluída fica no id_map (também
 			// com o device saindo): a remoção tira os dois.
 			ids.NetdiscoIP = netip.Addr{}

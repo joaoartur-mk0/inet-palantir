@@ -40,7 +40,7 @@ type role struct {
 // destino de model.FieldFirmware, decisão de 2026-11-11).
 const (
 	cfCollect    = "palantir_collect"
-	cfCredential = "credential_profile" //nolint:gosec // nome do custom field, não credencial
+	cfCredential = "credential_profile" // #nosec G101 -- nome do custom field, não credencial
 )
 
 var choiceSets = []choiceSet{

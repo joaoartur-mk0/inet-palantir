@@ -15,7 +15,7 @@ import (
 )
 
 // adminTokenEnv é a variável do token de administrador do netbox-init.
-const adminTokenEnv = "PALANTIR_NETBOX_ADMIN_TOKEN" //nolint:gosec // nome da variável, não credencial
+const adminTokenEnv = "PALANTIR_NETBOX_ADMIN_TOKEN" // #nosec G101 -- nome da variável, não credencial
 
 // errInitFailed indica objetos do cadastro base que não foram criados.
 var errInitFailed = errors.New("há objetos do cadastro base que não foram criados")

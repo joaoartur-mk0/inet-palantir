@@ -80,6 +80,8 @@ func sampleDevices(fsys fs.FS, dir, file string) (map[string]any, []string) {
 		if !e.IsDir() {
 			continue
 		}
+		// fs.FS usa sempre "/": path.Join é o certo aqui, não filepath.Join.
+		// nosemgrep: use-filepath-join
 		v, err := readJSON(fsys, path.Join(dir, e.Name(), file))
 		if err != nil {
 			continue

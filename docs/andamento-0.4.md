@@ -1,23 +1,20 @@
 # Andamento da 0.4 · Provisionamento
 
-> Estado do trabalho em 2026-11-26, para continuar em outro ambiente. Ao lançar a 0.4.0, este arquivo sai do repositório (o CHANGELOG e o roadmap passam a registrar a versão).
+> Estado do trabalho em 2026-11-26 (atualizado depois da rodada 26 de revisão), para continuar em outro ambiente. Ao lançar a 0.4.0, este arquivo sai do repositório (o CHANGELOG e o roadmap passam a registrar a versão).
 
 ## Onde está
 
-- **Implementado:** M3.1 a M3.5, em 29 commits depois de `v0.3.0` (`3e18e5a`). As fases 1 a 6 do plano aprovado entraram de `6af4c28` a `43c1882`; o resto são correções das rodadas de revisão.
+- **Implementado:** M3.1 a M3.5, em 33 commits depois de `v0.3.0` (`3e18e5a`). As fases 1 a 6 do plano aprovado entraram de `6af4c28` a `43c1882`; o resto são correções das rodadas de revisão.
 - **Testes:** `make check` verde no último commit (os testes de banco às vezes estouram o prazo ao subir o PostgreSQL no Podman da máquina antiga; rodar de novo resolve).
-- **Ambiente local:** `make docker-test` passou do zero com o webhook real do NetBox 4.7.4, em dry-run e em apply contra os fakes, antes das últimas rodadas de revisão. Precisa rodar de novo antes do release.
+- **Revisão:** 26 rodadas; a 26 veio sem achado. As rodadas 23 a 25 fecharam pendências que ficavam abertas sem evento do NetBox (órfã de device fora das ferramentas, troca de IP corrigida à mão, device sem nome) e criaram a conferência da troca de IP de hora em hora (`provision_device` com `recheck`, que só lê).
+- **Ambiente local:** `make docker-test` passou do zero com o webhook real do NetBox 4.7.4, em dry-run e em apply contra os fakes, depois da rodada 26 (commit `ba7ac5c`).
 - **Não publicado:** nenhum push da 0.4 ainda; a 0.3.0 está no GitHub.
 
 ## Próximos passos, na ordem
 
-1. **Rodadas de `/code-review`** em `3e18e5a..HEAD` até uma rodada sem achado `important`. Foram 22; os achados ficam cada vez mais raros (quase todos sobre identidade do device nas ferramentas e pendências que não fecham). Em cada rodada, passar ao revisor:
-   - não reportar a regra dos fakes de serviço em dry-run (decidido, ver abaixo);
-   - não reportar o estilo dos assuntos de commit já feitos.
-   Corrigir, rodar `make check` (conferir o código de saída, não só o lint), commitar uma rodada por commit e repetir.
-2. **`make check` completo** e **`make docker-test` do zero** num projeto separado, em dry-run e em apply contra os fakes (ver "Teste local do provisionamento").
-3. **Validação no LXC pelo usuário**, primeiro em dry-run (ver checklist abaixo).
-4. **Release 0.4.0** depois da validação: `VERSION` → `0.4.0`, CHANGELOG (`[Não lançado]` → `[0.4.0] - <data>`, com parágrafo de abertura como as versões anteriores, e links de comparação), linha da 0.4 no roadmap como lançada, apagar este arquivo, commit `chore(release): versão 0.4.0` e tag anotada `v0.4.0`. Push só com pedido do usuário.
+1. ~~Rodadas de `/code-review` até uma rodada limpa~~ (rodada 26) e ~~`make check` e `make docker-test` do zero~~ (feitos depois da rodada 26).
+2. **Validação no LXC pelo usuário**, primeiro em dry-run (ver checklist abaixo).
+3. **Release 0.4.0** depois da validação: `VERSION` → `0.4.0`, CHANGELOG (`[Não lançado]` → `[0.4.0] - <data>`, com parágrafo de abertura como as versões anteriores, e links de comparação), linha da 0.4 no roadmap como lançada, apagar este arquivo, commit `chore(release): versão 0.4.0` e tag anotada `v0.4.0`. Push só com pedido do usuário.
 
 ## Decisões aprovadas da 0.4
 
@@ -72,6 +69,7 @@ Esperado no fim: `provisionamento em dry-run, nada gravado (R2)` e, em apply, `p
 - Go: `go.mod` fixa `toolchain go1.26.11`; com `GOTOOLCHAIN=auto` o Go baixa sozinho.
 - Testes de banco usam testcontainers com PostgreSQL 16 (`internal/store/storetest`). Em Podman rootless é preciso `TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED=true` (o Makefile exporta). `make test` roda um pacote por vez.
 - `make generate` roda o sqlc e o oapi-codegen. **Não descartar a saída**: na rodada 20 descobriu-se que um erro do sqlc tinha passado em silêncio e o código gerado de `CountDiscovers` estava velho. Depois de mexer em `queries/`, conferir que `internal/store/*.gen.go` mudou.
+- Máquina sem IPv6 no kernel: o NetBox 4.7.4 da imagem ouve em `::` e não sobe ("Address family not supported"). Contorno local, fora do Git: um override de compose em `deploy/docker/.local/` que monta uma cópia do `launch-netbox.sh` com `--host "0.0.0.0"`, passado com `-f` no `up`. Build atrás de proxy HTTPS com CA próprio: uma variante do Dockerfile em `.local/` com o CA e o proxy no `apt` e no `go mod download`.
 - Arquivos locais do usuário que nunca entram em commit: `deploy/docker/palantir/config.yaml` e `deploy/docker/docker-compose.yml` quando editados na máquina dele, e tudo em `deploy/docker/.local/`.
 
 ## Regras de trabalho do projeto (resumo)

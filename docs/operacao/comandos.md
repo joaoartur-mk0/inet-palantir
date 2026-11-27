@@ -19,13 +19,14 @@ Pré-requisito: Go 1.26 no `PATH` (o `go.mod` fixa `toolchain go1.26.11`; com `G
 | --- | --- | --- |
 | `make help` | Lista os alvos com descrição | Para lembrar o nome de um alvo |
 | `make build` | Binário estático linux/amd64 em `bin/palantir`, com `VERSION` e o commit embutidos (`palantir --version`) | Para rodar o `palantir` fora do Docker |
-| `make test` | `go test -race -count=1 -p 1 ./...`. Os pacotes de banco sobem PostgreSQL 16 via testcontainers; `-p 1` roda um pacote por vez, porque em paralelo o Podman rootless trava | Depois de qualquer mudança de código |
-| `make check` | `fmt-check`, `lint`, `vuln` e `test`, nessa ordem; para no primeiro que falhar | Antes de todo commit (obrigatório) |
+| `make test` | `go test -race -count=1 -p 1 ./...`. Os pacotes de banco sobem PostgreSQL 16 via testcontainers; `-p 1` roda um pacote por vez, porque em paralelo o Podman rootless trava. Sem Docker, os testes de banco são pulados, a menos que `PALANTIR_REQUIRE_DOCKER` esteja definida (o CI define), quando falham | Depois de qualquer mudança de código |
+| `make check` | `fmt-check`, `lint`, `vuln`, `gosec` e `test`, nessa ordem; para no primeiro que falhar | Antes de todo commit (obrigatório) |
 | `make fmt-check` | Falha se algum `.go` do repositório estiver fora do `gofmt` | Parte do `check` |
 | `make lint` | `golangci-lint run ./...` com a versão fixada no Makefile | Parte do `check` |
 | `make vuln` | `govulncheck ./...` (ferramenta declarada no `go.mod`) | Parte do `check` |
+| `make gosec` | `gosec` na versão fixada no Makefile, severidade média para cima, sem o código gerado; como no CI, só aceita `#nosec` (não `//nolint`) | Parte do `check` |
 | `make generate` | `sqlc generate` (queries em `queries/`) e `go generate ./...` (cliente NetBox via oapi-codegen) | Depois de mudar `queries/`, `migrations/` ou o filtro do cliente NetBox |
-| `make tools` | Instala `golangci-lint` e `sqlc` nas versões fixadas em `bin/tools/` (o `sqlc` exige `gcc`) | Primeira vez numa máquina; os outros alvos instalam sob demanda |
+| `make tools` | Instala `golangci-lint`, `sqlc` e `gosec` nas versões fixadas em `bin/tools/` (o `sqlc` exige `gcc`) | Primeira vez numa máquina; os outros alvos instalam sob demanda |
 | `make fixtures` | Gera `testdata/netdisco` e `testdata/librenms` a partir das respostas brutas em `deploy/docker/.local/`, anonimizando com `tools/anonymize`. Usa `.local/anonymize-deny.txt` se existir e grava o relatório de vazamentos em `.local/anonymize-leaks.txt` | Ao capturar respostas novas das ferramentas; revise o diff antes de commitar (ver `testdata/README.md`) |
 | `make clean` | Remove `bin/palantir`, `dist/` e o cache de build do pacote | Para limpar artefatos |
 

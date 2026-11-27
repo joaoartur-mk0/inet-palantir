@@ -52,7 +52,7 @@ Checklist de todo PR:
 | Notificação | Bot API do Telegram via HTTP | Sem dependência extra |
 | Logs | `log/slog` em JSON | Padrão da biblioteca, fácil de filtrar |
 | Testes | `go test`, `testify`, `testcontainers-go` | Banco real nos testes de integração |
-| Qualidade | `golangci-lint`, `govulncheck` | Rodam no CI e no `make check` |
+| Qualidade | `golangci-lint`, `govulncheck`, `gosec`, `opengrep` | Rodam no CI; os três primeiros também no `make check` |
 | Entrega | Binário + systemd em LXC do Proxmox; imagem Docker apenas para testes locais | Simples de operar e de reverter |
 
 ### 2.1 Decisões de arquitetura
@@ -183,7 +183,7 @@ O arquivo de segredos nunca entra no Git; o repositório tem apenas `deploy/secr
 | `make generate` | Gera os clientes de API e o código `sqlc` |
 | `make test` | Testes unitários |
 | `make test-integration` | Testes contra o laboratório (exige `config.lab.yaml`) |
-| `make check` | `gofmt`, `golangci-lint`, `govulncheck` e testes |
+| `make check` | `gofmt`, `golangci-lint`, `govulncheck`, `gosec` e testes |
 | `make package` | `dist/inet-palantir-<versão>.tar.gz` com binário, unit systemd e configs de exemplo |
 | `make deploy HOST=<lxc>` | Copia o pacote para o LXC, guarda o binário anterior, roda `palantir migrate`, reinicia o serviço e confere `/readyz`; se falhar, volta sozinho para a versão anterior |
 | `make rollback HOST=<lxc>` | Restaura o binário anterior e reinicia |
@@ -645,7 +645,11 @@ Rodar nos equipamentos de teste, salvar a saída bruta e anonimizar (senhas, com
 
 ### 8.4 Qualidade e CI
 
-- `make check` roda `gofmt`, `golangci-lint`, `govulncheck` e `go test ./...`; precisa passar antes de qualquer PR.
+- `make check` roda `gofmt`, `golangci-lint`, `govulncheck`, `gosec` e `go test ./...`; precisa passar antes de qualquer PR.
+- O CI (`.github/workflows/ci.yml`, em push na `main` e em todo PR) roda o mesmo que o `make check`, em jobs separados, e mais: confere que `make generate` não muda nada (código do `sqlc` e do `oapi-codegen` em dia), gera o binário com `make build` e roda o `opengrep` com as regras comunitárias de Go e Dockerfile. Toda ferramenta tem versão fixa (no Makefile ou no workflow): uma versão nova não muda o resultado sem um commit.
+- No CI, `PALANTIR_REQUIRE_DOCKER=1` faz a falta de Docker reprovar os testes de banco em vez de pulá-los; na máquina do desenvolvedor, sem Docker, eles continuam pulados com aviso.
+- Alerta do `gosec` que não procede é marcado na linha com `// #nosec G<regra> -- <justificativa>`: o `gosec` rodado direto não lê `//nolint`, e o `golangci-lint` também respeita o `#nosec`.
+- Achado do `opengrep` que não procede leva, na linha anterior, um comentário com a justificativa e outro só com `nosemgrep: <id-da-regra>` (o fim do ID basta, por exemplo `nosemgrep: pgx-sqli`).
 - Todo PR descreve o que mudou, como foi testado e qual regra R foi afetada.
 - Atualizações de NetBox, Netdisco ou LibreNMS: baixar o novo schema para `docs/apis/`, regenerar clientes e rodar `make test-integration` no laboratório antes de atualizar produção.
 
@@ -705,6 +709,7 @@ Cada tarefa abaixo é uma branch e um PR. A coluna de aceite é o que você conf
 | M4.3 | Aprovar e marcar exceção, com gravação no NetBox e auditoria | Aprovação aparece no changelog do NetBox com o usuário de serviço e o nome de quem aprovou no journal |
 | M4.4 | Mapa físico pelos cabos do NetBox com estado observado (Cytoscape.js) | NOC confere o mapa de 2 POPs |
 | M4.5 | `daily_summary` no Telegram | Resumo com pendências novas, provisionamentos e mudanças |
+| M4.6 | Divergências da importação no PostgreSQL (ADR 0007): `import_runs` e `import_rows`, também em dry-run, retenção de 30 execuções, CSV exportado do banco | `TestR3_ReimportarCriaNovaExecucaoSemDuplicar`; `TestR9_` com as divergências no banco; CSV do banco igual ao gravado direto; dry-run não grava no NetBox (`TestR2_`) |
 
 ### M5 · Coletores
 

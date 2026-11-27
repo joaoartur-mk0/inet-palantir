@@ -12,7 +12,7 @@ import (
 
 const (
 	defaultConfigPath  = "/etc/inet-palantir/config.yaml"
-	defaultSecretsPath = "/etc/inet-palantir/secrets.yaml" //nolint:gosec // caminho do arquivo, não credencial
+	defaultSecretsPath = "/etc/inet-palantir/secrets.yaml" // #nosec G101 -- caminho do arquivo, não credencial
 )
 
 // configFlags registra --config e --secrets no FlagSet do subcomando.

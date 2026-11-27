@@ -53,7 +53,7 @@ O NetBox passa a comandar o LibreNMS e o Netdisco.
 
 Fecha o ciclo observado x pretendido, com o portal onde as pendências são decididas.
 
-- Tarefas: M4.1 `reconcile`; M4.2 portal e autenticação, com uma área de gerência (estado das fontes, teste de conexão e troca de credenciais, sobre a mesma lógica de `palantir check` e `palantir secret`); M4.3 aprovação e exceção; M4.4 mapa físico; M4.5 resumo diário.
+- Tarefas: M4.1 `reconcile`; M4.2 portal e autenticação, com uma área de gerência (estado das fontes, teste de conexão e troca de credenciais, sobre a mesma lógica de `palantir check` e `palantir secret`); M4.3 aprovação e exceção; M4.4 mapa físico; M4.5 resumo diário; M4.6 divergências da importação no PostgreSQL (ADR 0007).
 - Regras cobertas: R5.
 - Uso: pendências, aprovação com auditoria, mapa físico e resumo no Telegram.
 

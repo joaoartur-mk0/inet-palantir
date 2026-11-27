@@ -158,7 +158,7 @@ func readDeny(path string) ([]string, error) {
 	if path == "" {
 		return nil, nil
 	}
-	b, err := os.ReadFile(path) //nolint:gosec // caminho informado pelo desenvolvedor
+	b, err := os.ReadFile(path) // #nosec G304 -- caminho informado pelo desenvolvedor
 	if err != nil {
 		return nil, err
 	}
@@ -232,10 +232,12 @@ func run(rawDir, outDir, leaksFile string, deny []string) error {
 
 	for _, r := range results {
 		dst := filepath.Join(outDir, r.dst)
+		// Diretório de fixtures versionados: precisa do bit x.
+		// nosemgrep: incorrect-default-permission
 		if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
 			return err
 		}
-		if err := os.WriteFile(dst, encoded[r.dst], 0o644); err != nil { //nolint:gosec // fixtures anonimizados, versionados
+		if err := os.WriteFile(dst, encoded[r.dst], 0o644); err != nil { // #nosec G306 -- fixtures anonimizados e versionados no Git: 0644 como todo arquivo do repositório
 			return err
 		}
 	}
@@ -265,7 +267,7 @@ func find(dir, pattern string) (string, error) {
 }
 
 func decode(path string) (any, error) {
-	b, err := os.ReadFile(path) //nolint:gosec // caminho vem do manifesto fixo
+	b, err := os.ReadFile(path) // #nosec G304 -- caminho vem do manifesto fixo
 	if err != nil {
 		return nil, err
 	}

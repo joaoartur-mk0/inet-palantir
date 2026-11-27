@@ -60,7 +60,7 @@ de produção. Use testdata/, o ambiente Docker local e a configuração de labo
 - make build             binário estático linux/amd64
 - make test              testes unitários
 - make test-integration  testes contra o laboratório (exige config de lab)
-- make check             gofmt, golangci-lint, govulncheck e testes
+- make check             gofmt, golangci-lint, govulncheck, gosec e testes
 - make docker-up         ambiente local completo (NetBox local, fakes, Palantir), com cadastro base e token
 - make docker-seed       site e devices de exemplo no NetBox local
 - make docker-secret KEY=... troca um segredo local sem exibir e reinicia o Palantir

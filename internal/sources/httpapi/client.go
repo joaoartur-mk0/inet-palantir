@@ -198,7 +198,7 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 	if c.auth != nil {
 		c.auth(req)
 	}
-	resp, err := c.hc.Do(req) //nolint:gosec // URL conferida acima contra a base configurada
+	resp, err := c.hc.Do(req) // #nosec G704 -- inBase conferiu esquema, host e caminho contra a URL configurada; fora dela nada é enviado (R10)
 	if err != nil {
 		release()
 		return nil, fmt.Errorf("%s: %s %s: %w", c.name, req.Method, req.URL.Path, unwrapURL(err))

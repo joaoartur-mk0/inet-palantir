@@ -131,7 +131,7 @@ make generate          gera clientes de API (oapi-codegen) e código sqlc
 make build             binário estático linux/amd64 em bin/palantir
 make test              testes unitários
 make test-integration  testes contra o laboratório (exige config de lab)
-make check             gofmt, golangci-lint, govulncheck e testes
+make check             gofmt, golangci-lint, govulncheck, gosec e testes (o CI roda o mesmo, mais código gerado, build e opengrep)
 make docker-build      imagem local inet-palantir:dev
 make docker-up         ambiente local completo (NetBox local, fakes, Palantir), com cadastro base e token
 make docker-seed       site e devices de exemplo no NetBox local

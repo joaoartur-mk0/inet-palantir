@@ -11,12 +11,14 @@ GOLANGCI_VER := v2.15.0
 GOLANGCI     := $(TOOLS_DIR)/golangci-lint
 SQLC_VER     := v1.31.1
 SQLC         := $(TOOLS_DIR)/sqlc
+GOSEC_VER    := v2.30.0
+GOSEC        := $(TOOLS_DIR)/gosec
 
 # Testes de banco (testcontainers): o ryuk, que remove os contêineres ao fim,
 # precisa rodar privilegiado no Podman rootless. Inofensivo no Docker.
 export TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED ?= true
 
-.PHONY: help build test generate check fixtures fmt-check lint vuln tools clean
+.PHONY: help build test generate check fixtures fmt-check lint vuln gosec tools clean
 
 help: ## lista os alvos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -34,7 +36,7 @@ generate: $(SQLC) ## gera código (sqlc e clientes de API)
 	$(SQLC) generate
 	$(GO) generate ./...
 
-check: fmt-check lint vuln test ## gofmt, golangci-lint, govulncheck e testes
+check: fmt-check lint vuln gosec test ## gofmt, golangci-lint, govulncheck, gosec e testes
 
 # Respostas brutas e lista de termos proibidos ficam fora do Git (testdata/README.md).
 RAW_DIR := deploy/docker/.local
@@ -52,10 +54,18 @@ lint: $(GOLANGCI)
 vuln:
 	$(GO) tool govulncheck ./...
 
-tools: $(GOLANGCI) $(SQLC) ## instala ferramentas fixadas em bin/tools
+# gosec direto, como no CI: só lê #nosec (não //nolint). Severidade média
+# para cima, sem o código gerado.
+gosec: $(GOSEC)
+	$(GOSEC) -quiet -exclude-generated -severity medium ./...
+
+tools: $(GOLANGCI) $(SQLC) $(GOSEC) ## instala ferramentas fixadas em bin/tools
 
 $(GOLANGCI):
 	GOBIN=$(TOOLS_DIR) $(GO) install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_VER)
+
+$(GOSEC):
+	GOBIN=$(TOOLS_DIR) $(GO) install github.com/securego/gosec/v2/cmd/gosec@$(GOSEC_VER)
 
 # sqlc usa cgo (pg_query); exige gcc na máquina de desenvolvimento.
 $(SQLC):
