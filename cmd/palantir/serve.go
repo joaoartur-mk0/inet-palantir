@@ -99,6 +99,13 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Lis
 	}
 	api.RegisterHealth(router, readinessChecks(pool, schema, clients))
 	api.RegisterWebhook(router, webhookConfig(cfg, jc, log))
+	if err := registerPortal(router, cfg, pool, log); err != nil {
+		_ = ln.Close()
+		return err
+	}
+	if len(cfg.Portal.Sources) == 0 {
+		log.WarnContext(ctx, "portal.sources vazio: o portal aceita qualquer origem autenticada pelo proxy")
+	}
 	if len(cfg.NetBox.WebhookSources) == 0 {
 		log.WarnContext(ctx, "netbox.webhook_sources vazio: todo webhook do netbox será recusado")
 	}

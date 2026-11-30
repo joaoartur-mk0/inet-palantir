@@ -1,0 +1,15 @@
+{{define "content"}}{{with .Data}}
+<h2>Início</h2>
+<p>Pendências abertas: <a href="/pendencias">{{.Open}}</a></p>
+<h3>Jobs</h3>
+<table><tr><th>Job</th><th>Estado</th><th>Último fim</th><th>Último erro</th></tr>
+{{range .Jobs}}<tr><td>{{.Kind}}</td><td>{{.State}}</td><td>{{when .FinalizedAt}}</td><td class="erro">{{.LastError}}</td></tr>
+{{else}}<tr><td colspan="4" class="muted">nenhum job ainda</td></tr>{{end}}
+</table>
+<h3>Últimas execuções</h3>
+{{template "runs" .Runs}}
+{{end}}{{end}}
+{{define "runs"}}<table><tr><th>#</th><th>Gatilho</th><th>Modo</th><th>Início</th><th>Resumo</th></tr>
+{{range .}}<tr><td><a href="/execucoes/{{.ID}}">{{.ID}}</a></td><td>{{.Trigger}}</td><td>{{.Mode}}</td><td>{{when .StartedAt}}</td><td>{{summary .Summary}}{{if .RowsFrom}} <span class="muted">(linhas iguais às da #{{.RowsFrom}})</span>{{end}}</td></tr>
+{{else}}<tr><td colspan="5" class="muted">nenhuma execução ainda</td></tr>{{end}}
+</table>{{end}}

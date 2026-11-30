@@ -1,0 +1,11 @@
+{{define "content"}}{{with .Data}}
+<h2>Execução #{{.Run.ID}}</h2>
+<p>{{.Run.Trigger}} · {{.Run.Mode}} · {{.Run.Scope}} · {{when .Run.StartedAt}} · {{summary .Run.Summary}}</p>
+<p class="muted">CSV desta execução: <code>palantir import report --run {{.Run.ID}}</code></p>
+<form class="filtro" hx-get="/execucoes/{{.Run.ID}}/linhas" hx-target="#linhas" hx-trigger="change, keyup changed delay:400ms from:input">
+<label>Planilha <select name="planilha"><option value="">todas</option>{{range .Sheets}}<option{{if eq . $.Data.Filter.Sheet}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label>Ação <select name="acao"><option value="">todas</option>{{range .Actions}}<option{{if eq . $.Data.Filter.Action}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label>Objeto <input name="objeto" value="{{.Filter.Object}}"></label>
+</form>
+<div id="linhas">{{template "linhas" $}}</div>
+{{end}}{{end}}

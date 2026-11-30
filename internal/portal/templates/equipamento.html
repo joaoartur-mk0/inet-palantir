@@ -1,0 +1,21 @@
+{{define "content"}}{{with .Data}}
+<h2>Equipamento</h2>
+<form method="get" action="/equipamento"><input name="nome" value="{{.Name}}" placeholder="nome do device" autofocus> <button>Buscar</button></form>
+{{range .Devices}}
+<h3>{{.Map.CanonicalKey}}</h3>
+<p>NetBox: {{if .Map.NetboxID}}{{.Map.NetboxID}}{{else}}—{{end}} · LibreNMS: {{if .Map.LibrenmsID}}{{.Map.LibrenmsID}}{{else}}—{{end}} · Netdisco: {{if .Map.NetdiscoKey}}{{.Map.NetdiscoKey}}{{else}}—{{end}}</p>
+<h4>Pendências</h4>
+<table><tr><th>Tipo</th><th>Detalhe</th><th>Status</th><th>Última vez</th></tr>
+{{range .Pending}}<tr><td>{{.Kind}}</td><td>{{json .ObservedValue}}</td><td>{{.Status}}</td><td>{{when .LastSeen}}</td></tr>{{else}}<tr><td colspan="4" class="muted">nenhuma</td></tr>{{end}}
+</table>
+<h4>Provisionamento</h4>
+<table><tr><th>Quando</th><th>Ferramenta</th><th>Ação</th><th>Modo</th><th>Resultado</th><th>Detalhe</th></tr>
+{{range .Log}}<tr><td>{{when .CreatedAt}}</td><td>{{.Target}}</td><td>{{.Action}}</td><td>{{.Mode}}</td><td>{{.Result}}</td><td>{{json .Detail}}</td></tr>{{else}}<tr><td colspan="6" class="muted">nenhuma ação</td></tr>{{end}}
+</table>
+<h4>Na execução mais recente{{if $.Data.Run}} (#{{$.Data.Run.ID}}){{end}}</h4>
+<table><tr><th>Planilha</th><th>Objeto</th><th>Campo</th><th>NetBox</th><th>Escolhido</th><th>Regra</th><th>Ação</th></tr>
+{{range .Rows}}<tr><td>{{.Sheet}}</td><td>{{.Object}}</td><td>{{.Field}}</td><td>{{.Netbox}}</td><td>{{.Chosen}}</td><td>{{.Rule}}</td><td>{{.Action}}</td></tr>{{else}}<tr><td colspan="7" class="muted">nenhuma linha</td></tr>{{end}}
+</table>
+{{else}}{{if .Name}}<p class="muted">nenhum device com "{{.Name}}" no id_map</p>{{end}}{{end}}
+{{if .More}}<p class="muted">Mais de 10 devices com esse trecho; refine a busca.</p>{{end}}
+{{end}}{{end}}

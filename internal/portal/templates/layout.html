@@ -1,0 +1,26 @@
+{{define "layout"}}<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palantir</title>
+<script src="/static/htmx-2.0.11.min.js"></script>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;font-size:14px;color:#222}
+nav{background:#223;padding:.5em 1em}nav a{color:#fff;margin-right:1em;text-decoration:none}
+nav span{color:#aab;float:right}main{padding:1em}
+table{border-collapse:collapse;width:100%;margin:.5em 0 1.5em}th,td{border:1px solid #ccc;padding:3px 6px;text-align:left;vertical-align:top}
+th{background:#eee}.erro{color:#a00}.ok{color:#070}.muted{color:#777}
+button{margin-right:.3em}form.filtro *{margin-right:.5em}
+</style>
+</head>
+<body{{if .CSRF}} hx-headers='{"X-CSRF-Token": "{{.CSRF}}"}'{{end}}>
+<nav>
+<a href="/">Início</a><a href="/execucoes">Execuções</a><a href="/pendencias">Pendências</a><a href="/mudancas">Mudanças</a><a href="/equipamento">Equipamento</a>{{if .Approver}}<a href="/gerencia">Gerência</a>{{end}}
+<span>{{.User}} ({{if .Approver}}approver{{else}}viewer{{end}}) · palantir {{.Version}}</span>
+</nav>
+<main>
+{{template "content" .}}
+</main>
+</body>
+</html>{{end}}

@@ -168,3 +168,30 @@ func TestServeDesligaDeFormaGraciosa(t *testing.T) {
 		t.Fatal("serve não desligou")
 	}
 }
+
+func TestServePortalExigeUsuarioMasHealthNao(t *testing.T) {
+	var lc net.ListenConfig
+	l, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	addr := l.Addr().String()
+	require.NoError(t, l.Close())
+	nb, nd, ln := fonteFalsa(t), fonteFalsa(t), fonteFalsa(t)
+	s := subir(t, cfgTeste("postgres://palantir@"+addr+"/palantir?sslmode=disable&connect_timeout=2", nb.URL, nd.URL, ln.URL))
+	s.readyz(t)
+
+	status := func(path, user string) int {
+		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, s.base+path, nil)
+		if user != "" {
+			req.Header.Set("X-Forwarded-User", user)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	assert.Equal(t, http.StatusOK, status("/healthz", ""))
+	assert.Equal(t, http.StatusUnauthorized, status("/", ""))
+	assert.Equal(t, http.StatusUnauthorized, status("/api/v1/status", ""))
+	// 127.0.0.1 é proxy confiável por padrão: o cabeçalho vale.
+	assert.Equal(t, http.StatusOK, status("/static/htmx-2.0.11.min.js", "noc"))
+}

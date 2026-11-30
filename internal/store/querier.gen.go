@@ -21,6 +21,8 @@ type Querier interface {
 	// Retenção: fica com as @keep execuções mais recentes de cada gatilho e com
 	// as que guardam as linhas de outra (rows_from); as linhas vão junto.
 	DeleteOldImportRuns(ctx context.Context, keep int32) (int64, error)
+	// Vínculos de devices cujo nome (chave canônica) contém o trecho.
+	DeviceIDMapsByName(ctx context.Context, name string) ([]IDMap, error)
 	// A execução mais recente, de um dos @triggers, com as mesmas linhas
 	// (rows_hash); devolve a que guarda as linhas.
 	FindRunWithSameRows(ctx context.Context, arg FindRunWithSameRowsParams) (int64, error)
@@ -51,13 +53,21 @@ type Querier interface {
 	LastMarker(ctx context.Context, arg LastMarkerParams) (LastMarkerRow, error)
 	// A execução mais recente de um dos @triggers.
 	LatestImportRunByTrigger(ctx context.Context, triggers []string) (ImportRun, error)
+	// O job mais recente de cada tipo, para a página inicial e o /api/v1/status.
+	LatestJobs(ctx context.Context) ([]LatestJobsRow, error)
 	// As linhas de uma execução, na ordem em que foram geradas.
 	ListImportRows(ctx context.Context, runID int64) ([]ImportRow, error)
 	// As execuções mais recentes primeiro.
 	ListImportRuns(ctx context.Context, maxRuns int32) ([]ImportRun, error)
+	ListOpenFindings(ctx context.Context, maxItems int32) ([]Finding, error)
+	// Pendências por status (vazio: todas), as vistas mais recentemente primeiro.
+	ListPendingItems(ctx context.Context, arg ListPendingItemsParams) ([]PendingItem, error)
 	// Outros devices do NetBox ligados ao mesmo device do LibreNMS: antes de
 	// desativar ou remover, o vínculo pode já ser de um device recriado.
 	OtherDevicesWithLibreNMSID(ctx context.Context, arg OtherDevicesWithLibreNMSIDParams) ([]int32, error)
+	// Pendências e findings de um objeto (chave exata ou netbox-device:<id>).
+	PendingItemsByObject(ctx context.Context, keys []string) ([]PendingItem, error)
+	ProvisioningLogByDevice(ctx context.Context, arg ProvisioningLogByDeviceParams) ([]ProvisioningLog, error)
 	// Fecha a pendência aberta de @kind para o objeto, sem decisão humana: o
 	// motivo deixou de existir (ex.: o device ganhou a tag monitorar).
 	ResolvePendingItem(ctx context.Context, arg ResolvePendingItemParams) (int64, error)
@@ -70,6 +80,9 @@ type Querier interface {
 	// começando por @kind_prefix e sem decisão humana (status open).
 	ResolveStalePendingItems(ctx context.Context, arg ResolveStalePendingItemsParams) (int64, error)
 	RiverAppliedVersions(ctx context.Context) ([]int64, error)
+	// Linhas de uma execução, filtradas por planilha (vazio: todas), por ação
+	// (vazio: todas) e por objeto (trecho, sem diferenciar caixa).
+	SearchImportRows(ctx context.Context, arg SearchImportRowsParams) ([]ImportRow, error)
 	// Só leitura: o /readyz nunca cria tabela. Resolve o nome pelo search_path,
 	// como os SELECT abaixo.
 	TableExists(ctx context.Context, name string) (bool, error)
