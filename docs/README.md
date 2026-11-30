@@ -5,7 +5,6 @@
 1. [concepcao.md](concepcao.md): o que o sistema faz e por quê (pendente de exportação).
 2. [desenvolvimento.md](desenvolvimento.md): especificação para código; stack, módulos, banco, jobs, regras R1–R13 e tarefas (seção 9).
 3. [roadmap.md](roadmap.md): versões 0.1 → 1.0, tarefas de cada uma e status.
-4. [andamento-0.4.md](andamento-0.4.md): estado da 0.4 em curso, decisões e próximos passos (sai no release).
 
 ## Documentação técnica (`tecnico/`)
 
