@@ -42,6 +42,10 @@ O Palantir lê dois arquivos na inicialização:
 | `telegram.chat_id` | — | |
 | `portal.base_url` | — | se preenchido, URL `http(s)://` |
 | `portal.output_dir` | `/var/lib/inet-palantir/portal` | obrigatório |
+| `portal.sources` | — | IPs ou sub-redes de onde o portal aceita acesso (a rede do NOC), além da restrição no Caddy; vazio aceita qualquer origem que passe pelo proxy |
+| `portal.auth.user_header` | `X-Forwarded-User` | cabeçalho com o usuário autenticado pelo proxy (o Caddy repassa o do `basic_auth`); só vale numa conexão de `trusted_proxies` |
+| `portal.auth.approver_users` | — | usuários com o papel approver (aprovar, exceção, reconcile, credenciais); os demais autenticados são viewer |
+| `portal.auth.dev_user` | — | usuário sem proxy, só com `env: local` (ambiente Docker) |
 | `import.output_dir` | `/var/lib/inet-palantir/import` | obrigatório; cada execução de `palantir import` grava as planilhas num subdiretório `<data-hora>` (UTC) |
 | `import.retention_runs` | `30` | quantas execuções de cada gatilho (`import`, `reconcile-agendado`, `reconcile-evento`, `reconcile-manual`) ficam no banco (ADR 0007); as mais antigas, com as linhas, são apagadas ao fim de cada ciclo, menos as que guardam as linhas de uma que ficou. Pelo menos 1 |
 | `import.sites` | `[]` | regras de site, ver abaixo; `site` obrigatório e `name` ou `subnets` |
