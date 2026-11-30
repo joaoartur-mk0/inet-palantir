@@ -117,7 +117,7 @@ if [[ "$dev" =~ ^[0-9]+$ ]]; then
   linhas=$("${psql[@]}" "SELECT target || ':' || action || ':' || result FROM provisioning_log WHERE netbox_id = $dev AND created_at >= '$inicio' ORDER BY id" 2>/dev/null || true)
   evento=$("${psql[@]}" "SELECT count(*) FROM webhook_events WHERE object_id = $dev AND model = 'dcim.device' AND NOT ignored AND received_at >= '$inicio'" 2>/dev/null || echo 0)
   [ "${evento:-0}" -ge 1 ] && ok "webhook recebido e registrado" || falha "webhook do device $dev não chegou ao Palantir"
-  rec_evento=$("${psql[@]}" "SELECT count(*) FROM river_job WHERE kind = 'reconcile' AND created_at >= '$inicio'" 2>/dev/null || echo 0)
+  rec_evento=$("${psql[@]}" "SELECT count(*) FROM river_job WHERE kind = 'reconcile' AND args->>'trigger' = 'reconcile-evento' AND created_at >= '$inicio'" 2>/dev/null || echo 0)
   [ "${rec_evento:-0}" -ge 1 ] && ok "evento agendou o reconcile (M4.1)" || falha "nenhum reconcile agendado depois do evento"
   if [ "${concluido:-0}" -lt 1 ]; then
     falha "provision_device não concluiu em 90 s: $(echo "$linhas" | tr '\n' ' ')"

@@ -33,7 +33,7 @@ Um lock consultivo do PostgreSQL cobre as duas etapas: execuções simultâneas 
 | `provisioning_log` | Índice `(netbox_id, target, id)` para o marco e os discovers de cada job (migração 00004). Cada ação de provisionamento, com modo e resultado; também os marcos de saída do device (`target = netbox`, `action` `decommission`, `restore` ou `removed`), de onde conta a carência (R8) e a conferência da remoção | — | 00001 |
 | `findings` | Inconsistências técnicas | `(kind, object_key)` só entre os abertos (`resolved_at` nulo) | 00001, 00002 |
 | `webhook_events` | Webhooks recebidos (deduplicação e auditoria) | `(request_id, model, object_id, event)` | 00001, 00003 |
-| `import_runs` | Cada execução do ciclo de importação (ADR 0007): início, fim, modo, escopo, fontes que falharam, resumo e `trigger` (`import`, `reconcile-agendado`, `reconcile-evento`, `reconcile-manual`) | `id` | 00005, 00006 |
+| `import_runs` | Cada execução do ciclo de importação (ADR 0007): início, fim, modo, escopo, fontes que falharam, resumo, `trigger` (`import`, `reconcile-agendado`, `reconcile-evento`, `reconcile-manual`), `rows_hash` (conteúdo das linhas) e `rows_from` (a execução que guarda as linhas, quando o reconcile automático repetiu as de uma anterior) | `id` | 00005, 00006, 00007 |
 | `import_rows` | As linhas das planilhas de cada execução, com as colunas dos CSVs e `seq` (a ordem em que foram geradas); apagadas junto com a execução | `(run_id, seq)` | 00005 |
 
 Índices: `observed_snapshots (source, taken_at DESC)` e `pending_items (status)`. O esquema completo, com comentários de cada coluna, está em `migrations/00001_inicial.sql`.
@@ -57,7 +57,8 @@ O SQL é escrito à mão em `queries/` e o código Go é gerado em `internal/sto
 | `UpsertFinding`, `ResolveStaleFindings` | `queries/import.sql` | Finding `collect_failed` por device (R11): abre ou atualiza; fecha os que não falharam mais, só os do mesmo fluxo (`detail->>'origem'`, `import` para a importação) |
 | `InsertImportRun`, `InsertImportRows` | `queries/import.sql` | Grava uma execução da importação e, em lote (`COPY`, `:copyfrom`), as linhas dela |
 | `GetImportRun`, `ListImportRuns`, `ListImportRows` | `queries/import.sql` | Lê uma execução, as mais recentes e as linhas de uma execução na ordem `seq` |
-| `DeleteOldImportRuns` | `queries/import.sql` | Retenção: fica com as `keep` execuções mais recentes |
+| `DeleteOldImportRuns` | `queries/import.sql` | Retenção: fica com as `keep` execuções mais recentes de cada gatilho e com as que guardam as linhas de outra |
+| `FindRunWithSameRows`, `LatestImportRunByTrigger` | `queries/import.sql` | A execução com as mesmas linhas (`rows_hash`) entre os gatilhos dados; a mais recente de um gatilho |
 | `TableExists` | `queries/schema_status.sql` | Confere se uma tabela existe no schema corrente (mesmo critério do goose), sem criá-la |
 | `GooseAppliedVersions`, `RiverAppliedVersions` | `queries/schema_status.sql` | Versões aplicadas do Palantir e do River (linha `main`) |
 | `AcquireMigrationLock` | `queries/schema_status.sql` | Lock consultivo de `palantir migrate` |
@@ -74,4 +75,4 @@ Os testes de banco usam `internal/store/storetest`: um PostgreSQL 16 em contêin
 
 ## Retenção
 
-`observed_snapshots` 90 dias; `webhook_events` e `provisioning_log` 180 dias; aplicada pelo job diário `retention_cleanup` (versão 1.0). `import_runs` e `import_rows`: as últimas `import.retention_runs` execuções (padrão 30), apagadas pela própria importação, na transação que grava a nova. Pendências e findings resolvidos ficam como histórico.
+`observed_snapshots` 90 dias; `webhook_events` e `provisioning_log` 180 dias; aplicada pelo job diário `retention_cleanup` (versão 1.0). `import_runs` e `import_rows`: as últimas `import.retention_runs` execuções (padrão 30) **de cada gatilho**, mais as que guardam as linhas de uma que ficou (`rows_from`), apagadas pela própria importação, na transação que grava a nova. Pendências e findings resolvidos ficam como histórico.

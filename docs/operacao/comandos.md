@@ -155,7 +155,7 @@ Gera de novo, a partir do banco, as planilhas CSV de uma execução registrada (
 
 | Opção | Padrão | Efeito |
 | --- | --- | --- |
-| `--run` | a execução mais recente | Número da execução (o `palantir import` mostra "Execução registrada: #N") |
+| `--run` | a mais recente do `import` ou do `reconcile` manual | Número da execução (o `palantir import` mostra "Execução registrada: #N") |
 | `--out` | `import.output_dir/execucao-<N>` | Diretório das planilhas CSV |
 
 Ficam as últimas `import.retention_runs` execuções (padrão 30); uma execução apagada pela retenção sai com erro.

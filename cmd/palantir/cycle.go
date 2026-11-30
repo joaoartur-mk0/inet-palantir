@@ -30,7 +30,14 @@ type cycleOpts struct {
 	// waitLock: quanto esperar a trava com outro ciclo rodando (comandos
 	// manuais); zero não espera (o job se adia).
 	waitLock time.Duration
+	// dedupe: gatilhos cujas execuções com as mesmas linhas são juntadas
+	// (o reconcile automático, decisão de 2026-11-30).
+	dedupe []string
 }
+
+// automaticTriggers são os gatilhos do reconcile do serve: execuções
+// repetidas deles não gravam as linhas de novo.
+var automaticTriggers = []string{triggerReconcileScheduled, triggerReconcileEvent}
 
 // Espera da trava pelos comandos manuais: o reconcile agendado roda a
 // cada poucos minutos e não pode fazer um import manual falhar à toa.
@@ -127,6 +134,8 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 			return nil, err
 		}
 		defer release()
+		// O início é o do ciclo, não o da espera pela trava.
+		opts.startedAt = time.Now()
 	}
 	scope := sources.Scope{Devices: opts.devices}
 	names := []string{sourceLibreNMS, sourceNetdisco}
@@ -197,7 +206,7 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 		recCtx, recCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
 		var recErr error
 		runID, recErr = recordRun(recCtx, db, importRun{startedAt: opts.startedAt, mode: opts.mode, devices: opts.devices, failed: failed, res: res, applied: applied,
-			keep: cfg.Import.RetentionRuns, persistFailed: dbErr != nil, trigger: opts.trigger})
+			keep: cfg.Import.RetentionRuns, persistFailed: dbErr != nil, trigger: opts.trigger, dedupe: opts.dedupe})
 		recCancel()
 		dbErr = errors.Join(dbErr, recErr)
 	}

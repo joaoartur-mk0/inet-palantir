@@ -98,3 +98,22 @@ func TestR12_ReconcileComPrazoPorCiclo(t *testing.T) {
 	assert.Equal(t, 1, opts.MaxAttempts, "o próximo ciclo agendado cobre uma falha")
 	assert.NotEmpty(t, opts.UniqueOpts.ByState, "um reconcile por vez")
 }
+
+func TestEventoComReconcileRodandoGanhaAcompanhamento(t *testing.T) {
+	fr := &fakeReconciler{}
+	ctx, c := clienteComReconcile(t, &Reconciling{Service: fr, EventDelay: time.Hour, JobTimeout: time.Minute})
+	// Um reconcile "rodando", que pode ter lido o NetBox antes do evento.
+	res, err := c.River.Insert(ctx, ReconcileArgs{Trigger: ReconcileScheduled}, &river.InsertOpts{ScheduledAt: time.Now().Add(time.Hour)})
+	require.NoError(t, err)
+	_, err = c.pool.Exec(ctx, `UPDATE river_job SET state = 'running', attempted_at = now(), attempt = 1 WHERE id = $1`, res.Job.ID)
+	require.NoError(t, err)
+	require.NoError(t, c.Start(ctx))
+	t.Cleanup(func() { _ = c.Stop(context.WithoutCancel(ctx)) })
+
+	evento(ctx, t, c, "durante", "dcim.interface", 9, nil)
+	var after int64
+	require.Eventually(t, func() bool {
+		return c.pool.QueryRow(ctx, `SELECT coalesce(max((args->>'after')::bigint), 0) FROM river_job WHERE kind = 'reconcile'`).Scan(&after) == nil && after != 0
+	}, 20*time.Second, 100*time.Millisecond)
+	assert.Equal(t, res.Job.ID, after, "ciclo de acompanhamento depois do que está rodando")
+}

@@ -28,7 +28,7 @@ var _ jobs.Reconciler = reconcileService{}
 func (s reconcileService) Reconcile(ctx context.Context, trigger string) error {
 	mode := s.cfg.Modes.Reconcile
 	log := s.log.With("component", "reconcile", "mode", string(mode), "trigger", trigger)
-	r, err := importCycle(ctx, s.cfg, log, s.clients, s.db, cycleOpts{mode: mode, startedAt: time.Now(), trigger: trigger, skipCSV: true})
+	r, err := importCycle(ctx, s.cfg, log, s.clients, s.db, cycleOpts{mode: mode, startedAt: time.Now(), trigger: trigger, skipCSV: true, dedupe: automaticTriggers})
 	if errors.Is(err, errCycleBusy) {
 		return jobs.ErrReconcileBusy
 	}

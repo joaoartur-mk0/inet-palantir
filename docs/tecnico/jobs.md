@@ -60,6 +60,8 @@ Registrado pelo `serve` (M4.1). Roda o mesmo ciclo do `palantir import` ([cli.md
 | Manual | `palantir reconcile` | `reconcile-manual` |
 
 - Um reconcile por vez, ainda por rodar ou rodando (unicidade por estado, sem os argumentos): o agendado e os de evento se juntam, e um ciclo demorado não acumula outros atrás dele.
+- Um evento que chega com um reconcile **rodando** (que pode ter lido o NetBox antes da mudança) ganha um ciclo de acompanhamento (`after` = id desse job), um por ciclo em execução.
+- Linhas repetidas (decisão de 2026-11-30): uma execução agendada ou por evento com as mesmas linhas de uma anterior desses gatilhos (`rows_hash`) é registrada sem gravar as linhas de novo e aponta para a que as tem (`rows_from`); o `palantir import report` lê de lá.
 - Uma tentativa só: uma falha (fonte fora) não é repetida, porque o próximo ciclo agendado vem logo; o erro fica no log do job.
 - Prazo por ciclo: `reconcile.job_timeout` (padrão 10 min, máximo 1 h, R12).
 - `import`, `reconcile` manual e o job pegam a mesma trava consultiva (classe `IMP`, conexão fora do pool). O job que encontra outro ciclo rodando se adia 30 s (`JobSnooze`, sem gastar tentativa); os comandos manuais esperam a trava até 5 min, conferindo a cada 2 s.

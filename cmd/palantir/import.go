@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -35,9 +37,12 @@ type importStore interface {
 	UpsertFinding(ctx context.Context, arg store.UpsertFindingParams) error
 	ResolveStaleFindings(ctx context.Context, arg store.ResolveStaleFindingsParams) (int64, error)
 	// RecordImportRun grava a execução e as linhas dela numa transação
-	// (ADR 0007); o RunID das linhas é preenchido com o da execução. Na
-	// mesma transação, ficam só as keep execuções mais recentes.
-	RecordImportRun(ctx context.Context, run store.InsertImportRunParams, rows []store.InsertImportRowsParams, keep int32) (int64, error)
+	// (ADR 0007); o RunID das linhas é preenchido com o da execução. Com
+	// dedupe (gatilhos), uma execução com as mesmas linhas (RowsHash) que
+	// uma anterior desses gatilhos aponta para ela (RowsFrom) em vez de
+	// gravar as linhas de novo. Na mesma transação, ficam só as keep
+	// execuções mais recentes de cada gatilho.
+	RecordImportRun(ctx context.Context, run store.InsertImportRunParams, rows []store.InsertImportRowsParams, keep int32, dedupe []string) (int64, error)
 	// TryCycleLock pega a trava dos ciclos de importação: um palantir
 	// import e um reconcile nunca rodam juntos. ok falso: outro ciclo está
 	// rodando. release solta a trava.
@@ -83,7 +88,7 @@ type pgImportStore struct {
 	pool *pgxpool.Pool
 }
 
-func (p pgImportStore) RecordImportRun(ctx context.Context, run store.InsertImportRunParams, rows []store.InsertImportRowsParams, keep int32) (int64, error) {
+func (p pgImportStore) RecordImportRun(ctx context.Context, run store.InsertImportRunParams, rows []store.InsertImportRowsParams, keep int32, dedupe []string) (int64, error) {
 	tx, err := p.pool.Begin(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("abrir transação: %w", err)
@@ -94,6 +99,15 @@ func (p pgImportStore) RecordImportRun(ctx context.Context, run store.InsertImpo
 		_ = tx.Rollback(rctx)
 	}()
 	q := store.New(tx)
+	if len(dedupe) > 0 && run.RowsHash != nil {
+		same, err := q.FindRunWithSameRows(ctx, store.FindRunWithSameRowsParams{RowsHash: run.RowsHash, Triggers: dedupe})
+		switch {
+		case err == nil:
+			run.RowsFrom, rows = &same, nil
+		case !errors.Is(err, pgx.ErrNoRows):
+			return 0, fmt.Errorf("procurar execução com as mesmas linhas: %w", err)
+		}
+	}
 	id, err := q.InsertImportRun(ctx, run)
 	if err != nil {
 		return 0, fmt.Errorf("gravar a execução: %w", err)
@@ -101,8 +115,10 @@ func (p pgImportStore) RecordImportRun(ctx context.Context, run store.InsertImpo
 	for i := range rows {
 		rows[i].RunID = id
 	}
-	if _, err := q.InsertImportRows(ctx, rows); err != nil {
-		return 0, fmt.Errorf("gravar as linhas da execução: %w", err)
+	if len(rows) > 0 {
+		if _, err := q.InsertImportRows(ctx, rows); err != nil {
+			return 0, fmt.Errorf("gravar as linhas da execução: %w", err)
+		}
 	}
 	if _, err := q.DeleteOldImportRuns(ctx, keep); err != nil {
 		return 0, fmt.Errorf("retenção das execuções: %w", err)
@@ -201,9 +217,26 @@ type importRun struct {
 	keep int
 	// trigger é o que disparou a execução (import, reconcile-agendado...).
 	trigger string
+	// dedupe: gatilhos cujas execuções com as mesmas linhas são juntadas
+	// (o reconcile automático); vazio grava sempre as linhas.
+	dedupe []string
 	// persistFailed: vínculos, pendências ou findings não foram todos
 	// gravados (apply); fica no resumo da execução.
 	persistFailed bool
+}
+
+// rowsHash identifica o conteúdo das linhas de uma execução (na ordem), para
+// juntar execuções automáticas repetidas (migração 00007).
+func rowsHash(rows []store.InsertImportRowsParams) string {
+	h := sha256.New()
+	for _, r := range rows {
+		for _, v := range []string{r.Sheet, r.Object, r.Field, r.Netbox, r.Netdisco, r.Librenms, r.Chosen, r.Rule, r.Action} {
+			_, _ = io.WriteString(h, v)
+			_, _ = h.Write([]byte{0x1f})
+		}
+		_, _ = h.Write([]byte{0x1e})
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // openDBTimeout limita abrir o banco no começo da importação.
@@ -240,10 +273,11 @@ func recordRun(ctx context.Context, db importStore, r importRun) (int64, error) 
 		rows = append(rows, store.InsertImportRowsParams{Seq: int32(i), Sheet: row.Sheet, Object: c(row.Object), Field: c(row.Field), //nolint:gosec // limite conferido acima
 			Netbox: c(row.NetBox), Netdisco: c(row.Netdisco), Librenms: c(row.LibreNMS), Chosen: c(row.Chosen), Rule: c(row.Reason), Action: c(row.Action)})
 	}
+	hash := rowsHash(rows)
 	id, err := db.RecordImportRun(ctx, store.InsertImportRunParams{
 		StartedAt: pgtype.Timestamptz{Time: r.startedAt, Valid: true}, Mode: string(r.mode), Scope: scope,
-		FailedSources: failed, Summary: summary, Trigger: r.trigger,
-	}, rows, int32(r.keep)) //nolint:gosec // limite conferido acima
+		FailedSources: failed, Summary: summary, Trigger: r.trigger, RowsHash: &hash,
+	}, rows, int32(r.keep), r.dedupe) //nolint:gosec // limite conferido acima
 	if err != nil {
 		return 0, fmt.Errorf("registrar a execução: %w", err)
 	}

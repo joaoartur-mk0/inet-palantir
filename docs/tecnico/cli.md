@@ -102,7 +102,7 @@ Lê o Netdisco, o LibreNMS e o NetBox (com o cadastro base) ao mesmo tempo, mesc
 palantir import report [--run N] [--out DIR] [--config ...] [--secrets ...]
 ```
 
-Gera de novo as planilhas CSV de uma execução gravada no banco (ADR 0007), com o mesmo `importer.WriteCSV` e as linhas na ordem `seq`: o resultado é igual, byte a byte, ao gravado pela execução. Sem `--run`, usa a mais recente; sem `--out`, grava em `import.output_dir/execucao-<N>`. Só lê o banco do Palantir; não chama NetBox, Netdisco nem LibreNMS. Execução que não existe (ou que a retenção apagou) sai com código 1.
+Gera de novo as planilhas CSV de uma execução gravada no banco (ADR 0007), com o mesmo `importer.WriteCSV` e as linhas na ordem `seq`: o resultado é igual, byte a byte, ao gravado pela execução. Sem `--run`, usa a mais recente do `import` ou do `reconcile` manual (o reconcile agendado roda a cada poucos minutos e esconderia a que o operador acabou de rodar; sem nenhuma manual, a mais recente de qualquer gatilho); sem `--out`, grava em `import.output_dir/execucao-<N>`. A saída mostra o gatilho, o modo e o escopo. Uma execução automática que repetiu as linhas de outra (`rows_from`) gera os CSVs com as linhas dela. Só lê o banco do Palantir; não chama NetBox, Netdisco nem LibreNMS. Execução que não existe (ou que a retenção apagou) sai com código 1.
 
 ## reconcile
 

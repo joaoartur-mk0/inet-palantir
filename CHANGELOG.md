@@ -29,7 +29,9 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   cada `schedules.reconcile` (padrão 2 min) e 2 minutos depois de cada evento
   do NetBox, rodam o ciclo da importação no modo `modes.reconcile` (padrão
   `dry-run`), um por vez (trava compartilhada com o `import`), com prazo
-  `reconcile.job_timeout` e o gatilho gravado em `import_runs.trigger`
+  `reconcile.job_timeout` e o gatilho gravado em `import_runs.trigger`;
+  execuções automáticas repetidas não gravam as linhas de novo, a retenção
+  conta por gatilho e um evento durante um ciclo ganha acompanhamento
   (M4.1, R2, R3, R5, R12).
 
 ### Outros

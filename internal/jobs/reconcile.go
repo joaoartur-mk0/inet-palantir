@@ -57,6 +57,10 @@ var reconcileStates = []rivertype.JobState{
 // agendado e o de evento são o mesmo ciclo.
 type ReconcileArgs struct {
 	Trigger string `json:"trigger"`
+	// After é o reconcile que estava rodando quando o evento chegou: ele
+	// pode ter lido o NetBox antes da mudança, então um ciclo de
+	// acompanhamento roda depois (um por ciclo em execução).
+	After int64 `json:"after,omitempty" river:"unique"`
 }
 
 // Kind é o nome do job no River.
@@ -66,7 +70,7 @@ func (ReconcileArgs) Kind() string { return "reconcile" }
 // uma falha) e um reconcile por vez.
 func (ReconcileArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{Queue: QueueDefault, MaxAttempts: 1,
-		UniqueOpts: river.UniqueOpts{ByState: reconcileStates}}
+		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: reconcileStates}}
 }
 
 type reconcileWorker struct {
@@ -105,6 +109,12 @@ func scheduleReconcile(ctx context.Context, client *river.Client[pgx.Tx], rec *R
 	if delay <= 0 {
 		delay = DefaultReconcileEventDelay
 	}
-	_, err := client.Insert(ctx, ReconcileArgs{Trigger: ReconcileEvent}, &river.InsertOpts{ScheduledAt: time.Now().Add(delay)})
+	opts := &river.InsertOpts{ScheduledAt: time.Now().Add(delay)}
+	res, err := client.Insert(ctx, ReconcileArgs{Trigger: ReconcileEvent}, opts)
+	if err == nil && res.UniqueSkippedAsDuplicate && res.Job != nil && res.Job.State == rivertype.JobStateRunning {
+		// O reconcile que absorveu o evento já está rodando e pode ter lido o
+		// NetBox antes da mudança: um ciclo de acompanhamento roda depois.
+		_, err = client.Insert(ctx, ReconcileArgs{Trigger: ReconcileEvent, After: res.Job.ID}, opts)
+	}
 	return err
 }

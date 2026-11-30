@@ -18,8 +18,12 @@ type Querier interface {
 	CountDiscovers(ctx context.Context, netboxID int32) (int64, error)
 	// Pedidos de remoção (marco removed) desde o último decommission do device.
 	CountRemovedSinceExit(ctx context.Context, arg CountRemovedSinceExitParams) (int64, error)
-	// Retenção: fica com as @keep execuções mais recentes; as linhas vão junto.
+	// Retenção: fica com as @keep execuções mais recentes de cada gatilho e com
+	// as que guardam as linhas de outra (rows_from); as linhas vão junto.
 	DeleteOldImportRuns(ctx context.Context, keep int32) (int64, error)
+	// A execução mais recente, de um dos @triggers, com as mesmas linhas
+	// (rows_hash); devolve a que guarda as linhas.
+	FindRunWithSameRows(ctx context.Context, arg FindRunWithSameRowsParams) (int64, error)
 	// Vínculo de um device pelo id do NetBox, para desprovisionar um device já
 	// excluído de lá.
 	GetDeviceIDMapByNetBoxID(ctx context.Context, netboxID *int32) (IDMap, error)
@@ -45,6 +49,8 @@ type Querier interface {
 	// device passou a sair (decommissioning ou exclusão), restore quando
 	// voltou. A carência da remoção conta do decommission (R8).
 	LastMarker(ctx context.Context, arg LastMarkerParams) (LastMarkerRow, error)
+	// A execução mais recente de um dos @triggers.
+	LatestImportRunByTrigger(ctx context.Context, triggers []string) (ImportRun, error)
 	// As linhas de uma execução, na ordem em que foram geradas.
 	ListImportRows(ctx context.Context, runID int64) ([]ImportRow, error)
 	// As execuções mais recentes primeiro.

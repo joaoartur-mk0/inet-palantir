@@ -42,9 +42,22 @@ WHERE resolved_at IS NULL
 -- name: InsertImportRun :one
 -- Uma execução do palantir import (ADR 0007), gravada ao fim, também em
 -- dry-run: o banco do Palantir não é gravação externa (R2).
-INSERT INTO import_runs (started_at, mode, scope, failed_sources, summary, trigger)
-VALUES (@started_at, @mode, @scope, @failed_sources, @summary, @trigger)
+INSERT INTO import_runs (started_at, mode, scope, failed_sources, summary, trigger, rows_hash, rows_from)
+VALUES (@started_at, @mode, @scope, @failed_sources, @summary, @trigger, @rows_hash, sqlc.narg(rows_from))
 RETURNING id;
+
+-- name: FindRunWithSameRows :one
+-- A execução mais recente, de um dos @triggers, com as mesmas linhas
+-- (rows_hash); devolve a que guarda as linhas.
+SELECT coalesce(rows_from, id)::bigint AS rows_run
+FROM import_runs
+WHERE rows_hash = @rows_hash AND trigger = ANY (@triggers::text[])
+ORDER BY id DESC
+LIMIT 1;
+
+-- name: LatestImportRunByTrigger :one
+-- A execução mais recente de um dos @triggers.
+SELECT * FROM import_runs WHERE trigger = ANY (@triggers::text[]) ORDER BY id DESC LIMIT 1;
 
 -- name: InsertImportRows :copyfrom
 -- As linhas das planilhas da execução, em lote (COPY).
@@ -63,6 +76,12 @@ SELECT * FROM import_runs ORDER BY id DESC LIMIT @max_runs;
 SELECT * FROM import_rows WHERE run_id = @run_id ORDER BY seq;
 
 -- name: DeleteOldImportRuns :execrows
--- Retenção: fica com as @keep execuções mais recentes; as linhas vão junto.
+-- Retenção: fica com as @keep execuções mais recentes de cada gatilho e com
+-- as que guardam as linhas de outra (rows_from); as linhas vão junto.
 DELETE FROM import_runs
-WHERE id NOT IN (SELECT id FROM import_runs ORDER BY id DESC LIMIT @keep);
+WHERE id NOT IN (
+        SELECT r.id FROM (
+            SELECT id, row_number() OVER (PARTITION BY trigger ORDER BY id DESC) AS n FROM import_runs
+        ) r
+        WHERE r.n <= @keep::int)
+  AND id NOT IN (SELECT rows_from FROM import_runs WHERE rows_from IS NOT NULL);

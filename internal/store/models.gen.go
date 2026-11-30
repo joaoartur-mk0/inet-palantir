@@ -59,6 +59,8 @@ type ImportRun struct {
 	FailedSources []string
 	Summary       []byte
 	Trigger       string
+	RowsHash      *string
+	RowsFrom      *int64
 }
 
 type ObservedSnapshot struct {
