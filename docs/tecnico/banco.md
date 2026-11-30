@@ -33,10 +33,14 @@ Um lock consultivo do PostgreSQL cobre as duas etapas: execuções simultâneas 
 | `provisioning_log` | Índice `(netbox_id, target, id)` para o marco e os discovers de cada job (migração 00004). Cada ação de provisionamento, com modo e resultado; também os marcos de saída do device (`target = netbox`, `action` `decommission`, `restore` ou `removed`), de onde conta a carência (R8) e a conferência da remoção | — | 00001 |
 | `findings` | Inconsistências técnicas | `(kind, object_key)` só entre os abertos (`resolved_at` nulo) | 00001, 00002 |
 | `webhook_events` | Webhooks recebidos (deduplicação e auditoria) | `(request_id, model, object_id, event)` | 00001, 00003 |
+| `import_runs` | Cada execução do `palantir import` (ADR 0007): início, fim, modo, escopo, fontes que falharam e resumo | `id` | 00005 |
+| `import_rows` | As linhas das planilhas de cada execução, com as colunas dos CSVs e `seq` (a ordem em que foram geradas); apagadas junto com a execução | `(run_id, seq)` | 00005 |
 
 Índices: `observed_snapshots (source, taken_at DESC)` e `pending_items (status)`. O esquema completo, com comentários de cada coluna, está em `migrations/00001_inicial.sql`.
 
 A `00002_historico_de_itens.sql` (decisão de 2026-11-11) troca o UNIQUE de `findings` e `pending_items` por índices únicos parciais: um item resolvido que volta a acontecer vira linha nova e as ocorrências anteriores ficam como histórico; só pode haver um item aberto por `(kind, object_key)`. Uma exceção aceita (`exception`) conta como aberta. A reversão (`Down`) só funciona sem histórico (uma linha por chave).
+
+A `00005_execucoes_da_importacao.sql` (ADR 0007, tarefa M4.6) cria `import_runs` e `import_rows`, com índices `(run_id, sheet, seq)` e `(object)`; `import_rows` referencia a execução com `ON DELETE CASCADE`, para a retenção apagar as linhas junto.
 
 A `00003_webhook_por_objeto.sql` (decisão de 2026-11-23) troca a chave de `webhook_events` de `request_id` para `(request_id, model, object_id, event)`: o `request_id` do NetBox é da requisição, e uma edição em lote gera vários eventos com o mesmo valor ([webhook.md](webhook.md#deduplicação-por-objeto)).
 
@@ -51,6 +55,9 @@ O SQL é escrito à mão em `queries/` e o código Go é gerado em `internal/sto
 | `UpsertPendingItem` | `queries/import.sql` | Registra um item que a importação não resolveu (`kind` `import_*`). Item aberto com a mesma chave só atualiza `observed_value` e `last_seen` (R3); item já resolvido vira histórico e o novo abre outra linha |
 | `ResolveStalePendingItems` | `queries/import.sql` | Fecha (`resolved`, `decided_by = palantir`) os itens abertos com o prefixo de `kind` que não apareceram na execução; só itens `open`, nunca os decididos por pessoas |
 | `UpsertFinding`, `ResolveStaleFindings` | `queries/import.sql` | Finding `collect_failed` por device (R11): abre ou atualiza; fecha os que não falharam mais, só os do mesmo fluxo (`detail->>'origem'`, `import` para a importação) |
+| `InsertImportRun`, `InsertImportRows` | `queries/import.sql` | Grava uma execução da importação e, em lote (`COPY`, `:copyfrom`), as linhas dela |
+| `GetImportRun`, `ListImportRuns`, `ListImportRows` | `queries/import.sql` | Lê uma execução, as mais recentes e as linhas de uma execução na ordem `seq` |
+| `DeleteOldImportRuns` | `queries/import.sql` | Retenção: fica com as `keep` execuções mais recentes |
 | `TableExists` | `queries/schema_status.sql` | Confere se uma tabela existe no schema corrente (mesmo critério do goose), sem criá-la |
 | `GooseAppliedVersions`, `RiverAppliedVersions` | `queries/schema_status.sql` | Versões aplicadas do Palantir e do River (linha `main`) |
 | `AcquireMigrationLock` | `queries/schema_status.sql` | Lock consultivo de `palantir migrate` |

@@ -38,3 +38,31 @@ WHERE resolved_at IS NULL
   AND kind = @kind
   AND detail->>'origem' = @origin::text
   AND NOT (object_key = ANY (@seen::text[]));
+
+-- name: InsertImportRun :one
+-- Uma execução do palantir import (ADR 0007), gravada ao fim, também em
+-- dry-run: o banco do Palantir não é gravação externa (R2).
+INSERT INTO import_runs (started_at, mode, scope, failed_sources, summary)
+VALUES (@started_at, @mode, @scope, @failed_sources, @summary)
+RETURNING id;
+
+-- name: InsertImportRows :copyfrom
+-- As linhas das planilhas da execução, em lote (COPY).
+INSERT INTO import_rows (run_id, seq, sheet, object, field, netbox, netdisco, librenms, chosen, rule, action)
+VALUES (@run_id, @seq, @sheet, @object, @field, @netbox, @netdisco, @librenms, @chosen, @rule, @action);
+
+-- name: GetImportRun :one
+SELECT * FROM import_runs WHERE id = @id;
+
+-- name: ListImportRuns :many
+-- As execuções mais recentes primeiro.
+SELECT * FROM import_runs ORDER BY id DESC LIMIT @max_runs;
+
+-- name: ListImportRows :many
+-- As linhas de uma execução, na ordem em que foram geradas.
+SELECT * FROM import_rows WHERE run_id = @run_id ORDER BY seq;
+
+-- name: DeleteOldImportRuns :execrows
+-- Retenção: fica com as @keep execuções mais recentes; as linhas vão junto.
+DELETE FROM import_runs
+WHERE id NOT IN (SELECT id FROM import_runs ORDER BY id DESC LIMIT @keep);

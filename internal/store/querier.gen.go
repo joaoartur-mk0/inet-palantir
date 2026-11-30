@@ -18,14 +18,22 @@ type Querier interface {
 	CountDiscovers(ctx context.Context, netboxID int32) (int64, error)
 	// Pedidos de remoção (marco removed) desde o último decommission do device.
 	CountRemovedSinceExit(ctx context.Context, arg CountRemovedSinceExitParams) (int64, error)
+	// Retenção: fica com as @keep execuções mais recentes; as linhas vão junto.
+	DeleteOldImportRuns(ctx context.Context, keep int32) (int64, error)
 	// Vínculo de um device pelo id do NetBox, para desprovisionar um device já
 	// excluído de lá.
 	GetDeviceIDMapByNetBoxID(ctx context.Context, netboxID *int32) (IDMap, error)
 	GetIDMap(ctx context.Context, arg GetIDMapParams) (IDMap, error)
+	GetImportRun(ctx context.Context, id int64) (ImportRun, error)
 	// Vale a linha mais recente de cada versão: o provider do goose apaga a linha
 	// ao reverter, mas a API antiga registra a reversão com is_applied = false.
 	// A versão 0 é a linha inicial que o goose cria junto com a tabela.
 	GooseAppliedVersions(ctx context.Context) ([]int64, error)
+	// As linhas das planilhas da execução, em lote (COPY).
+	InsertImportRows(ctx context.Context, arg []InsertImportRowsParams) (int64, error)
+	// Uma execução do palantir import (ADR 0007), gravada ao fim, também em
+	// dry-run: o banco do Palantir não é gravação externa (R2).
+	InsertImportRun(ctx context.Context, arg InsertImportRunParams) (int64, error)
 	// Uma ação de provisionamento no LibreNMS ou no Netdisco, inclusive em
 	// dry-run (result skipped), para auditoria.
 	InsertProvisioningLog(ctx context.Context, arg InsertProvisioningLogParams) error
@@ -37,6 +45,10 @@ type Querier interface {
 	// device passou a sair (decommissioning ou exclusão), restore quando
 	// voltou. A carência da remoção conta do decommission (R8).
 	LastMarker(ctx context.Context, arg LastMarkerParams) (LastMarkerRow, error)
+	// As linhas de uma execução, na ordem em que foram geradas.
+	ListImportRows(ctx context.Context, runID int64) ([]ImportRow, error)
+	// As execuções mais recentes primeiro.
+	ListImportRuns(ctx context.Context, maxRuns int32) ([]ImportRun, error)
 	// Outros devices do NetBox ligados ao mesmo device do LibreNMS: antes de
 	// desativar ou remover, o vínculo pode já ser de um device recriado.
 	OtherDevicesWithLibreNMSID(ctx context.Context, arg OtherDevicesWithLibreNMSIDParams) ([]int32, error)

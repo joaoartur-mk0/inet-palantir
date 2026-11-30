@@ -36,6 +36,30 @@ type IDMap struct {
 	UpdatedAt    pgtype.Timestamptz
 }
 
+type ImportRow struct {
+	RunID    int64
+	Seq      int32
+	Sheet    string
+	Object   string
+	Field    string
+	Netbox   string
+	Netdisco string
+	Librenms string
+	Chosen   string
+	Rule     string
+	Action   string
+}
+
+type ImportRun struct {
+	ID            int64
+	StartedAt     pgtype.Timestamptz
+	FinishedAt    pgtype.Timestamptz
+	Mode          string
+	Scope         string
+	FailedSources []string
+	Summary       []byte
+}
+
 type ObservedSnapshot struct {
 	ID          int64
 	Source      string
