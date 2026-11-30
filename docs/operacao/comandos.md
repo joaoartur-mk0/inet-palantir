@@ -80,7 +80,7 @@ palantir --version | version | -v   versão e commit
 palantir <comando> --help           opções do comando
 ```
 
-Os comandos que leem configuração aceitam `--config` (padrão `/etc/inet-palantir/config.yaml`) e `--secrets` (padrão `/etc/inet-palantir/secrets.yaml`, permissão 0600). Só `secret` aceita argumentos posicionais (a ação e a chave).
+Os comandos que leem configuração aceitam `--config` (padrão `/etc/inet-palantir/config.yaml`) e `--secrets` (padrão `/etc/inet-palantir/secrets.yaml`, permissão 0600). Só `secret` (a ação e a chave) e `import report` (a ação) aceitam argumentos posicionais.
 
 | Comando | O que faz | Grava fora do Palantir? | Versão |
 | --- | --- | --- | --- |
@@ -130,7 +130,7 @@ palantir import [--apply | --dry-run] [--device NOME|IP]... [--out DIR] [--timeo
 
 | Opção | Padrão | Efeito |
 | --- | --- | --- |
-| `--apply` | `modes.import` (padrão `dry-run`) | Grava no NetBox e registra vínculos, pendências e findings no banco |
+| `--apply` | `modes.import` (padrão `dry-run`) | Grava no NetBox e registra vínculos, pendências e findings no banco (a execução e as linhas das planilhas vão para o banco em qualquer modo) |
 | `--dry-run` | — | Força a simulação, mesmo com `modes.import: apply` |
 | `--device` | todos | Limita a importação; repetível ou separado por vírgula |
 | `--out` | `import.output_dir/<data-hora>` | Diretório das planilhas CSV |
@@ -144,6 +144,21 @@ palantir import --out /tmp/planilhas             # idem, em outro diretório
 palantir import --apply                          # cadastra no NetBox
 palantir import --apply --device SW-CENTRO-01    # só um device
 ```
+
+### import report
+
+```
+palantir import report [--run N] [--out DIR]
+```
+
+Gera de novo, a partir do banco, as planilhas CSV de uma execução registrada (ADR 0007), iguais às gravadas por ela. Só lê o banco do Palantir.
+
+| Opção | Padrão | Efeito |
+| --- | --- | --- |
+| `--run` | a execução mais recente | Número da execução (o `palantir import` mostra "Execução registrada: #N") |
+| `--out` | `import.output_dir/execucao-<N>` | Diretório das planilhas CSV |
+
+Ficam as últimas `import.retention_runs` execuções (padrão 30); uma execução apagada pela retenção sai com erro.
 
 ### setup
 

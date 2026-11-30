@@ -36,7 +36,7 @@ type fakeDB struct {
 	rows     [][]store.InsertImportRowsParams
 }
 
-func (f *fakeDB) RecordImportRun(_ context.Context, run store.InsertImportRunParams, rows []store.InsertImportRowsParams) (int64, error) {
+func (f *fakeDB) RecordImportRun(_ context.Context, run store.InsertImportRunParams, rows []store.InsertImportRowsParams, _ int32) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.runs = append(f.runs, run)

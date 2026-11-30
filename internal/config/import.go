@@ -17,6 +17,9 @@ type Import struct {
 	OutputDir string     `yaml:"output_dir"`
 	Sites     []SiteRule `yaml:"sites"`
 	Roles     []RoleRule `yaml:"roles"`
+	// RetentionRuns é quantas execuções ficam no banco (ADR 0007); as mais
+	// antigas são apagadas ao fim de cada importação.
+	RetentionRuns int `yaml:"retention_runs"`
 }
 
 // SiteRule leva ao site (slug no NetBox) os devices cujo nome casa com a

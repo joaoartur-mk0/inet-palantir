@@ -74,4 +74,4 @@ Os testes de banco usam `internal/store/storetest`: um PostgreSQL 16 em contêin
 
 ## Retenção
 
-`observed_snapshots` 90 dias; `webhook_events` e `provisioning_log` 180 dias; aplicada pelo job diário `retention_cleanup` (versão 1.0). Pendências e findings resolvidos ficam como histórico.
+`observed_snapshots` 90 dias; `webhook_events` e `provisioning_log` 180 dias; aplicada pelo job diário `retention_cleanup` (versão 1.0). `import_runs` e `import_rows`: as últimas `import.retention_runs` execuções (padrão 30), apagadas pela própria importação, na transação que grava a nova. Pendências e findings resolvidos ficam como histórico.

@@ -38,8 +38,9 @@ type importStore interface {
 	UpsertFinding(ctx context.Context, arg store.UpsertFindingParams) error
 	ResolveStaleFindings(ctx context.Context, arg store.ResolveStaleFindingsParams) (int64, error)
 	// RecordImportRun grava a execução e as linhas dela numa transação
-	// (ADR 0007); o RunID das linhas é preenchido com o da execução.
-	RecordImportRun(ctx context.Context, run store.InsertImportRunParams, rows []store.InsertImportRowsParams) (int64, error)
+	// (ADR 0007); o RunID das linhas é preenchido com o da execução. Na
+	// mesma transação, ficam só as keep execuções mais recentes.
+	RecordImportRun(ctx context.Context, run store.InsertImportRunParams, rows []store.InsertImportRowsParams, keep int32) (int64, error)
 }
 
 // pgImportStore é o importStore sobre o pool do banco.
@@ -48,7 +49,7 @@ type pgImportStore struct {
 	pool *pgxpool.Pool
 }
 
-func (p pgImportStore) RecordImportRun(ctx context.Context, run store.InsertImportRunParams, rows []store.InsertImportRowsParams) (int64, error) {
+func (p pgImportStore) RecordImportRun(ctx context.Context, run store.InsertImportRunParams, rows []store.InsertImportRowsParams, keep int32) (int64, error) {
 	tx, err := p.pool.Begin(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("abrir transação: %w", err)
@@ -68,6 +69,9 @@ func (p pgImportStore) RecordImportRun(ctx context.Context, run store.InsertImpo
 	}
 	if _, err := q.InsertImportRows(ctx, rows); err != nil {
 		return 0, fmt.Errorf("gravar as linhas da execução: %w", err)
+	}
+	if _, err := q.DeleteOldImportRuns(ctx, keep); err != nil {
+		return 0, fmt.Errorf("retenção das execuções: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return 0, fmt.Errorf("gravar a execução: %w", err)
@@ -89,6 +93,9 @@ var openImportStore = func(ctx context.Context, databaseURL string) (importStore
 // dry-run, o padrão, nada é gravado no NetBox (R2): só as planilhas CSV e,
 // no banco do Palantir, a execução e as linhas delas (ADR 0007).
 func runImport(ctx context.Context, args []string, stdout io.Writer) error {
+	if len(args) > 0 && args[0] == "report" {
+		return runImportReport(ctx, args[1:], stdout)
+	}
 	fs := newFlagSet("import", stdout)
 	var cf configFlags
 	cf.register(fs)
@@ -135,7 +142,11 @@ func runImport(ctx context.Context, args []string, stdout io.Writer) error {
 	// planilhas saem assim mesmo e o comando termina com erro.
 	var db importStore
 	var openErr error
-	s, closeDB, err := openImportStore(ctx, cfg.DatabaseURL)
+	// Prazo próprio: um banco que não responde não come o --timeout da
+	// importação nem atrasa a leitura das fontes.
+	openCtx, openCancel := context.WithTimeout(ctx, openDBTimeout)
+	s, closeDB, err := openImportStore(openCtx, cfg.DatabaseURL)
+	openCancel()
 	switch {
 	case err != nil && mode == model.Apply:
 		return fmt.Errorf("abrir o banco: %w", err)
@@ -202,14 +213,19 @@ func runImport(ctx context.Context, args []string, stdout io.Writer) error {
 	if db != nil {
 		// Prazo próprio: se a importação gastou o --timeout gravando no
 		// NetBox, os vínculos e pendências do que foi criado ainda entram.
-		dbCtx, dbCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
 		if mode == model.Apply {
+			dbCtx, dbCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
 			dbErr = persist(dbCtx, db, log, view, nb, res, applied, complete)
+			dbCancel()
 		}
+		// A execução tem prazo próprio, depois do persist: um persist
+		// demorado não a deixa sem tempo para o COPY e a retenção.
+		recCtx, recCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
 		var recErr error
-		runID, recErr = recordRun(dbCtx, db, importRun{startedAt: startedAt, mode: mode, devices: devices, failed: failed, res: res, applied: applied})
+		runID, recErr = recordRun(recCtx, db, importRun{startedAt: startedAt, mode: mode, devices: devices, failed: failed, res: res, applied: applied,
+			keep: cfg.Import.RetentionRuns, persistFailed: dbErr != nil})
+		recCancel()
 		dbErr = errors.Join(dbErr, recErr)
-		dbCancel()
 	}
 
 	if err := printImport(stdout, mode, dir, files, res, applied, failed); err != nil {
@@ -229,7 +245,15 @@ type importRun struct {
 	failed    []error
 	res       *importer.Result
 	applied   model.ApplyResult
+	// keep é import.retention_runs.
+	keep int
+	// persistFailed: vínculos, pendências ou findings não foram todos
+	// gravados (apply); fica no resumo da execução.
+	persistFailed bool
 }
+
+// openDBTimeout limita abrir o banco no começo da importação.
+const openDBTimeout = 15 * time.Second
 
 // recordRun grava a execução e as linhas das planilhas no banco do Palantir
 // (ADR 0007), também em dry-run: não é gravação externa (R2). As linhas
@@ -243,9 +267,9 @@ func recordRun(ctx context.Context, db importStore, r importRun) (int64, error) 
 	for _, e := range r.failed {
 		failed = append(failed, e.Error())
 	}
-	summary, err := json.Marshal(map[string]int{
+	summary, err := json.Marshal(map[string]any{
 		"mudancas": len(r.res.Plan.Changes), "gravadas": len(r.applied.Applied), "nao_gravadas": len(r.applied.Failed),
-		"nao_resolvidos": len(r.res.Unresolved), "linhas": len(r.res.Rows),
+		"nao_resolvidos": len(r.res.Unresolved), "linhas": len(r.res.Rows), "falha_no_banco": r.persistFailed,
 	})
 	if err != nil {
 		return 0, fmt.Errorf("resumo da execução: %w", err)
@@ -253,15 +277,19 @@ func recordRun(ctx context.Context, db importStore, r importRun) (int64, error) 
 	if len(r.res.Rows) > math.MaxInt32 {
 		return 0, errors.New("registrar a execução: linhas demais")
 	}
+	if r.keep < 1 || r.keep > math.MaxInt32 {
+		return 0, fmt.Errorf("registrar a execução: retenção %d inválida", r.keep)
+	}
 	rows := make([]store.InsertImportRowsParams, 0, len(r.res.Rows))
 	for i, row := range r.res.Rows {
-		rows = append(rows, store.InsertImportRowsParams{Seq: int32(i), Sheet: row.Sheet, Object: row.Object, Field: row.Field, //nolint:gosec // limite conferido acima
-			Netbox: row.NetBox, Netdisco: row.Netdisco, Librenms: row.LibreNMS, Chosen: row.Chosen, Rule: row.Reason, Action: row.Action})
+		c := importer.Clean
+		rows = append(rows, store.InsertImportRowsParams{Seq: int32(i), Sheet: row.Sheet, Object: c(row.Object), Field: c(row.Field), //nolint:gosec // limite conferido acima
+			Netbox: c(row.NetBox), Netdisco: c(row.Netdisco), Librenms: c(row.LibreNMS), Chosen: c(row.Chosen), Rule: c(row.Reason), Action: c(row.Action)})
 	}
 	id, err := db.RecordImportRun(ctx, store.InsertImportRunParams{
 		StartedAt: pgtype.Timestamptz{Time: r.startedAt, Valid: true}, Mode: string(r.mode), Scope: scope,
 		FailedSources: failed, Summary: summary,
-	}, rows)
+	}, rows, int32(r.keep)) //nolint:gosec // limite conferido acima
 	if err != nil {
 		return 0, fmt.Errorf("registrar a execução: %w", err)
 	}
@@ -386,7 +414,7 @@ func printImport(w io.Writer, mode model.Mode, dir string, files []string, res *
 	}
 	switch mode {
 	case model.DryRun:
-		fmt.Fprintln(w, "\nDry-run: nada foi gravado. Use --apply para gravar.")
+		fmt.Fprintln(w, "\nDry-run: nada foi gravado no NetBox. Use --apply para gravar.")
 	default:
 		fmt.Fprintf(w, "\nGravadas: %d mudanças. Não gravadas: %d.\n", len(applied.Applied), len(applied.Failed))
 		printFailures(w, applied.Failed)

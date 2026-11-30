@@ -65,9 +65,17 @@ func writeSheet(path string, rows [][]string) (err error) {
 	return nil
 }
 
-// cell neutraliza valores que uma planilha executaria como fórmula
-// (descrições de porta vêm dos equipamentos).
+// Clean tira de um valor o que o PostgreSQL recusa num campo text (o byte
+// NUL, comum em strings SNMP preenchidas) e troca UTF-8 inválido. Vale
+// para o CSV e para import_rows (ADR 0007), que assim continuam iguais.
+func Clean(v string) string {
+	return strings.ToValidUTF8(strings.ReplaceAll(v, "\x00", ""), "\uFFFD")
+}
+
+// cell limpa o valor (Clean) e neutraliza o que uma planilha executaria
+// como fórmula (descrições de porta vêm dos equipamentos).
 func cell(v string) string {
+	v = Clean(v)
 	if v != "" && strings.ContainsAny(v[:1], "=+-@\t\r") {
 		return "'" + v
 	}

@@ -51,6 +51,21 @@ dry=$("${imp[@]}" 2>/dev/null) && echo "$dry" | grep -q "Dry-run: nada foi grava
   && ok "import dry-run" || falha "import dry-run: $(echo "$dry" | tail -5)"
 [ "$(nb_devices)" = "$antes" ] && ok "dry-run não gravou (R2)" || falha "dry-run mudou o NetBox"
 
+# Execuções da importação no banco do Palantir (ADR 0007): o dry-run também
+# registra a execução e as linhas, e o import report gera os CSVs de novo.
+runs_db() { "${compose[@]}" exec -T palantir-db psql -U palantir -d palantir -tAc "$1" 2>/dev/null || echo erro; }
+run_id=$(echo "$dry" | sed -n 's/^Execução registrada: #\([0-9]*\)$/\1/p')
+linhas=$(runs_db "SELECT count(*) FROM import_rows WHERE run_id = ${run_id:-0}")
+[ -n "$run_id" ] && [ "${linhas:-0}" -gt 0 ] 2>/dev/null \
+  && ok "execução #$run_id registrada em dry-run: $linhas linhas" || falha "execução não registrada: '$run_id' '$linhas'"
+if [ -n "$run_id" ]; then
+  rep=$("${compose[@]}" exec -T palantir palantir import report --config /etc/inet-palantir/config.yaml --secrets /etc/inet-palantir/secrets.yaml \
+    --run "$run_id" --out /tmp/palantir-report 2>&1) && echo "$rep" | grep -q "^Execução #$run_id .*: $linhas linhas$" \
+    && ok "import report da execução #$run_id" || falha "import report: $(echo "$rep" | tail -3)"
+else
+  falha "import report: sem número de execução"
+fi
+
 ap=$("${imp[@]}" --apply 2>/dev/null) && echo "$ap" | grep -q "Não gravadas: 0" \
   && ok "import --apply: $(echo "$ap" | grep -c . ) linhas de resumo" || falha "import --apply: $(echo "$ap" | grep -A5 'Gravadas' | head -12)"
 depois=$(nb_devices)
