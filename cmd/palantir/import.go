@@ -10,10 +10,8 @@ import (
 	"maps"
 	"math"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"text/tabwriter"
 	"time"
 
@@ -22,8 +20,6 @@ import (
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
-	"github.com/joaoartur-mk0/inet-palantir/internal/normalize"
-	"github.com/joaoartur-mk0/inet-palantir/internal/sources"
 	"github.com/joaoartur-mk0/inet-palantir/internal/sources/netbox"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 )
@@ -158,83 +154,17 @@ func runImport(ctx context.Context, args []string, stdout io.Writer) error {
 		db = s
 	}
 
-	scope := sources.Scope{Devices: devices}
-	names := []string{sourceLibreNMS, sourceNetdisco}
-	observers := map[string]sources.Observer{
-		sourceNetdisco: clients.netdiscoObserver(cfg, log),
-		sourceLibreNMS: clients.librenmsObserver(cfg, log),
+	r, cycleErr := importCycle(ctx, cfg, log, clients, db, cycleOpts{mode: mode, devices: devices, outDir: *out, startedAt: startedAt})
+	if r == nil {
+		return errors.Join(openErr, cycleErr)
 	}
-	// O NetBox vem inteiro mesmo com --device (o device casa pelo IP com
-	// qualquer nome, e IPs e cabos fora do escopo não podem ser
-	// duplicados), e é lido ao mesmo tempo que as fontes.
-	var (
-		nb    *model.Intended
-		nbErr error
-		nbWG  sync.WaitGroup
-	)
-	nbWG.Go(func() { nb, nbErr = clients.netbox.SnapshotForImport(ctx) })
-	o := observeSources(ctx, names, observers, scope)
-	nbWG.Wait()
-	obs, failed := o.obs, o.failed
-	if len(obs) == 0 {
-		return o.err()
-	}
-	view := normalize.Merge(obs...)
-
-	if nbErr != nil {
-		return fmt.Errorf("ler o netbox: %w", nbErr)
-	}
-	build := importer.Build
-	if !scope.All() {
-		build = importer.BuildPartial
-	}
-	res := build(view, nb, &cfg.Import)
-
-	dir := *out
-	if dir == "" {
-		dir = filepath.Join(cfg.Import.OutputDir, time.Now().UTC().Format("20060102-150405"))
-	}
-	files, err := importer.WriteCSV(dir, res)
-	if err != nil {
+	if err := printImport(stdout, r.mode, r.dir, r.files, r.res, r.applied, r.failed); err != nil {
 		return err
 	}
-
-	applied, applyErr := clients.netbox.Apply(ctx, res.Plan, mode)
-	if applyErr != nil && len(applied.Applied) == 0 && len(applied.Failed) == 0 {
-		// Lote recusado na validação: nada foi gravado, mas as planilhas,
-		// os não resolvidos e as falhas de leitura continuam valendo.
-		applyErr = fmt.Errorf("plano recusado pela validação, nada gravado no netbox: %w", applyErr)
+	if r.runID > 0 {
+		fmt.Fprintf(stdout, "Execução registrada: #%d\n", r.runID)
 	}
-	// Só uma leitura completa (todas as fontes, sem --device) pode fechar
-	// pendências e findings que sumiram.
-	complete := len(failed) == 0 && scope.All()
-	dbErr := openErr
-	var runID int64
-	if db != nil {
-		// Prazo próprio: se a importação gastou o --timeout gravando no
-		// NetBox, os vínculos e pendências do que foi criado ainda entram.
-		if mode == model.Apply {
-			dbCtx, dbCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
-			dbErr = persist(dbCtx, db, log, view, nb, res, applied, complete)
-			dbCancel()
-		}
-		// A execução tem prazo próprio, depois do persist: um persist
-		// demorado não a deixa sem tempo para o COPY e a retenção.
-		recCtx, recCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
-		var recErr error
-		runID, recErr = recordRun(recCtx, db, importRun{startedAt: startedAt, mode: mode, devices: devices, failed: failed, res: res, applied: applied,
-			keep: cfg.Import.RetentionRuns, persistFailed: dbErr != nil})
-		recCancel()
-		dbErr = errors.Join(dbErr, recErr)
-	}
-
-	if err := printImport(stdout, mode, dir, files, res, applied, failed); err != nil {
-		return err
-	}
-	if runID > 0 {
-		fmt.Fprintf(stdout, "Execução registrada: #%d\n", runID)
-	}
-	return errors.Join(applyErr, dbErr, o.err())
+	return errors.Join(openErr, cycleErr)
 }
 
 // importRun é o que recordRun grava de uma execução.

@@ -1,0 +1,117 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/joaoartur-mk0/inet-palantir/internal/config"
+	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
+	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+	"github.com/joaoartur-mk0/inet-palantir/internal/normalize"
+	"github.com/joaoartur-mk0/inet-palantir/internal/sources"
+)
+
+// cycleOpts configura um ciclo de importação (palantir import e, na 0.5, o
+// reconcile, que roda o mesmo ciclo).
+type cycleOpts struct {
+	mode      model.Mode
+	devices   []string
+	outDir    string // vazio: import.output_dir/<data-hora>
+	startedAt time.Time
+}
+
+// cycleResult é o que um ciclo fez, para o resumo e para o código de saída.
+type cycleResult struct {
+	mode    model.Mode
+	dir     string
+	files   []string
+	res     *importer.Result
+	applied model.ApplyResult
+	failed  []error
+	runID   int64
+}
+
+// importCycle lê o Netdisco, o LibreNMS e o NetBox, resolve os conflitos
+// (R9), grava as planilhas, aplica o plano no modo dado (R2, ADR 0006) e
+// registra no banco do Palantir o que fez (vínculos, pendências e findings
+// só em apply; a execução sempre, ADR 0007). db nil: o banco não abriu e
+// nada é registrado. O resultado volta mesmo com erro, sempre que o plano
+// chegou a ser montado; o erro junta o que falhou.
+func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clients *sourceClients, db importStore, opts cycleOpts) (*cycleResult, error) {
+	scope := sources.Scope{Devices: opts.devices}
+	names := []string{sourceLibreNMS, sourceNetdisco}
+	observers := map[string]sources.Observer{
+		sourceNetdisco: clients.netdiscoObserver(cfg, log),
+		sourceLibreNMS: clients.librenmsObserver(cfg, log),
+	}
+	// O NetBox vem inteiro mesmo com --device (o device casa pelo IP com
+	// qualquer nome, e IPs e cabos fora do escopo não podem ser
+	// duplicados), e é lido ao mesmo tempo que as fontes.
+	var (
+		nb    *model.Intended
+		nbErr error
+		nbWG  sync.WaitGroup
+	)
+	nbWG.Go(func() { nb, nbErr = clients.netbox.SnapshotForImport(ctx) })
+	o := observeSources(ctx, names, observers, scope)
+	nbWG.Wait()
+	obs, failed := o.obs, o.failed
+	if len(obs) == 0 {
+		return nil, o.err()
+	}
+	view := normalize.Merge(obs...)
+
+	if nbErr != nil {
+		return nil, fmt.Errorf("ler o netbox: %w", nbErr)
+	}
+	build := importer.Build
+	if !scope.All() {
+		build = importer.BuildPartial
+	}
+	res := build(view, nb, &cfg.Import)
+
+	dir := opts.outDir
+	if dir == "" {
+		dir = filepath.Join(cfg.Import.OutputDir, time.Now().UTC().Format("20060102-150405"))
+	}
+	files, err := importer.WriteCSV(dir, res)
+	if err != nil {
+		return nil, err
+	}
+
+	applied, applyErr := clients.netbox.Apply(ctx, res.Plan, opts.mode)
+	if applyErr != nil && len(applied.Applied) == 0 && len(applied.Failed) == 0 {
+		// Lote recusado na validação: nada foi gravado, mas as planilhas,
+		// os não resolvidos e as falhas de leitura continuam valendo.
+		applyErr = fmt.Errorf("plano recusado pela validação, nada gravado no netbox: %w", applyErr)
+	}
+	// Só uma leitura completa (todas as fontes, sem --device) pode fechar
+	// pendências e findings que sumiram.
+	complete := len(failed) == 0 && scope.All()
+	var dbErr error
+	var runID int64
+	if db != nil {
+		// Prazo próprio: se a importação gastou o prazo gravando no NetBox,
+		// os vínculos e pendências do que foi criado ainda entram.
+		if opts.mode == model.Apply {
+			dbCtx, dbCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+			dbErr = persist(dbCtx, db, log, view, nb, res, applied, complete)
+			dbCancel()
+		}
+		// A execução tem prazo próprio, depois do persist: um persist
+		// demorado não a deixa sem tempo para o COPY e a retenção.
+		recCtx, recCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+		var recErr error
+		runID, recErr = recordRun(recCtx, db, importRun{startedAt: opts.startedAt, mode: opts.mode, devices: opts.devices, failed: failed, res: res, applied: applied,
+			keep: cfg.Import.RetentionRuns, persistFailed: dbErr != nil})
+		recCancel()
+		dbErr = errors.Join(dbErr, recErr)
+	}
+	return &cycleResult{mode: opts.mode, dir: dir, files: files, res: res, applied: applied, failed: failed, runID: runID},
+		errors.Join(applyErr, dbErr, o.err())
+}
