@@ -17,6 +17,15 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+## [0.4.0] - 2026-11-30
+
+Provisionamento: o NetBox passa a comandar o LibreNMS e o Netdisco. Cada
+evento de device recebido pelo webhook do NetBox cadastra, desativa ou
+remove o device nas duas ferramentas pela tabela 3.3, com carência antes de
+remover (R8), conferência 30 minutos depois do cadastro e pendências para o
+que não fecha sozinho. Entra também o CI completo, com versões fixas.
+Tarefas M3.1–M3.5 e M0.1.
+
 ### Funcionalidades
 
 - Webhook do NetBox em `POST /api/v1/webhooks/netbox`: origem em
@@ -73,6 +82,10 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   código gerado em dia, build e opengrep, todos com versão fixa; `make
   check` ganha o `gosec`, e os falsos positivos dele são justificados com
   `#nosec` (M0.1).
+- `Dockerfile` com as imagens base fixadas por digest; achados do opengrep
+  que não procedem justificados com `nosemgrep` (M0.1).
+- ADR 0007: as divergências da importação vão para o PostgreSQL na 0.5
+  (tarefa M4.6); nada muda no comportamento da 0.4.
 - Seed local e permissões do LXC: `add` em journal entry para o usuário
   `palantir` (M3.5).
 - Ambiente local: `make docker-base` cria o webhook e a event rule do
@@ -262,7 +275,8 @@ M0.1–M0.4 e M0.6; CI adiado para versão futura.
 - Estrutura inicial do repositório: `docs/`, `VERSION`, `CHANGELOG.md`,
   `CONTRIBUTING.md` e roadmap de versões 0.1 → 1.0.
 
-[Não lançado]: https://github.com/joaoartur-mk0/inet-palantir/compare/v0.3.0...HEAD
+[Não lançado]: https://github.com/joaoartur-mk0/inet-palantir/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/joaoartur-mk0/inet-palantir/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/joaoartur-mk0/inet-palantir/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/joaoartur-mk0/inet-palantir/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/joaoartur-mk0/inet-palantir/releases/tag/v0.1.0

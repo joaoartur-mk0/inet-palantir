@@ -9,8 +9,8 @@ Uma versão é lançada quando todas as tarefas dela estão prontas, `make check
 | 0.1 | Fundação | M0.1–M0.4, M0.6 | lançada (v0.1.0, 2026-11-09) |
 | 0.2 | Visão observada | M1.1–M1.5 | lançada (v0.2.0, 2026-11-11) |
 | 0.3 | Importação inicial | M2.1–M2.5, M0.5 | lançada (v0.3.0, 2026-11-23) |
-| 0.4 | Provisionamento | M3.1–M3.5 | implementada, em revisão ([andamento](andamento-0.4.md)) |
-| 0.5 | Reconciliação e portal | M4.1–M4.5 | planejada |
+| 0.4 | Provisionamento | M3.1–M3.5 | lançada (v0.4.0, 2026-11-30) |
+| 0.5 | Reconciliação e portal | M4.1–M4.6 | planejada |
 | 0.6 | Coleta direta e caminhos de VLAN | M5.1–M5.5, M6.1–M6.4 | planejada |
 | 1.0 | Produção | M6.5, device types detalhados, homologação, `1.0.0-rc.N` | planejada |
 
@@ -18,7 +18,7 @@ Uma versão é lançada quando todas as tarefas dela estão prontas, `make check
 
 Esqueleto executável e ambiente local onde todas as versões seguintes são testadas.
 
-- Tarefas: M0.1 esqueleto e lint (CI no GitHub Actions adiado para versão futura); M0.2 configuração e segredos; M0.3 migrações e sqlc; M0.4 `serve`, `/healthz`, `/readyz`, River e logs; M0.6 ambiente Docker local.
+- Tarefas: M0.1 esqueleto e lint (o CI no GitHub Actions entrou na 0.4); M0.2 configuração e segredos; M0.3 migrações e sqlc; M0.4 `serve`, `/healthz`, `/readyz`, River e logs; M0.6 ambiente Docker local.
 - Regras cobertas: R10, R13 (padrão desligado na configuração).
 - Uso: apenas desenvolvimento; `make docker-up && make docker-seed` sobe tudo do zero.
 
