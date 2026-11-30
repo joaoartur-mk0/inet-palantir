@@ -65,3 +65,153 @@ Formato:
 
 Tarefa: <ID 9 da seção>
 Regras: <R afetadas, houver se>
+```
+
+Tipos: `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `chore`.
+
+Exemplo:
+```text
+feat(collectors/huawei): adiciona parser de display port vlan
+
+Lê tipo da porta (access, trunk, hybrid), PVID e VLANs permitidas e converte
+para model.Interface. Cobre a sintaxe de modelos V200R022 e anteriores, com
+fixtures anonimizados em testdata/huawei.
+
+Tarefa: M5.3
+Regras: R1
+```
+
+Proibido na mensagem de commit e em qualquer arquivo do repositório:
+- Qualquer referência a I.A., assistente, modelo ou ferramenta de geração de código.
+- Trailers como `Co-Authored-By` de ferramentas, linhas `"Generated with ..."` ou emojis.
+
+Antes de commitar, confira com `git diff --staged` que não há segredo, arquivo de saída de ferramenta local (`graphify-out/`, dados do `mempalace`) ou arquivo fora do escopo.
+
+### Etapa 6 — Push e acompanhamento de CI
+
+- Após qualquer `git push`, acompanhe a execução da esteira em uma única chamada bloqueante (`gh run watch --exit-status` ou `gh pr checks --watch`). Nunca faça polling em múltiplos turnos perguntando o status repetidamente.
+- Se a esteira falhar, baixe **apenas** os logs do passo que quebrou (`gh run view <run-id> --log-failed | tail -n 150`), sem carregar o log completo do workflow.
+- Corrija a causa raiz, rode `make check` localmente, faça um novo commit (sem `amend`/force-push em histórico já enviado), envie novamente e valide a nova execução.
+- Limite de até **2 tentativas automáticas** de correção por push. Se continuar falhando (ou for erro de infraestrutura/flaky), pare e reporte o diagnóstico ao usuário.
+- Se o `gh` não estiver disponível ou autenticado, avise no resumo e não tente contornar via scraping.
+
+### Etapa 7 — Atualizar memória e documentação
+
+- Atualize `docs/` no mesmo commit quando o comportamento mudar.
+- Depois do commit, atualize o `mempalace` (`mempalace mine .`) quando houver decisões relevantes e rode `/graphify .` apenas quando a mudança alterar a estrutura de pacotes ou dependências.
+
+## 2. Regras de domínio que nunca podem ser quebradas
+
+Detalhes e testes de cada regra em `docs/desenvolvimento.md`, seção 7.
+
+- **R1** — Nada é escrito em equipamento de rede. Coletores só leem. SSH só com comandos da lista permitida por platform (seção 7.1).
+- **R2** — Toda gravação no NetBox, LibreNMS ou Netdisco recebe `Mode`; em `dry-run` nada é enviado.
+- **R3** — Tudo é idempotente; rodar de novo não duplica nem apaga.
+- **R4** — O Palantir nunca apaga objeto do NetBox.
+- **R5** — O observado vence no NetBox (ADR 0006): o Palantir cria e atualiza tudo que as fontes informam. Num objeto existente, nunca muda o nome principal, as tags (exceto a tag `porta-inativa`, gerida por ele) nem os agrupamentos (site, location, região, tenant, role e grupos). O que não consegue resolver vai para a planilha de divergências.
+- **R6** — Webhooks cujo `username` é o usuário de serviço do Palantir são ignorados.
+- **R7** — Só provisiona device ativo, com IP primário, platform e tag `monitorar`.
+- **R8** — Remoção no LibreNMS e Netdisco só após o período de carência.
+- **R9** — Desempate: leitura direta > especialista (Netdisco: topologia e VLAN; LibreNMS: estado) > dado mais recente. Nenhuma divergência resolvida em silêncio.
+- **R10** — Segredos nunca em log, banco, fixture, teste ou Git. Use `config.Secret`.
+- **R11** — Falha em um equipamento não interrompe o ciclo; vira finding `collect_failed`.
+- **R12** — Concorrência e timeout por equipamento sempre configuráveis; nada de laço sem intervalo.
+- **R13** — Coleta direta (API RouterOS ou SSH) é desligada por padrão. Só conecta se `collectors.enabled`, o método em `collectors.*` e o custom field `palantir_collect` do device estiverem habilitados.
+
+Se uma tarefa parecer exigir quebrar qualquer regra, pare e pergunte.
+
+## 3. Ambiente e segurança
+
+- Desenvolvimento nunca acessa equipamentos reais, NetBox de produção ou credenciais de produção. Use `testdata/`, o ambiente Docker local e a configuração de laboratório.
+- **Exceção (decisão de 2026-11-09):** o ambiente local pode LER o Netdisco e o LibreNMS de produção, com tokens somente leitura guardados só em `deploy/docker/.local/` (fora do Git). Escrita nessas instâncias a partir do desenvolvimento, nunca: provisionamento local roda em `dry-run` ou contra laboratório.
+- Não leia, imprima, copie nem indexe: `secrets*.yaml` (exceto `deploy/secrets.example.yaml`), `.env*`, chaves SSH, dumps de banco e qualquer arquivo em `/etc/inet-palantir/`.
+- Não execute `make deploy` nem `make rollback` sem pedido explícito, e nunca contra produção.
+- Não instale dependências novas sem estar no plano aprovado; dependência nova exige justificativa e consulta ao `context7`.
+- Fixtures em `testdata/` precisam estar anonimizados (senhas, comunidades SNMP, nomes de clientes).
+
+## 4. Comandos
+
+| Comando | Uso |
+| --- | --- |
+| `make generate` | gera clientes de API (`oapi-codegen`) e código `sqlc` |
+| `make build` | binário estático `linux/amd64` em `bin/palantir` |
+| `make test` | testes unitários |
+| `make test-integration` | testes contra o laboratório (exige config de lab) |
+| `make check` | `gofmt`, `golangci-lint`, `govulncheck`, `gosec` e testes (o CI roda o mesmo, mais código gerado, build e `opengrep`) |
+| `make docker-build` | imagem local `inet-palantir:dev` |
+| `make docker-up` | ambiente local completo (NetBox local, fakes, Palantir), com cadastro base e token |
+| `make docker-seed` | site e devices de exemplo no NetBox local |
+| `make docker-secret KEY=...` | troca um segredo local sem exibir e reinicia o Palantir |
+| `make docker-palantir ARGS="..."` | roda um subcomando no contêiner do Palantir |
+| `make docker-test` | roteiro de ponta a ponta no ambiente local |
+| `make docker-down` | derruba o ambiente local e apaga volumes |
+| `make package` | pacote para o LXC em `dist/` |
+| `make deploy HOST=...` | instala no LXC (só com pedido explícito) |
+| `make rollback HOST=...` | restaura a versão anterior no LXC (só com pedido explícito) |
+
+## 5. Onde fica cada coisa
+
+- `cmd/palantir/` — subcomandos (`serve`, `import`, `reconcile`, `collect`, `provision`, `fakeserver`)
+- `internal/model/` — tipos normalizados (`Device`, `Interface`, `Link`, `VLAN`, `Observation`)
+- `internal/sources/` — adaptadores NetBox, Netdisco e LibreNMS
+- `internal/collectors/` — coleta direta opcional (`routeros`, `huawei`, `zte`, `sshexec`)
+- `internal/normalize/` — nomes canônicos de interface e mescla de fontes
+- `internal/importer/` — importação inicial
+- `internal/reconcile/` — observado x NetBox, mudanças automáticas e pendências
+- `internal/provision/` — NetBox -> LibreNMS e Netdisco
+- `internal/vlanpath/` — caminhos de VLAN e inconsistências
+- `internal/portal/` — portal (templates e assets embutidos)
+- `internal/jobs/` — jobs River
+- `internal/api/` — webhook do NetBox e API interna
+- `internal/store/` — acesso ao banco (código `sqlc`)
+- `migrations/` — SQL goose, embutido no binário
+- `queries/` — SQL de entrada do `sqlc`
+- `testdata/` — fixtures anonimizados por fabricante
+- `deploy/lxc/` — unit systemd, proxy reverso, instalação
+- `deploy/docker/` — docker-compose e configs locais
+
+## 6. Convenções de código
+
+- Go idiomático; `gofmt` e `golangci-lint` sem avisos.
+- Logs com `log/slog` em JSON; nunca logar segredo, payload completo de API ou config.
+- Erros com contexto: `fmt.Errorf("provisionar %s no librenms: %w", nome, err)`.
+- `context.Context` como primeiro parâmetro de toda função de I/O, sempre com timeout.
+- SQL só em `queries/` (`sqlc`); nada de SQL montado com concatenação de strings.
+- Migrações só em `migrations/` (`goose`); nunca editar migração já aplicada, crie uma nova.
+- Nomes de interface sempre via `normalize.CanonicalIfName`.
+- Fontes e coletores sempre atrás das interfaces de `docs/desenvolvimento.md`, seção 4.3.
+- Funções que gravam fora do Palantir recebem `Mode` explicitamente.
+- Textos do portal e das mensagens do Telegram em português. Comentários e nomes de identificadores em inglês ou português, mantendo o padrão do pacote.
+
+## 7. Testes
+
+- Toda regra R1–R13 tem teste nomeado `TestR_<descrição>`.
+- Parsers: testes de arquivo-ouro (`testdata/<fabricante>/*.txt` → `*.golden.json`); atualize goldens só com `-update` e revise o diff.
+- Reconciliação e provisionamento: fakes das interfaces; o fake de gravação deve falhar se for chamado em `dry-run`.
+- Banco: `testcontainers-go` com PostgreSQL 16.
+- Teste que precisa de rede ou laboratório fica atrás de `make test-integration`.
+- Metas: parsers e reconciliação com pelo menos 90% de cobertura.
+
+## 8. Quando parar e perguntar
+
+- A especificação não cobre o caso ou é ambígua.
+- Alguma regra R1–R13 parece impedir a tarefa.
+- O contrato em `docs/apis/` não tem o endpoint ou campo necessário.
+- A saída de um equipamento nos fixtures não bate com o que o parser espera.
+- O plano aprovado precisa mudar.
+- `/code-review` aponta algo com que você não concorda.
+
+Perguntar é sempre melhor que supor.
+
+## 9. Definição de pronto
+
+- Plano aprovado e seguido (ou mudança aprovada).
+- Contexto e bibliotecas consultados quando aplicável (`mempalace`, `graphify`, `context7`).
+- Testes novos ou ajustados, incluindo regras R afetadas.
+- `make check` verde.
+- Fluxo exercitado no ambiente Docker local, quando aplicável.
+- `/code-review` sem problemas pendentes.
+- `docs/` atualizado se o comportamento mudou.
+- Commit com mensagem no formato da etapa 5, sem referências a I.A.
+- CI verde após o push (etapa 6).
+- `mempalace` e `graphify` atualizados quando houver decisões relevantes ou mudança estrutural.
