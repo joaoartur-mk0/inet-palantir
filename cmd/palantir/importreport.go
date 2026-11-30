@@ -19,6 +19,7 @@ type reportStore interface {
 	GetImportRun(ctx context.Context, id int64) (store.ImportRun, error)
 	ListImportRuns(ctx context.Context, maxRuns int32) ([]store.ImportRun, error)
 	ListImportRows(ctx context.Context, runID int64) ([]store.ImportRow, error)
+	LatestImportRunByTrigger(ctx context.Context, triggers []string) (store.ImportRun, error)
 }
 
 // openReportStore abre o banco para o import report; substituída nos testes.
@@ -37,7 +38,7 @@ func runImportReport(ctx context.Context, args []string, stdout io.Writer) error
 	fs := newFlagSet("import report", stdout)
 	var cf configFlags
 	cf.register(fs)
-	run := fs.Int64("run", 0, "número da execução (padrão: a mais recente)")
+	run := fs.Int64("run", 0, "número da execução (padrão: a mais recente do import ou do reconcile manual)")
 	out := fs.String("out", "", "diretório das planilhas CSV (padrão: import.output_dir/execucao-<N>)")
 	if err := parseFlags(fs, args); err != nil {
 		return err
@@ -61,7 +62,13 @@ func runImportReport(ctx context.Context, args []string, stdout io.Writer) error
 	if err != nil {
 		return err
 	}
-	rows, err := db.ListImportRows(ctx, r.ID)
+	// Uma execução automática igual a uma anterior aponta para a que guarda
+	// as linhas (migração 00007).
+	rowsRun := r.ID
+	if r.RowsFrom != nil {
+		rowsRun = *r.RowsFrom
+	}
+	rows, err := db.ListImportRows(ctx, rowsRun)
 	if err != nil {
 		return fmt.Errorf("ler as linhas da execução #%d: %w", r.ID, err)
 	}
@@ -78,13 +85,16 @@ func runImportReport(ctx context.Context, args []string, stdout io.Writer) error
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "Execução #%d (%s, %s), de %s: %d linhas\n", r.ID, r.Mode, r.Scope,
+	fmt.Fprintf(stdout, "Execução #%d (%s, %s, %s), de %s: %d linhas\n", r.ID, r.Trigger, r.Mode, r.Scope,
 		r.StartedAt.Time.UTC().Format(time.RFC3339), len(rows))
 	fmt.Fprintf(stdout, "Planilhas: %s (%d arquivos)\n", dir, len(files))
 	return nil
 }
 
-// findRun acha a execução pedida, ou a mais recente com id 0.
+// findRun acha a execução pedida ou, com id 0, a mais recente do import ou
+// do reconcile manual: o reconcile agendado roda a cada poucos minutos e
+// esconderia a execução que o operador acabou de rodar. Sem nenhuma
+// manual, a mais recente de qualquer gatilho.
 func findRun(ctx context.Context, db reportStore, id int64) (store.ImportRun, error) {
 	if id > 0 {
 		r, err := db.GetImportRun(ctx, id)
@@ -95,6 +105,13 @@ func findRun(ctx context.Context, db reportStore, id int64) (store.ImportRun, er
 			return r, fmt.Errorf("ler a execução #%d: %w", id, err)
 		}
 		return r, nil
+	}
+	r, err := db.LatestImportRunByTrigger(ctx, []string{triggerImport, triggerReconcileManual})
+	if err == nil {
+		return r, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return r, fmt.Errorf("ler as execuções: %w", err)
 	}
 	runs, err := db.ListImportRuns(ctx, 1)
 	if err != nil {

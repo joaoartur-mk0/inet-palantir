@@ -28,7 +28,8 @@ Os jobs rodam no River, com a fila guardada no próprio PostgreSQL do Palantir (
 | `observe_netdisco`, `observe_librenms` | Periódico, 1 h | `observe` | 0.2 |
 | `netbox_event` | Webhook | `default` | 0.4 |
 | `provision_device`, `remove_device`, `post_provision_check` | `netbox_event` e os próprios jobs | `provision` | 0.4 |
-| `reconcile`, `render_portal`, `daily_summary` | Periódico e após eventos | `default` | 0.5 |
+| `reconcile` | Periódico (`schedules.reconcile`, 2 min) e 2 min depois de cada evento do NetBox | `default` | 0.5 |
+| `render_portal`, `daily_summary` | Periódico e após eventos | `default` | 0.5 |
 | `collect_device` | Periódico por platform | `collect` | 0.6 |
 | `compute_vlan_paths` | Ao fim de `reconcile` | `default` | 0.6 |
 | `retention_cleanup` | Diário, 03:00 | `default` | 1.0 |
@@ -47,3 +48,21 @@ Registrados pelo `serve`, com `modes.provision` ([provisionamento.md](provisiona
 | `post_provision_check` | `provision_device` que cadastrou de fato, para 30 min depois | um por device ainda por rodar | confere a descoberta, escreve no journal do device e avisa no Telegram |
 
 A espera de 30 s junta os eventos próximos do mesmo device (criar e logo pôr a tag `monitorar`, por exemplo): o job lê o estado de então. A unicidade vale só para jobs ainda por rodar ou rodando (o River exige `running` na lista); depois de concluído, o próximo evento enfileira de novo. Um evento que chega com o job do device **rodando** (que pode ter lido o NetBox antes da mudança) ou em `retryable` (que pode ser descartado ao fim das tentativas), ou adiado bem além da espera normal (depois das tentativas, de hora em hora), enfileira um job de acompanhamento (`after` = id desse job), no máximo um por job. O `remove_device` que acorda antes da carência do marco de saída se adia (`JobSnooze`) pelo tempo que falta. `provision_device` e `remove_device` pegam uma trava consultiva por device (`pg_try_advisory_lock`, em `queries/provision.sql`) numa conexão dedicada, fora do pool, como o `migrate`: os jobs com trava não esgotam as conexões do pool, e fechar a conexão solta a trava mesmo se o unlock falhar; com outro job do mesmo device rodando, ou sem conseguir a conexão da trava (banco com problema), o job se adia por 10 s, sem gastar tentativa, e dois cadastros do mesmo device nunca rodam juntos. Essas conexões somam até `provision.concurrency` (padrão 4) ao pool do banco: o `max_connections` do PostgreSQL precisa comportar o pool mais elas. Um evento absorvido por um job do device que ainda não vai aplicá-lo (rodando, em retryable ou adiado) ganha acompanhamento, encadeado até 3 vezes. O evento de exclusão não é juntado a outro, porque é o único que traz o último estado do device.
+
+## Reconcile (0.5)
+
+Registrado pelo `serve` (M4.1). Roda o mesmo ciclo do `palantir import` ([cli.md](cli.md#reconcile)) no modo `modes.reconcile` (padrão `dry-run`): leitura ao vivo das fontes e do NetBox, mescla (R9), mudanças automáticas (R5), vínculos, pendências e execução em `import_runs`, sem planilhas em disco (as linhas ficam em `import_rows` e o `palantir import report` as refaz).
+
+| Gatilho | Quando | `trigger` |
+| --- | --- | --- |
+| Agendado | a cada `schedules.reconcile` (padrão 2 min, decisão de 2026-11-30), job periódico do River | `reconcile-agendado` |
+| Evento | todo `netbox_event` aceito agenda um ciclo para 2 min depois | `reconcile-evento` |
+| Manual | `palantir reconcile` | `reconcile-manual` |
+
+- Um reconcile por vez, ainda por rodar ou rodando (unicidade por estado, sem os argumentos): o agendado e os de evento se juntam, e um ciclo demorado não acumula outros atrás dele.
+- Um evento que chega com um reconcile **rodando** (que pode ter lido o NetBox antes da mudança) ganha um ciclo de acompanhamento (`after` = id desse job), um por ciclo em execução.
+- Linhas repetidas (decisão de 2026-11-30): uma execução agendada ou por evento com as mesmas linhas de uma anterior desses gatilhos (`rows_hash`) é registrada sem gravar as linhas de novo e aponta para a que as tem (`rows_from`); o `palantir import report` lê de lá.
+- Uma tentativa só: uma falha (fonte fora) não é repetida, porque o próximo ciclo agendado vem logo; o erro fica no log do job.
+- Prazo por ciclo: `reconcile.job_timeout` (padrão 10 min, máximo 1 h, R12).
+- `import`, `reconcile` manual e o job pegam a mesma trava consultiva (classe `IMP`, conexão fora do pool). O job que encontra outro ciclo rodando se adia 30 s (`JobSnooze`, sem gastar tentativa); os comandos manuais esperam a trava até 5 min, conferindo a cada 2 s.
+- As gravações do ciclo no NetBox são do usuário `palantir`: os webhooks que elas geram são ignorados (R6) e não disparam outro reconcile.

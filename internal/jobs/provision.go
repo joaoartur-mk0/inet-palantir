@@ -181,11 +181,17 @@ func int32Of(n int) (int32, error) {
 type netboxEventWorker struct {
 	river.WorkerDefaults[NetboxEventArgs]
 	prov *Provisioning
+	rec  *Reconciling
 	log  *slog.Logger
 }
 
 func (w *netboxEventWorker) Work(ctx context.Context, job *river.Job[NetboxEventArgs]) error {
 	a := job.Args
+	// Todo evento aceito agenda um reconcile para depois da janela (M4.1);
+	// com um já por rodar, o evento entra nele.
+	if err := scheduleReconcile(ctx, river.ClientFromContext[pgx.Tx](ctx), w.rec); err != nil {
+		return fmt.Errorf("agendar o reconcile do evento: %w", err)
+	}
 	device := a.ObjectID
 	switch {
 	case a.Model == "dcim.device":
@@ -420,8 +426,8 @@ func (w *postProvisionCheckWorker) Timeout(*river.Job[PostProvisionCheckArgs]) t
 	return w.prov.timeout()
 }
 
-func addProvisionWorkers(workers *river.Workers, prov *Provisioning, pool *pgxpool.Pool, log *slog.Logger) int {
-	river.AddWorker(workers, &netboxEventWorker{prov: prov, log: log})
+func addProvisionWorkers(workers *river.Workers, prov *Provisioning, rec *Reconciling, pool *pgxpool.Pool, log *slog.Logger) int {
+	river.AddWorker(workers, &netboxEventWorker{prov: prov, rec: rec, log: log})
 	river.AddWorker(workers, &provisionDeviceWorker{prov: prov, pool: pool, log: log})
 	river.AddWorker(workers, &removeDeviceWorker{prov: prov, pool: pool, log: log})
 	n := 3

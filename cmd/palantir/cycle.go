@@ -1,0 +1,215 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/joaoartur-mk0/inet-palantir/internal/config"
+	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
+	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+	"github.com/joaoartur-mk0/inet-palantir/internal/normalize"
+	"github.com/joaoartur-mk0/inet-palantir/internal/sources"
+)
+
+// cycleOpts configura um ciclo de importação (palantir import e, na 0.5, o
+// reconcile, que roda o mesmo ciclo).
+type cycleOpts struct {
+	mode      model.Mode
+	devices   []string
+	outDir    string // vazio: import.output_dir/<data-hora>
+	startedAt time.Time
+	trigger   string // o que disparou o ciclo (import_runs.trigger)
+	// skipCSV: sem as planilhas em disco. O reconcile agendado roda a cada
+	// poucos minutos; as linhas ficam no banco e o import report as refaz.
+	skipCSV bool
+	// waitLock: quanto esperar a trava com outro ciclo rodando (comandos
+	// manuais); zero não espera (o job se adia).
+	waitLock time.Duration
+	// dedupe: gatilhos cujas execuções com as mesmas linhas são juntadas
+	// (o reconcile automático, decisão de 2026-11-30).
+	dedupe []string
+}
+
+// automaticTriggers são os gatilhos do reconcile do serve: execuções
+// repetidas deles não gravam as linhas de novo.
+var automaticTriggers = []string{triggerReconcileScheduled, triggerReconcileEvent}
+
+// Espera da trava pelos comandos manuais: o reconcile agendado roda a
+// cada poucos minutos e não pode fazer um import manual falhar à toa.
+// Variáveis só para os testes encurtarem.
+var (
+	manualLockWait = 5 * time.Minute
+	lockPollEvery  = 2 * time.Second
+)
+
+// Gatilhos de um ciclo de importação (import_runs.trigger, migração 00006).
+const (
+	triggerImport             = "import"
+	triggerReconcileScheduled = "reconcile-agendado"
+	triggerReconcileEvent     = "reconcile-evento"
+	triggerReconcileManual    = "reconcile-manual"
+)
+
+// openCycleDB abre o banco antes do ciclo. Em apply, gravar no NetBox sem
+// conseguir registrar vínculos e pendências deixaria o ciclo pela metade:
+// sem o banco, err e nada começa. Em dry-run o banco só guarda a execução
+// (ADR 0007): sem ele, db é nil, o ciclo roda assim mesmo e openErr vai no
+// código de saída. O prazo é próprio: um banco que não responde não come
+// o prazo do ciclo. closeDB sempre pode ser chamada.
+func openCycleDB(ctx context.Context, cfg *config.Config, mode model.Mode, log *slog.Logger) (db importStore, closeDB func(), openErr, err error) {
+	openCtx, cancel := context.WithTimeout(ctx, openDBTimeout)
+	defer cancel()
+	s, closeFn, err := openImportStore(openCtx, cfg.DatabaseURL)
+	switch {
+	case err != nil && mode == model.Apply:
+		return nil, func() {}, nil, fmt.Errorf("abrir o banco: %w", err)
+	case err != nil:
+		log.WarnContext(ctx, "banco indisponível: a execução não será registrada", "erro", err.Error())
+		return nil, func() {}, fmt.Errorf("abrir o banco, execução não registrada: %w", err), nil
+	}
+	return s, closeFn, nil, nil
+}
+
+// waitCycleLock pega a trava dos ciclos, esperando até wait (com
+// intervalo, R12) se outro ciclo estiver rodando. Sem a trava no prazo:
+// errCycleBusy.
+func waitCycleLock(ctx context.Context, db importStore, wait time.Duration, log *slog.Logger) (func(), error) {
+	deadline := time.Now().Add(wait)
+	warned := false
+	for {
+		release, ok, err := db.TryCycleLock(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			return release, nil
+		}
+		if wait <= 0 || time.Now().Add(lockPollEvery).After(deadline) {
+			return nil, errCycleBusy
+		}
+		if !warned {
+			log.WarnContext(ctx, "outro ciclo de importação ou reconcile em andamento; aguardando", "ate", wait.String())
+			warned = true
+		}
+		select {
+		case <-ctx.Done():
+			return nil, errors.Join(errCycleBusy, ctx.Err())
+		case <-time.After(lockPollEvery):
+		}
+	}
+}
+
+// errCycleBusy: outro ciclo de importação (import ou reconcile) está
+// rodando; este não começa.
+var errCycleBusy = errors.New("outro ciclo de importação ou reconcile em andamento")
+
+// cycleResult é o que um ciclo fez, para o resumo e para o código de saída.
+type cycleResult struct {
+	mode    model.Mode
+	dir     string
+	files   []string
+	res     *importer.Result
+	applied model.ApplyResult
+	failed  []error
+	runID   int64
+}
+
+// importCycle lê o Netdisco, o LibreNMS e o NetBox, resolve os conflitos
+// (R9), grava as planilhas, aplica o plano no modo dado (R2, ADR 0006) e
+// registra no banco do Palantir o que fez (vínculos, pendências e findings
+// só em apply; a execução sempre, ADR 0007). db nil: o banco não abriu e
+// nada é registrado. O resultado volta mesmo com erro, sempre que o plano
+// chegou a ser montado; o erro junta o que falhou.
+func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clients *sourceClients, db importStore, opts cycleOpts) (*cycleResult, error) {
+	if db != nil {
+		// Um ciclo por vez: dois ciclos em apply criariam os mesmos objetos
+		// no NetBox ao mesmo tempo.
+		release, err := waitCycleLock(ctx, db, opts.waitLock, log)
+		if err != nil {
+			return nil, err
+		}
+		defer release()
+		// O início é o do ciclo, não o da espera pela trava.
+		opts.startedAt = time.Now()
+	}
+	scope := sources.Scope{Devices: opts.devices}
+	names := []string{sourceLibreNMS, sourceNetdisco}
+	observers := map[string]sources.Observer{
+		sourceNetdisco: clients.netdiscoObserver(cfg, log),
+		sourceLibreNMS: clients.librenmsObserver(cfg, log),
+	}
+	// O NetBox vem inteiro mesmo com --device (o device casa pelo IP com
+	// qualquer nome, e IPs e cabos fora do escopo não podem ser
+	// duplicados), e é lido ao mesmo tempo que as fontes.
+	var (
+		nb    *model.Intended
+		nbErr error
+		nbWG  sync.WaitGroup
+	)
+	nbWG.Go(func() { nb, nbErr = clients.netbox.SnapshotForImport(ctx) })
+	o := observeSources(ctx, names, observers, scope)
+	nbWG.Wait()
+	obs, failed := o.obs, o.failed
+	if len(obs) == 0 {
+		return nil, o.err()
+	}
+	view := normalize.Merge(obs...)
+
+	if nbErr != nil {
+		return nil, fmt.Errorf("ler o netbox: %w", nbErr)
+	}
+	build := importer.Build
+	if !scope.All() {
+		build = importer.BuildPartial
+	}
+	res := build(view, nb, &cfg.Import)
+
+	var dir string
+	var files []string
+	if !opts.skipCSV {
+		dir = opts.outDir
+		if dir == "" {
+			dir = filepath.Join(cfg.Import.OutputDir, time.Now().UTC().Format("20060102-150405"))
+		}
+		var err error
+		if files, err = importer.WriteCSV(dir, res); err != nil {
+			return nil, err
+		}
+	}
+
+	applied, applyErr := clients.netbox.Apply(ctx, res.Plan, opts.mode)
+	if applyErr != nil && len(applied.Applied) == 0 && len(applied.Failed) == 0 {
+		// Lote recusado na validação: nada foi gravado, mas as planilhas,
+		// os não resolvidos e as falhas de leitura continuam valendo.
+		applyErr = fmt.Errorf("plano recusado pela validação, nada gravado no netbox: %w", applyErr)
+	}
+	// Só uma leitura completa (todas as fontes, sem --device) pode fechar
+	// pendências e findings que sumiram.
+	complete := len(failed) == 0 && scope.All()
+	var dbErr error
+	var runID int64
+	if db != nil {
+		// Prazo próprio: se a importação gastou o prazo gravando no NetBox,
+		// os vínculos e pendências do que foi criado ainda entram.
+		if opts.mode == model.Apply {
+			dbCtx, dbCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+			dbErr = persist(dbCtx, db, log, view, nb, res, applied, complete)
+			dbCancel()
+		}
+		// A execução tem prazo próprio, depois do persist: um persist
+		// demorado não a deixa sem tempo para o COPY e a retenção.
+		recCtx, recCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+		var recErr error
+		runID, recErr = recordRun(recCtx, db, importRun{startedAt: opts.startedAt, mode: opts.mode, devices: opts.devices, failed: failed, res: res, applied: applied,
+			keep: cfg.Import.RetentionRuns, persistFailed: dbErr != nil, trigger: opts.trigger, dedupe: opts.dedupe})
+		recCancel()
+		dbErr = errors.Join(dbErr, recErr)
+	}
+	return &cycleResult{mode: opts.mode, dir: dir, files: files, res: res, applied: applied, failed: failed, runID: runID},
+		errors.Join(applyErr, dbErr, o.err())
+}

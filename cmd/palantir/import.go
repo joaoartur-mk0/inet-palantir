@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,20 +12,17 @@ import (
 	"maps"
 	"math"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"text/tabwriter"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
-	"github.com/joaoartur-mk0/inet-palantir/internal/normalize"
-	"github.com/joaoartur-mk0/inet-palantir/internal/sources"
 	"github.com/joaoartur-mk0/inet-palantir/internal/sources/netbox"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 )
@@ -38,9 +37,49 @@ type importStore interface {
 	UpsertFinding(ctx context.Context, arg store.UpsertFindingParams) error
 	ResolveStaleFindings(ctx context.Context, arg store.ResolveStaleFindingsParams) (int64, error)
 	// RecordImportRun grava a execução e as linhas dela numa transação
-	// (ADR 0007); o RunID das linhas é preenchido com o da execução. Na
-	// mesma transação, ficam só as keep execuções mais recentes.
-	RecordImportRun(ctx context.Context, run store.InsertImportRunParams, rows []store.InsertImportRowsParams, keep int32) (int64, error)
+	// (ADR 0007); o RunID das linhas é preenchido com o da execução. Com
+	// dedupe (gatilhos), uma execução com as mesmas linhas (RowsHash) que
+	// uma anterior desses gatilhos aponta para ela (RowsFrom) em vez de
+	// gravar as linhas de novo. Na mesma transação, ficam só as keep
+	// execuções mais recentes de cada gatilho.
+	RecordImportRun(ctx context.Context, run store.InsertImportRunParams, rows []store.InsertImportRowsParams, keep int32, dedupe []string) (int64, error)
+	// TryCycleLock pega a trava dos ciclos de importação: um palantir
+	// import e um reconcile nunca rodam juntos. ok falso: outro ciclo está
+	// rodando. release solta a trava.
+	TryCycleLock(ctx context.Context) (release func(), ok bool, err error)
+}
+
+// cycleLockClass separa a trava dos ciclos de importação ("IMP") das
+// outras travas consultivas do banco.
+const cycleLockClass = 0x494d50
+
+func (p pgImportStore) TryCycleLock(ctx context.Context) (func(), bool, error) {
+	// Conexão dedicada, fora do pool: fechar a conexão solta a trava mesmo
+	// se o unlock falhar, e o ciclo continua usando o pool.
+	conn, err := pgx.ConnectConfig(ctx, p.pool.Config().ConnConfig.Copy())
+	if err != nil {
+		return nil, false, fmt.Errorf("trava dos ciclos de importação: %w", err)
+	}
+	closeConn := func() {
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		_ = conn.Close(cctx)
+	}
+	q := store.New(conn)
+	ok, err := q.TryLockDevice(ctx, store.TryLockDeviceParams{Class: cycleLockClass, NetboxID: 0})
+	if err != nil || !ok {
+		closeConn()
+		if err != nil {
+			return nil, false, fmt.Errorf("trava dos ciclos de importação: %w", err)
+		}
+		return nil, false, nil
+	}
+	return func() {
+		uctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		_ = q.UnlockDevice(uctx, store.UnlockDeviceParams{Class: cycleLockClass, NetboxID: 0})
+		closeConn()
+	}, true, nil
 }
 
 // pgImportStore é o importStore sobre o pool do banco.
@@ -49,7 +88,7 @@ type pgImportStore struct {
 	pool *pgxpool.Pool
 }
 
-func (p pgImportStore) RecordImportRun(ctx context.Context, run store.InsertImportRunParams, rows []store.InsertImportRowsParams, keep int32) (int64, error) {
+func (p pgImportStore) RecordImportRun(ctx context.Context, run store.InsertImportRunParams, rows []store.InsertImportRowsParams, keep int32, dedupe []string) (int64, error) {
 	tx, err := p.pool.Begin(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("abrir transação: %w", err)
@@ -60,6 +99,15 @@ func (p pgImportStore) RecordImportRun(ctx context.Context, run store.InsertImpo
 		_ = tx.Rollback(rctx)
 	}()
 	q := store.New(tx)
+	if len(dedupe) > 0 && run.RowsHash != nil {
+		same, err := q.FindRunWithSameRows(ctx, store.FindRunWithSameRowsParams{RowsHash: run.RowsHash, Triggers: dedupe})
+		switch {
+		case err == nil:
+			run.RowsFrom, rows = &same, nil
+		case !errors.Is(err, pgx.ErrNoRows):
+			return 0, fmt.Errorf("procurar execução com as mesmas linhas: %w", err)
+		}
+	}
 	id, err := q.InsertImportRun(ctx, run)
 	if err != nil {
 		return 0, fmt.Errorf("gravar a execução: %w", err)
@@ -67,8 +115,10 @@ func (p pgImportStore) RecordImportRun(ctx context.Context, run store.InsertImpo
 	for i := range rows {
 		rows[i].RunID = id
 	}
-	if _, err := q.InsertImportRows(ctx, rows); err != nil {
-		return 0, fmt.Errorf("gravar as linhas da execução: %w", err)
+	if len(rows) > 0 {
+		if _, err := q.InsertImportRows(ctx, rows); err != nil {
+			return 0, fmt.Errorf("gravar as linhas da execução: %w", err)
+		}
 	}
 	if _, err := q.DeleteOldImportRuns(ctx, keep); err != nil {
 		return 0, fmt.Errorf("retenção das execuções: %w", err)
@@ -136,105 +186,23 @@ func runImport(ctx context.Context, args []string, stdout io.Writer) error {
 	defer cancel()
 	startedAt := time.Now()
 
-	// Banco antes de tudo: em apply, gravar no NetBox sem conseguir
-	// registrar vínculos e pendências deixaria a importação pela metade.
-	// Em dry-run o banco só guarda a execução (ADR 0007): sem ele, as
-	// planilhas saem assim mesmo e o comando termina com erro.
-	var db importStore
-	var openErr error
-	// Prazo próprio: um banco que não responde não come o --timeout da
-	// importação nem atrasa a leitura das fontes.
-	openCtx, openCancel := context.WithTimeout(ctx, openDBTimeout)
-	s, closeDB, err := openImportStore(openCtx, cfg.DatabaseURL)
-	openCancel()
-	switch {
-	case err != nil && mode == model.Apply:
-		return fmt.Errorf("abrir o banco: %w", err)
-	case err != nil:
-		openErr = fmt.Errorf("abrir o banco, execução não registrada: %w", err)
-		log.WarnContext(ctx, "banco indisponível: a execução não será registrada", "erro", err.Error())
-	default:
-		defer closeDB()
-		db = s
-	}
-
-	scope := sources.Scope{Devices: devices}
-	names := []string{sourceLibreNMS, sourceNetdisco}
-	observers := map[string]sources.Observer{
-		sourceNetdisco: clients.netdiscoObserver(cfg, log),
-		sourceLibreNMS: clients.librenmsObserver(cfg, log),
-	}
-	// O NetBox vem inteiro mesmo com --device (o device casa pelo IP com
-	// qualquer nome, e IPs e cabos fora do escopo não podem ser
-	// duplicados), e é lido ao mesmo tempo que as fontes.
-	var (
-		nb    *model.Intended
-		nbErr error
-		nbWG  sync.WaitGroup
-	)
-	nbWG.Go(func() { nb, nbErr = clients.netbox.SnapshotForImport(ctx) })
-	o := observeSources(ctx, names, observers, scope)
-	nbWG.Wait()
-	obs, failed := o.obs, o.failed
-	if len(obs) == 0 {
-		return o.err()
-	}
-	view := normalize.Merge(obs...)
-
-	if nbErr != nil {
-		return fmt.Errorf("ler o netbox: %w", nbErr)
-	}
-	build := importer.Build
-	if !scope.All() {
-		build = importer.BuildPartial
-	}
-	res := build(view, nb, &cfg.Import)
-
-	dir := *out
-	if dir == "" {
-		dir = filepath.Join(cfg.Import.OutputDir, time.Now().UTC().Format("20060102-150405"))
-	}
-	files, err := importer.WriteCSV(dir, res)
+	db, closeDB, openErr, err := openCycleDB(ctx, cfg, mode, log)
 	if err != nil {
 		return err
 	}
+	defer closeDB()
 
-	applied, applyErr := clients.netbox.Apply(ctx, res.Plan, mode)
-	if applyErr != nil && len(applied.Applied) == 0 && len(applied.Failed) == 0 {
-		// Lote recusado na validação: nada foi gravado, mas as planilhas,
-		// os não resolvidos e as falhas de leitura continuam valendo.
-		applyErr = fmt.Errorf("plano recusado pela validação, nada gravado no netbox: %w", applyErr)
+	r, cycleErr := importCycle(ctx, cfg, log, clients, db, cycleOpts{mode: mode, devices: devices, outDir: *out, startedAt: startedAt, trigger: triggerImport, waitLock: manualLockWait})
+	if r == nil {
+		return errors.Join(openErr, cycleErr)
 	}
-	// Só uma leitura completa (todas as fontes, sem --device) pode fechar
-	// pendências e findings que sumiram.
-	complete := len(failed) == 0 && scope.All()
-	dbErr := openErr
-	var runID int64
-	if db != nil {
-		// Prazo próprio: se a importação gastou o --timeout gravando no
-		// NetBox, os vínculos e pendências do que foi criado ainda entram.
-		if mode == model.Apply {
-			dbCtx, dbCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
-			dbErr = persist(dbCtx, db, log, view, nb, res, applied, complete)
-			dbCancel()
-		}
-		// A execução tem prazo próprio, depois do persist: um persist
-		// demorado não a deixa sem tempo para o COPY e a retenção.
-		recCtx, recCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
-		var recErr error
-		runID, recErr = recordRun(recCtx, db, importRun{startedAt: startedAt, mode: mode, devices: devices, failed: failed, res: res, applied: applied,
-			keep: cfg.Import.RetentionRuns, persistFailed: dbErr != nil})
-		recCancel()
-		dbErr = errors.Join(dbErr, recErr)
-	}
-
-	if err := printImport(stdout, mode, dir, files, res, applied, failed); err != nil {
+	if err := printImport(stdout, "Importação", r.mode, r.dir, r.files, r.res, r.applied, r.failed); err != nil {
 		return err
 	}
-	if runID > 0 {
-		fmt.Fprintf(stdout, "Execução registrada: #%d\n", runID)
+	if r.runID > 0 {
+		fmt.Fprintf(stdout, "Execução registrada: #%d\n", r.runID)
 	}
-	return errors.Join(applyErr, dbErr, o.err())
+	return errors.Join(openErr, cycleErr)
 }
 
 // importRun é o que recordRun grava de uma execução.
@@ -247,9 +215,28 @@ type importRun struct {
 	applied   model.ApplyResult
 	// keep é import.retention_runs.
 	keep int
+	// trigger é o que disparou a execução (import, reconcile-agendado...).
+	trigger string
+	// dedupe: gatilhos cujas execuções com as mesmas linhas são juntadas
+	// (o reconcile automático); vazio grava sempre as linhas.
+	dedupe []string
 	// persistFailed: vínculos, pendências ou findings não foram todos
 	// gravados (apply); fica no resumo da execução.
 	persistFailed bool
+}
+
+// rowsHash identifica o conteúdo das linhas de uma execução (na ordem), para
+// juntar execuções automáticas repetidas (migração 00007).
+func rowsHash(rows []store.InsertImportRowsParams) string {
+	h := sha256.New()
+	for _, r := range rows {
+		for _, v := range []string{r.Sheet, r.Object, r.Field, r.Netbox, r.Netdisco, r.Librenms, r.Chosen, r.Rule, r.Action} {
+			_, _ = io.WriteString(h, v)
+			_, _ = h.Write([]byte{0x1f})
+		}
+		_, _ = h.Write([]byte{0x1e})
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // openDBTimeout limita abrir o banco no começo da importação.
@@ -286,10 +273,11 @@ func recordRun(ctx context.Context, db importStore, r importRun) (int64, error) 
 		rows = append(rows, store.InsertImportRowsParams{Seq: int32(i), Sheet: row.Sheet, Object: c(row.Object), Field: c(row.Field), //nolint:gosec // limite conferido acima
 			Netbox: c(row.NetBox), Netdisco: c(row.Netdisco), Librenms: c(row.LibreNMS), Chosen: c(row.Chosen), Rule: c(row.Reason), Action: c(row.Action)})
 	}
+	hash := rowsHash(rows)
 	id, err := db.RecordImportRun(ctx, store.InsertImportRunParams{
 		StartedAt: pgtype.Timestamptz{Time: r.startedAt, Valid: true}, Mode: string(r.mode), Scope: scope,
-		FailedSources: failed, Summary: summary,
-	}, rows, int32(r.keep)) //nolint:gosec // limite conferido acima
+		FailedSources: failed, Summary: summary, Trigger: r.trigger, RowsHash: &hash,
+	}, rows, int32(r.keep), r.dedupe) //nolint:gosec // limite conferido acima
 	if err != nil {
 		return 0, fmt.Errorf("registrar a execução: %w", err)
 	}
@@ -388,7 +376,7 @@ func int32Ptr(n int) *int32 {
 
 // printImport imprime o resumo: mudanças por tipo e operação, itens não
 // resolvidos e onde ficaram as planilhas.
-func printImport(w io.Writer, mode model.Mode, dir string, files []string, res *importer.Result, applied model.ApplyResult, failed []error) error {
+func printImport(w io.Writer, title string, mode model.Mode, dir string, files []string, res *importer.Result, applied model.ApplyResult, failed []error) error {
 	count := map[string]int{}
 	objects := map[string]map[string]bool{}
 	for _, c := range res.Plan.Changes {
@@ -399,7 +387,7 @@ func printImport(w io.Writer, mode model.Mode, dir string, files []string, res *
 		}
 		objects[k][c.Key] = true
 	}
-	fmt.Fprintf(w, "Importação (%s)\n\n", mode)
+	fmt.Fprintf(w, "%s (%s)\n\n", title, mode)
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "Objeto\tOperação\tObjetos\tCampos")
 	for _, k := range slices.Sorted(maps.Keys(count)) {

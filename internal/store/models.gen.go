@@ -58,6 +58,9 @@ type ImportRun struct {
 	Scope         string
 	FailedSources []string
 	Summary       []byte
+	Trigger       string
+	RowsHash      *string
+	RowsFrom      *int64
 }
 
 type ObservedSnapshot struct {

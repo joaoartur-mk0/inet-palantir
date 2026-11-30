@@ -49,6 +49,7 @@ type Config struct {
 	LibreNMS       Endpoint    `yaml:"librenms"`
 	Modes          Modes       `yaml:"modes"`
 	Provision      Provision   `yaml:"provision"`
+	Reconcile      Reconcile   `yaml:"reconcile"`
 	Import         Import      `yaml:"import"`
 	Collectors     Collectors  `yaml:"collectors"`
 	Schedules      Schedules   `yaml:"schedules"`
@@ -115,6 +116,9 @@ type Modes struct {
 	Import         model.Mode `yaml:"import"`
 	Provision      model.Mode `yaml:"provision"`
 	ApprovePending model.Mode `yaml:"approve_pending"`
+	// Reconcile é o modo do reconcile (M4.1), agendado e manual: em
+	// dry-run o ciclo só registra a execução (ADR 0004, ADR 0006).
+	Reconcile model.Mode `yaml:"reconcile"`
 }
 
 // Provision configura o provisionamento no LibreNMS e no Netdisco (0.4).
@@ -128,6 +132,16 @@ type Provision struct {
 	// JobTimeout é o prazo de cada job de provisionamento (R12).
 	JobTimeout time.Duration `yaml:"job_timeout"`
 }
+
+// Reconcile configura o job reconcile do serve (M4.1). O intervalo fica em
+// schedules.reconcile e o modo em modes.reconcile.
+type Reconcile struct {
+	// JobTimeout é o prazo de cada ciclo agendado ou por evento (R12).
+	JobTimeout time.Duration `yaml:"job_timeout"`
+}
+
+// maxReconcileJobTimeout limita o prazo de um ciclo do reconcile (R12).
+const maxReconcileJobTimeout = time.Hour
 
 // Limites do provisionamento (R12).
 const (
@@ -259,9 +273,10 @@ func Defaults() Config {
 			Import:         model.DryRun,
 			Provision:      model.DryRun,
 			ApprovePending: model.DryRun,
+			Reconcile:      model.DryRun,
 		},
 		Schedules: Schedules{
-			Reconcile:       time.Hour,
+			Reconcile:       2 * time.Minute, // decisão de 2026-11-30
 			CollectRouterOS: time.Hour,
 			CollectHuawei:   time.Hour,
 			CollectZTE:      6 * time.Hour,
@@ -278,6 +293,7 @@ func Defaults() Config {
 		Provision: Provision{RemovalGrace: 7 * 24 * time.Hour, Concurrency: 4, JobTimeout: 5 * time.Minute},
 		Portal:    Portal{OutputDir: "/var/lib/inet-palantir/portal"},
 		Import:    Import{OutputDir: "/var/lib/inet-palantir/import", RetentionRuns: 30},
+		Reconcile: Reconcile{JobTimeout: 10 * time.Minute},
 	}
 }
 
@@ -462,7 +478,7 @@ func (c *Config) Validate() error {
 		}
 	}
 
-	for _, e := range []named[model.Mode]{{"modes.import", c.Modes.Import}, {"modes.provision", c.Modes.Provision}, {"modes.approve_pending", c.Modes.ApprovePending}} {
+	for _, e := range []named[model.Mode]{{"modes.import", c.Modes.Import}, {"modes.provision", c.Modes.Provision}, {"modes.approve_pending", c.Modes.ApprovePending}, {"modes.reconcile", c.Modes.Reconcile}} {
 		name, m := e.name, e.v
 		if err := m.Validate(); err != nil {
 			add("%s: %w", name, err)
@@ -474,6 +490,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Provision.Concurrency < 1 || c.Provision.Concurrency > maxProvisionConcurrency {
 		add("provision.concurrency: deve estar entre 1 e %d (R12)", maxProvisionConcurrency)
+	}
+	if c.Reconcile.JobTimeout <= 0 || c.Reconcile.JobTimeout > maxReconcileJobTimeout {
+		add("reconcile.job_timeout: deve ser maior que zero e no máximo %s (R12)", maxReconcileJobTimeout)
 	}
 	if c.Provision.JobTimeout <= 0 || c.Provision.JobTimeout > maxProvisionJobTimeout {
 		add("provision.job_timeout: deve ser maior que zero e no máximo %s (R12)", maxProvisionJobTimeout)

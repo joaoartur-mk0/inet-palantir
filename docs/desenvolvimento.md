@@ -529,7 +529,7 @@ Retenção: `observed_snapshots` 90 dias, `webhook_events` e `provisioning_log` 
 | `observe_netdisco` | Periódico, 1 h | `observe` | período | Lê devices, portas, VLANs e topologia |
 | `observe_librenms` | Periódico, 1 h | `observe` | período | Lê disponibilidade, inventário e estado das portas |
 | `collect_device` | Periódico por platform | `collect` | device, período | Roda o coletor da platform (RouterOS, Huawei, ZTE), só para devices com coleta direta habilitada (3.7) |
-| `reconcile` | Periódico, 1 h, e 2 min após eventos | `default` | período de 2 min | Mescla, compara, gera mudanças e pendências |
+| `reconcile` | Periódico, `schedules.reconcile` (2 min, decisão de 2026-11-30), e 2 min após eventos | `default` | um por vez, por rodar ou rodando | Mescla, compara, gera mudanças e pendências: o mesmo ciclo do `palantir import`, no modo `modes.reconcile` |
 | `compute_vlan_paths` | Ao fim de `reconcile` | `default` | período | Calcula caminhos e findings de VLAN |
 | `render_portal` | Ao fim de `compute_vlan_paths` | `default` | período | Regenera páginas e mapas |
 | `daily_summary` | Diário, 08:00 | `default` | dia | Envia o resumo ao Telegram |

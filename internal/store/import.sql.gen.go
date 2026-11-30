@@ -13,10 +13,16 @@ import (
 
 const deleteOldImportRuns = `-- name: DeleteOldImportRuns :execrows
 DELETE FROM import_runs
-WHERE id NOT IN (SELECT id FROM import_runs ORDER BY id DESC LIMIT $1)
+WHERE id NOT IN (
+        SELECT r.id FROM (
+            SELECT id, row_number() OVER (PARTITION BY trigger ORDER BY id DESC) AS n FROM import_runs
+        ) r
+        WHERE r.n <= $1::int)
+  AND id NOT IN (SELECT rows_from FROM import_runs WHERE rows_from IS NOT NULL)
 `
 
-// Retenção: fica com as @keep execuções mais recentes; as linhas vão junto.
+// Retenção: fica com as @keep execuções mais recentes de cada gatilho e com
+// as que guardam as linhas de outra (rows_from); as linhas vão junto.
 func (q *Queries) DeleteOldImportRuns(ctx context.Context, keep int32) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteOldImportRuns, keep)
 	if err != nil {
@@ -25,8 +31,30 @@ func (q *Queries) DeleteOldImportRuns(ctx context.Context, keep int32) (int64, e
 	return result.RowsAffected(), nil
 }
 
+const findRunWithSameRows = `-- name: FindRunWithSameRows :one
+SELECT coalesce(rows_from, id)::bigint AS rows_run
+FROM import_runs
+WHERE rows_hash = $1 AND trigger = ANY ($2::text[])
+ORDER BY id DESC
+LIMIT 1
+`
+
+type FindRunWithSameRowsParams struct {
+	RowsHash *string
+	Triggers []string
+}
+
+// A execução mais recente, de um dos @triggers, com as mesmas linhas
+// (rows_hash); devolve a que guarda as linhas.
+func (q *Queries) FindRunWithSameRows(ctx context.Context, arg FindRunWithSameRowsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, findRunWithSameRows, arg.RowsHash, arg.Triggers)
+	var rows_run int64
+	err := row.Scan(&rows_run)
+	return rows_run, err
+}
+
 const getImportRun = `-- name: GetImportRun :one
-SELECT id, started_at, finished_at, mode, scope, failed_sources, summary FROM import_runs WHERE id = $1
+SELECT id, started_at, finished_at, mode, scope, failed_sources, summary, trigger, rows_hash, rows_from FROM import_runs WHERE id = $1
 `
 
 func (q *Queries) GetImportRun(ctx context.Context, id int64) (ImportRun, error) {
@@ -40,6 +68,9 @@ func (q *Queries) GetImportRun(ctx context.Context, id int64) (ImportRun, error)
 		&i.Scope,
 		&i.FailedSources,
 		&i.Summary,
+		&i.Trigger,
+		&i.RowsHash,
+		&i.RowsFrom,
 	)
 	return i, err
 }
@@ -59,8 +90,8 @@ type InsertImportRowsParams struct {
 }
 
 const insertImportRun = `-- name: InsertImportRun :one
-INSERT INTO import_runs (started_at, mode, scope, failed_sources, summary)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO import_runs (started_at, mode, scope, failed_sources, summary, trigger, rows_hash, rows_from)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING id
 `
 
@@ -70,6 +101,9 @@ type InsertImportRunParams struct {
 	Scope         string
 	FailedSources []string
 	Summary       []byte
+	Trigger       string
+	RowsHash      *string
+	RowsFrom      *int64
 }
 
 // Uma execução do palantir import (ADR 0007), gravada ao fim, também em
@@ -81,10 +115,36 @@ func (q *Queries) InsertImportRun(ctx context.Context, arg InsertImportRunParams
 		arg.Scope,
 		arg.FailedSources,
 		arg.Summary,
+		arg.Trigger,
+		arg.RowsHash,
+		arg.RowsFrom,
 	)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const latestImportRunByTrigger = `-- name: LatestImportRunByTrigger :one
+SELECT id, started_at, finished_at, mode, scope, failed_sources, summary, trigger, rows_hash, rows_from FROM import_runs WHERE trigger = ANY ($1::text[]) ORDER BY id DESC LIMIT 1
+`
+
+// A execução mais recente de um dos @triggers.
+func (q *Queries) LatestImportRunByTrigger(ctx context.Context, triggers []string) (ImportRun, error) {
+	row := q.db.QueryRow(ctx, latestImportRunByTrigger, triggers)
+	var i ImportRun
+	err := row.Scan(
+		&i.ID,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.Mode,
+		&i.Scope,
+		&i.FailedSources,
+		&i.Summary,
+		&i.Trigger,
+		&i.RowsHash,
+		&i.RowsFrom,
+	)
+	return i, err
 }
 
 const listImportRows = `-- name: ListImportRows :many
@@ -125,7 +185,7 @@ func (q *Queries) ListImportRows(ctx context.Context, runID int64) ([]ImportRow,
 }
 
 const listImportRuns = `-- name: ListImportRuns :many
-SELECT id, started_at, finished_at, mode, scope, failed_sources, summary FROM import_runs ORDER BY id DESC LIMIT $1
+SELECT id, started_at, finished_at, mode, scope, failed_sources, summary, trigger, rows_hash, rows_from FROM import_runs ORDER BY id DESC LIMIT $1
 `
 
 // As execuções mais recentes primeiro.
@@ -146,6 +206,9 @@ func (q *Queries) ListImportRuns(ctx context.Context, maxRuns int32) ([]ImportRu
 			&i.Scope,
 			&i.FailedSources,
 			&i.Summary,
+			&i.Trigger,
+			&i.RowsHash,
+			&i.RowsFrom,
 		); err != nil {
 			return nil, err
 		}

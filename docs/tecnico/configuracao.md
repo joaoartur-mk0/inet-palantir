@@ -25,13 +25,15 @@ O Palantir lê dois arquivos na inicialização:
 | `netdisco.auth` | `token` | `token` (chave fixa `netdisco_token`) ou `login` (usuário e senha; ver [Netdisco](#netdisco)) |
 | `netbox.service_username` | — (obrigatório) | usuário do Palantir no NetBox; webhooks dele são ignorados (R6) |
 | `netbox.webhook_sources` | `[]` | IPs ou sub-redes de onde o NetBox envia o webhook (IP sozinho vale `/32`); vazio recusa todo webhook, e o `serve` avisa no log |
-| `modes.import`, `modes.provision`, `modes.approve_pending` | `dry-run` | `dry-run` ou `apply` (R2). Com `env: local`, `modes.provision: apply` só com `netdisco.url` e `librenms.url` nos fakes (`http://fakes:...`) |
+| `modes.import`, `modes.provision`, `modes.approve_pending`, `modes.reconcile` | `dry-run` | `dry-run` ou `apply` (R2). Com `env: local`, `modes.provision: apply` só com `netdisco.url` e `librenms.url` nos fakes (`http://fakes:...`) |
 | `provision.concurrency` | `4` | jobs de provisionamento ao mesmo tempo (fila `provision`); de 1 a 32 (R12) |
 | `provision.job_timeout` | `5m` | prazo de cada job de provisionamento; > 0 e até `30m` (R12) |
 | `provision.removal_grace` | `168h` | carência entre desativar e remover do LibreNMS e do Netdisco ([provisionamento](provisionamento.md#carência-r8)); mínimo `1h` (R8) |
 | `collectors.enabled`, `collectors.routeros_api`, `collectors.ssh` | `false` | coleta direta (R13) |
 | `collectors.allowed_sites` | `[]` (todos) | restringe a coleta direta a sites |
-| `schedules.reconcile`, `collect_routeros`, `collect_huawei` | `1h` | duração Go (`30m`, `1h`); mínimo `1m` (R12) |
+| `reconcile.job_timeout` | `10m` | prazo de cada ciclo do job reconcile; maior que zero, no máximo `1h` (R12) |
+| `schedules.reconcile` | `2m` | intervalo do reconcile agendado (decisão de 2026-11-30), além do ciclo 2 minutos depois de cada evento do NetBox; duração Go; mínimo `1m` (R12) |
+| `schedules.collect_routeros`, `collect_huawei` | `1h` | duração Go (`30m`, `1h`); mínimo `1m` (R12) |
 | `schedules.collect_zte` | `6h` | idem |
 | `schedules.daily_summary` | `08:00` | `HH:MM` |
 | `concurrency.collectors` | `8` | ≥ 1 (R12) |
@@ -41,7 +43,7 @@ O Palantir lê dois arquivos na inicialização:
 | `portal.base_url` | — | se preenchido, URL `http(s)://` |
 | `portal.output_dir` | `/var/lib/inet-palantir/portal` | obrigatório |
 | `import.output_dir` | `/var/lib/inet-palantir/import` | obrigatório; cada execução de `palantir import` grava as planilhas num subdiretório `<data-hora>` (UTC) |
-| `import.retention_runs` | `30` | quantas execuções da importação ficam no banco (ADR 0007); as mais antigas, com as linhas, são apagadas ao fim de cada importação. Pelo menos 1 |
+| `import.retention_runs` | `30` | quantas execuções de cada gatilho (`import`, `reconcile-agendado`, `reconcile-evento`, `reconcile-manual`) ficam no banco (ADR 0007); as mais antigas, com as linhas, são apagadas ao fim de cada ciclo, menos as que guardam as linhas de uma que ficou. Pelo menos 1 |
 | `import.sites` | `[]` | regras de site, ver abaixo; `site` obrigatório e `name` ou `subnets` |
 | `import.roles` | `[]` | regras de role, ver abaixo; `role` obrigatório e `platforms`, `model` ou `name` |
 

@@ -46,10 +46,10 @@ func TestComandoDesconhecido(t *testing.T) {
 }
 
 func TestComandoNaoImplementadoInformaVersao(t *testing.T) {
-	code, _, errOut := runArgs(t, "reconcile")
+	code, _, errOut := runArgs(t, "provision")
 	assert.Equal(t, 1, code)
 	assert.Contains(t, errOut, "não implementado")
-	assert.Contains(t, errOut, "0.5")
+	assert.Contains(t, errOut, "0.4")
 }
 
 func TestErroDeUsoSaiComCodigo2(t *testing.T) {
