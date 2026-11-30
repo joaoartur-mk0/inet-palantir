@@ -7,7 +7,155 @@ package store
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const deleteOldImportRuns = `-- name: DeleteOldImportRuns :execrows
+DELETE FROM import_runs
+WHERE id NOT IN (SELECT id FROM import_runs ORDER BY id DESC LIMIT $1)
+`
+
+// Retenção: fica com as @keep execuções mais recentes; as linhas vão junto.
+func (q *Queries) DeleteOldImportRuns(ctx context.Context, keep int32) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldImportRuns, keep)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const getImportRun = `-- name: GetImportRun :one
+SELECT id, started_at, finished_at, mode, scope, failed_sources, summary FROM import_runs WHERE id = $1
+`
+
+func (q *Queries) GetImportRun(ctx context.Context, id int64) (ImportRun, error) {
+	row := q.db.QueryRow(ctx, getImportRun, id)
+	var i ImportRun
+	err := row.Scan(
+		&i.ID,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.Mode,
+		&i.Scope,
+		&i.FailedSources,
+		&i.Summary,
+	)
+	return i, err
+}
+
+type InsertImportRowsParams struct {
+	RunID    int64
+	Seq      int32
+	Sheet    string
+	Object   string
+	Field    string
+	Netbox   string
+	Netdisco string
+	Librenms string
+	Chosen   string
+	Rule     string
+	Action   string
+}
+
+const insertImportRun = `-- name: InsertImportRun :one
+INSERT INTO import_runs (started_at, mode, scope, failed_sources, summary)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id
+`
+
+type InsertImportRunParams struct {
+	StartedAt     pgtype.Timestamptz
+	Mode          string
+	Scope         string
+	FailedSources []string
+	Summary       []byte
+}
+
+// Uma execução do palantir import (ADR 0007), gravada ao fim, também em
+// dry-run: o banco do Palantir não é gravação externa (R2).
+func (q *Queries) InsertImportRun(ctx context.Context, arg InsertImportRunParams) (int64, error) {
+	row := q.db.QueryRow(ctx, insertImportRun,
+		arg.StartedAt,
+		arg.Mode,
+		arg.Scope,
+		arg.FailedSources,
+		arg.Summary,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const listImportRows = `-- name: ListImportRows :many
+SELECT run_id, seq, sheet, object, field, netbox, netdisco, librenms, chosen, rule, action FROM import_rows WHERE run_id = $1 ORDER BY seq
+`
+
+// As linhas de uma execução, na ordem em que foram geradas.
+func (q *Queries) ListImportRows(ctx context.Context, runID int64) ([]ImportRow, error) {
+	rows, err := q.db.Query(ctx, listImportRows, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ImportRow{}
+	for rows.Next() {
+		var i ImportRow
+		if err := rows.Scan(
+			&i.RunID,
+			&i.Seq,
+			&i.Sheet,
+			&i.Object,
+			&i.Field,
+			&i.Netbox,
+			&i.Netdisco,
+			&i.Librenms,
+			&i.Chosen,
+			&i.Rule,
+			&i.Action,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listImportRuns = `-- name: ListImportRuns :many
+SELECT id, started_at, finished_at, mode, scope, failed_sources, summary FROM import_runs ORDER BY id DESC LIMIT $1
+`
+
+// As execuções mais recentes primeiro.
+func (q *Queries) ListImportRuns(ctx context.Context, maxRuns int32) ([]ImportRun, error) {
+	rows, err := q.db.Query(ctx, listImportRuns, maxRuns)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ImportRun{}
+	for rows.Next() {
+		var i ImportRun
+		if err := rows.Scan(
+			&i.ID,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.Mode,
+			&i.Scope,
+			&i.FailedSources,
+			&i.Summary,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const resolveStaleFindings = `-- name: ResolveStaleFindings :execrows
 UPDATE findings

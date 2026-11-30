@@ -17,6 +17,20 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+### Funcionalidades
+
+- Execuções da importação no PostgreSQL (ADR 0007): cada `palantir import`,
+  também em dry-run, grava a execução em `import_runs` e as linhas das
+  planilhas em `import_rows`, numa transação; os CSVs continuam e
+  `palantir import report [--run N]` os refaz do banco, iguais byte a byte;
+  ficam as últimas `import.retention_runs` execuções (padrão 30) (M4.6, R2,
+  R9).
+
+### Outros
+
+- Testes de banco tentam de novo quando o reaper do testcontainers do pacote
+  anterior ainda está saindo (M4.6).
+
 ## [0.4.0] - 2026-11-30
 
 Provisionamento: o NetBox passa a comandar o LibreNMS e o Netdisco. Cada

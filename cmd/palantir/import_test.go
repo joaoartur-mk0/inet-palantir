@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"encoding/csv"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -30,6 +32,16 @@ type fakeDB struct {
 	pending  []store.UpsertPendingItemParams
 	findings []store.UpsertFindingParams
 	resolved int
+	runs     []store.InsertImportRunParams
+	rows     [][]store.InsertImportRowsParams
+}
+
+func (f *fakeDB) RecordImportRun(_ context.Context, run store.InsertImportRunParams, rows []store.InsertImportRowsParams, _ int32) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.runs = append(f.runs, run)
+	f.rows = append(f.rows, rows)
+	return int64(len(f.runs)), nil
 }
 
 func (f *fakeDB) GetDeviceIDMapByNetBoxID(context.Context, *int32) (store.IDMap, error) {
@@ -151,7 +163,12 @@ func TestR2_ImportDryRunNaoChamaNetBox(t *testing.T) {
 	code, stdout, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", out)
 	require.Equal(t, 0, code, stderr)
 	assert.Empty(t, *env.writes)
-	assert.Empty(t, env.db.idMap, "dry-run não grava no banco")
+	assert.Empty(t, env.db.idMap, "dry-run não grava vínculos nem pendências")
+	assert.Empty(t, env.db.pending)
+	require.Len(t, env.db.runs, 1, "a execução fica no banco do Palantir (ADR 0007)")
+	assert.Equal(t, "dry-run", env.db.runs[0].Mode)
+	assert.Equal(t, "all", env.db.runs[0].Scope)
+	assert.Contains(t, stdout, "Execução registrada: #1")
 	assert.Contains(t, stdout, "Importação (dry-run)")
 	assert.Contains(t, stdout, "Dry-run: nada foi gravado")
 	assert.Contains(t, stdout, "device")
@@ -187,6 +204,63 @@ func TestImportApplyGravaERegistraNoBanco(t *testing.T) {
 	}
 	assert.Equal(t, 1, env.db.resolved, "leitura completa fecha pendências antigas")
 	assert.Contains(t, stdout, "Planilhas: ")
+	require.Len(t, env.db.runs, 1)
+	assert.Equal(t, "apply", env.db.runs[0].Mode)
+}
+
+// csvLines conta as linhas de dados (sem cabeçalho) dos CSVs de dir.
+func csvLines(t *testing.T, dir string) int {
+	t.Helper()
+	n := 0
+	for _, s := range importer.Sheets {
+		f, err := os.Open(filepath.Join(dir, s+".csv"))
+		require.NoError(t, err)
+		recs, err := csv.NewReader(f).ReadAll()
+		require.NoError(t, f.Close())
+		require.NoError(t, err)
+		n += len(recs) - 1
+	}
+	return n
+}
+
+func TestR9_TodaResolucaoVaiParaOBanco(t *testing.T) {
+	env := ambienteImport(t, false)
+	out := t.TempDir()
+	code, _, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", out)
+	require.Equal(t, 0, code, stderr)
+	require.Len(t, env.db.rows, 1)
+	rows := env.db.rows[0]
+	require.NotEmpty(t, rows)
+	assert.Len(t, rows, csvLines(t, out), "cada linha das planilhas também vai para o banco")
+	for i, r := range rows {
+		assert.Equal(t, int32(i), r.Seq, "na ordem dos CSVs") //nolint:gosec // i pequeno
+		assert.NotEmpty(t, r.Sheet)
+	}
+}
+
+func TestImportDryRunSemBancoGeraAsPlanilhasESaiComErro(t *testing.T) {
+	env := ambienteImport(t, false)
+	openImportStore = func(context.Context, string) (importStore, func(), error) {
+		return nil, nil, errors.New("connection refused")
+	}
+	out := t.TempDir()
+	code, stdout, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", out)
+	assert.Equal(t, 1, code)
+	assert.Contains(t, stderr, "execução não registrada")
+	assert.NotContains(t, stdout, "Execução registrada")
+	assert.Positive(t, csvLines(t, out), "as planilhas saem assim mesmo")
+	assert.Empty(t, *env.writes)
+}
+
+func TestImportApplySemBancoNaoComeca(t *testing.T) {
+	env := ambienteImport(t, true)
+	openImportStore = func(context.Context, string) (importStore, func(), error) {
+		return nil, nil, errors.New("connection refused")
+	}
+	code, _, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--apply", "--out", t.TempDir())
+	assert.Equal(t, 1, code)
+	assert.Contains(t, stderr, "abrir o banco")
+	assert.Empty(t, *env.writes, "nada vai ao NetBox sem o banco")
 }
 
 func TestImportComUmaFonteForaContinuaESaiComErro(t *testing.T) {

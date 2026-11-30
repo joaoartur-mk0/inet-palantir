@@ -41,6 +41,7 @@ O Palantir lê dois arquivos na inicialização:
 | `portal.base_url` | — | se preenchido, URL `http(s)://` |
 | `portal.output_dir` | `/var/lib/inet-palantir/portal` | obrigatório |
 | `import.output_dir` | `/var/lib/inet-palantir/import` | obrigatório; cada execução de `palantir import` grava as planilhas num subdiretório `<data-hora>` (UTC) |
+| `import.retention_runs` | `30` | quantas execuções da importação ficam no banco (ADR 0007); as mais antigas, com as linhas, são apagadas ao fim de cada importação. Pelo menos 1 |
 | `import.sites` | `[]` | regras de site, ver abaixo; `site` obrigatório e `name` ou `subnets` |
 | `import.roles` | `[]` | regras de role, ver abaixo; `role` obrigatório e `platforms`, `model` ou `name` |
 

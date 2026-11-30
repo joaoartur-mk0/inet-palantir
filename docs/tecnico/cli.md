@@ -84,8 +84,9 @@ palantir import [--apply | --dry-run] [--device NOME|IP]... [--out DIR] [--timeo
 
 Lê o Netdisco, o LibreNMS e o NetBox (com o cadastro base) ao mesmo tempo, mescla (R9) e cadastra no NetBox o que as fontes informam (ADR 0006): devices, interfaces, VLANs nas portas, IPs, IP primário e cabos. Num objeto que já existe, nunca muda o nome, as tags (exceto `porta-inativa`) nem os agrupamentos (R5). Nada é apagado (R4).
 
-- **Modo:** `--apply` grava; `--dry-run` simula; sem nenhum dos dois, vale `modes.import` da configuração (padrão `dry-run`), como na ADR 0004. Os dois juntos são erro de uso. Em dry-run, nenhuma requisição de escrita ao NetBox e nada gravado no banco (R2); só as planilhas.
+- **Modo:** `--apply` grava; `--dry-run` simula; sem nenhum dos dois, vale `modes.import` da configuração (padrão `dry-run`), como na ADR 0004. Os dois juntos são erro de uso. Em dry-run, nenhuma requisição de escrita ao NetBox (R2): só as planilhas e, no banco do Palantir, a execução e as linhas delas (ADR 0007); vínculos, pendências e findings ficam só no apply. Sem o banco, o dry-run gera as planilhas assim mesmo e sai com código 1 ("execução não registrada"); o apply nem começa.
 - Em apply: grava no NetBox e, no banco do Palantir, os vínculos entre as ferramentas (`id_map`), os itens não resolvidos (`pending_items`, `kind` `import_*`) e as falhas de leitura por device (finding `collect_failed`, R11). O banco é aberto antes de qualquer gravação, e a gravação nele tem prazo próprio (2 minutos), para registrar o que foi criado mesmo se o `--timeout` acabar durante a gravação no NetBox. Só os findings `collect_failed` abertos pela importação são fechados por ela.
+- Cada execução que chega a montar o plano, em dry-run ou apply, vai para `import_runs` com as linhas das planilhas em `import_rows` (mesmas colunas, na mesma ordem, sem bytes NUL), numa transação com prazo próprio, também quando o plano é recusado; a saída termina com "Execução registrada: #N". Com as duas fontes fora ou o NetBox ilegível, o comando para antes do plano e nada é registrado. Em apply, vínculos, pendências e findings são gravados antes, um a um (como na 0.3); se algum falhar, o resumo da execução marca `falha_no_banco`. O banco é aberto com prazo de 15 s.
 - Planilhas CSV em `--out`, ou em `import.output_dir/<data-hora UTC>`: `devices.csv`, `interfaces.csv`, `vlans.csv`, `ips.csv`, `enlaces.csv` e `nao_resolvidos.csv`, com o valor de cada fonte, o do NetBox, o escolhido, a regra e a ação. Servem para aprimorar as regras, não para aprovar (ADR 0006).
 - Saída: mudanças por tipo de objeto e operação, gravadas e não gravadas (com o motivo), itens não resolvidos e o diretório das planilhas. "nada a mudar" quando o NetBox já reflete o observado.
 - Com falha de leitura em algum device, as pendências antigas não são fechadas nessa execução: não dá para saber se o problema daquele device sumiu.
@@ -94,6 +95,14 @@ Lê o Netdisco, o LibreNMS e o NetBox (com o cadastro base) ao mesmo tempo, mesc
 - Plano recusado inteiro na validação (nada gravado): as planilhas, os não resolvidos e as falhas de leitura são registrados mesmo assim, e o comando sai com código 1.
 - Mudanças não gravadas: uma linha por objeto que o NetBox recusou, com a mensagem dele (inclusive erros aninhados, como `tags.0.name: ...`); as que dependiam desses objetos (interfaces de um device não criado, IPs dessas interfaces) aparecem só como contagem por objeto de origem.
 - Código 1 também quando alguma mudança não foi gravada (o NetBox recusou ou dependia de um objeto que falhou); as demais são gravadas.
+
+### import report
+
+```
+palantir import report [--run N] [--out DIR] [--config ...] [--secrets ...]
+```
+
+Gera de novo as planilhas CSV de uma execução gravada no banco (ADR 0007), com o mesmo `importer.WriteCSV` e as linhas na ordem `seq`: o resultado é igual, byte a byte, ao gravado pela execução. Sem `--run`, usa a mais recente; sem `--out`, grava em `import.output_dir/execucao-<N>`. Só lê o banco do Palantir; não chama NetBox, Netdisco nem LibreNMS. Execução que não existe (ou que a retenção apagou) sai com código 1.
 
 ## setup
 
@@ -179,7 +188,7 @@ Só ambiente local. Serve o Netdisco e o LibreNMS falsos a partir dos fixtures a
 | --- | --- |
 | 0 | Sucesso (inclui `--help` e `--version`) |
 | 1 | O comando falhou ou ainda não foi implementado |
-| 2 | Uso incorreto: nenhum comando, comando desconhecido, flag inválida ou argumento solto (só `secret` aceita argumentos posicionais: a ação e a chave) |
+| 2 | Uso incorreto: nenhum comando, comando desconhecido, flag inválida ou argumento solto (só `secret` e `import report` aceitam argumentos posicionais: a ação e, no `secret`, a chave) |
 
 ## Versão
 

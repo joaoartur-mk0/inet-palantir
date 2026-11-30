@@ -41,11 +41,11 @@ func TestMigrateEmBancoVazioCriaTodasAsTabelas(t *testing.T) {
 	res, err := store.Migrate(ctx, pool)
 	require.NoError(t, err)
 	assert.NotEmpty(t, res.River, "migrações do river aplicadas")
-	assert.Equal(t, []int64{1, 2, 3, 4}, res.Palantir)
+	assert.Equal(t, []int64{1, 2, 3, 4, 5}, res.Palantir)
 
 	for _, tabela := range []string{
 		"observed_snapshots", "id_map", "pending_items", "vlan_paths",
-		"provisioning_log", "findings", "webhook_events", "river_job",
+		"provisioning_log", "findings", "webhook_events", "import_runs", "import_rows", "river_job",
 	} {
 		var existe bool
 		err := pool.QueryRow(ctx,
@@ -112,12 +112,12 @@ func TestCheckSchemaReversaoRegistradaComoNaoAplicada(t *testing.T) {
 
 	// API antiga do goose: a reversão da última migração grava uma linha nova
 	// com is_applied = false.
-	_, err = pool.Exec(ctx, "INSERT INTO goose_db_version (version_id, is_applied) VALUES (4, false)")
+	_, err = pool.Exec(ctx, "INSERT INTO goose_db_version (version_id, is_applied) VALUES (5, false)")
 	require.NoError(t, err)
 
 	st, err := checkSchema(ctx, t, pool)
 	require.NoError(t, err)
-	assert.Equal(t, []int64{4}, st.PalantirMissing)
+	assert.Equal(t, []int64{5}, st.PalantirMissing)
 	assert.False(t, st.HasGap())
 }
 

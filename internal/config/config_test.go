@@ -221,6 +221,7 @@ func TestWebhookSourcesEProxies(t *testing.T) {
 	assert.Equal(t, []string{"10.0.0.5", "2001:db8::/64"}, cfg.NetBox.WebhookSources)
 	assert.Equal(t, []string{"127.0.0.1", "::1"}, cfg.TrustedProxies, "padrão: só o proxy reverso local")
 	assert.Equal(t, 7*24*time.Hour, cfg.Provision.RemovalGrace, "carência padrão de 7 dias (R8)")
+	assert.Equal(t, 30, cfg.Import.RetentionRuns, "retenção padrão das execuções da importação (ADR 0007)")
 }
 
 func TestValidate(t *testing.T) {
@@ -245,6 +246,7 @@ func TestValidate(t *testing.T) {
 		{"job sem prazo", "provision: { job_timeout: 0s }\n", "provision.job_timeout"},
 		{"local gravando fora dos fakes", "env: local\nmodes: { provision: apply }\nnetdisco: { url: \"http://netdisco.producao\" }\nlibrenms: { url: \"http://fakes:9001\" }\n", "modes.provision"},
 		{"proxy confiável inválido", "trusted_proxies: [\"10.0.0.0/33\"]\n", "trusted_proxies[0]"},
+		{"retenção da importação zero", "import: { output_dir: /tmp/x, retention_runs: 0 }\n", "import.retention_runs"},
 	}
 	for _, c := range casos {
 		t.Run(c.nome, func(t *testing.T) {

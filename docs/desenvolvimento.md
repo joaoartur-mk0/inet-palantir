@@ -275,7 +275,7 @@ O portal mostra em cada equipamento o nível de cobertura (`snmp` ou `snmp + api
 
 1. **Observar:** Netdisco, LibreNMS e coletores produzem `Observation`.
 2. **Normalizar e mesclar:** `normalize` padroniza nomes e junta as observações numa visão única, com a origem de cada dado.
-3. **Comparar:** `reconcile` compara a visão observada com o `Intended` (NetBox) e gera `Change` para tudo que diverge, menos os campos protegidos (R5, ADR 0006). O que não consegue resolver (device sem regra de site, conflito sem desempate) vira `PendingItem` e entra na planilha de divergências.
+3. **Comparar:** `reconcile` compara a visão observada com o `Intended` (NetBox) e gera `Change` para tudo que diverge, menos os campos protegidos (R5, ADR 0006). O que não consegue resolver (device sem regra de site, conflito sem desempate) vira `PendingItem` e entra no registro de divergências (planilhas CSV e `import_rows`, ADR 0007).
 4. **Aplicar:** as mudanças vão para o NetBox sem revisão manual, respeitando o modo (`dry-run` ou `apply`).
 5. **Provisionar:** `provision` leva ao LibreNMS e ao Netdisco o que o NetBox diz que deve ser monitorado.
 6. **Calcular e publicar:** `vlanpath` calcula caminhos; `portal` regenera páginas e mapas; `notify` envia o resumo.
@@ -568,7 +568,8 @@ Autenticação: delegada ao proxy reverso (LDAP ou OIDC da INET), que repassa us
 
 ```
 palantir serve                         API, portal e workers
-palantir import                        planilhas de divergências, nada gravado (padrão)
+palantir import                        planilhas de divergências, nada gravado no NetBox (padrão)
+palantir import report [--run N]       CSVs de uma execução registrada no banco (ADR 0007)
 palantir import --apply                cadastra no NetBox o que as fontes observam (ADR 0006)
 palantir setup                         instalador: config.yaml e secrets.yaml (produção ou testes)
 palantir secret list | set <chave>     segredos do secrets.yaml, sem exibir valores
@@ -590,7 +591,7 @@ Estas regras valem para todo o código e são repetidas no guia do repositório 
 | R2 | Toda gravação externa respeita `Mode` | `dry-run` registra a intenção e não chama a API; teste com fake que falha se for chamado em `dry-run` |
 | R3 | Idempotência | Chaves naturais (nome + IP, `kind` + `object_key`); rodar duas vezes não muda o resultado |
 | R4 | O Palantir nunca apaga objeto do NetBox | Exclusão só por decisão humana no próprio NetBox |
-| R5 | O observado vence no NetBox, exceto nos campos protegidos (ADR 0006) | Lista fechada de campos protegidos num objeto existente: nome principal, tags (exceto `porta-inativa`, gerida pelo Palantir) e agrupamentos (site, location, região, tenant, role e grupos); o resto segue a visão mesclada. O que não for resolvido vai para a planilha de divergências |
+| R5 | O observado vence no NetBox, exceto nos campos protegidos (ADR 0006) | Lista fechada de campos protegidos num objeto existente: nome principal, tags (exceto `porta-inativa`, gerida pelo Palantir) e agrupamentos (site, location, região, tenant, role e grupos); o resto segue a visão mesclada. O que não for resolvido vai para o registro de divergências (planilhas CSV e `import_rows`, ADR 0007) |
 | R6 | Sem laço de sincronização | Webhook com `username` do Palantir é ignorado; teste de ponta a ponta com fake do NetBox |
 | R7 | Só provisiona device ativo, com IP primário, platform e tag `monitorar` | Validação antes de chamar LibreNMS ou Netdisco; falha vira pendência, não erro silencioso |
 | R8 | Remoção do LibreNMS e Netdisco só após carência | `decommissioning` desativa na hora e remove após 7 dias (configurável) |

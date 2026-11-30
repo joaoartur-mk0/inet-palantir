@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +16,9 @@ import (
 	"sync"
 	"text/tabwriter"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
@@ -33,6 +37,46 @@ type importStore interface {
 	ResolveStalePendingItems(ctx context.Context, arg store.ResolveStalePendingItemsParams) (int64, error)
 	UpsertFinding(ctx context.Context, arg store.UpsertFindingParams) error
 	ResolveStaleFindings(ctx context.Context, arg store.ResolveStaleFindingsParams) (int64, error)
+	// RecordImportRun grava a execução e as linhas dela numa transação
+	// (ADR 0007); o RunID das linhas é preenchido com o da execução. Na
+	// mesma transação, ficam só as keep execuções mais recentes.
+	RecordImportRun(ctx context.Context, run store.InsertImportRunParams, rows []store.InsertImportRowsParams, keep int32) (int64, error)
+}
+
+// pgImportStore é o importStore sobre o pool do banco.
+type pgImportStore struct {
+	*store.Queries
+	pool *pgxpool.Pool
+}
+
+func (p pgImportStore) RecordImportRun(ctx context.Context, run store.InsertImportRunParams, rows []store.InsertImportRowsParams, keep int32) (int64, error) {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("abrir transação: %w", err)
+	}
+	defer func() {
+		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		_ = tx.Rollback(rctx)
+	}()
+	q := store.New(tx)
+	id, err := q.InsertImportRun(ctx, run)
+	if err != nil {
+		return 0, fmt.Errorf("gravar a execução: %w", err)
+	}
+	for i := range rows {
+		rows[i].RunID = id
+	}
+	if _, err := q.InsertImportRows(ctx, rows); err != nil {
+		return 0, fmt.Errorf("gravar as linhas da execução: %w", err)
+	}
+	if _, err := q.DeleteOldImportRuns(ctx, keep); err != nil {
+		return 0, fmt.Errorf("retenção das execuções: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("gravar a execução: %w", err)
+	}
+	return id, nil
 }
 
 // openImportStore abre o banco; substituída nos testes.
@@ -41,14 +85,17 @@ var openImportStore = func(ctx context.Context, databaseURL string) (importStore
 	if err != nil {
 		return nil, nil, err
 	}
-	return store.New(pool), pool.Close, nil
+	return pgImportStore{Queries: store.New(pool), pool: pool}, pool.Close, nil
 }
 
 // runImport lê o Netdisco e o LibreNMS, resolve os conflitos e cadastra no
 // NetBox o que as fontes informam, sem revisão manual (ADR 0006). Em
-// dry-run, o padrão, nada é gravado no NetBox nem no banco (R2): só as
-// planilhas CSV de divergências são geradas.
+// dry-run, o padrão, nada é gravado no NetBox (R2): só as planilhas CSV e,
+// no banco do Palantir, a execução e as linhas delas (ADR 0007).
 func runImport(ctx context.Context, args []string, stdout io.Writer) error {
+	if len(args) > 0 && args[0] == "report" {
+		return runImportReport(ctx, args[1:], stdout)
+	}
 	fs := newFlagSet("import", stdout)
 	var cf configFlags
 	cf.register(fs)
@@ -87,15 +134,26 @@ func runImport(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, *timeout)
 	defer cancel()
+	startedAt := time.Now()
 
 	// Banco antes de tudo: em apply, gravar no NetBox sem conseguir
 	// registrar vínculos e pendências deixaria a importação pela metade.
+	// Em dry-run o banco só guarda a execução (ADR 0007): sem ele, as
+	// planilhas saem assim mesmo e o comando termina com erro.
 	var db importStore
-	if mode == model.Apply {
-		s, closeDB, err := openImportStore(ctx, cfg.DatabaseURL)
-		if err != nil {
-			return fmt.Errorf("abrir o banco: %w", err)
-		}
+	var openErr error
+	// Prazo próprio: um banco que não responde não come o --timeout da
+	// importação nem atrasa a leitura das fontes.
+	openCtx, openCancel := context.WithTimeout(ctx, openDBTimeout)
+	s, closeDB, err := openImportStore(openCtx, cfg.DatabaseURL)
+	openCancel()
+	switch {
+	case err != nil && mode == model.Apply:
+		return fmt.Errorf("abrir o banco: %w", err)
+	case err != nil:
+		openErr = fmt.Errorf("abrir o banco, execução não registrada: %w", err)
+		log.WarnContext(ctx, "banco indisponível: a execução não será registrada", "erro", err.Error())
+	default:
 		defer closeDB()
 		db = s
 	}
@@ -150,19 +208,92 @@ func runImport(ctx context.Context, args []string, stdout io.Writer) error {
 	// Só uma leitura completa (todas as fontes, sem --device) pode fechar
 	// pendências e findings que sumiram.
 	complete := len(failed) == 0 && scope.All()
-	var dbErr error
+	dbErr := openErr
+	var runID int64
 	if db != nil {
 		// Prazo próprio: se a importação gastou o --timeout gravando no
 		// NetBox, os vínculos e pendências do que foi criado ainda entram.
-		dbCtx, dbCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
-		dbErr = persist(dbCtx, db, log, view, nb, res, applied, complete)
-		dbCancel()
+		if mode == model.Apply {
+			dbCtx, dbCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+			dbErr = persist(dbCtx, db, log, view, nb, res, applied, complete)
+			dbCancel()
+		}
+		// A execução tem prazo próprio, depois do persist: um persist
+		// demorado não a deixa sem tempo para o COPY e a retenção.
+		recCtx, recCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+		var recErr error
+		runID, recErr = recordRun(recCtx, db, importRun{startedAt: startedAt, mode: mode, devices: devices, failed: failed, res: res, applied: applied,
+			keep: cfg.Import.RetentionRuns, persistFailed: dbErr != nil})
+		recCancel()
+		dbErr = errors.Join(dbErr, recErr)
 	}
 
 	if err := printImport(stdout, mode, dir, files, res, applied, failed); err != nil {
 		return err
 	}
+	if runID > 0 {
+		fmt.Fprintf(stdout, "Execução registrada: #%d\n", runID)
+	}
 	return errors.Join(applyErr, dbErr, o.err())
+}
+
+// importRun é o que recordRun grava de uma execução.
+type importRun struct {
+	startedAt time.Time
+	mode      model.Mode
+	devices   []string
+	failed    []error
+	res       *importer.Result
+	applied   model.ApplyResult
+	// keep é import.retention_runs.
+	keep int
+	// persistFailed: vínculos, pendências ou findings não foram todos
+	// gravados (apply); fica no resumo da execução.
+	persistFailed bool
+}
+
+// openDBTimeout limita abrir o banco no começo da importação.
+const openDBTimeout = 15 * time.Second
+
+// recordRun grava a execução e as linhas das planilhas no banco do Palantir
+// (ADR 0007), também em dry-run: não é gravação externa (R2). As linhas
+// mantêm a ordem de Result.Rows, a mesma dos CSVs.
+func recordRun(ctx context.Context, db importStore, r importRun) (int64, error) {
+	scope := "all"
+	if len(r.devices) > 0 {
+		scope = "device:" + strings.Join(r.devices, ",")
+	}
+	failed := make([]string, 0, len(r.failed))
+	for _, e := range r.failed {
+		failed = append(failed, e.Error())
+	}
+	summary, err := json.Marshal(map[string]any{
+		"mudancas": len(r.res.Plan.Changes), "gravadas": len(r.applied.Applied), "nao_gravadas": len(r.applied.Failed),
+		"nao_resolvidos": len(r.res.Unresolved), "linhas": len(r.res.Rows), "falha_no_banco": r.persistFailed,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("resumo da execução: %w", err)
+	}
+	if len(r.res.Rows) > math.MaxInt32 {
+		return 0, errors.New("registrar a execução: linhas demais")
+	}
+	if r.keep < 1 || r.keep > math.MaxInt32 {
+		return 0, fmt.Errorf("registrar a execução: retenção %d inválida", r.keep)
+	}
+	rows := make([]store.InsertImportRowsParams, 0, len(r.res.Rows))
+	for i, row := range r.res.Rows {
+		c := importer.Clean
+		rows = append(rows, store.InsertImportRowsParams{Seq: int32(i), Sheet: row.Sheet, Object: c(row.Object), Field: c(row.Field), //nolint:gosec // limite conferido acima
+			Netbox: c(row.NetBox), Netdisco: c(row.Netdisco), Librenms: c(row.LibreNMS), Chosen: c(row.Chosen), Rule: c(row.Reason), Action: c(row.Action)})
+	}
+	id, err := db.RecordImportRun(ctx, store.InsertImportRunParams{
+		StartedAt: pgtype.Timestamptz{Time: r.startedAt, Valid: true}, Mode: string(r.mode), Scope: scope,
+		FailedSources: failed, Summary: summary,
+	}, rows, int32(r.keep)) //nolint:gosec // limite conferido acima
+	if err != nil {
+		return 0, fmt.Errorf("registrar a execução: %w", err)
+	}
+	return id, nil
 }
 
 const importPendingPrefix = "import_"
@@ -283,7 +414,7 @@ func printImport(w io.Writer, mode model.Mode, dir string, files []string, res *
 	}
 	switch mode {
 	case model.DryRun:
-		fmt.Fprintln(w, "\nDry-run: nada foi gravado. Use --apply para gravar.")
+		fmt.Fprintln(w, "\nDry-run: nada foi gravado no NetBox. Use --apply para gravar.")
 	default:
 		fmt.Fprintf(w, "\nGravadas: %d mudanças. Não gravadas: %d.\n", len(applied.Applied), len(applied.Failed))
 		printFailures(w, applied.Failed)

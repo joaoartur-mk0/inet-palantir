@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"net/url"
 	"os"
 	"regexp"
@@ -276,7 +277,7 @@ func Defaults() Config {
 		Telegram:  Telegram{Mode: TelegramLog},
 		Provision: Provision{RemovalGrace: 7 * 24 * time.Hour, Concurrency: 4, JobTimeout: 5 * time.Minute},
 		Portal:    Portal{OutputDir: "/var/lib/inet-palantir/portal"},
-		Import:    Import{OutputDir: "/var/lib/inet-palantir/import"},
+		Import:    Import{OutputDir: "/var/lib/inet-palantir/import", RetentionRuns: 30},
 	}
 }
 
@@ -523,6 +524,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Import.OutputDir == "" {
 		add("import.output_dir: obrigatório")
+	}
+	if c.Import.RetentionRuns < 1 || c.Import.RetentionRuns > math.MaxInt32 {
+		add("import.retention_runs: %d inválido (pelo menos 1)", c.Import.RetentionRuns)
 	}
 	errs = append(errs, c.Import.compile()...)
 
