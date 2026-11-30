@@ -34,3 +34,25 @@ func TestLatestJobsLeOUltimoDeCadaTipoNaTabelaDoRiver(t *testing.T) {
 	assert.Equal(t, "retryable", jobs[1].State)
 	assert.Equal(t, "netbox fora", jobs[1].LastError)
 }
+
+func TestDeviceImportRowsNaoMisturaDevicesComNomeParecido(t *testing.T) {
+	ctx, pool := novoPool(t)
+	_, err := store.Migrate(ctx, pool)
+	require.NoError(t, err)
+	q := store.New(pool)
+	run := novaExecucao(t, q, "dry-run")
+	var rows []store.InsertImportRowsParams
+	for i, obj := range []string{"SW-1", "SW-1|ge1", "SW-10", "SW-10|ge1", "SW_1", "XSW-1|ge1"} {
+		rows = append(rows, store.InsertImportRowsParams{RunID: run, Seq: int32(i), Sheet: "devices", Object: obj, Field: "serial", Action: "criar"}) //nolint:gosec // i pequeno
+	}
+	_, err = q.InsertImportRows(ctx, rows)
+	require.NoError(t, err)
+
+	got, err := q.DeviceImportRows(ctx, store.DeviceImportRowsParams{RunID: run, Device: "SW-1", MaxRows: 100})
+	require.NoError(t, err)
+	var objs []string
+	for _, r := range got {
+		objs = append(objs, r.Object)
+	}
+	assert.Equal(t, []string{"SW-1", "SW-1|ge1"}, objs)
+}

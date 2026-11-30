@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -100,7 +101,12 @@ var _ portal.SecretStore = (*fileSecrets)(nil)
 
 func (*fileSecrets) Keys() []string { return config.SecretKeys() }
 
-func (f *fileSecrets) Defined() (map[string]bool, error) {
+// Defined e Set leem e gravam arquivos locais pequenos: o ctx só é
+// conferido antes de começar (os.ReadFile e a troca não são canceláveis).
+func (f *fileSecrets) Defined(ctx context.Context) (map[string]bool, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	_, m, err := readSecretsFile(resolveTarget(f.secrets))
 	if err != nil {
 		return nil, err
@@ -112,13 +118,16 @@ func (f *fileSecrets) Defined() (map[string]bool, error) {
 	return out, nil
 }
 
-func (f *fileSecrets) Set(key, value string) error {
+func (f *fileSecrets) Set(ctx context.Context, key, value string) error {
 	value = normalizeSecret(key, value)
 	if value == "" {
 		return errors.New("valor vazio")
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	path := resolveTarget(f.secrets)
 	raw, _, err := readSecretsFile(path)
 	if err != nil {

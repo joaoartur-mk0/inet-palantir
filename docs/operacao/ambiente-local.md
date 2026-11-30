@@ -61,7 +61,7 @@ A primeira subida baixa as imagens e roda as migrações do NetBox; pode levar a
 | `netbox-db` | `postgres:18-alpine` | Banco do NetBox |
 | `netbox-redis`, `netbox-redis-cache` | `valkey/valkey:9.1-alpine` | Fila e cache do NetBox |
 
-O portal fica em `http://127.0.0.1:8080/`. Sem o Caddy, o usuário vai no cabeçalho `X-Forwarded-User` (a configuração local trata o gateway da rede do compose como proxy confiável): `noc-chefe` é approver, qualquer outro nome é viewer. Uma extensão do navegador que acrescente o cabeçalho serve para navegar. A troca de credenciais pelo portal não grava no ambiente local, onde o `secrets.yaml` é montado só para leitura: use `make docker-secret`.
+O portal fica em `http://127.0.0.1:8080/`. Sem o Caddy, o usuário vai no cabeçalho `X-Forwarded-User` (a configuração local trata as redes privadas, onde ficam o gateway e os contêineres do compose, como proxy confiável: qualquer contêiner do ambiente pode se passar por um usuário, o que só é aceitável na máquina do desenvolvedor; a produção confia só no Caddy local): `noc-chefe` é approver, qualquer outro nome é viewer. Uma extensão do navegador que acrescente o cabeçalho serve para navegar. A troca de credenciais pelo portal não grava no ambiente local, onde o `secrets.yaml` é montado só para leitura: use `make docker-secret`.
 
 Os fakes servem os fixtures anonimizados de `testdata/netdisco` e `testdata/librenms` nas rotas reais das APIs (três devices de cada fonte; [testdata/README.md](../../testdata/README.md)), exigem o cabeçalho `Authorization` e só aceitam GET. O RouterOS falso entra com o coletor direto (0.6).
 

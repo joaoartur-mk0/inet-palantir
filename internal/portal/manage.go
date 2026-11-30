@@ -34,8 +34,8 @@ type SecretStore interface {
 	// Keys são as chaves que podem ser trocadas.
 	Keys() []string
 	// Defined diz quais chaves têm valor (nunca o valor).
-	Defined() (map[string]bool, error)
-	Set(key, value string) error
+	Defined(ctx context.Context) (map[string]bool, error)
+	Set(ctx context.Context, key, value string) error
 }
 
 // Manage é a área de gerência do portal, só para approver: estado das
@@ -62,6 +62,9 @@ type Manage struct {
 
 // checkTimeout é o prazo do teste de todas as fontes juntas.
 const checkTimeout = 30 * time.Second
+
+// secretTimeout é o prazo para validar e gravar uma credencial.
+const secretTimeout = 30 * time.Second
 
 // maxSecretLen limita o valor recebido pelo formulário.
 const maxSecretLen = 4096
@@ -139,7 +142,9 @@ func (m *Manage) page(c *gin.Context, h *Handler) {
 	}
 	if m.Secrets != nil {
 		p.Keys = m.Secrets.Keys()
-		d, err := m.Secrets.Defined()
+		ctx, cancel := context.WithTimeout(c.Request.Context(), queryLimit)
+		d, err := m.Secrets.Defined(ctx)
+		cancel()
 		if err != nil {
 			m.Log.ErrorContext(c.Request.Context(), "portal: ler estado das credenciais", "erro", err.Error())
 			p.SecretErr = "não foi possível ler o secrets.yaml; veja o log do serviço"
@@ -219,7 +224,9 @@ func (m *Manage) setSecret(c *gin.Context) {
 		c.String(http.StatusBadRequest, "valor longo demais")
 		return
 	}
-	if err := m.Secrets.Set(key, value); err != nil {
+	sctx, cancel := context.WithTimeout(ctx, secretTimeout)
+	defer cancel()
+	if err := m.Secrets.Set(sctx, key, value); err != nil {
 		m.Log.WarnContext(ctx, "portal: troca de credencial recusada", "usuario", user, "chave", key, "erro", err.Error())
 		c.String(http.StatusBadRequest, "%s", "nada foi gravado: "+err.Error())
 		return

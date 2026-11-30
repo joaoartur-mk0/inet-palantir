@@ -27,6 +27,15 @@ WHERE run_id = @run_id
 ORDER BY seq
 LIMIT @max_rows OFFSET @skip;
 
+-- name: DeviceImportRows :many
+-- Linhas de um device numa execução: o próprio device (objeto igual à
+-- chave) e os objetos dele (chave seguida de "|", como interfaces).
+SELECT * FROM import_rows
+WHERE run_id = @run_id
+  AND (object = @device::text OR starts_with(object, @device::text || '|'))
+ORDER BY seq
+LIMIT @max_rows;
+
 -- name: DeviceIDMapsByName :many
 -- Vínculos de devices cujo nome (chave canônica) contém o trecho.
 SELECT * FROM id_map WHERE kind = 'device' AND canonical_key ILIKE '%' || @name::text || '%' ORDER BY canonical_key LIMIT 50;

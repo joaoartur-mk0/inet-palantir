@@ -30,7 +30,7 @@ install -m 0644 inet-palantir.service "$UNIT"
 $SYSTEMCTL daemon-reload
 # Instalações anteriores à 0.5 têm o secrets.yaml em $ETC; o symlink
 # também serve à versão anterior, se ela voltar.
-secrets_to_var
+secrets_to_var || volta
 
 # A migração só avança. Se ela falhar, o binário anterior volta; se uma
 # migração aplicada quebrar a versão anterior, a volta do banco é pelo

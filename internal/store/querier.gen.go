@@ -23,6 +23,9 @@ type Querier interface {
 	DeleteOldImportRuns(ctx context.Context, keep int32) (int64, error)
 	// Vínculos de devices cujo nome (chave canônica) contém o trecho.
 	DeviceIDMapsByName(ctx context.Context, name string) ([]IDMap, error)
+	// Linhas de um device numa execução: o próprio device (objeto igual à
+	// chave) e os objetos dele (chave seguida de "|", como interfaces).
+	DeviceImportRows(ctx context.Context, arg DeviceImportRowsParams) ([]ImportRow, error)
 	// A execução mais recente, de um dos @triggers, com as mesmas linhas
 	// (rows_hash); devolve a que guarda as linhas.
 	FindRunWithSameRows(ctx context.Context, arg FindRunWithSameRowsParams) (int64, error)

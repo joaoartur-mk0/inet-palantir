@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/api"
+	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 )
 
@@ -37,6 +38,7 @@ type Store interface {
 	ListImportRuns(ctx context.Context, maxRuns int32) ([]store.ImportRun, error)
 	GetImportRun(ctx context.Context, id int64) (store.ImportRun, error)
 	SearchImportRows(ctx context.Context, arg store.SearchImportRowsParams) ([]store.ImportRow, error)
+	DeviceImportRows(ctx context.Context, arg store.DeviceImportRowsParams) ([]store.ImportRow, error)
 	ListPendingItems(ctx context.Context, arg store.ListPendingItemsParams) ([]store.PendingItem, error)
 	ListOpenFindings(ctx context.Context, maxItems int32) ([]store.Finding, error)
 	DeviceIDMapsByName(ctx context.Context, name string) ([]store.IDMap, error)
@@ -232,8 +234,9 @@ func (h *Handler) execucao(c *gin.Context) {
 		return
 	}
 	h.render(c, "execucao", map[string]any{"Run": r, "Rows": rows, "Filter": f, "Max": maxRows,
-		"Sheets":  []string{"devices", "interfaces", "vlans", "ips", "enlaces", "nao_resolvidos"},
-		"Actions": []string{"criar", "atualizar", "igual no netbox", "não resolvido"}})
+		"Sheets": []string{importer.SheetDevices, importer.SheetInterfaces, importer.SheetVLANs, importer.SheetIPs, importer.SheetLinks, importer.SheetUnresolved},
+		"Actions": []string{importer.ActionCreate, importer.ActionUpdate, importer.ActionNotObserved, importer.ActionKeep,
+			importer.ActionUnresolved, importer.ActionNotCabled}})
 }
 
 // linhas é o trecho da tabela trocado pelo htmx ao filtrar.
@@ -252,10 +255,7 @@ func (h *Handler) linhas(c *gin.Context) {
 }
 
 func (h *Handler) pendencias(c *gin.Context) {
-	status := c.DefaultQuery("status", "open")
-	if status == "todas" {
-		status = ""
-	}
+	status := pendingStatus(c.DefaultQuery("status", "open"))
 	ctx, cancel := queryCtx(c)
 	defer cancel()
 	items, err := h.Store.ListPendingItems(ctx, store.ListPendingItemsParams{Status: status, MaxItems: maxItems})
@@ -271,6 +271,14 @@ func (h *Handler) pendencias(c *gin.Context) {
 	h.render(c, "pendencias", map[string]any{"Items": items, "Findings": findings, "Status": c.DefaultQuery("status", "open")})
 }
 
+// pendingStatus traduz o filtro de status: "todas" (ou vazio) são todas.
+func pendingStatus(s string) string {
+	if s == "todas" {
+		return ""
+	}
+	return s
+}
+
 // mudancas mostra o que a execução mais recente criou ou atualizou (ou
 // criaria, em dry-run).
 func (h *Handler) mudancas(c *gin.Context) {
@@ -284,7 +292,8 @@ func (h *Handler) mudancas(c *gin.Context) {
 	data := map[string]any{}
 	if len(runs) > 0 {
 		var rows []store.ImportRow
-		for _, a := range []string{"criar", "atualizar"} {
+		// Não observado: a tag porta-inativa entra ou sai (R5).
+		for _, a := range []string{importer.ActionCreate, importer.ActionUpdate, importer.ActionNotObserved} {
 			part, err := h.searchRows(c, runRows(runs[0]), rowFilter{Action: a})
 			if err != nil {
 				h.fail(c, "as mudanças", err)
@@ -344,7 +353,7 @@ func (h *Handler) equipamento(c *gin.Context) {
 			return
 		}
 		if len(runs) > 0 {
-			if d.Rows, err = h.searchRows(c, runRows(runs[0]), rowFilter{Object: m.CanonicalKey}); err != nil {
+			if d.Rows, err = h.Store.DeviceImportRows(ctx, store.DeviceImportRowsParams{RunID: runRows(runs[0]), Device: m.CanonicalKey, MaxRows: maxRows}); err != nil {
 				h.fail(c, "as linhas", err)
 				return
 			}
@@ -406,7 +415,7 @@ func (h *Handler) apiStatus(c *gin.Context) {
 func (h *Handler) apiPending(c *gin.Context) {
 	ctx, cancel := queryCtx(c)
 	defer cancel()
-	items, err := h.Store.ListPendingItems(ctx, store.ListPendingItemsParams{Status: c.Query("status"), MaxItems: maxItems})
+	items, err := h.Store.ListPendingItems(ctx, store.ListPendingItemsParams{Status: pendingStatus(c.Query("status")), MaxItems: maxItems})
 	if err != nil {
 		h.fail(c, "as pendências", err)
 		return

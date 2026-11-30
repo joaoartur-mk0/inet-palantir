@@ -44,6 +44,54 @@ func (q *Queries) DeviceIDMapsByName(ctx context.Context, name string) ([]IDMap,
 	return items, nil
 }
 
+const deviceImportRows = `-- name: DeviceImportRows :many
+SELECT run_id, seq, sheet, object, field, netbox, netdisco, librenms, chosen, rule, action FROM import_rows
+WHERE run_id = $1
+  AND (object = $2::text OR starts_with(object, $2::text || '|'))
+ORDER BY seq
+LIMIT $3
+`
+
+type DeviceImportRowsParams struct {
+	RunID   int64
+	Device  string
+	MaxRows int32
+}
+
+// Linhas de um device numa execução: o próprio device (objeto igual à
+// chave) e os objetos dele (chave seguida de "|", como interfaces).
+func (q *Queries) DeviceImportRows(ctx context.Context, arg DeviceImportRowsParams) ([]ImportRow, error) {
+	rows, err := q.db.Query(ctx, deviceImportRows, arg.RunID, arg.Device, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ImportRow{}
+	for rows.Next() {
+		var i ImportRow
+		if err := rows.Scan(
+			&i.RunID,
+			&i.Seq,
+			&i.Sheet,
+			&i.Object,
+			&i.Field,
+			&i.Netbox,
+			&i.Netdisco,
+			&i.Librenms,
+			&i.Chosen,
+			&i.Rule,
+			&i.Action,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const latestJobs = `-- name: LatestJobs :many
 SELECT DISTINCT ON (kind)
        kind, state::text AS state, attempted_at, finalized_at, scheduled_at,

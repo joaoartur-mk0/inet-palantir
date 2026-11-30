@@ -48,12 +48,15 @@ func TestPortalUsuarioDoProxyEPapeis(t *testing.T) {
 	w := pedir(r, http.MethodGet, "/ver", "127.0.0.1:5000", map[string]string{"X-Forwarded-User": "noc"})
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, "noc viewer", w.Body.String())
+	w = pedir(r, http.MethodGet, "/ver", "127.0.0.1:5000", map[string]string{"X-Forwarded-User": "Joao"})
+	assert.Equal(t, "Joao approver", w.Body.String())
+	// O usuário do Caddy diferencia caixa: outro usuário não vira approver.
 	w = pedir(r, http.MethodGet, "/ver", "127.0.0.1:5000", map[string]string{"X-Forwarded-User": "joao"})
-	assert.Equal(t, "joao approver", w.Body.String(), "approver_users sem diferenciar caixa")
+	assert.Equal(t, "joao viewer", w.Body.String(), "approver_users diferencia caixa")
 
 	w = pedir(r, http.MethodPost, "/aprovar", "127.0.0.1:5000", map[string]string{"X-Forwarded-User": "noc"})
 	assert.Equal(t, http.StatusForbidden, w.Code, "viewer não aprova")
-	w = pedir(r, http.MethodPost, "/aprovar", "127.0.0.1:5000", map[string]string{"X-Forwarded-User": "joao"})
+	w = pedir(r, http.MethodPost, "/aprovar", "127.0.0.1:5000", map[string]string{"X-Forwarded-User": "Joao"})
 	assert.Equal(t, http.StatusOK, w.Code)
 }
 

@@ -28,11 +28,11 @@ type fakeSecrets struct {
 }
 
 func (*fakeSecrets) Keys() []string { return []string{"netbox_token", "librenms_token"} }
-func (f *fakeSecrets) Defined() (map[string]bool, error) {
+func (f *fakeSecrets) Defined(context.Context) (map[string]bool, error) {
 	return map[string]bool{"netbox_token": true}, nil
 }
 
-func (f *fakeSecrets) Set(key, value string) error {
+func (f *fakeSecrets) Set(_ context.Context, key, value string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fail != nil {

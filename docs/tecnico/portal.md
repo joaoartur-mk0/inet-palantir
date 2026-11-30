@@ -11,7 +11,7 @@ A senha fica no proxy reverso (basic auth do Caddy, `deploy/lxc/Caddyfile.exampl
 1. recusa com `403` a origem fora de `portal.sources` (a rede do NOC; vazio aceita qualquer origem, com aviso no log). A origem é o IP do cliente que o proxy confiável informa;
 2. lê o usuário do cabeçalho `portal.auth.user_header` (padrão `X-Forwarded-User`) **só** numa conexão vinda de `trusted_proxies`; de qualquer outro endereço o cabeçalho é ignorado, e um cliente não se passa por outro usuário;
 3. sem usuário, responde `401`. Usuário longo demais ou com quebra de linha também é recusado;
-4. usuários de `portal.auth.approver_users` (sem diferenciar caixa) têm o papel **approver**; os demais, **viewer**.
+4. usuários de `portal.auth.approver_users` (com a mesma caixa do usuário do proxy) têm o papel **approver**; os demais, **viewer**.
 
 `portal.auth.dev_user` dispensa o proxy, só com `env: local` (ambiente Docker de desenvolvimento).
 

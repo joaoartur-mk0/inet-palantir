@@ -176,3 +176,14 @@ func TestAPIStatusEPendencias(t *testing.T) {
 	require.Len(t, items, 1)
 	assert.Equal(t, "SW-NOVO-01", items[0].ObjectKey)
 }
+
+func (fakeStore) DeviceImportRows(_ context.Context, a store.DeviceImportRowsParams) ([]store.ImportRow, error) {
+	return []store.ImportRow{{RunID: a.RunID, Sheet: "devices", Object: a.Device, Field: "serial", Chosen: "ABC", Action: "atualizar"}}, nil
+}
+
+func TestAPIPendenciasTodas(t *testing.T) {
+	code, _ := get(t, portalRouter(t, false), "/api/v1/pending?status=todas")
+	assert.Equal(t, http.StatusOK, code)
+	assert.Empty(t, pendingStatus("todas"))
+	assert.Equal(t, "open", pendingStatus("open"))
+}

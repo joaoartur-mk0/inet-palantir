@@ -73,7 +73,7 @@ func Authenticate(ac AuthConfig) gin.HandlerFunc {
 			return
 		}
 		role := RoleViewer
-		if slices.ContainsFunc(ac.Approvers, func(a string) bool { return strings.EqualFold(strings.TrimSpace(a), user) }) {
+		if slices.ContainsFunc(ac.Approvers, func(a string) bool { return strings.TrimSpace(a) == user }) {
 			role = RoleApprover
 		}
 		c.Set(ctxUser, user)
