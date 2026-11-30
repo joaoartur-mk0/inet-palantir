@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -85,14 +86,33 @@ func start() (string, error) {
 	ready := wait.ForSQL("5432/tcp", "pgx", func(host string, port network.Port) string {
 		return fmt.Sprintf("postgres://%s:%s@%s/%s?sslmode=disable", user, pass, net.JoinHostPort(host, port.Port()), db)
 	}).WithStartupTimeout(time.Minute)
-	ctr, err := postgres.Run(ctx, image,
-		postgres.WithDatabase(db),
-		postgres.WithUsername(user),
-		postgres.WithPassword(pass),
-		testcontainers.WithWaitStrategy(ready),
-	)
+	var ctr *postgres.PostgresContainer
+	var err error
+	for attempt := 1; ; attempt++ {
+		ctr, err = postgres.Run(ctx, image,
+			postgres.WithDatabase(db),
+			postgres.WithUsername(user),
+			postgres.WithPassword(pass),
+			testcontainers.WithWaitStrategy(ready),
+		)
+		// O reaper (Ryuk) é reaproveitado entre os pacotes de teste da
+		// mesma execução; se o do pacote anterior está sendo removido quando
+		// este começa, a criação falha. Tenta de novo, com intervalo, e só
+		// por esse motivo.
+		if err == nil || attempt == reaperAttempts || !strings.Contains(err.Error(), "reaper") {
+			break
+		}
+		time.Sleep(reaperRetry)
+	}
 	if err != nil {
 		return "", err
 	}
 	return ctr.ConnectionString(ctx, "sslmode=disable")
 }
+
+// Novas tentativas de subir o PostgreSQL quando o reaper do pacote anterior
+// ainda está sendo removido.
+const (
+	reaperAttempts = 3
+	reaperRetry    = 5 * time.Second
+)
