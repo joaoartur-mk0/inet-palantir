@@ -2,7 +2,7 @@
 
 > Especificação: desenvolvimento.md, seção 6.2. Código: `internal/api/webhook.go` e `internal/jobs/webhook.go`. Tarefa M3.1.
 
-`POST /api/v1/webhooks/netbox` recebe os eventos do NetBox e enfileira o job `netbox_event`, que decide o provisionamento ([jobs.md](jobs.md)). O webhook e a event rule são criados à mão no NetBox ([deploy-lxc.md](../operacao/deploy-lxc.md#webhook-no-netbox-manual)).
+`POST /api/v1/webhooks/netbox` recebe os eventos do NetBox e enfileira o job `netbox_event`, que decide o provisionamento e agenda um reconcile para 2 minutos depois ([jobs.md](jobs.md)). O webhook e a event rule são criados à mão no NetBox ([deploy-lxc.md](../operacao/deploy-lxc.md#webhook-no-netbox-manual)).
 
 ## Ordem das verificações
 

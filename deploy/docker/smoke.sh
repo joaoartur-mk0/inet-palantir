@@ -74,6 +74,14 @@ depois=$(nb_devices)
 again=$("${imp[@]}" --apply 2>/dev/null) && echo "$again" | grep -q "nada a mudar" \
   && ok "reimportar não muda nada (R3)" || falha "reimportar mudou: $(echo "$again" | sed -n '3,15p')"
 
+# Reconcile (M4.1): o mesmo ciclo, no modo modes.reconcile; depois do
+# import --apply, nada a mudar (R3), e a execução fica com o gatilho manual.
+rec=$("${compose[@]}" exec -T palantir palantir reconcile --dry-run --config /etc/inet-palantir/config.yaml --secrets /etc/inet-palantir/secrets.yaml 2>/dev/null)
+rec_id=$(echo "$rec" | sed -n 's/^Execução registrada: #\([0-9]*\)$/\1/p')
+gatilho=$(runs_db "SELECT trigger FROM import_runs WHERE id = ${rec_id:-0}")
+echo "$rec" | grep -q "nada a mudar" && [ "$gatilho" = "reconcile-manual" ] \
+  && ok "reconcile dry-run: nada a mudar, execução #$rec_id ($gatilho)" || falha "reconcile: '$gatilho' $(echo "$rec" | sed -n '1,12p')"
+
 # Provisionamento (0.4): o webhook real do NetBox local chega ao Palantir,
 # vira netbox_event e provision_device, e cada ação fica em
 # provisioning_log. Com modes.provision: dry-run (padrão), nada é gravado
@@ -109,6 +117,8 @@ if [[ "$dev" =~ ^[0-9]+$ ]]; then
   linhas=$("${psql[@]}" "SELECT target || ':' || action || ':' || result FROM provisioning_log WHERE netbox_id = $dev AND created_at >= '$inicio' ORDER BY id" 2>/dev/null || true)
   evento=$("${psql[@]}" "SELECT count(*) FROM webhook_events WHERE object_id = $dev AND model = 'dcim.device' AND NOT ignored AND received_at >= '$inicio'" 2>/dev/null || echo 0)
   [ "${evento:-0}" -ge 1 ] && ok "webhook recebido e registrado" || falha "webhook do device $dev não chegou ao Palantir"
+  rec_evento=$("${psql[@]}" "SELECT count(*) FROM river_job WHERE kind = 'reconcile' AND created_at >= '$inicio'" 2>/dev/null || echo 0)
+  [ "${rec_evento:-0}" -ge 1 ] && ok "evento agendou o reconcile (M4.1)" || falha "nenhum reconcile agendado depois do evento"
   if [ "${concluido:-0}" -lt 1 ]; then
     falha "provision_device não concluiu em 90 s: $(echo "$linhas" | tr '\n' ' ')"
   elif [ -z "$linhas" ]; then

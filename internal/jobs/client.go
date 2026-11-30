@@ -49,22 +49,27 @@ type Client struct {
 var errStopped = errors.New("jobs já desligados")
 
 // registerWorkers adiciona os workers de cada job e devolve quantos foram
-// registrados. Sem prov, os de provisionamento ficam de fora.
-func registerWorkers(workers *river.Workers, prov *Provisioning, pool *pgxpool.Pool, log *slog.Logger) int {
+// registrados. Sem prov, os de provisionamento ficam de fora; sem rec, o
+// reconcile.
+func registerWorkers(workers *river.Workers, prov *Provisioning, rec *Reconciling, pool *pgxpool.Pool, log *slog.Logger) int {
 	n := 0
 	if prov != nil {
-		n += addProvisionWorkers(workers, prov, pool, log)
+		n += addProvisionWorkers(workers, prov, rec, pool, log)
+	}
+	if rec != nil {
+		river.AddWorker(workers, &reconcileWorker{rec: rec, log: log})
+		n++
 	}
 	return n
 }
 
 // NewClient cria o cliente River. A fila collect usa concurrency.collectors
 // para limitar a carga na rede (R12). prov liga os jobs de provisionamento
-// (0.4); sem nenhum worker registrado, o cliente só insere jobs e não
-// processa filas.
-func NewClient(pool *pgxpool.Pool, conc config.Concurrency, log *slog.Logger, prov *Provisioning) (*Client, error) {
+// (0.4) e rec o reconcile agendado e por evento (0.5); sem nenhum worker
+// registrado, o cliente só insere jobs e não processa filas.
+func NewClient(pool *pgxpool.Pool, conc config.Concurrency, log *slog.Logger, prov *Provisioning, rec *Reconciling) (*Client, error) {
 	workers := river.NewWorkers()
-	n := registerWorkers(workers, prov, pool, log)
+	n := registerWorkers(workers, prov, rec, pool, log)
 
 	cfg := &river.Config{
 		Logger:          log.With("component", "river"),
@@ -79,6 +84,9 @@ func NewClient(pool *pgxpool.Pool, conc config.Concurrency, log *slog.Logger, pr
 		}
 		if prov != nil {
 			cfg.Queues[QueueProvision] = river.QueueConfig{MaxWorkers: max(prov.Concurrency, 1)}
+		}
+		if rec != nil && rec.Interval > 0 {
+			cfg.PeriodicJobs = []*river.PeriodicJob{reconcilePeriodic(rec)}
 		}
 	}
 

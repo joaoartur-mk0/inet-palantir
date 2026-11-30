@@ -58,7 +58,7 @@ func runReconcile(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	defer closeDB()
 
-	r, cycleErr := importCycle(ctx, cfg, log, clients, db, cycleOpts{mode: mode, startedAt: startedAt, trigger: triggerReconcileManual})
+	r, cycleErr := importCycle(ctx, cfg, log, clients, db, cycleOpts{mode: mode, startedAt: startedAt, trigger: triggerReconcileManual, waitLock: manualLockWait})
 	if r == nil {
 		return errors.Join(openErr, cycleErr)
 	}

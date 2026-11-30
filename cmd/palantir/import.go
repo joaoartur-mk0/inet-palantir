@@ -176,7 +176,7 @@ func runImport(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	defer closeDB()
 
-	r, cycleErr := importCycle(ctx, cfg, log, clients, db, cycleOpts{mode: mode, devices: devices, outDir: *out, startedAt: startedAt, trigger: triggerImport})
+	r, cycleErr := importCycle(ctx, cfg, log, clients, db, cycleOpts{mode: mode, devices: devices, outDir: *out, startedAt: startedAt, trigger: triggerImport, waitLock: manualLockWait})
 	if r == nil {
 		return errors.Join(openErr, cycleErr)
 	}

@@ -49,6 +49,7 @@ type Config struct {
 	LibreNMS       Endpoint    `yaml:"librenms"`
 	Modes          Modes       `yaml:"modes"`
 	Provision      Provision   `yaml:"provision"`
+	Reconcile      Reconcile   `yaml:"reconcile"`
 	Import         Import      `yaml:"import"`
 	Collectors     Collectors  `yaml:"collectors"`
 	Schedules      Schedules   `yaml:"schedules"`
@@ -131,6 +132,16 @@ type Provision struct {
 	// JobTimeout é o prazo de cada job de provisionamento (R12).
 	JobTimeout time.Duration `yaml:"job_timeout"`
 }
+
+// Reconcile configura o job reconcile do serve (M4.1). O intervalo fica em
+// schedules.reconcile e o modo em modes.reconcile.
+type Reconcile struct {
+	// JobTimeout é o prazo de cada ciclo agendado ou por evento (R12).
+	JobTimeout time.Duration `yaml:"job_timeout"`
+}
+
+// maxReconcileJobTimeout limita o prazo de um ciclo do reconcile (R12).
+const maxReconcileJobTimeout = time.Hour
 
 // Limites do provisionamento (R12).
 const (
@@ -282,6 +293,7 @@ func Defaults() Config {
 		Provision: Provision{RemovalGrace: 7 * 24 * time.Hour, Concurrency: 4, JobTimeout: 5 * time.Minute},
 		Portal:    Portal{OutputDir: "/var/lib/inet-palantir/portal"},
 		Import:    Import{OutputDir: "/var/lib/inet-palantir/import", RetentionRuns: 30},
+		Reconcile: Reconcile{JobTimeout: 10 * time.Minute},
 	}
 }
 
@@ -478,6 +490,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Provision.Concurrency < 1 || c.Provision.Concurrency > maxProvisionConcurrency {
 		add("provision.concurrency: deve estar entre 1 e %d (R12)", maxProvisionConcurrency)
+	}
+	if c.Reconcile.JobTimeout <= 0 || c.Reconcile.JobTimeout > maxReconcileJobTimeout {
+		add("reconcile.job_timeout: deve ser maior que zero e no máximo %s (R12)", maxReconcileJobTimeout)
 	}
 	if c.Provision.JobTimeout <= 0 || c.Provision.JobTimeout > maxProvisionJobTimeout {
 		add("provision.job_timeout: deve ser maior que zero e no máximo %s (R12)", maxProvisionJobTimeout)

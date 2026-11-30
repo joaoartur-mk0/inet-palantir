@@ -67,6 +67,7 @@ func TestLoadConfigMinimaAplicaPadroes(t *testing.T) {
 	assert.Equal(t, model.DryRun, cfg.Modes.ApprovePending)
 	assert.Equal(t, 2*time.Minute, cfg.Schedules.Reconcile, "reconcile a cada 2 minutos (decisão de 2026-11-30)")
 	assert.Equal(t, model.DryRun, cfg.Modes.Reconcile, "reconcile simula por padrão (ADR 0004)")
+	assert.Equal(t, 10*time.Minute, cfg.Reconcile.JobTimeout, "prazo do ciclo agendado (R12)")
 	assert.Equal(t, 6*time.Hour, cfg.Schedules.CollectZTE)
 	assert.Equal(t, 8, cfg.Concurrency.Collectors)
 	assert.Equal(t, 60*time.Second, cfg.Concurrency.PerDeviceTimeout)
@@ -245,6 +246,7 @@ func TestValidate(t *testing.T) {
 		{"carência curta demais", "provision: { removal_grace: 10m }\n", "provision.removal_grace"},
 		{"provisionamento sem limite", "provision: { concurrency: 0 }\n", "provision.concurrency"},
 		{"job sem prazo", "provision: { job_timeout: 0s }\n", "provision.job_timeout"},
+		{"reconcile sem prazo", "reconcile: { job_timeout: 0s }\n", "reconcile.job_timeout"},
 		{"local gravando fora dos fakes", "env: local\nmodes: { provision: apply }\nnetdisco: { url: \"http://netdisco.producao\" }\nlibrenms: { url: \"http://fakes:9001\" }\n", "modes.provision"},
 		{"proxy confiável inválido", "trusted_proxies: [\"10.0.0.0/33\"]\n", "trusted_proxies[0]"},
 		{"retenção da importação zero", "import: { output_dir: /tmp/x, retention_runs: 0 }\n", "import.retention_runs"},

@@ -33,6 +33,7 @@ type fakeDB struct {
 	findings []store.UpsertFindingParams
 	resolved int
 	busy     bool // outro ciclo com a trava
+	tries    int  // tentativas de pegar a trava
 	runs     []store.InsertImportRunParams
 	rows     [][]store.InsertImportRowsParams
 }
@@ -40,6 +41,7 @@ type fakeDB struct {
 func (f *fakeDB) TryCycleLock(context.Context) (func(), bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.tries++
 	if f.busy {
 		return nil, false, nil
 	}

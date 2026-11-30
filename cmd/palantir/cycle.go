@@ -24,7 +24,21 @@ type cycleOpts struct {
 	outDir    string // vazio: import.output_dir/<data-hora>
 	startedAt time.Time
 	trigger   string // o que disparou o ciclo (import_runs.trigger)
+	// skipCSV: sem as planilhas em disco. O reconcile agendado roda a cada
+	// poucos minutos; as linhas ficam no banco e o import report as refaz.
+	skipCSV bool
+	// waitLock: quanto esperar a trava com outro ciclo rodando (comandos
+	// manuais); zero não espera (o job se adia).
+	waitLock time.Duration
 }
+
+// Espera da trava pelos comandos manuais: o reconcile agendado roda a
+// cada poucos minutos e não pode fazer um import manual falhar à toa.
+// Variáveis só para os testes encurtarem.
+var (
+	manualLockWait = 5 * time.Minute
+	lockPollEvery  = 2 * time.Second
+)
 
 // Gatilhos de um ciclo de importação (import_runs.trigger, migração 00006).
 const (
@@ -54,6 +68,35 @@ func openCycleDB(ctx context.Context, cfg *config.Config, mode model.Mode, log *
 	return s, closeFn, nil, nil
 }
 
+// waitCycleLock pega a trava dos ciclos, esperando até wait (com
+// intervalo, R12) se outro ciclo estiver rodando. Sem a trava no prazo:
+// errCycleBusy.
+func waitCycleLock(ctx context.Context, db importStore, wait time.Duration, log *slog.Logger) (func(), error) {
+	deadline := time.Now().Add(wait)
+	warned := false
+	for {
+		release, ok, err := db.TryCycleLock(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			return release, nil
+		}
+		if wait <= 0 || time.Now().Add(lockPollEvery).After(deadline) {
+			return nil, errCycleBusy
+		}
+		if !warned {
+			log.WarnContext(ctx, "outro ciclo de importação ou reconcile em andamento; aguardando", "ate", wait.String())
+			warned = true
+		}
+		select {
+		case <-ctx.Done():
+			return nil, errors.Join(errCycleBusy, ctx.Err())
+		case <-time.After(lockPollEvery):
+		}
+	}
+}
+
 // errCycleBusy: outro ciclo de importação (import ou reconcile) está
 // rodando; este não começa.
 var errCycleBusy = errors.New("outro ciclo de importação ou reconcile em andamento")
@@ -79,12 +122,9 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	if db != nil {
 		// Um ciclo por vez: dois ciclos em apply criariam os mesmos objetos
 		// no NetBox ao mesmo tempo.
-		release, ok, err := db.TryCycleLock(ctx)
+		release, err := waitCycleLock(ctx, db, opts.waitLock, log)
 		if err != nil {
 			return nil, err
-		}
-		if !ok {
-			return nil, errCycleBusy
 		}
 		defer release()
 	}
@@ -120,13 +160,17 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	}
 	res := build(view, nb, &cfg.Import)
 
-	dir := opts.outDir
-	if dir == "" {
-		dir = filepath.Join(cfg.Import.OutputDir, time.Now().UTC().Format("20060102-150405"))
-	}
-	files, err := importer.WriteCSV(dir, res)
-	if err != nil {
-		return nil, err
+	var dir string
+	var files []string
+	if !opts.skipCSV {
+		dir = opts.outDir
+		if dir == "" {
+			dir = filepath.Join(cfg.Import.OutputDir, time.Now().UTC().Format("20060102-150405"))
+		}
+		var err error
+		if files, err = importer.WriteCSV(dir, res); err != nil {
+			return nil, err
+		}
 	}
 
 	applied, applyErr := clients.netbox.Apply(ctx, res.Plan, opts.mode)

@@ -25,6 +25,12 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   `palantir import report [--run N]` os refaz do banco, iguais byte a byte;
   ficam as últimas `import.retention_runs` execuções (padrão 30) (M4.6, R2,
   R9).
+- Reconcile (M4.1): `palantir reconcile` e o job `reconcile` do `serve`, a
+  cada `schedules.reconcile` (padrão 2 min) e 2 minutos depois de cada evento
+  do NetBox, rodam o ciclo da importação no modo `modes.reconcile` (padrão
+  `dry-run`), um por vez (trava compartilhada com o `import`), com prazo
+  `reconcile.job_timeout` e o gatilho gravado em `import_runs.trigger`
+  (M4.1, R2, R3, R5, R12).
 
 ### Outros
 
