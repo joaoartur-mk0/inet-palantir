@@ -2,7 +2,8 @@
 # Roteiro de ponta a ponta do ambiente local (make docker-test): saúde do
 # serviço, idempotência da migração, cadastro do seed, coleta (só leitura)
 # do Netdisco, do LibreNMS e do NetBox e importação automática no NetBox
-# local (dry-run, apply e reaplicação sem mudanças).
+# local (dry-run, apply e reaplicação sem mudanças), reconcile,
+# provisionamento e portal (viewer e approver).
 set -euo pipefail
 cd "$(dirname "$0")"
 compose=(docker compose -f docker-compose.yml)
@@ -136,6 +137,23 @@ if [[ "$dev" =~ ^[0-9]+$ ]]; then
 else
   falha "device de teste do provisionamento não foi criado: $dev"
 fi
+
+# Portal (M4.2): o usuário vem em X-Forwarded-User (como do Caddy); sem
+# ele, 401. Viewer consulta; gerência e reconcile só para approver.
+portal() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+[ "$(portal http://127.0.0.1:8080/)" = 401 ] && ok "portal sem usuário: 401" || falha "portal sem usuário não deu 401"
+inicio=$(curl -s -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/)
+echo "$inicio" | grep -q "noc (viewer)" && ok "portal como viewer" || falha "portal como viewer: $(echo "$inicio" | head -c 300)"
+[ "$(portal -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/gerencia)" = 403 ] && ok "gerência recusada ao viewer" || falha "viewer abriu a gerência"
+[ "$(portal -H 'X-Forwarded-User: noc' -X POST -H 'Content-Type: application/json' http://127.0.0.1:8080/api/v1/run/reconcile)" = 403 ] \
+  && ok "reconcile recusado ao viewer" || falha "viewer disparou o reconcile"
+ger=$(curl -s -H 'X-Forwarded-User: noc-chefe' http://127.0.0.1:8080/gerencia)
+echo "$ger" | grep -q "Testar conexão" && echo "$ger" | grep -q "netbox_token" && ! echo "$ger" | grep -q "nbt_" \
+  && ok "gerência do approver, sem valores de credencial" || falha "gerência do approver: $(echo "$ger" | head -c 300)"
+run=$(curl -s -H 'X-Forwarded-User: noc-chefe' -X POST -H 'Content-Type: application/json' http://127.0.0.1:8080/api/v1/run/reconcile)
+echo "$run" | grep -Eq "enfileirado|já há um reconcile" && ok "reconcile pelo portal: $run" || falha "reconcile pelo portal: $run"
+status=$(curl -s -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/api/v1/status)
+echo "$status" | grep -q '"kind":"reconcile"' && ok "/api/v1/status com o job reconcile" || falha "/api/v1/status: $(echo "$status" | head -c 300)"
 
 if (( falhas > 0 )); then
   echo "$falhas verificação(ões) falharam"

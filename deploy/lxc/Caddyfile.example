@@ -3,14 +3,27 @@
 # Gerar o hash da senha: caddy hash-password
 # O webhook do NetBox fica fora da autenticação básica: o Palantir confere a
 # assinatura HMAC e a origem (netbox.webhook_sources).
+# O portal só aceita a rede do NOC (aqui e em portal.sources) e recebe o
+# usuário autenticado em X-Forwarded-User (portal.auth.user_header). Os
+# usuários de portal.auth.approver_users têm o papel approver.
 palantir.example.net {
 	handle /api/v1/webhooks/netbox {
-		reverse_proxy 127.0.0.1:8080
+		# Nenhum cliente repassa usuário por este caminho.
+		reverse_proxy 127.0.0.1:8080 {
+			header_up -X-Forwarded-User
+		}
+	}
+	@fora_do_noc not remote_ip 10.0.0.0/24
+	handle @fora_do_noc {
+		respond 403
 	}
 	handle {
 		basic_auth {
 			noc $2a$14$TROQUE.PELO.HASH.GERADO.PELO.caddy.hash-password
 		}
-		reverse_proxy 127.0.0.1:8080
+		# Substitui qualquer X-Forwarded-User enviado pelo cliente.
+		reverse_proxy 127.0.0.1:8080 {
+			header_up X-Forwarded-User {http.auth.user.id}
+		}
 	}
 }

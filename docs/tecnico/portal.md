@@ -1,7 +1,42 @@
 # Portal
 
-> Estado: planejado (versão 0.5). Especificação: desenvolvimento.md, seções 6.3 e 2.
+> Especificação: desenvolvimento.md, seções 6.3 e 2. Código: `internal/portal/`, `internal/api/auth.go`, `cmd/palantir/portal.go`.
 
-Páginas, handlers, autenticação via proxy reverso, papéis viewer e approver, mapas com Cytoscape.js.
+O portal é servido pelo próprio `palantir serve`: páginas HTML montadas a cada acesso (`html/template`) com o htmx 2.0.11 embutido no binário (`internal/portal/static/`, licença 0BSD). É feito para poucos usuários do NOC: funcional e leve, sem build de front-end. Tudo vem do banco do Palantir (o reconcile o mantém em dia a cada poucos minutos); nenhuma página consulta o NetBox ou as ferramentas a cada acesso, exceto o botão de teste de conexão da gerência.
 
-Este arquivo é preenchido na mesma tarefa que implementa o que ele descreve.
+## Autenticação e papéis
+
+A senha fica no proxy reverso (basic auth do Caddy, `deploy/lxc/Caddyfile.example`). O Palantir:
+
+1. recusa com `403` a origem fora de `portal.sources` (a rede do NOC; vazio aceita qualquer origem, com aviso no log). A origem é o IP do cliente que o proxy confiável informa;
+2. lê o usuário do cabeçalho `portal.auth.user_header` (padrão `X-Forwarded-User`) **só** numa conexão vinda de `trusted_proxies`; de qualquer outro endereço o cabeçalho é ignorado, e um cliente não se passa por outro usuário;
+3. sem usuário, responde `401`. Usuário longo demais ou com quebra de linha também é recusado;
+4. usuários de `portal.auth.approver_users` (sem diferenciar caixa) têm o papel **approver**; os demais, **viewer**.
+
+`portal.auth.dev_user` dispensa o proxy, só com `env: local` (ambiente Docker de desenvolvimento).
+
+`/healthz`, `/readyz` e o webhook do NetBox ficam fora desta autenticação.
+
+## Páginas
+
+| Rota | Conteúdo | Papel |
+| --- | --- | --- |
+| `/` | Último job de cada tipo (estado e último erro) e as execuções recentes | viewer |
+| `/execucoes` | Últimas 100 execuções da importação e do reconcile, com o resumo | viewer |
+| `/execucoes/{id}` | Linhas de uma execução, com filtro por planilha, ação e objeto (htmx em `/execucoes/{id}/linhas`). Uma execução automática sem mudança mostra as linhas da execução de onde vieram | viewer |
+| `/pendencias?status=` | Pendências (`open`, `exception`, `resolved` ou `todas`) e findings abertos. Os botões **Aprovar** e **Exceção** aparecem só para approver e ganham efeito na M4.3 | viewer |
+| `/mudancas` | Linhas da última execução | viewer |
+| `/equipamento?nome=` | Vínculos em `id_map`, provisionamento recente e pendências do equipamento | viewer |
+| `/gerencia` | Área de gerência (abaixo) | approver |
+
+As listas têm limite de 500 itens e cada consulta, de 10 s. Todo texto vindo das fontes (descrições de porta, nomes) é escapado pelo `html/template`.
+
+## Gerência
+
+Só approver. Todo `POST` exige o token CSRF do usuário (HMAC com uma chave aleatória a cada início do `serve`), enviado pelo htmx no cabeçalho `X-CSRF-Token`.
+
+- **Testar conexão:** a mesma leitura autenticada leve do `palantir check` e do `/readyz` no NetBox, Netdisco e LibreNMS, em paralelo, com prazo de 30 s.
+- **Rodar reconcile agora:** põe na fila um job `reconcile` com gatilho `reconcile-manual`. Se já há um reconcile na fila ou rodando, avisa e não enfileira outro (um por vez).
+- **Credenciais:** mostra quais chaves do `secrets.yaml` estão definidas (nunca o valor) e troca uma delas com a mesma edição e validação do `palantir secret set`: a linha da chave muda, comentários e perfis ficam, e nada é gravado se a configuração inteira não validar. Gravado o valor, o `serve` desliga com erro e o systemd (`Restart=on-failure`) o sobe de novo, já com a credencial nova. O valor nunca vai para log, resposta ou banco (R10); o log registra quem trocou qual chave (`credencial trocada pelo portal`).
+
+No LXC o `secrets.yaml` fica em `/var/lib/inet-palantir/secrets/` (symlink em `/etc/inet-palantir/`), o único lugar gravável pelo serviço (`ProtectSystem=strict`); o `config.yaml` continua só de leitura para ele. No ambiente Docker o arquivo é montado só para leitura: use `make docker-secret`.

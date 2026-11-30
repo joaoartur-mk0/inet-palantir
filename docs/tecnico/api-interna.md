@@ -2,7 +2,7 @@
 
 > Especificação: desenvolvimento.md, seção 6.3. Código: `internal/api/`, `cmd/palantir/serve.go`.
 
-O `palantir serve` expõe a API HTTP (Gin) em `listen` (padrão `127.0.0.1:8080`), atrás do proxy reverso com TLS. Toda resposta é JSON. Cada requisição é registrada no log JSON com método, rota, status e latência; `/healthz` e `/readyz` ficam em nível debug.
+O `palantir serve` expõe a API HTTP (Gin) em `listen` (padrão `127.0.0.1:8080`), atrás do proxy reverso com TLS. As rotas `/api/` respondem JSON; o portal ([portal.md](portal.md)) usa o mesmo servidor. Cada requisição é registrada no log JSON com método, rota, status e latência; `/healthz` e `/readyz` ficam em nível debug.
 
 ## Endpoints
 
@@ -54,6 +54,31 @@ Um pânico num handler responde `500` e é registrado numa linha JSON com a pilh
 
 O `serve` sobe mesmo com o banco fora (as conexões são abertas sob demanda), para que o `/readyz` informe o problema em vez de o processo morrer.
 
+## GET /api/v1/status
+
+O último job de cada tipo no River e as 10 execuções mais recentes da importação e do reconcile.
+
+```json
+{
+  "version": "0.5.0",
+  "jobs": [{"kind": "reconcile", "state": "completed", "finalized_at": "2026-11-30T12:00:00Z"},
+           {"kind": "provision_device", "state": "retryable", "last_error": "librenms: ..."}],
+  "runs": [{"id": 7, "trigger": "reconcile-agendado", "mode": "dry-run", "started_at": "...", "finished_at": "...", "summary": {"mudancas": 2}}]
+}
+```
+
+## GET /api/v1/pending
+
+Pendências com `status` (`open`, `exception`, `resolved`; vazio ou `todas`: todas), até 500, as vistas mais recentemente primeiro. Cada item traz `id`, `kind`, `object_key`, `observed_value`, `source`, `status`, `first_seen` e `last_seen`.
+
+## POST /api/v1/run/reconcile
+
+Põe um reconcile manual na fila (gatilho `reconcile-manual`). Responde `{"message": "..."}`: enfileirado, ou já havia um na fila ou rodando. Exige approver e, contra CSRF, o cabeçalho `X-CSRF-Token` do portal ou `Content-Type: application/json` (que um formulário de outro site não envia):
+
+```bash
+curl -u noc -X POST -H 'Content-Type: application/json' https://palantir.example.net/api/v1/run/reconcile
+```
+
 ## Autenticação
 
-Delegada ao proxy reverso (LDAP ou OIDC), que repassa usuário e grupos em cabeçalhos aceitos só a partir do próprio proxy. Implementada com o portal (0.5). `/healthz` e `/readyz` não exigem autenticação.
+Delegada ao proxy reverso, que autentica o usuário (basic auth no Caddy) e o repassa em `portal.auth.user_header`, aceito só de `trusted_proxies`; origem fora de `portal.sources` recebe `403`, sem usuário `401`, e rota de approver para viewer `403`. Detalhes em [portal.md](portal.md#autenticação-e-papéis). `/healthz`, `/readyz` e o webhook não exigem autenticação.

@@ -34,6 +34,21 @@ O NetBox não reenvia um webhook recusado, por padrão: um evento que chega com 
 
 No `config.yaml`, `netbox.webhook_sources` recebe o IP de onde o NetBox sai para o Palantir. O Caddy deixa a rota do webhook fora da autenticação básica (`deploy/lxc/Caddyfile.example`); ela é protegida pela assinatura e pela origem ([webhook.md](../tecnico/webhook.md)). Para conferir: editar um device no NetBox e procurar `webhook do netbox enfileirado` no `journalctl -u inet-palantir`.
 
+## Portal (0.5)
+
+O Caddy autentica (basic auth) e repassa o usuário em `X-Forwarded-User`; o exemplo `deploy/lxc/Caddyfile.example` já recusa origens fora da rede do NOC e substitui qualquer `X-Forwarded-User` enviado pelo cliente. No `config.yaml`:
+
+```yaml
+trusted_proxies: ["127.0.0.1", "::1"]   # o Caddy no próprio LXC
+portal:
+  sources: ["10.0.0.0/24"]              # rede do NOC (a mesma do Caddyfile)
+  auth:
+    user_header: X-Forwarded-User
+    approver_users: [noc-chefe]          # os demais usuários do Caddy são viewer
+```
+
+Para conferir: abra `https://<palantir>/` com um usuário do Caddy; a barra mostra o usuário e o papel. Detalhes em [portal.md](../tecnico/portal.md).
+
 ## Layout
 
 | Caminho | Conteúdo | Dono e permissão |
@@ -41,9 +56,10 @@ No `config.yaml`, `netbox.webhook_sources` recebe o IP de onde o NetBox sai para
 | `/usr/local/bin/palantir` | binário em uso | `root`, 0755 |
 | `/usr/local/bin/palantir.prev` | binário anterior (rollback) | `root`, 0755 |
 | `/etc/inet-palantir/config.yaml` | configuração | `root:palantir`, 0640 |
-| `/etc/inet-palantir/secrets.yaml` | tokens (R10) | `palantir:palantir`, 0600 |
+| `/etc/inet-palantir/secrets.yaml` | symlink para o arquivo abaixo (desde a 0.5) | `root` |
+| `/var/lib/inet-palantir/secrets/secrets.yaml` | tokens (R10); gravável pelo serviço para a troca pelo portal | `palantir:palantir`, 0600 (diretório 0700) |
 | `/var/lib/inet-palantir/import/` | planilhas de cada importação | `palantir`, 0750 |
-| `/var/lib/inet-palantir/portal/` | portal gerado (0.5) | `palantir`, 0750 |
+| `/var/lib/inet-palantir/portal/` | reservado ao portal (as páginas são servidas pelo `serve`) | `palantir`, 0750 |
 | `/etc/systemd/system/inet-palantir.service` | unit | `root`, 0644 |
 
 O banco é o PostgreSQL local, banco e papel `palantir`, com autenticação `peer` pelo socket: `database_url: "postgres:///palantir?host=/var/run/postgresql"`, sem senha em arquivo nenhum.
@@ -99,6 +115,8 @@ runuser -u palantir -- palantir secret set librenms_token   # pede o valor sem e
 systemctl restart inet-palantir                             # o serve lê o valor novo
 runuser -u palantir -- palantir check                       # confere as três ferramentas
 ```
+
+Pelo portal: em **Gerência** (só approver), escolha a chave, informe o valor e grave. O Palantir valida a configuração inteira, grava e reinicia sozinho; confira com **Testar conexão**. O `journalctl -u inet-palantir` registra quem trocou qual chave, nunca o valor. O `install.sh` e o `update.sh` movem o `secrets.yaml` para `/var/lib/inet-palantir/secrets/` e deixam o symlink em `/etc/inet-palantir/`, porque o serviço só grava em `/var/lib/inet-palantir`.
 
 Para o Netdisco, `netdisco.auth: login` com um usuário de leitura (`netdisco_username` e `netdisco_password`) evita trocar a chave quando ela expira: o Palantir obtém outra sozinho ([configuracao.md](../tecnico/configuracao.md#netdisco)). Com login, crie outro usuário para os comandos manuais (`netdisco_cli_username` e `netdisco_cli_password`), para um `palantir import` não derrubar a chave do `serve`.
 

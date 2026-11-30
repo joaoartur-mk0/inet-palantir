@@ -19,6 +19,18 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ### Funcionalidades
 
+- Portal (M4.2): páginas servidas pelo `serve` (html/template e htmx
+  embutido) com o estado dos jobs, execuções e linhas, pendências, mudanças
+  e consulta por equipamento, mais `GET /api/v1/status` e
+  `GET /api/v1/pending`. Autenticação pelo proxy reverso: usuário em
+  `portal.auth.user_header`, aceito só de `trusted_proxies`, origem limitada
+  a `portal.sources` e papel approver para `portal.auth.approver_users`.
+  Área de gerência (approver, com token CSRF): teste de conexão com as
+  fontes, reconcile manual (também `POST /api/v1/run/reconcile`) e troca de
+  credenciais do `secrets.yaml` com a validação do `palantir secret set` e
+  reinício automático; o valor nunca vai para log nem resposta (R10). No
+  LXC, o `secrets.yaml` passa para `/var/lib/inet-palantir/secrets/`, com
+  symlink em `/etc/inet-palantir/`.
 - Execuções da importação no PostgreSQL (ADR 0007): cada `palantir import`,
   também em dry-run, grava a execução em `import_runs` e as linhas das
   planilhas em `import_rows`, numa transação; os CSVs continuam e
