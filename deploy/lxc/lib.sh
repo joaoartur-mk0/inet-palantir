@@ -41,3 +41,17 @@ wait_ready() {
     sleep 2
   done
 }
+
+# secrets_to_var move o secrets.yaml para $VAR/secrets e deixa um symlink
+# em $ETC: o serviço (ProtectSystem=strict, só $VAR gravável) troca
+# credenciais pelo portal sem poder alterar o config.yaml. Idempotente.
+secrets_to_var() {
+  local dir="$VAR/secrets"
+  install -d -o palantir -g palantir -m 0700 "$dir"
+  if [ -f "$ETC/secrets.yaml" ] && [ ! -L "$ETC/secrets.yaml" ]; then
+    log "movendo secrets.yaml para $dir (symlink em $ETC)"
+    mv "$ETC/secrets.yaml" "$dir/secrets.yaml"
+    ln -s "$dir/secrets.yaml" "$ETC/secrets.yaml"
+  fi
+  chown palantir:palantir "$dir/secrets.yaml" && chmod 0600 "$dir/secrets.yaml"
+}

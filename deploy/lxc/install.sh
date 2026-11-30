@@ -36,9 +36,10 @@ if [ ! -f "$ETC/config.yaml" ]; then
   "$BIN" setup --dir "$ETC"
 fi
 # config.yaml: root escreve, o grupo do serviço lê. secrets.yaml: só o
-# usuário do serviço, 0600 (o Palantir recusa permissão mais aberta, R10).
+# usuário do serviço, 0600 (o Palantir recusa permissão mais aberta, R10),
+# em $VAR/secrets para a troca de credenciais pelo portal.
 chown root:palantir "$ETC/config.yaml" && chmod 0640 "$ETC/config.yaml"
-chown palantir:palantir "$ETC/secrets.yaml" && chmod 0600 "$ETC/secrets.yaml"
+secrets_to_var
 
 migrate
 $SYSTEMCTL daemon-reload

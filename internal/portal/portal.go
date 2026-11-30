@@ -66,7 +66,7 @@ const (
 // New prepara os templates embutidos.
 func New(s Store, version string, log *slog.Logger) (*Handler, error) {
 	h := &Handler{Store: s, Version: version, Log: log, pages: map[string]*template.Template{}}
-	funcs := template.FuncMap{"when": formatTime, "json": prettyJSON, "summary": summaryText}
+	funcs := h.funcs()
 	for _, p := range []string{"inicio", "execucoes", "execucao", "linhas", "pendencias", "mudancas", "equipamento"} {
 		files := []string{"templates/layout.html", "templates/" + p + ".html"}
 		switch p {
@@ -82,6 +82,10 @@ func New(s Store, version string, log *slog.Logger) (*Handler, error) {
 		h.pages[p] = t
 	}
 	return h, nil
+}
+
+func (h *Handler) funcs() template.FuncMap {
+	return template.FuncMap{"when": formatTime, "json": prettyJSON, "summary": summaryText}
 }
 
 // Register registra as páginas e a API JSON no grupo já autenticado.

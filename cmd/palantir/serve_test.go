@@ -3,10 +3,13 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,7 +36,7 @@ func subir(t *testing.T, cfg *config.Config) *servidor {
 	ctx, cancel := context.WithCancel(t.Context())
 	s := &servidor{base: "http://" + ln.Addr().String(), stop: cancel, done: make(chan error, 1)}
 	log := slog.New(slog.DiscardHandler)
-	go func() { s.done <- serve(ctx, cfg, log, ln) }()
+	go func() { s.done <- serve(ctx, cfg, log, ln, nil) }()
 	t.Cleanup(func() {
 		cancel()
 		select {
@@ -194,4 +197,64 @@ func TestServePortalExigeUsuarioMasHealthNao(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, status("/api/v1/status", ""))
 	// 127.0.0.1 é proxy confiável por padrão: o cabeçalho vale.
 	assert.Equal(t, http.StatusOK, status("/static/htmx-2.0.11.min.js", "noc"))
+}
+
+func TestServeReiniciaDepoisDeCredencialTrocadaNoPortal(t *testing.T) {
+	var lc net.ListenConfig
+	l, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	addr := l.Addr().String()
+	require.NoError(t, l.Close())
+	nb, nd, lnSrc := fonteFalsa(t), fonteFalsa(t), fonteFalsa(t)
+	cfg := cfgTeste("postgres://palantir@"+addr+"/palantir?sslmode=disable&connect_timeout=2", nb.URL, nd.URL, lnSrc.URL)
+	cfg.Portal.Auth.ApproverUsers = []string{"chefe"}
+	cfgPath, secPath := arquivosSecret(t)
+
+	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	base := "http://" + ln.Addr().String()
+	done := make(chan error, 1)
+	go func() {
+		done <- serve(t.Context(), cfg, slog.New(slog.DiscardHandler), ln, &configFlags{config: cfgPath, secrets: secPath})
+	}()
+
+	do := func(method, path, token string, body string) (int, string) {
+		req, _ := http.NewRequestWithContext(t.Context(), method, base+path, strings.NewReader(body))
+		req.Header.Set("X-Forwarded-User", "chefe")
+		if body != "" {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
+		if token != "" {
+			req.Header.Set("X-CSRF-Token", token)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return 0, ""
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(b)
+	}
+	var page string
+	require.Eventually(t, func() bool {
+		code, b := do(http.MethodGet, "/gerencia", "", "")
+		page = b
+		return code == http.StatusOK
+	}, 30*time.Second, 100*time.Millisecond)
+	m := regexp.MustCompile(`X-CSRF-Token&#34;: &#34;([0-9a-f]+)|X-CSRF-Token": "([0-9a-f]+)`).FindStringSubmatch(page)
+	require.NotNil(t, m, "token csrf na página")
+	token := m[1] + m[2]
+
+	code, body := do(http.MethodPost, "/gerencia/credencial", token, "chave=netdisco_token&valor="+segredoTeste)
+	require.Equal(t, http.StatusOK, code, body)
+	assert.NotContains(t, body, segredoTeste)
+	select {
+	case err := <-done:
+		assert.ErrorIs(t, err, errRestartRequested)
+	case <-time.After(time.Minute):
+		t.Fatal("serve não reiniciou")
+	}
+	loaded, err := config.Load(cfgPath, secPath)
+	require.NoError(t, err)
+	assert.Equal(t, segredoTeste, loaded.Secrets.NetdiscoToken.Reveal())
 }

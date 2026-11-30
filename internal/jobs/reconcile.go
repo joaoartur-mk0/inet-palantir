@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -117,4 +118,17 @@ func scheduleReconcile(ctx context.Context, client *river.Client[pgx.Tx], rec *R
 		_, err = client.Insert(ctx, ReconcileArgs{Trigger: ReconcileEvent, After: res.Job.ID}, opts)
 	}
 	return err
+}
+
+// ReconcileManual é o gatilho do reconcile pedido no portal.
+const ReconcileManual = "reconcile-manual"
+
+// EnqueueReconcile põe um reconcile pedido no portal na fila. Devolve
+// false se já havia um na fila ou rodando (um reconcile por vez).
+func (c *Client) EnqueueReconcile(ctx context.Context) (bool, error) {
+	res, err := c.River.Insert(ctx, ReconcileArgs{Trigger: ReconcileManual}, nil)
+	if err != nil {
+		return false, fmt.Errorf("enfileirar reconcile: %w", err)
+	}
+	return !res.UniqueSkippedAsDuplicate, nil
 }
