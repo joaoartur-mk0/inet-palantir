@@ -27,7 +27,7 @@ Referência rápida de todos os comandos, com os alvos do `make`, em [comandos.m
 | `netbox-init` | Cria no NetBox o cadastro base da importação (custom fields, tags, platforms, roles) | 0.3 (disponível) |
 | `check` | Testa o acesso ao NetBox, ao Netdisco e ao LibreNMS com a configuração atual | 0.3 (disponível) |
 | `provision` | Provisiona um device no LibreNMS e no Netdisco | 0.4 |
-| `reconcile` | Um ciclo completo de reconciliação sob demanda | 0.5 |
+| `reconcile` | Um ciclo de reconcile sob demanda: o mesmo ciclo da importação, no modo `modes.reconcile` (dry-run por padrão) | 0.5 (disponível) |
 
 Comandos previstos e ainda não entregues respondem `não implementado: previsto para a versão X` e saem com código 1.
 
@@ -103,6 +103,17 @@ palantir import report [--run N] [--out DIR] [--config ...] [--secrets ...]
 ```
 
 Gera de novo as planilhas CSV de uma execução gravada no banco (ADR 0007), com o mesmo `importer.WriteCSV` e as linhas na ordem `seq`: o resultado é igual, byte a byte, ao gravado pela execução. Sem `--run`, usa a mais recente; sem `--out`, grava em `import.output_dir/execucao-<N>`. Só lê o banco do Palantir; não chama NetBox, Netdisco nem LibreNMS. Execução que não existe (ou que a retenção apagou) sai com código 1.
+
+## reconcile
+
+```
+palantir reconcile [--apply | --dry-run] [--timeout 30m] [--config ...] [--secrets ...]
+```
+
+Um ciclo de reconcile sob demanda (M4.1). É o mesmo ciclo do `import` (leitura ao vivo das fontes e do NetBox, mescla R9, mudanças automáticas pela R5, planilhas, vínculos, pendências e execução registrada), sem `--device` e no modo `modes.reconcile` (padrão `dry-run`); `--apply` e `--dry-run` têm precedência, como no `import`. A execução vai para `import_runs` com `trigger = reconcile-manual`; o `serve` roda o mesmo ciclo sozinho (`reconcile-agendado` e `reconcile-evento`, [jobs.md](jobs.md)).
+
+- Um ciclo por vez: `import` e `reconcile` pegam a mesma trava consultiva (classe `IMP`, numa conexão fora do pool). Com outro ciclo rodando, o comando não começa e sai com código 1 ("outro ciclo de importação ou reconcile em andamento").
+- Saída, códigos de saída e falhas de fonte: iguais aos do `import`, com o título "Reconcile".
 
 ## setup
 

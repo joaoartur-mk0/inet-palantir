@@ -115,6 +115,9 @@ type Modes struct {
 	Import         model.Mode `yaml:"import"`
 	Provision      model.Mode `yaml:"provision"`
 	ApprovePending model.Mode `yaml:"approve_pending"`
+	// Reconcile é o modo do reconcile (M4.1), agendado e manual: em
+	// dry-run o ciclo só registra a execução (ADR 0004, ADR 0006).
+	Reconcile model.Mode `yaml:"reconcile"`
 }
 
 // Provision configura o provisionamento no LibreNMS e no Netdisco (0.4).
@@ -259,9 +262,10 @@ func Defaults() Config {
 			Import:         model.DryRun,
 			Provision:      model.DryRun,
 			ApprovePending: model.DryRun,
+			Reconcile:      model.DryRun,
 		},
 		Schedules: Schedules{
-			Reconcile:       time.Hour,
+			Reconcile:       2 * time.Minute, // decisão de 2026-11-30
 			CollectRouterOS: time.Hour,
 			CollectHuawei:   time.Hour,
 			CollectZTE:      6 * time.Hour,
@@ -462,7 +466,7 @@ func (c *Config) Validate() error {
 		}
 	}
 
-	for _, e := range []named[model.Mode]{{"modes.import", c.Modes.Import}, {"modes.provision", c.Modes.Provision}, {"modes.approve_pending", c.Modes.ApprovePending}} {
+	for _, e := range []named[model.Mode]{{"modes.import", c.Modes.Import}, {"modes.provision", c.Modes.Provision}, {"modes.approve_pending", c.Modes.ApprovePending}, {"modes.reconcile", c.Modes.Reconcile}} {
 		name, m := e.name, e.v
 		if err := m.Validate(); err != nil {
 			add("%s: %w", name, err)

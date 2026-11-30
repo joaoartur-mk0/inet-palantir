@@ -26,7 +26,7 @@ func (q *Queries) DeleteOldImportRuns(ctx context.Context, keep int32) (int64, e
 }
 
 const getImportRun = `-- name: GetImportRun :one
-SELECT id, started_at, finished_at, mode, scope, failed_sources, summary FROM import_runs WHERE id = $1
+SELECT id, started_at, finished_at, mode, scope, failed_sources, summary, trigger FROM import_runs WHERE id = $1
 `
 
 func (q *Queries) GetImportRun(ctx context.Context, id int64) (ImportRun, error) {
@@ -40,6 +40,7 @@ func (q *Queries) GetImportRun(ctx context.Context, id int64) (ImportRun, error)
 		&i.Scope,
 		&i.FailedSources,
 		&i.Summary,
+		&i.Trigger,
 	)
 	return i, err
 }
@@ -59,8 +60,8 @@ type InsertImportRowsParams struct {
 }
 
 const insertImportRun = `-- name: InsertImportRun :one
-INSERT INTO import_runs (started_at, mode, scope, failed_sources, summary)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO import_runs (started_at, mode, scope, failed_sources, summary, trigger)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id
 `
 
@@ -70,6 +71,7 @@ type InsertImportRunParams struct {
 	Scope         string
 	FailedSources []string
 	Summary       []byte
+	Trigger       string
 }
 
 // Uma execução do palantir import (ADR 0007), gravada ao fim, também em
@@ -81,6 +83,7 @@ func (q *Queries) InsertImportRun(ctx context.Context, arg InsertImportRunParams
 		arg.Scope,
 		arg.FailedSources,
 		arg.Summary,
+		arg.Trigger,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -125,7 +128,7 @@ func (q *Queries) ListImportRows(ctx context.Context, runID int64) ([]ImportRow,
 }
 
 const listImportRuns = `-- name: ListImportRuns :many
-SELECT id, started_at, finished_at, mode, scope, failed_sources, summary FROM import_runs ORDER BY id DESC LIMIT $1
+SELECT id, started_at, finished_at, mode, scope, failed_sources, summary, trigger FROM import_runs ORDER BY id DESC LIMIT $1
 `
 
 // As execuções mais recentes primeiro.
@@ -146,6 +149,7 @@ func (q *Queries) ListImportRuns(ctx context.Context, maxRuns int32) ([]ImportRu
 			&i.Scope,
 			&i.FailedSources,
 			&i.Summary,
+			&i.Trigger,
 		); err != nil {
 			return nil, err
 		}

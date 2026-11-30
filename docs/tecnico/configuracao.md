@@ -25,13 +25,14 @@ O Palantir lê dois arquivos na inicialização:
 | `netdisco.auth` | `token` | `token` (chave fixa `netdisco_token`) ou `login` (usuário e senha; ver [Netdisco](#netdisco)) |
 | `netbox.service_username` | — (obrigatório) | usuário do Palantir no NetBox; webhooks dele são ignorados (R6) |
 | `netbox.webhook_sources` | `[]` | IPs ou sub-redes de onde o NetBox envia o webhook (IP sozinho vale `/32`); vazio recusa todo webhook, e o `serve` avisa no log |
-| `modes.import`, `modes.provision`, `modes.approve_pending` | `dry-run` | `dry-run` ou `apply` (R2). Com `env: local`, `modes.provision: apply` só com `netdisco.url` e `librenms.url` nos fakes (`http://fakes:...`) |
+| `modes.import`, `modes.provision`, `modes.approve_pending`, `modes.reconcile` | `dry-run` | `dry-run` ou `apply` (R2). Com `env: local`, `modes.provision: apply` só com `netdisco.url` e `librenms.url` nos fakes (`http://fakes:...`) |
 | `provision.concurrency` | `4` | jobs de provisionamento ao mesmo tempo (fila `provision`); de 1 a 32 (R12) |
 | `provision.job_timeout` | `5m` | prazo de cada job de provisionamento; > 0 e até `30m` (R12) |
 | `provision.removal_grace` | `168h` | carência entre desativar e remover do LibreNMS e do Netdisco ([provisionamento](provisionamento.md#carência-r8)); mínimo `1h` (R8) |
 | `collectors.enabled`, `collectors.routeros_api`, `collectors.ssh` | `false` | coleta direta (R13) |
 | `collectors.allowed_sites` | `[]` (todos) | restringe a coleta direta a sites |
-| `schedules.reconcile`, `collect_routeros`, `collect_huawei` | `1h` | duração Go (`30m`, `1h`); mínimo `1m` (R12) |
+| `schedules.reconcile` | `2m` | intervalo do reconcile agendado (decisão de 2026-11-30), além do ciclo 2 minutos depois de cada evento do NetBox; duração Go; mínimo `1m` (R12) |
+| `schedules.collect_routeros`, `collect_huawei` | `1h` | duração Go (`30m`, `1h`); mínimo `1m` (R12) |
 | `schedules.collect_zte` | `6h` | idem |
 | `schedules.daily_summary` | `08:00` | `HH:MM` |
 | `concurrency.collectors` | `8` | ≥ 1 (R12) |

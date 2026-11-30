@@ -32,8 +32,18 @@ type fakeDB struct {
 	pending  []store.UpsertPendingItemParams
 	findings []store.UpsertFindingParams
 	resolved int
+	busy     bool // outro ciclo com a trava
 	runs     []store.InsertImportRunParams
 	rows     [][]store.InsertImportRowsParams
+}
+
+func (f *fakeDB) TryCycleLock(context.Context) (func(), bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.busy {
+		return nil, false, nil
+	}
+	return func() {}, true, nil
 }
 
 func (f *fakeDB) RecordImportRun(_ context.Context, run store.InsertImportRunParams, rows []store.InsertImportRowsParams, _ int32) (int64, error) {

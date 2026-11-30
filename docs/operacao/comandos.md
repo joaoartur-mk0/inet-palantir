@@ -94,7 +94,7 @@ Os comandos que leem configuração aceitam `--config` (padrão `/etc/inet-palan
 | `import` | Cadastra no NetBox o que as fontes observam, sem revisão manual; planilhas CSV de divergências. Simula sem `--apply`, salvo `modes.import: apply` | Só em apply (NetBox) | 0.3 |
 | `setup` | Instalador interativo: perfil produção ou testes, endereços e tokens; gera `config.yaml` e `secrets.yaml` | Não (só arquivos locais) | 0.3 |
 | `provision` | Provisiona um device no LibreNMS e no Netdisco | Sim | 0.4 |
-| `reconcile` | Um ciclo de reconciliação sob demanda | Sim (NetBox) | 0.5 |
+| `reconcile` | Um ciclo de reconcile sob demanda: o mesmo ciclo do `import`, no modo `modes.reconcile` (dry-run por padrão); o `serve` roda o mesmo a cada `schedules.reconcile` e depois de eventos do NetBox | Só em apply (NetBox) | 0.5 |
 
 Comandos previstos respondem `não implementado: previsto para a versão X` e saem com código 1. Códigos de saída: 0 sucesso, 1 falha, 2 uso incorreto.
 

@@ -42,8 +42,8 @@ WHERE resolved_at IS NULL
 -- name: InsertImportRun :one
 -- Uma execução do palantir import (ADR 0007), gravada ao fim, também em
 -- dry-run: o banco do Palantir não é gravação externa (R2).
-INSERT INTO import_runs (started_at, mode, scope, failed_sources, summary)
-VALUES (@started_at, @mode, @scope, @failed_sources, @summary)
+INSERT INTO import_runs (started_at, mode, scope, failed_sources, summary, trigger)
+VALUES (@started_at, @mode, @scope, @failed_sources, @summary, @trigger)
 RETURNING id;
 
 -- name: InsertImportRows :copyfrom

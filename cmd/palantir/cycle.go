@@ -23,7 +23,40 @@ type cycleOpts struct {
 	devices   []string
 	outDir    string // vazio: import.output_dir/<data-hora>
 	startedAt time.Time
+	trigger   string // o que disparou o ciclo (import_runs.trigger)
 }
+
+// Gatilhos de um ciclo de importação (import_runs.trigger, migração 00006).
+const (
+	triggerImport             = "import"
+	triggerReconcileScheduled = "reconcile-agendado"
+	triggerReconcileEvent     = "reconcile-evento"
+	triggerReconcileManual    = "reconcile-manual"
+)
+
+// openCycleDB abre o banco antes do ciclo. Em apply, gravar no NetBox sem
+// conseguir registrar vínculos e pendências deixaria o ciclo pela metade:
+// sem o banco, err e nada começa. Em dry-run o banco só guarda a execução
+// (ADR 0007): sem ele, db é nil, o ciclo roda assim mesmo e openErr vai no
+// código de saída. O prazo é próprio: um banco que não responde não come
+// o prazo do ciclo. closeDB sempre pode ser chamada.
+func openCycleDB(ctx context.Context, cfg *config.Config, mode model.Mode, log *slog.Logger) (db importStore, closeDB func(), openErr, err error) {
+	openCtx, cancel := context.WithTimeout(ctx, openDBTimeout)
+	defer cancel()
+	s, closeFn, err := openImportStore(openCtx, cfg.DatabaseURL)
+	switch {
+	case err != nil && mode == model.Apply:
+		return nil, func() {}, nil, fmt.Errorf("abrir o banco: %w", err)
+	case err != nil:
+		log.WarnContext(ctx, "banco indisponível: a execução não será registrada", "erro", err.Error())
+		return nil, func() {}, fmt.Errorf("abrir o banco, execução não registrada: %w", err), nil
+	}
+	return s, closeFn, nil, nil
+}
+
+// errCycleBusy: outro ciclo de importação (import ou reconcile) está
+// rodando; este não começa.
+var errCycleBusy = errors.New("outro ciclo de importação ou reconcile em andamento")
 
 // cycleResult é o que um ciclo fez, para o resumo e para o código de saída.
 type cycleResult struct {
@@ -43,6 +76,18 @@ type cycleResult struct {
 // nada é registrado. O resultado volta mesmo com erro, sempre que o plano
 // chegou a ser montado; o erro junta o que falhou.
 func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clients *sourceClients, db importStore, opts cycleOpts) (*cycleResult, error) {
+	if db != nil {
+		// Um ciclo por vez: dois ciclos em apply criariam os mesmos objetos
+		// no NetBox ao mesmo tempo.
+		release, ok, err := db.TryCycleLock(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, errCycleBusy
+		}
+		defer release()
+	}
 	scope := sources.Scope{Devices: opts.devices}
 	names := []string{sourceLibreNMS, sourceNetdisco}
 	observers := map[string]sources.Observer{
@@ -108,7 +153,7 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 		recCtx, recCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
 		var recErr error
 		runID, recErr = recordRun(recCtx, db, importRun{startedAt: opts.startedAt, mode: opts.mode, devices: opts.devices, failed: failed, res: res, applied: applied,
-			keep: cfg.Import.RetentionRuns, persistFailed: dbErr != nil})
+			keep: cfg.Import.RetentionRuns, persistFailed: dbErr != nil, trigger: opts.trigger})
 		recCancel()
 		dbErr = errors.Join(dbErr, recErr)
 	}

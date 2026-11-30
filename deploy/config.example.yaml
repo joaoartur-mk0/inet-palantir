@@ -26,6 +26,7 @@ modes:                           # dry-run | apply (R2)
   import: dry-run
   provision: dry-run
   approve_pending: apply         # aprovação manual no portal grava no NetBox
+  reconcile: dry-run             # reconcile agendado e manual (M4.1); apply grava no NetBox
 
 provision:
   removal_grace: 168h            # carência entre desativar e remover (R8); mínimo 1h
@@ -39,7 +40,7 @@ collectors:                      # coleta direta (R13): tudo desligado por padr�
   allowed_sites: []
 
 schedules:                       # mínimo de 1m (R12)
-  reconcile: 1h
+  reconcile: 2m                  # e 2 minutos depois de cada evento do NetBox
   collect_routeros: 1h
   collect_huawei: 1h
   collect_zte: 6h

@@ -126,3 +126,23 @@ func TestRetencaoFicaComAsUltimasExecucoes(t *testing.T) {
 	require.Len(t, runs, 3, "import.retention_runs")
 	assert.Equal(t, last, runs[0].ID)
 }
+
+func TestTravaDosCiclosUmPorVez(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	db, closeDB, err := openImportStore(ctx, storetest.NewDB(t))
+	require.NoError(t, err)
+	defer closeDB()
+
+	release, ok, err := db.TryCycleLock(ctx)
+	require.NoError(t, err)
+	require.True(t, ok)
+	_, ok2, err := db.TryCycleLock(ctx)
+	require.NoError(t, err)
+	assert.False(t, ok2, "um import e um reconcile nunca rodam juntos")
+	release()
+	release3, ok3, err := db.TryCycleLock(ctx)
+	require.NoError(t, err)
+	assert.True(t, ok3, "solta ao terminar")
+	release3()
+}
