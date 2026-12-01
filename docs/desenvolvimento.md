@@ -555,8 +555,10 @@ Regras gerais: no máximo 5 tentativas com backoff; a fila `collect` tem concorr
 | `GET /readyz` | Banco, NetBox, Netdisco e LibreNMS acessíveis | — |
 | `GET /api/v1/status` | Última execução de cada job e erros recentes | viewer |
 | `GET /api/v1/pending?status=open` | Lista de pendências | viewer |
-| `POST /api/v1/pending/{id}/approve` | Aprova e grava no NetBox | approver |
+| `POST /api/v1/pending/{id}/approve` | Aprova device novo sem site ou sem role: cria no NetBox com o site e a role escolhidos | approver |
 | `POST /api/v1/pending/{id}/exception` | Marca como exceção | approver |
+| `POST /api/v1/pending/{id}/reopen` | Reabre uma exceção | approver |
+| `POST /api/v1/pending/{id}/retry` | Repete o provisionamento que falhou | approver |
 | `GET /api/v1/vlans/{group}/{id}/path` | Caminho de uma VLAN | viewer |
 | `POST /api/v1/run/reconcile` | Dispara reconciliação manual | approver |
 | `POST /api/v1/run/collect/{device}` | Coleta um equipamento agora | approver |

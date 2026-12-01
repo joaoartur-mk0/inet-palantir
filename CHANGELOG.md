@@ -19,6 +19,14 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ### Funcionalidades
 
+- Decisões sobre pendências no portal (M4.3): approver aprova um device
+  novo sem site ou sem role escolhendo os dois da lista do NetBox, e o
+  Palantir o cria na hora em `modes.approve_pending` (padrão dry-run), com
+  registro no journal do device de quem aprovou; a escolha fica em
+  `import_overrides` e vale só na criação (R5). Qualquer pendência aberta
+  vira exceção e pode ser reaberta; `provision_failed` pode ser repetido.
+  Também por `POST /api/v1/pending/{id}/approve|exception|reopen|retry`
+  (R2, R3, R4, R10).
 - Portal (M4.2): páginas servidas pelo `serve` (html/template e htmx
   embutido) com o estado dos jobs, execuções e linhas, pendências, mudanças
   e consulta por equipamento, mais `GET /api/v1/status` e
