@@ -349,3 +349,26 @@ func TestConferenciaFechadaNaoAgendaOutra(t *testing.T) {
 	require.NoError(t, c.pool.QueryRow(ctx, `SELECT count(*) FROM river_job WHERE kind = 'provision_device'`).Scan(&n))
 	assert.Equal(t, 1, n, "a pendência fechou: a cadeia termina")
 }
+
+func TestTentarDeNovoAntecipaOJobAdiado(t *testing.T) {
+	fp := &fakeProvisioner{}
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: fp, RemovalGrace: time.Hour})
+	// Depois das tentativas, o job ficou para daqui a 1 h.
+	_, err := c.River.Insert(ctx, ProvisionDeviceArgs{NetBoxID: 42}, &river.InsertOpts{ScheduledAt: time.Now().Add(time.Hour),
+		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}})
+	require.NoError(t, err)
+	queued, err := c.EnqueueProvision(ctx, 42)
+	require.NoError(t, err)
+	assert.True(t, queued)
+	var n int
+	require.NoError(t, c.pool.QueryRow(ctx, `SELECT count(*) FROM river_job WHERE kind = 'provision_device'`).Scan(&n))
+	assert.Equal(t, 1, n, "não duplica o job (R3)")
+	require.NoError(t, c.Start(ctx))
+	t.Cleanup(func() { _ = c.Stop(context.WithoutCancel(ctx)) })
+	require.Eventually(t, func() bool { return len(fp.calls()) == 1 }, 20*time.Second, 100*time.Millisecond, "roda agora, não em 1 h")
+
+	// Sem job na fila: enfileira um novo.
+	queued, err = c.EnqueueProvision(ctx, 43)
+	require.NoError(t, err)
+	assert.True(t, queued)
+}

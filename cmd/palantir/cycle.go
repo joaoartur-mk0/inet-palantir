@@ -33,6 +33,10 @@ type cycleOpts struct {
 	// dedupe: gatilhos cujas execuções com as mesmas linhas são juntadas
 	// (o reconcile automático, decisão de 2026-11-30).
 	dedupe []string
+	// overrides: escolhas do portal ainda não gravadas no banco (a
+	// aprovação em dry-run), por normalize.DeviceKey; valem sobre as do
+	// banco.
+	overrides map[string]importer.Override
 }
 
 // automaticTriggers são os gatilhos do reconcile do serve: execuções
@@ -53,6 +57,7 @@ const (
 	triggerReconcileScheduled = "reconcile-agendado"
 	triggerReconcileEvent     = "reconcile-evento"
 	triggerReconcileManual    = "reconcile-manual"
+	triggerApproval           = "aprovacao"
 )
 
 // openCycleDB abre o banco antes do ciclo. Em apply, gravar no NetBox sem
@@ -166,6 +171,12 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	overrides, err := loadOverrides(ctx, db)
 	if err != nil {
 		return nil, err
+	}
+	for k, o := range opts.overrides {
+		if overrides == nil {
+			overrides = map[string]importer.Override{}
+		}
+		overrides[k] = o
 	}
 	res := importer.BuildWith(view, nb, &cfg.Import, importer.Options{Partial: !scope.All(), Overrides: overrides})
 

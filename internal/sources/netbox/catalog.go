@@ -155,3 +155,13 @@ func catalogList[T any](ctx context.Context, op string, get func(ctx context.Con
 	slices.SortFunc(out, func(a, b model.CatalogItem) int { return cmp.Compare(a.Slug, b.Slug) })
 	return out, nil
 }
+
+// SitesAndRoles lista os sites e as roles de device do NetBox, por slug,
+// para a escolha do approver no portal (M4.3). Só lê.
+func (s *Store) SitesAndRoles(ctx context.Context) (sites, roles []model.CatalogItem, err error) {
+	cat, err := s.catalog(ctx, false)
+	if err != nil {
+		return nil, nil, err
+	}
+	return cat.Sites, cat.Roles, nil
+}

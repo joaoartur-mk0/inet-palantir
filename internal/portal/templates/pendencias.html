@@ -1,9 +1,9 @@
-{{define "content"}}{{$approver := .Approver}}{{with .Data}}
+{{define "content"}}{{$approver := .Approver}}{{with .Data}}{{$decide := .Decide}}
 <h2>Pendências</h2>
 <p>Mostrar: <a href="/pendencias?status=open">abertas</a> · <a href="/pendencias?status=exception">exceções</a> · <a href="/pendencias?status=resolved">resolvidas</a> · <a href="/pendencias?status=todas">todas</a> <span class="muted">(agora: {{.Status}})</span></p>
 <table><tr><th>Tipo</th><th>Objeto</th><th>Detalhe</th><th>Origem</th><th>Primeira vez</th><th>Última vez</th><th>Status</th>{{if $approver}}<th>Ação</th>{{end}}</tr>
 {{range .Items}}<tr><td>{{.Kind}}</td><td><a href="/equipamento?nome={{.ObjectKey}}">{{.ObjectKey}}</a></td><td>{{json .ObservedValue}}</td><td>{{.Source}}</td><td>{{when .FirstSeen}}</td><td>{{when .LastSeen}}</td><td>{{.Status}}{{if .DecidedBy}} ({{.DecidedBy}}){{end}}</td>
-{{if $approver}}<td>{{if eq .Status "open"}}<button disabled title="aprovação na M4.3">Aprovar</button><button disabled title="exceção na M4.3">Exceção</button>{{end}}</td>{{end}}</tr>
+{{if $approver}}<td id="acao-{{.ID}}">{{if $decide}}{{if eq .Status "open"}}{{if approvable .Kind}}<button hx-get="/pendencias/{{.ID}}/aprovar" hx-target="#acao-{{.ID}}">Aprovar</button>{{end}}{{if retryable .Kind}}<button hx-post="/pendencias/{{.ID}}/retry" hx-target="#acao-{{.ID}}">Tentar de novo</button>{{end}}<button hx-post="/pendencias/{{.ID}}/exception" hx-target="#acao-{{.ID}}" hx-confirm="Marcar a pendência #{{.ID}} como exceção?">Exceção</button>{{else if eq .Status "exception"}}<button hx-post="/pendencias/{{.ID}}/reopen" hx-target="#acao-{{.ID}}">Reabrir</button>{{end}}{{end}}</td>{{end}}</tr>
 {{else}}<tr><td colspan="8" class="muted">nenhuma pendência</td></tr>{{end}}
 </table>
 <h3>Findings abertos</h3>

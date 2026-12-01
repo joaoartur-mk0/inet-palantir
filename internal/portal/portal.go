@@ -53,7 +53,10 @@ type Handler struct {
 	Log     *slog.Logger
 	// Manage é a área de gerência (approver); nil desliga.
 	Manage *Manage
-	pages  map[string]*template.Template
+	// Decider decide sobre pendências (M4.3); nil deixa os botões sem
+	// efeito. Só vale com Manage (token CSRF).
+	Decider Decider
+	pages   map[string]*template.Template
 }
 
 // Limites das listas (o portal é para poucos usuários; nada de paginação
@@ -87,7 +90,7 @@ func New(s Store, version string, log *slog.Logger) (*Handler, error) {
 }
 
 func (h *Handler) funcs() template.FuncMap {
-	return template.FuncMap{"when": formatTime, "json": prettyJSON, "summary": summaryText}
+	return template.FuncMap{"when": formatTime, "json": prettyJSON, "summary": summaryText, "approvable": approvable, "retryable": retryable}
 }
 
 // Register registra as páginas e a API JSON no grupo já autenticado.
@@ -268,7 +271,7 @@ func (h *Handler) pendencias(c *gin.Context) {
 		h.fail(c, "os findings", err)
 		return
 	}
-	h.render(c, "pendencias", map[string]any{"Items": items, "Findings": findings, "Status": c.DefaultQuery("status", "open")})
+	h.render(c, "pendencias", map[string]any{"Items": items, "Findings": findings, "Status": c.DefaultQuery("status", "open"), "Decide": h.Decider != nil && h.Manage != nil})
 }
 
 // pendingStatus traduz o filtro de status: "todas" (ou vazio) são todas.
