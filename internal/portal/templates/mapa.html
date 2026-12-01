@@ -1,0 +1,44 @@
+{{define "content"}}{{with .Data}}
+<h2>Mapa físico</h2>
+{{if not .Found}}<p class="muted">Ainda não há foto da topologia: ela é gravada a cada ciclo completo de importação ou reconcile.</p>
+{{else}}{{with .Map}}
+<form class="filtro" method="get" action="/mapa">POP: <select name="site" onchange="this.form.submit()">{{$cur := .Site}}{{range .Sites}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}</select>
+<span class="muted">foto de {{.TakenAt.UTC.Format "2006-01-02 15:04:05"}} UTC · {{len .Nodes}} devices · {{len .Edges}} enlaces</span></form>
+{{if .Unavailable}}<p class="erro">Fontes que não responderam no último ciclo: {{range $i, $u := .Unavailable}}{{if $i}}, {{end}}{{$u}}{{end}}. Enlaces e estados podem estar incompletos.</p>{{end}}
+<p class="legenda"><span style="color:#2a2">━ ok</span> · <span style="color:#888">┅ cabo sem enlace observado</span> · <span style="color:#c00">━ porta down</span> · <span style="color:#d70">┅ enlace sem cabo</span> · <span style="color:#a6c">┅ visto por um lado só</span> · <span class="muted">nós esmaecidos: outros POPs</span></p>
+<div id="cy" style="height:70vh;border:1px solid #ccc"></div>
+<p id="detalhe" class="muted">Clique num enlace para ver as portas; num device, para abrir a página dele.</p>
+<script src="/static/cytoscape-3.35.0.min.js"></script>
+<script>
+(function () {
+  var site = document.querySelector('select[name=site]').value;
+  fetch('/api/v1/map?site=' + encodeURIComponent(site), {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (m) {
+    var els = [];
+    (m.nodes || []).forEach(function (n) { els.push({data: {id: n.id, label: n.id, role: n.role || ''}, classes: n.foreign ? 'foreign' : ''}); });
+    (m.edges || []).forEach(function (e) { els.push({data: {id: e.id, source: e.source, target: e.target, a: e.a_if, b: e.b_if, origin: e.origin || '', cable: e.cable_id || 0}, classes: e.state}); });
+    var cy = cytoscape({
+      container: document.getElementById('cy'), elements: els, layout: {name: 'cose', animate: false},
+      style: [
+        {selector: 'node', style: {'label': 'data(label)', 'font-size': 10, 'background-color': '#468', 'text-valign': 'bottom'}},
+        {selector: 'node.foreign', style: {'opacity': 0.45}},
+        {selector: 'edge', style: {'width': 2, 'curve-style': 'bezier'}},
+        {selector: 'edge.ok', style: {'line-color': '#2a2'}},
+        {selector: 'edge.sem-enlace', style: {'line-color': '#888', 'line-style': 'dashed'}},
+        {selector: 'edge.porta-down', style: {'line-color': '#c00', 'width': 3}},
+        {selector: 'edge.sem-cabo', style: {'line-color': '#d70', 'line-style': 'dashed'}},
+        {selector: 'edge.duvida', style: {'line-color': '#a6c', 'line-style': 'dotted'}}
+      ]
+    });
+    var detalhe = document.getElementById('detalhe');
+    cy.on('tap', 'edge', function (ev) {
+      var d = ev.target.data();
+      // textContent: nomes vindos dos equipamentos nunca viram HTML.
+      detalhe.textContent = d.source + ' ' + d.a + ' ↔ ' + d.target + ' ' + d.b + ' · estado: ' + ev.target.classes().join(' ') +
+        (d.origin ? ' · origem: ' + d.origin : '') + (d.cable ? ' · cabo #' + d.cable + ' no NetBox' : ' · sem cabo no NetBox');
+    });
+    cy.on('tap', 'node', function (ev) { window.location = '/equipamento?nome=' + encodeURIComponent(ev.target.id()); });
+  });
+})();
+</script>
+{{end}}{{end}}
+{{end}}{{end}}

@@ -22,6 +22,7 @@ import (
 	"github.com/joaoartur-mk0/inet-palantir/internal/api"
 	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
+	"github.com/joaoartur-mk0/inet-palantir/internal/topology"
 )
 
 //go:embed templates/*.html
@@ -44,6 +45,7 @@ type Store interface {
 	DeviceIDMapsByName(ctx context.Context, name string) ([]store.IDMap, error)
 	ProvisioningLogByDevice(ctx context.Context, arg store.ProvisioningLogByDeviceParams) ([]store.ProvisioningLog, error)
 	PendingItemsByObject(ctx context.Context, keys []string) ([]store.PendingItem, error)
+	LatestTopologySnapshot(ctx context.Context) (store.LatestTopologySnapshotRow, error)
 }
 
 // Handler serve as páginas e a API JSON do portal.
@@ -72,7 +74,7 @@ const (
 func New(s Store, version string, log *slog.Logger) (*Handler, error) {
 	h := &Handler{Store: s, Version: version, Log: log, pages: map[string]*template.Template{}}
 	funcs := h.funcs()
-	for _, p := range []string{"inicio", "execucoes", "execucao", "linhas", "pendencias", "mudancas", "equipamento"} {
+	for _, p := range []string{"inicio", "execucoes", "execucao", "linhas", "pendencias", "mudancas", "equipamento", "mapa"} {
 		files := []string{"templates/layout.html", "templates/" + p + ".html"}
 		switch p {
 		case "linhas":
@@ -106,6 +108,8 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET("/equipamento", h.equipamento)
 	g.GET("/api/v1/status", h.apiStatus)
 	g.GET("/api/v1/pending", h.apiPending)
+	g.GET("/mapa", h.mapa)
+	g.GET("/api/v1/map", h.apiMap)
 	if h.Manage != nil {
 		h.Manage.register(g, h)
 	}
@@ -474,4 +478,51 @@ func summaryText(b []byte) string {
 		return ""
 	}
 	return fmt.Sprintf("%v mudanças, %v gravadas, %v não gravadas, %v não resolvidos", m["mudancas"], m["gravadas"], m["nao_gravadas"], m["nao_resolvidos"])
+}
+
+// loadMap monta o mapa do site a partir da última foto da topologia (M4.4).
+// Sem site, o primeiro. ok falso: ainda não há foto (nenhum ciclo
+// completo rodou).
+func (h *Handler) loadMap(c *gin.Context, site string) (topology.Map, bool, error) {
+	ctx, cancel := queryCtx(c)
+	defer cancel()
+	row, err := h.Store.LatestTopologySnapshot(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return topology.Map{}, false, nil
+	}
+	if err != nil {
+		return topology.Map{}, false, err
+	}
+	var snap topology.Snapshot
+	if err := json.Unmarshal(row.Payload, &snap); err != nil {
+		return topology.Map{}, false, fmt.Errorf("foto da topologia: %w", err)
+	}
+	if site == "" {
+		if sites := topology.BuildMap(snap, "").Sites; len(sites) > 0 {
+			site = sites[0]
+		}
+	}
+	return topology.BuildMap(snap, site), true, nil
+}
+
+func (h *Handler) mapa(c *gin.Context) {
+	m, ok, err := h.loadMap(c, c.Query("site"))
+	if err != nil {
+		h.fail(c, "a topologia", err)
+		return
+	}
+	h.render(c, "mapa", map[string]any{"Map": m, "Found": ok})
+}
+
+func (h *Handler) apiMap(c *gin.Context) {
+	m, ok, err := h.loadMap(c, c.Query("site"))
+	switch {
+	case err != nil:
+		h.Log.ErrorContext(c.Request.Context(), "portal: a topologia", "erro", err.Error())
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "erro ao ler a topologia; veja o log do serviço"})
+	case !ok:
+		c.JSON(http.StatusNotFound, gin.H{"message": "ainda não há foto da topologia: aguarde o próximo reconcile"})
+	default:
+		c.JSON(http.StatusOK, m)
+	}
 }

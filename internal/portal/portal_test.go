@@ -20,6 +20,7 @@ import (
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/api"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
+	"github.com/joaoartur-mk0/inet-palantir/internal/topology"
 )
 
 type fakeStore struct{}
@@ -186,4 +187,39 @@ func TestAPIPendenciasTodas(t *testing.T) {
 	assert.Equal(t, http.StatusOK, code)
 	assert.Empty(t, pendingStatus("todas"))
 	assert.Equal(t, "open", pendingStatus("open"))
+}
+
+func (fakeStore) LatestTopologySnapshot(context.Context) (store.LatestTopologySnapshotRow, error) {
+	snap := topology.Snapshot{
+		TakenAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
+		Devices: []topology.Device{{Name: "RB-CENTRO-01", Site: "pop-centro"}, {Name: "SW-<b>X</b>", Site: "pop-centro"}, {Name: "RB-NORTE-01", Site: "pop-norte"}},
+		Links: []topology.Link{
+			{A: topology.End{Device: "RB-CENTRO-01", Interface: "ether1"}, B: topology.End{Device: "SW-<b>X</b>", Interface: "ge1"}, Cable: true, Observed: true, BothSides: true},
+			{A: topology.End{Device: "RB-CENTRO-01", Interface: "sfp1"}, B: topology.End{Device: "RB-NORTE-01", Interface: "sfp1"}, Cable: true},
+		},
+		Unavailable: []string{"librenms"},
+	}
+	raw, _ := json.Marshal(snap)
+	return store.LatestTopologySnapshotRow{Payload: raw}, nil
+}
+
+func TestMapaFisico(t *testing.T) {
+	r := portalRouter(t, false)
+	code, body := get(t, r, "/mapa")
+	require.Equal(t, http.StatusOK, code)
+	assert.Contains(t, body, `<option value="pop-centro" selected>`, "sem site, o primeiro")
+	assert.Contains(t, body, "/static/cytoscape-3.35.0.min.js")
+	assert.Contains(t, body, "Fontes que não responderam no último ciclo: librenms")
+	assert.Contains(t, body, "3 devices · 2 enlaces")
+
+	code, body = get(t, r, "/api/v1/map?site=pop-norte")
+	require.Equal(t, http.StatusOK, code)
+	var m topology.Map
+	require.NoError(t, json.Unmarshal([]byte(body), &m))
+	assert.Equal(t, "pop-norte", m.Site)
+	require.Len(t, m.Edges, 1)
+	assert.Equal(t, topology.StateNoLink, m.Edges[0].State)
+
+	code, _ = get(t, r, "/static/cytoscape-3.35.0.min.js")
+	assert.Equal(t, http.StatusOK, code)
 }
