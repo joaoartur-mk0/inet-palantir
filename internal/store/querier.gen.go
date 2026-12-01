@@ -61,6 +61,7 @@ type Querier interface {
 	LatestImportRunByTrigger(ctx context.Context, triggers []string) (ImportRun, error)
 	// O job mais recente de cada tipo, para a página inicial e o /api/v1/status.
 	LatestJobs(ctx context.Context) ([]LatestJobsRow, error)
+	LatestTopologySnapshot(ctx context.Context) (LatestTopologySnapshotRow, error)
 	ListImportOverrides(ctx context.Context) ([]ImportOverride, error)
 	// As linhas de uma execução, na ordem em que foram geradas.
 	ListImportRows(ctx context.Context, runID int64) ([]ImportRow, error)
@@ -79,6 +80,10 @@ type Querier interface {
 	ProvisioningLogByDevice(ctx context.Context, arg ProvisioningLogByDeviceParams) ([]ProvisioningLog, error)
 	// Volta uma exceção para aberta.
 	ReopenPendingItem(ctx context.Context, arg ReopenPendingItemParams) (int64, error)
+	// Foto da topologia para o mapa físico (tarefa M4.4). Fica só a mais
+	// recente: o mapa mostra o estado de agora, e o banco não cresce a cada
+	// ciclo.
+	ReplaceTopologySnapshot(ctx context.Context, arg ReplaceTopologySnapshotParams) error
 	// Fecha a pendência aberta de @kind para o objeto, sem decisão humana: o
 	// motivo deixou de existir (ex.: o device ganhou a tag monitorar).
 	ResolvePendingItem(ctx context.Context, arg ResolvePendingItemParams) (int64, error)

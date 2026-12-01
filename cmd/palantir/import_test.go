@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/csv"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -23,6 +24,7 @@ import (
 	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
+	"github.com/joaoartur-mk0/inet-palantir/internal/topology"
 )
 
 // fakeDB guarda o que a importação gravaria no banco.
@@ -37,6 +39,14 @@ type fakeDB struct {
 	runs      []store.InsertImportRunParams
 	rows      [][]store.InsertImportRowsParams
 	overrides []store.ImportOverride
+	topology  [][]byte
+}
+
+func (f *fakeDB) ReplaceTopologySnapshot(_ context.Context, a store.ReplaceTopologySnapshotParams) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.topology = append(f.topology, a.Payload)
+	return nil
 }
 
 func (f *fakeDB) ListImportOverrides(context.Context) ([]store.ImportOverride, error) {
@@ -399,4 +409,19 @@ func TestLoadOverridesDoBanco(t *testing.T) {
 	none, err := loadOverrides(t.Context(), nil)
 	require.NoError(t, err)
 	assert.Empty(t, none)
+}
+
+func TestCicloCompletoGravaAFotoDaTopologia(t *testing.T) {
+	env := ambienteImport(t, false)
+	code, _, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", t.TempDir())
+	require.Equal(t, 0, code, stderr)
+	require.Len(t, env.db.topology, 1, "também em dry-run")
+	var snap topology.Snapshot
+	require.NoError(t, json.Unmarshal(env.db.topology[0], &snap))
+	assert.NotEmpty(t, snap.Devices)
+
+	// O ciclo de um device não substitui a foto da rede inteira.
+	code, _, stderr = runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--device", "dev-06", "--out", t.TempDir())
+	require.Equal(t, 0, code, stderr)
+	assert.Len(t, env.db.topology, 1)
 }
