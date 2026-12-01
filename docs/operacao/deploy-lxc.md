@@ -120,6 +120,16 @@ Pelo portal: em **Gerência** (só approver), escolha a chave, informe o valor e
 
 Para o Netdisco, `netdisco.auth: login` com um usuário de leitura (`netdisco_username` e `netdisco_password`) evita trocar a chave quando ela expira: o Palantir obtém outra sozinho ([configuracao.md](../tecnico/configuracao.md#netdisco)). Com login, crie outro usuário para os comandos manuais (`netdisco_cli_username` e `netdisco_cli_password`), para um `palantir import` não derrubar a chave do `serve`.
 
+## Resumo diário (0.5)
+
+O `serve` manda o resumo das últimas 24 horas no horário de `schedules.daily_summary` (padrão `08:00`), no fuso do LXC: confira com `timedatectl` e, se preciso, `timedatectl set-timezone America/Sao_Paulo` antes de subir o serviço. Para ver o texto antes de ligar o Telegram:
+
+```bash
+runuser -u palantir -- palantir summary
+```
+
+Com `telegram.mode: send`, `chat_id` e `telegram_bot_token`, o resumo vai ao Telegram; `palantir summary --send` testa o envio na hora.
+
 ## Provisionamento (0.4)
 
 Com `modes.provision: dry-run` (padrão), o `serve` decide e registra em `provisioning_log`, sem gravar no LibreNMS nem no Netdisco. Antes de passar para `apply`:

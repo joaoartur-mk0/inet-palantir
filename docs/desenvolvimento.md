@@ -578,6 +578,7 @@ palantir secret list | set <chave>     segredos do secrets.yaml, sem exibir valo
 palantir check                         testa o acesso ao NetBox, Netdisco e LibreNMS
 palantir netbox-init [--apply]         cria no NetBox o cadastro base da importação
 palantir reconcile [--apply]           um ciclo completo sob demanda
+palantir summary [--send]              resumo das últimas 24 horas (o mesmo do daily_summary)
 palantir collect --device RB-CENTRO-01 coleta e imprime a observação normalizada
 palantir provision --device OLT-POP3-01 [--apply]
 palantir migrate                       migrações do Palantir e do River

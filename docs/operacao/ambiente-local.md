@@ -113,6 +113,7 @@ O `deploy/docker/netbox-token.sh` (também disponível como `make docker-token`)
 | Webhooks do usuário `palantir` | todos com `ignored` em `webhook_events` (R6) |
 | Device de teste `SW-PROV-01` (`seed/provision_device.py`, pelo ORM, sem evento) e um PATCH pela API com token de administrador de uso único | o webhook chega e é registrado; em até 90 s o `provision_device` conclui |
 | `provisioning_log` do device de teste | com `modes.provision: dry-run` (padrão): `ensure` e `discover` com `skipped`, nada gravado (R2). Com `apply` contra os fakes: `ok` e o `librenms_id` do fake no device |
+| `palantir summary --send` | resumo com pendências e ciclos; com `telegram.mode: log`, só no log; sem segredo (R10) |
 | Portal sem `X-Forwarded-User` | 401 |
 | Portal como `noc` (viewer) | página inicial com "noc (viewer)"; `/gerencia` e `POST /api/v1/run/reconcile` com 403 |
 | Decisões sobre a primeira pendência aberta | exceção por `noc-chefe` (e 409 se repetida), reabertura, aprovar e tentar de novo recusados (409) para o tipo dela, viewer recusado (403), formulário de aprovação com os sites do NetBox local. A aprovação que cria device fica nos testes: o cenário dos fakes não tem device sem site |

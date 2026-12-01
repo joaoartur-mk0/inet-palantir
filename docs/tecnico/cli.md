@@ -27,6 +27,7 @@ Referência rápida de todos os comandos, com os alvos do `make`, em [comandos.m
 | `netbox-init` | Cria no NetBox o cadastro base da importação (custom fields, tags, platforms, roles) | 0.3 (disponível) |
 | `check` | Testa o acesso ao NetBox, ao Netdisco e ao LibreNMS com a configuração atual | 0.3 (disponível) |
 | `provision` | Provisiona um device no LibreNMS e no Netdisco | 0.4 |
+| `summary` | Mostra o resumo das últimas 24 horas; com `--send`, envia como o job `daily_summary` | 0.5 (disponível) |
 | `reconcile` | Um ciclo de reconcile sob demanda: o mesmo ciclo da importação, no modo `modes.reconcile` (dry-run por padrão) | 0.5 (disponível) |
 
 Comandos previstos e ainda não entregues respondem `não implementado: previsto para a versão X` e saem com código 1.
@@ -184,6 +185,14 @@ palantir check [--timeout 1m] [--config ...] [--secrets ...]
 ```
 
 Faz uma leitura autenticada leve em cada ferramenta (as mesmas do `/readyz`: `GET /api/status/` no NetBox, `GET /api/v1/statistics` no Netdisco e `GET /api/v0/ping` no LibreNMS), ao mesmo tempo, e mostra uma linha por ferramenta: `ok`, `credencial recusada` (401 ou 403), `rota não encontrada, confira a URL` (404), `erro` (outro HTTP) ou `inacessível` (rede, DNS, timeout). Com `netdisco.auth: login`, confere também usuário e senha (faz um `POST /login`; ver a nota sobre chaves em `docs/apis/netdisco/README.md`). `--timeout` (padrão `1m`) limita o teste inteiro. Sai com código 1 se alguma falhar. Só lê.
+
+## summary
+
+```
+palantir summary [--send] [--config ...] [--secrets ...]
+```
+
+Mostra o resumo diário das últimas 24 horas, o mesmo do job `daily_summary` ([jobs.md](jobs.md#resumo-diário-05)). Só lê o banco do Palantir. Com `--send`, também o envia: `telegram.mode: send` manda ao Telegram e `log` só registra no log. Serve para conferir o texto antes de ligar o envio.
 
 ## fakeserver
 

@@ -29,7 +29,8 @@ Os jobs rodam no River, com a fila guardada no próprio PostgreSQL do Palantir (
 | `netbox_event` | Webhook | `default` | 0.4 |
 | `provision_device`, `remove_device`, `post_provision_check` | `netbox_event` e os próprios jobs | `provision` | 0.4 |
 | `reconcile` | Periódico (`schedules.reconcile`, 2 min) e 2 min depois de cada evento do NetBox | `default` | 0.5 |
-| `render_portal`, `daily_summary` | Periódico e após eventos | `default` | 0.5 |
+| `daily_summary` | Diário, no horário de `schedules.daily_summary` (fuso do LXC) | `default` | 0.5 |
+| `render_portal` | Periódico e após eventos | `default` | 0.6 (o portal da 0.5 é dinâmico) |
 | `collect_device` | Periódico por platform | `collect` | 0.6 |
 | `compute_vlan_paths` | Ao fim de `reconcile` | `default` | 0.6 |
 | `retention_cleanup` | Diário, 03:00 | `default` | 1.0 |
@@ -66,3 +67,17 @@ Registrado pelo `serve` (M4.1). Roda o mesmo ciclo do `palantir import` ([cli.md
 - Prazo por ciclo: `reconcile.job_timeout` (padrão 10 min, máximo 1 h, R12).
 - `import`, `reconcile` manual e o job pegam a mesma trava consultiva (classe `IMP`, conexão fora do pool). O job que encontra outro ciclo rodando se adia 30 s (`JobSnooze`, sem gastar tentativa); os comandos manuais esperam a trava até 5 min, conferindo a cada 2 s.
 - As gravações do ciclo no NetBox são do usuário `palantir`: os webhooks que elas geram são ignorados (R6) e não disparam outro reconcile.
+
+## Resumo diário (0.5)
+
+Registrado pelo `serve` (M4.5). O `daily_summary` é um job periódico do River com agenda própria: todo dia no horário de `schedules.daily_summary` (padrão `08:00`), no fuso do LXC (`timedatectl`). O argumento é o dia (`AAAA-MM-DD`) e o job é único por dia em qualquer estado: um reinício do `serve` não manda o mesmo resumo duas vezes (R3). Até 3 tentativas, com prazo de 2 min cada (R12).
+
+O resumo cobre as 24 horas anteriores e só lê o banco do Palantir:
+
+- pendências novas por tipo, com até 3 exemplos cada, e o total de abertas;
+- decisões de pessoas (exceção, aprovação, reabertura, com quem decidiu) e as resolvidas sozinhas pelo Palantir;
+- provisionamento por ferramenta, ação, modo e resultado (sem os marcos de saída);
+- execuções do ciclo de importação por gatilho e modo, com as mudanças gravadas (apply) ou só planejadas (dry-run);
+- findings abertos e o link das pendências no portal (`portal.base_url`).
+
+A primeira linha mostra os modos em uso, para ficar claro o que foi só simulado. O envio segue `telegram.mode`: `send` manda ao Telegram, `log` (padrão) registra a mensagem no log do serviço. O Telegram não é ferramenta da rede, por isso não há um `modes.*` para ele (decisão da M4.5). A lista de equipamentos com coleta direta desligada entra com os coletores (0.6).
