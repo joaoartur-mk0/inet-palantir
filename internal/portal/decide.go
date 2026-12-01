@@ -2,7 +2,10 @@ package portal
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
+	"mime"
 	"net/http"
 	"slices"
 	"strconv"
@@ -34,7 +37,11 @@ func (m *Manage) registerDecisions(a *gin.RouterGroup, h *Handler) {
 	d := h.Decider
 	actions := map[string]decision{
 		"approve": func(ctx context.Context, id int64, user string, c *gin.Context) (string, error) {
-			return d.Approve(ctx, id, user, c.PostForm("site"), c.PostForm("role"))
+			site, role, err := approveChoice(c)
+			if err != nil {
+				return "", err
+			}
+			return d.Approve(ctx, id, user, site, role)
 		},
 		"exception": func(ctx context.Context, id int64, user string, _ *gin.Context) (string, error) {
 			return d.Exception(ctx, id, user)
@@ -98,4 +105,20 @@ func (m *Manage) approveForm(c *gin.Context, h *Handler) {
 		return
 	}
 	h.fragment(c, "aprovar", map[string]any{"ID": id, "Sites": sites, "Roles": roles})
+}
+
+// approveChoice lê site e role do formulário (portal) ou, com
+// Content-Type application/json (API), do corpo {"site": "...", "role": "..."}.
+func approveChoice(c *gin.Context) (site, role string, err error) {
+	if mt, _, _ := mime.ParseMediaType(c.GetHeader("Content-Type")); mt != "application/json" {
+		return c.PostForm("site"), c.PostForm("role"), nil
+	}
+	var body struct {
+		Site string `json:"site"`
+		Role string `json:"role"`
+	}
+	if err := json.NewDecoder(io.LimitReader(c.Request.Body, 4096)).Decode(&body); err != nil {
+		return "", "", &DecisionError{Status: http.StatusBadRequest, Msg: "corpo JSON inválido: use {\"site\": \"...\", \"role\": \"...\"}"}
+	}
+	return body.Site, body.Role, nil
 }

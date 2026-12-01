@@ -83,7 +83,7 @@ curl -u noc -X POST -H 'Content-Type: application/json' https://palantir.example
 
 ## Decisões sobre pendências
 
-`POST /api/v1/pending/{id}/approve|exception|reopen|retry`, só approver, com o mesmo cuidado contra CSRF do reconcile manual (`X-CSRF-Token` ou `Content-Type: application/json`). Respondem `{"message": "..."}`: `200` quando a decisão foi aplicada, `404` para pendência inexistente, `409` quando ela não se aplica (já decidida, outro tipo, outro ciclo rodando) e `400` para escolha inválida. O `approve` recebe `site` e `role` como formulário (`application/x-www-form-urlencoded`). As regras de cada uma estão em [portal.md](portal.md#decisões-sobre-pendências).
+`POST /api/v1/pending/{id}/approve|exception|reopen|retry`, só approver, com o mesmo cuidado contra CSRF do reconcile manual (`X-CSRF-Token` ou `Content-Type: application/json`). Respondem `{"message": "..."}`: `200` quando a decisão foi aplicada, `404` para pendência inexistente, `409` quando ela não se aplica (já decidida, outro tipo, outro ciclo rodando) e `400` para escolha inválida. O `approve` recebe `site` e `role` no corpo JSON (`{"site": "pop-centro", "role": "sw"}`, com `Content-Type: application/json`) ou, pelo portal, como formulário com o token CSRF. As regras de cada uma estão em [portal.md](portal.md#decisões-sobre-pendências).
 
 ## Autenticação
 

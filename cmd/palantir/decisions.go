@@ -190,11 +190,9 @@ func (d *decisions) Approve(ctx context.Context, id int64, user, site, role stri
 	defer cancel()
 	key := normalize.DeviceKey(p.ObjectKey)
 	ov := importer.Override{Site: site, Role: role, By: user}
-	if d.mode == model.Apply {
-		if err := d.db.UpsertImportOverride(ctx, store.UpsertImportOverrideParams{Device: key, Site: nonEmpty(site), Role: nonEmpty(role), DecidedBy: user}); err != nil {
-			return "", fmt.Errorf("guardar a aprovação de %s: %w", p.ObjectKey, err)
-		}
-	}
+	// O ciclo recebe a escolha direto; ela só vai para import_overrides
+	// depois de o device ser criado, para uma aprovação que não chegou ao
+	// fim não ser aplicada depois por outro ciclo sem o journal.
 	r, err := d.cycle(ctx, p.ObjectKey, map[string]importer.Override{key: ov}, d.mode)
 	if errors.Is(err, errCycleBusy) {
 		return "", decisionErr(http.StatusConflict, "outro ciclo de importação ou reconcile em andamento; tente de novo em instantes")
@@ -207,16 +205,28 @@ func (d *decisions) Approve(ctx context.Context, id int64, user, site, role stri
 		name = p.ObjectKey
 	}
 	chosen := changesFor(r.res.Plan.Changes, name)
-	if why := unresolvedFor(r.res, p.ObjectKey); why != "" {
-		return "", decisionErr(http.StatusConflict, "o device %s ainda não pode ser criado: %s", p.ObjectKey, why)
-	}
+	planned := name != "" && slices.ContainsFunc(r.res.Plan.Changes, func(c model.Change) bool {
+		return c.Kind == model.KindDevice && c.Key == name && c.Op == model.OpCreate
+	})
 	if d.mode != model.Apply {
+		if !planned {
+			return "", d.notCreated(ctx, id, p.ObjectKey, r.res)
+		}
 		return withWarnings(fmt.Sprintf("dry-run (modes.approve_pending): o device %s seria criado com site %s e role %s; nada foi gravado",
 			name, chosen[model.FieldSite], chosen[model.FieldRole]), err), nil
 	}
 	devID := r.applied.Created[model.RefKey(model.KindDevice, name)]
 	if devID == 0 {
+		if derr := d.decidedMeanwhile(ctx, id); derr != nil {
+			return "", derr
+		}
+		if !planned {
+			return "", d.notCreated(ctx, id, p.ObjectKey, r.res)
+		}
 		return "", fmt.Errorf("o device %s não foi criado no NetBox: %w", name, errors.Join(err, errors.New("veja a execução no portal")))
+	}
+	if oerr := d.db.UpsertImportOverride(ctx, store.UpsertImportOverrideParams{Device: key, Site: nonEmpty(site), Role: nonEmpty(role), DecidedBy: user}); oerr != nil {
+		d.log.WarnContext(ctx, "registrar a aprovação em import_overrides", "device", name, "erro", oerr.Error())
 	}
 	msg := fmt.Sprintf("Aprovado por %s no Palantir (pendência #%d): site %s, role %s.", user, id, chosen[model.FieldSite], chosen[model.FieldRole])
 	jerr := d.journal(ctx, devID, msg, d.mode)
@@ -230,6 +240,34 @@ func (d *decisions) Approve(ctx context.Context, id int64, user, site, role stri
 		out += "; o registro no journal falhou (veja o log)"
 	}
 	return withWarnings(out, err), nil
+}
+
+// notCreated explica por que o device não foi (nem seria) criado.
+func (d *decisions) notCreated(ctx context.Context, id int64, device string, res *importer.Result) error {
+	if derr := d.decidedMeanwhile(ctx, id); derr != nil {
+		return derr
+	}
+	why := unresolvedFor(res, device)
+	if why == "" {
+		why = "o device já existe no NetBox ou não foi lido pelas fontes"
+	}
+	return decisionErr(http.StatusConflict, "o device %s ainda não pode ser criado: %s", device, why)
+}
+
+// decidedMeanwhile: 409 se a pendência deixou de estar aberta enquanto o
+// ciclo esperava a trava (outra aprovação chegou antes).
+func (d *decisions) decidedMeanwhile(ctx context.Context, id int64) error {
+	if p, err := d.db.GetPendingItem(ctx, id); err == nil && p.Status != "open" {
+		return decisionErr(http.StatusConflict, "a pendência #%d já foi decidida (%s) por %s", id, p.Status, deref(p.DecidedBy))
+	}
+	return nil
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return "outro usuário"
+	}
+	return *s
 }
 
 // withWarnings acrescenta à mensagem o que falhou no ciclo sem impedir a

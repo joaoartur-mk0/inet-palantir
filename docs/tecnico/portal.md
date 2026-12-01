@@ -53,8 +53,8 @@ Só approver, com o token CSRF. Toda decisão grava quem decidiu e quando (`deci
 | Exceção | **Reabrir** |
 
 - **Aprovar:** o approver escolhe o site e a role na lista do NetBox (só o que faltava é obrigatório; o resto vem das regras). O Palantir roda um ciclo da importação só daquele device, no modo `modes.approve_pending`, esperando até 60 s se outro ciclo estiver rodando:
-  - em `apply`, a escolha fica em `import_overrides` (vale só na criação, R5; os próximos ciclos a usam até o device existir), o device é criado com o usuário de serviço (aparece assim no changelog do NetBox) e ganha no journal "Aprovado por <usuário> no Palantir (pendência #N): site …, role ….". As pendências de site e de role do device ficam `applied`;
+  - em `apply`, o device é criado com o usuário de serviço (aparece assim no changelog do NetBox) e ganha no journal "Aprovado por <usuário> no Palantir (pendência #N): site …, role ….". As pendências de site e de role do device ficam `applied` e a escolha fica registrada em `import_overrides` (só depois de o device existir: uma aprovação que não chega ao fim não é aplicada depois por outro ciclo sem o journal);
   - em `dry-run` (padrão), nada é gravado, nem a escolha (R2): a resposta diz o que seria criado.
-  - Se o device ainda não pode ser criado (falta a role, site da escolha inexistente), a resposta diz por quê e a pendência continua aberta.
+  - Se o device ainda não pode ser criado (falta a role, site da escolha inexistente), a resposta diz por quê e a pendência continua aberta. Uma pendência aprovada por outra pessoa enquanto o ciclo esperava a trava responde `409`.
 - **Exceção:** a pendência fica `exception`; o reconcile não a fecha nem a reabre.
 - **Tentar de novo:** põe o `provision_device` do device na fila agora, inclusive antecipando o que estava adiado de hora em hora; respeita `modes.provision`. A pendência fecha quando o provisionamento der certo. Falhas de remoção e de desativação já são repetidas pelo job `remove_device`.

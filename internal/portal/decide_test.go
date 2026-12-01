@@ -3,7 +3,9 @@ package portal
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync"
 	"testing"
 
@@ -101,4 +103,24 @@ func TestDecisoesPelaAPIJSON(t *testing.T) {
 	}
 	assert.Equal(t, http.StatusBadRequest, e.do(t, http.MethodPost, "/api/v1/pending/x/exception", "chefe", nil, json).Code)
 	assert.Equal(t, []string{"exception chefe", "reopen chefe", "retry chefe"}, e.decider.calls)
+}
+
+func TestAprovarPelaAPIComCorpoJSON(t *testing.T) {
+	e := newManageEnv(t, true)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/pending/1/approve", strings.NewReader(`{"site":"pop-centro","role":"switch"}`))
+	req.RemoteAddr = "10.0.0.1:5000"
+	req.Header.Set("X-Forwarded-User", "chefe")
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	e.r.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, []string{"approve chefe pop-centro switch"}, e.decider.calls)
+
+	req = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/pending/1/approve", strings.NewReader(`{site`))
+	req.RemoteAddr = "10.0.0.1:5000"
+	req.Header.Set("X-Forwarded-User", "chefe")
+	req.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	e.r.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
 }

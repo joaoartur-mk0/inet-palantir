@@ -82,6 +82,12 @@ type decisionEnv struct {
 	logs     *bytes.Buffer
 	enqueued []int
 	created  bool // o ciclo cria o device
+	// busy: outro ciclo com a trava; ipIssue: o device tem também um IP
+	// de gerência sem interface (não impede a criação); before roda antes
+	// do ciclo (outra aprovação no meio).
+	busy    bool
+	ipIssue bool
+	before  func()
 }
 
 func newDecisionEnv(t *testing.T, mode model.Mode) *decisionEnv {
@@ -99,6 +105,12 @@ func newDecisionEnv(t *testing.T, mode model.Mode) *decisionEnv {
 			return []model.CatalogItem{{Slug: "pop-centro", Name: "POP-CENTRO"}}, []model.CatalogItem{{Slug: "switch", Name: "Switch"}}, nil
 		},
 		cycle: func(_ context.Context, device string, ov map[string]importer.Override, m model.Mode) (*cycleResult, error) {
+			if e.before != nil {
+				e.before()
+			}
+			if e.busy {
+				return nil, errCycleBusy
+			}
 			e.cycles = append(e.cycles, ov)
 			o := ov["SW-NOVO-01"]
 			res := &importer.Result{Devices: map[string]string{device: device}}
@@ -108,6 +120,9 @@ func newDecisionEnv(t *testing.T, mode model.Mode) *decisionEnv {
 			}
 			res.Plan.Changes = []model.Change{{Kind: model.KindDevice, Op: model.OpCreate, Key: device, Field: model.FieldSite, To: o.Site},
 				{Kind: model.KindDevice, Op: model.OpCreate, Key: device, Field: model.FieldRole, To: o.Role}}
+			if e.ipIssue {
+				res.Unresolved = []importer.Unresolved{{Kind: importer.UnresolvedMgmtIP, Key: device, Detail: "IP de gerência sem interface"}}
+			}
 			r := &cycleResult{mode: m, res: res}
 			if m == model.Apply && e.created {
 				r.applied.Created = map[string]int{model.RefKey(model.KindDevice, device): 900}
@@ -251,4 +266,39 @@ func TestR10_JournalELogSemSegredo(t *testing.T) {
 			assert.NotContains(t, s, sensitive)
 		}
 	}
+}
+
+func TestAprovarComPendenciaQueNaoImpedeACriacao(t *testing.T) {
+	e := newDecisionEnv(t, model.Apply)
+	e.ipIssue = true
+	msg, err := e.d.Approve(t.Context(), 1, "chefe", "pop-centro", "switch")
+	require.NoError(t, err)
+	assert.Contains(t, msg, "criado no NetBox (id 900)")
+	assert.Len(t, e.journals, 1)
+	assert.Equal(t, "applied", e.db.items[1].Status)
+}
+
+func TestAprovacaoQueNaoChegaAoFimNaoGuardaAEscolha(t *testing.T) {
+	e := newDecisionEnv(t, model.Apply)
+	e.busy = true
+	_, err := e.d.Approve(t.Context(), 1, "chefe", "pop-centro", "switch")
+	assert.Equal(t, http.StatusConflict, status(t, err))
+	e.busy = false
+	_, err = e.d.Approve(t.Context(), 1, "chefe", "pop-centro", "")
+	assert.Equal(t, http.StatusConflict, status(t, err), "falta a role")
+	assert.Empty(t, e.db.overrides, "nada fica para outro ciclo aplicar sem o journal")
+	assert.Equal(t, "open", e.db.items[1].Status)
+}
+
+func TestAprovacaoConcorrenteResponde409(t *testing.T) {
+	e := newDecisionEnv(t, model.Apply)
+	// Enquanto esperava a trava, outra aprovação criou o device.
+	e.created = false
+	e.before = func() { e.db.set(1, []string{"open"}, "applied", "outro") }
+	_, err := e.d.Approve(t.Context(), 1, "chefe", "pop-centro", "switch")
+	assert.Equal(t, http.StatusConflict, status(t, err))
+	var de *portal.DecisionError
+	require.ErrorAs(t, err, &de)
+	assert.Contains(t, de.Msg, "já foi decidida (applied) por outro")
+	assert.Empty(t, e.journals)
 }
