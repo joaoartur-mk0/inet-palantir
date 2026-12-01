@@ -6,6 +6,8 @@ package store
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Querier interface {
@@ -95,6 +97,21 @@ type Querier interface {
 	// Marca uma pendência aberta como exceção aceita. O reconcile não a fecha
 	// nem a reabre (só itens open são fechados sozinhos).
 	SetPendingException(ctx context.Context, arg SetPendingExceptionParams) (int64, error)
+	// Decisões desde @since: as de pessoas (exceção, aprovação, reabertura) e
+	// as fechadas sozinhas pelo Palantir (decided_by = 'palantir').
+	SummaryDecisions(ctx context.Context, since pgtype.Timestamptz) ([]SummaryDecisionsRow, error)
+	// Consultas do resumo diário (tarefa M4.5). Só leitura.
+	// Pendências abertas pela primeira vez desde @since, por tipo.
+	SummaryNewPendingByKind(ctx context.Context, since pgtype.Timestamptz) ([]SummaryNewPendingByKindRow, error)
+	SummaryNewPendingSamples(ctx context.Context, arg SummaryNewPendingSamplesParams) ([]SummaryNewPendingSamplesRow, error)
+	SummaryOpenFindingsByKind(ctx context.Context) ([]SummaryOpenFindingsByKindRow, error)
+	SummaryOpenPending(ctx context.Context) (int32, error)
+	// Ações de provisionamento desde @since (sem os marcos de saída, target
+	// netbox), por ferramenta, ação, modo e resultado.
+	SummaryProvisioning(ctx context.Context, since pgtype.Timestamptz) ([]SummaryProvisioningRow, error)
+	// Execuções do ciclo de importação desde @since, por gatilho e modo, com
+	// a soma das mudanças do resumo de cada uma.
+	SummaryRuns(ctx context.Context, since pgtype.Timestamptz) ([]SummaryRunsRow, error)
 	// Só leitura: o /readyz nunca cria tabela. Resolve o nome pelo search_path,
 	// como os SELECT abaixo.
 	TableExists(ctx context.Context, name string) (bool, error)
