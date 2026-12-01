@@ -19,6 +19,12 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ### Funcionalidades
 
+- Mapa físico (M4.4): cada ciclo completo grava a foto da topologia
+  (cabos do NetBox, enlaces observados e estado das portas), e a página
+  `/mapa` e o `GET /api/v1/map` mostram cada POP com o estado de cada
+  enlace (ok, sem enlace observado, porta down, enlace sem cabo, visto por
+  um lado só) e os vizinhos de outros POPs. Cytoscape.js 3.35.0 (MIT)
+  embutido, sem CDN (R4).
 - Resumo diário (M4.5): o job `daily_summary` manda todo dia, no horário
   de `schedules.daily_summary` (fuso do LXC), as pendências novas das
   últimas 24 horas, as decisões, o provisionamento, as mudanças por gatilho

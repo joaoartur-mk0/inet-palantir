@@ -2,7 +2,7 @@
 
 > Especificação: desenvolvimento.md, seções 6.3 e 2. Código: `internal/portal/`, `internal/api/auth.go`, `cmd/palantir/portal.go`.
 
-O portal é servido pelo próprio `palantir serve`: páginas HTML montadas a cada acesso (`html/template`) com o htmx 2.0.11 embutido no binário (`internal/portal/static/`, licença 0BSD). É feito para poucos usuários do NOC: funcional e leve, sem build de front-end. Tudo vem do banco do Palantir (o reconcile o mantém em dia a cada poucos minutos); nenhuma página consulta o NetBox ou as ferramentas a cada acesso, exceto o botão de teste de conexão da gerência.
+O portal é servido pelo próprio `palantir serve`: páginas HTML montadas a cada acesso (`html/template`) com o htmx 2.0.11 (licença 0BSD) e o Cytoscape.js 3.35.0 (licença MIT, só na página do mapa) embutidos no binário (`internal/portal/static/`, com as licenças ao lado), sem CDN: a rede de gerência não tem internet. É feito para poucos usuários do NOC: funcional e leve, sem build de front-end. Tudo vem do banco do Palantir (o reconcile o mantém em dia a cada poucos minutos); nenhuma página consulta o NetBox ou as ferramentas a cada acesso, exceto o botão de teste de conexão da gerência.
 
 ## Autenticação e papéis
 
@@ -27,9 +27,26 @@ A senha fica no proxy reverso (basic auth do Caddy, `deploy/lxc/Caddyfile.exampl
 | `/pendencias?status=` | Pendências (`open`, `exception`, `resolved` ou `todas`) e findings abertos. As decisões (abaixo) aparecem só para approver | viewer |
 | `/mudancas` | Linhas da última execução | viewer |
 | `/equipamento?nome=` | Vínculos em `id_map`, provisionamento recente e pendências do equipamento | viewer |
+| `/mapa?site=` | Mapa físico de um POP (abaixo) | viewer |
 | `/gerencia` | Área de gerência (abaixo) | approver |
 
 As listas têm limite de 500 itens e cada consulta, de 10 s. Todo texto vindo das fontes (descrições de porta, nomes) é escapado pelo `html/template`.
+
+## Mapa físico
+
+Cada ciclo completo de importação ou reconcile (também em dry-run) grava a foto da topologia em `observed_snapshots` (`source = topologia`, só a mais recente): devices do NetBox, cabos instalados, enlaces observados (LLDP, CDP, MNDP) e o estado das portas desses enlaces. O ciclo de um device só (aprovação, `--device`) não substitui a foto. A página só lê essa foto; nada vai ao NetBox nem às ferramentas a cada acesso (R4).
+
+O mapa de um POP mostra os devices dele e, esmaecidos, os de outros POPs ligados a eles. Cada enlace tem um estado:
+
+| Estado | Quando | Desenho |
+| --- | --- | --- |
+| `ok` | cabo no NetBox e enlace visto pelas duas pontas | verde |
+| `sem-enlace` | cabo no NetBox, nenhuma fonte vê o enlace | cinza tracejado |
+| `porta-down` | uma das portas está down (estado do LibreNMS ou do Netdisco) | vermelho |
+| `sem-cabo` | enlace visto pelas duas pontas sem cabo no NetBox (por exemplo, cabo divergente ou interface que não aceita cabo) | laranja tracejado |
+| `duvida` | enlace visto por um lado só | roxo pontilhado |
+
+Se uma fonte não respondeu no último ciclo, a página avisa que enlaces e estados podem estar incompletos. Clicar num enlace mostra as portas, a origem e o cabo do NetBox; clicar num device abre `/equipamento`. O layout é o `cose` do próprio Cytoscape, sem extensões; o mapa mostra devices e enlaces, não cada porta.
 
 ## Gerência
 

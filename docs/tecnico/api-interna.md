@@ -12,6 +12,7 @@ O `palantir serve` expõe a API HTTP (Gin) em `listen` (padrão `127.0.0.1:8080`
 | `GET /readyz` | Banco e ferramentas integradas acessíveis | — | 0.1 |
 | `GET /api/v1/status` | Última execução de cada job e erros recentes | viewer | 0.5 |
 | `GET /api/v1/pending?status=open` | Lista de pendências | viewer | 0.5 |
+| `GET /api/v1/map?site=` | Mapa físico de um POP | viewer | 0.5 |
 | `POST /api/v1/pending/{id}/approve` | Aprova device novo sem site ou sem role: cria no NetBox com o site e a role escolhidos | approver | 0.5 |
 | `POST /api/v1/pending/{id}/exception` | Marca como exceção | approver |
 | `POST /api/v1/pending/{id}/reopen` | Reabre uma exceção | approver | 0.5 |
@@ -72,6 +73,21 @@ O último job de cada tipo no River e as 10 execuções mais recentes da importa
 ## GET /api/v1/pending
 
 Pendências com `status` (`open`, `exception`, `resolved`; vazio ou `todas`: todas), até 500, as vistas mais recentemente primeiro. Cada item traz `id`, `kind`, `object_key`, `observed_value`, `source`, `status`, `first_seen` e `last_seen`.
+
+## GET /api/v1/map
+
+O mapa físico de um site (sem `site`, o primeiro), montado da última foto da topologia ([portal.md](portal.md#mapa-físico)). Responde `404` enquanto não houver foto.
+
+```json
+{
+  "site": "POP-CENTRO", "taken_at": "2026-12-01T16:41:00Z", "sites": ["POP-CENTRO", "POP-NORTE"],
+  "nodes": [{"id": "RB-CENTRO-01", "site": "POP-CENTRO", "role": "rb", "platform": "routeros-v7"},
+            {"id": "RB-NORTE-01", "site": "POP-NORTE", "foreign": true}],
+  "edges": [{"id": "RB-CENTRO-01|sfp1~RB-NORTE-01|sfp1", "source": "RB-CENTRO-01", "target": "RB-NORTE-01",
+             "a_if": "sfp1", "b_if": "sfp1", "state": "porta-down", "origin": "lldp", "cable_id": 12}],
+  "unavailable": ["librenms"]
+}
+```
 
 ## POST /api/v1/run/reconcile
 

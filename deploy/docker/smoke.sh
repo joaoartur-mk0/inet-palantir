@@ -3,8 +3,8 @@
 # serviço, idempotência da migração, cadastro do seed, coleta (só leitura)
 # do Netdisco, do LibreNMS e do NetBox e importação automática no NetBox
 # local (dry-run, apply e reaplicação sem mudanças), reconcile,
-# provisionamento, portal (viewer e approver), decisões sobre pendências e
-# resumo diário.
+# provisionamento, portal (viewer e approver), decisões sobre pendências,
+# mapa físico e resumo diário.
 set -euo pipefail
 cd "$(dirname "$0")"
 compose=(docker compose -f docker-compose.yml)
@@ -177,6 +177,16 @@ if [[ "$pid" =~ ^[0-9]+$ ]]; then
 else
   falha "nenhuma pendência aberta para testar as decisões"
 fi
+
+# Mapa físico (M4.4): a foto do último ciclo completo tem o POP do seed,
+# com o cabo RB-CENTRO-01 ↔ SW-CENTRO-01 do NetBox local; nenhum fake vê
+# esse enlace, então o estado é "sem-enlace".
+mapa=$(curl -s -H 'X-Forwarded-User: noc' "http://127.0.0.1:8080/api/v1/map?site=POP-CENTRO")
+echo "$mapa" | grep -q '"source":"RB-CENTRO-01"' && echo "$mapa" | grep -q '"state":"sem-enlace"' \
+  && ok "mapa do POP-CENTRO com o cabo do seed (sem enlace observado)" || falha "mapa: $(echo "$mapa" | head -c 300)"
+[ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/mapa)" = 200 ] \
+  && [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/static/cytoscape-3.35.0.min.js)" = 200 ] \
+  && ok "página do mapa e Cytoscape.js embutido" || falha "página do mapa ou Cytoscape.js"
 
 # Resumo diário (M4.5): o palantir summary lê o banco e, com --send e
 # telegram.mode: log, só registra a mensagem no log.

@@ -210,7 +210,7 @@ func TestMapaFisico(t *testing.T) {
 	assert.Contains(t, body, `<option value="pop-centro" selected>`, "sem site, o primeiro")
 	assert.Contains(t, body, "/static/cytoscape-3.35.0.min.js")
 	assert.Contains(t, body, "Fontes que não responderam no último ciclo: librenms")
-	assert.Contains(t, body, "3 devices · 2 enlaces")
+	assert.Contains(t, body, "devices: 3 · enlaces: 2")
 
 	code, body = get(t, r, "/api/v1/map?site=pop-norte")
 	require.Equal(t, http.StatusOK, code)
