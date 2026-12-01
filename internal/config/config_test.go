@@ -68,6 +68,7 @@ func TestLoadConfigMinimaAplicaPadroes(t *testing.T) {
 	assert.Equal(t, 2*time.Minute, cfg.Schedules.Reconcile, "reconcile a cada 2 minutos (decisão de 2026-11-30)")
 	assert.Equal(t, model.DryRun, cfg.Modes.Reconcile, "reconcile simula por padrão (ADR 0004)")
 	assert.Equal(t, 10*time.Minute, cfg.Reconcile.JobTimeout, "prazo do ciclo agendado (R12)")
+	assert.Equal(t, "X-Forwarded-User", cfg.Portal.Auth.UserHeader, "Caddy repassa o usuário do basic_auth")
 	assert.Equal(t, 6*time.Hour, cfg.Schedules.CollectZTE)
 	assert.Equal(t, 8, cfg.Concurrency.Collectors)
 	assert.Equal(t, 60*time.Second, cfg.Concurrency.PerDeviceTimeout)
@@ -249,6 +250,8 @@ func TestValidate(t *testing.T) {
 		{"reconcile sem prazo", "reconcile: { job_timeout: 0s }\n", "reconcile.job_timeout"},
 		{"local gravando fora dos fakes", "env: local\nmodes: { provision: apply }\nnetdisco: { url: \"http://netdisco.producao\" }\nlibrenms: { url: \"http://fakes:9001\" }\n", "modes.provision"},
 		{"proxy confiável inválido", "trusted_proxies: [\"10.0.0.0/33\"]\n", "trusted_proxies[0]"},
+		{"origem do portal inválida", "portal: { output_dir: /tmp/p, sources: [\"noc\"] }\n", "portal.sources[0]"},
+		{"usuário de teste fora do local", "env: prod\nportal: { output_dir: /tmp/p, auth: { dev_user: admin } }\n", "portal.auth.dev_user"},
 		{"retenção da importação zero", "import: { output_dir: /tmp/x, retention_runs: 0 }\n", "import.retention_runs"},
 	}
 	for _, c := range casos {

@@ -1,0 +1,27 @@
+{{define "content"}}{{with .Data}}
+<h2>Gerência</h2>
+<h3>Fontes</h3>
+<p>{{range $i, $s := .Sources}}{{if $i}}, {{end}}{{$s}}{{end}}
+<button hx-post="/gerencia/testar" hx-target="#fontes">Testar conexão</button></p>
+<div id="fontes"></div>
+<h3>Reconcile</h3>
+{{if .Reconcile}}<p><button hx-post="/gerencia/reconcile" hx-target="#reconcile">Rodar reconcile agora</button> <span id="reconcile"></span></p>
+{{else}}<p class="muted">reconcile desligado neste serviço</p>{{end}}
+<h3>Credenciais</h3>
+{{if .Keys}}{{if .SecretErr}}<p class="erro">{{.SecretErr}}</p>{{end}}
+<table><tr><th>Chave</th><th>Estado</th></tr>
+{{$d := .Defined}}{{range .Keys}}<tr><td>{{.}}</td><td>{{if index $d .}}<span class="ok">definida</span>{{else}}<span class="muted">ausente</span>{{end}}</td></tr>{{end}}
+</table>
+<form hx-post="/gerencia/credencial" hx-target="#credencial" hx-confirm="Gravar a credencial e reiniciar o Palantir?" autocomplete="off">
+<select name="chave">{{range .Keys}}<option>{{.}}</option>{{end}}</select>
+<input type="password" name="valor" autocomplete="new-password" required maxlength="4096">
+<button>Gravar e reiniciar</button>
+</form>
+<p id="credencial"></p>
+<p class="muted">O valor não aparece aqui nem no log. A troca é validada com a configuração inteira antes de gravar; depois o serviço reinicia para usá-la.</p>
+{{else}}<p class="muted">troca de credenciais desligada neste serviço</p>{{end}}
+{{end}}{{end}}
+
+{{define "fontes"}}<table><tr><th>Fonte</th><th>Resultado</th></tr>
+{{range .}}<tr><td>{{.Name}}</td><td class="{{if .OK}}ok{{else}}erro{{end}}">{{.Verdict}}</td></tr>{{end}}
+</table>{{end}}

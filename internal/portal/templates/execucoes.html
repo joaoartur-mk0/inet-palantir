@@ -1,0 +1,9 @@
+{{define "content"}}
+<h2>Execuções</h2>
+<p class="muted">Cada palantir import e cada reconcile (as últimas de cada gatilho, conforme import.retention_runs).</p>
+{{template "runs" .Data}}
+{{end}}
+{{define "runs"}}<table><tr><th>#</th><th>Gatilho</th><th>Modo</th><th>Escopo</th><th>Início</th><th>Resumo</th></tr>
+{{range .}}<tr><td><a href="/execucoes/{{.ID}}">{{.ID}}</a></td><td>{{.Trigger}}</td><td>{{.Mode}}</td><td>{{.Scope}}</td><td>{{when .StartedAt}}</td><td>{{summary .Summary}}{{if .RowsFrom}} <span class="muted">(linhas iguais às da #{{.RowsFrom}})</span>{{end}}{{range .FailedSources}}<br><span class="erro">{{.}}</span>{{end}}</td></tr>
+{{else}}<tr><td colspan="6" class="muted">nenhuma execução ainda</td></tr>{{end}}
+</table>{{end}}

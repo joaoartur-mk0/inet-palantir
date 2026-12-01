@@ -98,6 +98,18 @@ type ProvisioningLog struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type RiverJob struct {
+	ID          int64
+	Kind        string
+	State       string
+	Args        []byte
+	Errors      [][]byte
+	AttemptedAt pgtype.Timestamptz
+	FinalizedAt pgtype.Timestamptz
+	ScheduledAt pgtype.Timestamptz
+	CreatedAt   pgtype.Timestamptz
+}
+
 type RiverMigration struct {
 	Line      string
 	Version   int64

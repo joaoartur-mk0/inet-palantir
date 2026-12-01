@@ -7,3 +7,17 @@ CREATE TABLE river_migration (
     created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (line, version)
 );
+
+-- Fila do River, só as colunas que o portal lê (queries/portal.sql). state é
+-- um enum no River; as consultas o leem como text.
+CREATE TABLE river_job (
+    id           bigint      PRIMARY KEY,
+    kind         text        NOT NULL,
+    state        text        NOT NULL,
+    args         jsonb       NOT NULL,
+    errors       jsonb[],
+    attempted_at timestamptz,
+    finalized_at timestamptz,
+    scheduled_at timestamptz NOT NULL,
+    created_at   timestamptz NOT NULL
+);

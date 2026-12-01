@@ -49,6 +49,7 @@ services:
 
   palantir:
     image: inet-palantir:dev
+    restart: on-failure # como o systemd: o reinício pedido pelo portal sobe de novo
     user: "0:0"
     depends_on:
       palantir-migrate:

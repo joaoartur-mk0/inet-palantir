@@ -61,6 +61,8 @@ A primeira subida baixa as imagens e roda as migrações do NetBox; pode levar a
 | `netbox-db` | `postgres:18-alpine` | Banco do NetBox |
 | `netbox-redis`, `netbox-redis-cache` | `valkey/valkey:9.1-alpine` | Fila e cache do NetBox |
 
+O portal fica em `http://127.0.0.1:8080/`. Sem o Caddy, o usuário vai no cabeçalho `X-Forwarded-User` (a configuração local trata as redes privadas, onde ficam o gateway e os contêineres do compose, como proxy confiável: qualquer contêiner do ambiente pode se passar por um usuário, o que só é aceitável na máquina do desenvolvedor; a produção confia só no Caddy local): `noc-chefe` é approver, qualquer outro nome é viewer. Uma extensão do navegador que acrescente o cabeçalho serve para navegar. A troca de credenciais pelo portal não grava no ambiente local, onde o `secrets.yaml` é montado só para leitura: use `make docker-secret`.
+
 Os fakes servem os fixtures anonimizados de `testdata/netdisco` e `testdata/librenms` nas rotas reais das APIs (três devices de cada fonte; [testdata/README.md](../../testdata/README.md)), exigem o cabeçalho `Authorization` e só aceitam GET. O RouterOS falso entra com o coletor direto (0.6).
 
 ## Configuração e credenciais
@@ -111,6 +113,9 @@ O `deploy/docker/netbox-token.sh` (também disponível como `make docker-token`)
 | Webhooks do usuário `palantir` | todos com `ignored` em `webhook_events` (R6) |
 | Device de teste `SW-PROV-01` (`seed/provision_device.py`, pelo ORM, sem evento) e um PATCH pela API com token de administrador de uso único | o webhook chega e é registrado; em até 90 s o `provision_device` conclui |
 | `provisioning_log` do device de teste | com `modes.provision: dry-run` (padrão): `ensure` e `discover` com `skipped`, nada gravado (R2). Com `apply` contra os fakes: `ok` e o `librenms_id` do fake no device |
+| Portal sem `X-Forwarded-User` | 401 |
+| Portal como `noc` (viewer) | página inicial com "noc (viewer)"; `/gerencia` e `POST /api/v1/run/reconcile` com 403 |
+| Portal como `noc-chefe` (approver) | gerência com as chaves do `secrets.yaml`, sem valores; reconcile enfileirado (ou já na fila); `/api/v1/status` com o job `reconcile` |
 
 `modes.provision: apply` com `env: local` só é aceito com `netdisco.url` e `librenms.url` nos fakes (`http://fakes:...`): o `config.Validate` recusa provisionar de fato a partir do desenvolvimento em qualquer outra instância (decisão de 2026-11-09: o ambiente local só lê o Netdisco e o LibreNMS reais). O perfil de laboratório (`docker-up-lab`), que lê o Netdisco e o LibreNMS reais, fica sempre em dry-run.
 

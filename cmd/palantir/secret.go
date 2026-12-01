@@ -129,14 +129,7 @@ func secretList(path string, stdout io.Writer) error {
 	}
 	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
 	for _, k := range config.SecretKeys() {
-		state := "ausente"
-		if v := mapValue(m, k); v != nil {
-			state = "vazia"
-			if v.Kind == yaml.ScalarNode && strings.TrimSpace(v.Value) != "" && v.Tag != "!!null" {
-				state = "definida"
-			}
-		}
-		fmt.Fprintf(tw, "%s\t%s\n", k, state)
+		fmt.Fprintf(tw, "%s\t%s\n", k, secretState(m, k))
 	}
 	if v := mapValue(m, "credential_profiles"); v != nil && v.Kind == yaml.MappingNode {
 		var names []string
@@ -146,6 +139,18 @@ func secretList(path string, stdout io.Writer) error {
 		fmt.Fprintf(tw, "credential_profiles\t%s\n", strings.Join(names, ", "))
 	}
 	return tw.Flush()
+}
+
+// secretState diz se a chave está definida, vazia ou ausente. Nunca o valor.
+func secretState(m *yaml.Node, key string) string {
+	v := mapValue(m, key)
+	switch {
+	case v == nil:
+		return "ausente"
+	case v.Kind == yaml.ScalarNode && strings.TrimSpace(v.Value) != "" && v.Tag != "!!null":
+		return "definida"
+	}
+	return "vazia"
 }
 
 func mapValue(m *yaml.Node, key string) *yaml.Node {
@@ -189,20 +194,27 @@ func secretSet(cf configFlags, keys []string, stdout io.Writer) error {
 		}
 	}
 
-	tmp, err := writeTemp(path, out, 0o600)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.Remove(tmp) }()
-	if _, err := config.Load(cf.config, tmp); err != nil {
-		return fmt.Errorf("nada foi gravado; a validação de %s com %s alterado falhou: %s", cf.config, path, strings.ReplaceAll(err.Error(), tmp, path))
-	}
-	if err := commitTemp(tmp, path); err != nil {
+	if err := commitSecrets(cf.config, path, out); err != nil {
 		return err
 	}
 	fmt.Fprintf(stdout, "%s gravado em %s.\n", strings.Join(keys, ", "), cf.secrets)
 	fmt.Fprintln(stdout, "Reinicie o serviço para o palantir serve usar o valor novo (no LXC: systemctl restart inet-palantir).")
 	return nil
+}
+
+// commitSecrets grava out no lugar do secrets.yaml path (já resolvido) só
+// se a configuração inteira validar com ele (config.Load), mantendo dono,
+// grupo e permissão 0600.
+func commitSecrets(cfgPath, path string, out []byte) error {
+	tmp, err := writeTemp(path, out, 0o600)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(tmp) }()
+	if _, err := config.Load(cfgPath, tmp); err != nil {
+		return fmt.Errorf("nada foi gravado; a validação de %s com %s alterado falhou: %s", cfgPath, path, strings.ReplaceAll(err.Error(), tmp, path))
+	}
+	return commitTemp(tmp, path)
 }
 
 // updateSecretText devolve raw com key valendo value, mudando só a linha

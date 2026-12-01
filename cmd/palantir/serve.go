@@ -51,12 +51,14 @@ func runServe(ctx context.Context, args []string, stdout io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("escutar em %s: %w", cfg.Listen, err)
 	}
-	return serve(ctx, cfg, log, ln)
+	return serve(ctx, cfg, log, ln, &cf)
 }
 
 // serve sobe API e workers no listener até o ctx ser cancelado (SIGINT/SIGTERM)
 // e então desliga de forma graciosa.
-func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Listener) error {
+// files são os arquivos de configuração, para a troca de credenciais pelo
+// portal; nil a desliga.
+func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Listener, files *configFlags) error {
 	pool, err := store.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		_ = ln.Close()
@@ -99,6 +101,14 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Lis
 	}
 	api.RegisterHealth(router, readinessChecks(pool, schema, clients))
 	api.RegisterWebhook(router, webhookConfig(cfg, jc, log))
+	restart, restartCh := restarter()
+	if err := registerPortal(router, cfg, pool, log, portalDeps{clients: clients, jc: jc, files: files, restart: restart}); err != nil {
+		_ = ln.Close()
+		return err
+	}
+	if len(cfg.Portal.Sources) == 0 {
+		log.WarnContext(ctx, "portal.sources vazio: o portal aceita qualquer origem autenticada pelo proxy")
+	}
 	if len(cfg.NetBox.WebhookSources) == 0 {
 		log.WarnContext(ctx, "netbox.webhook_sources vazio: todo webhook do netbox será recusado")
 	}
@@ -115,6 +125,8 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Lis
 	var serveErr error
 	select {
 	case <-ctx.Done():
+	case <-restartCh:
+		serveErr = errRestartRequested
 	case serveErr = <-errCh:
 		if errors.Is(serveErr, http.ErrServerClosed) {
 			serveErr = nil

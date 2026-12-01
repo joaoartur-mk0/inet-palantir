@@ -17,8 +17,13 @@ librenms:
 
 telegram:
   mode: log
+# O make docker-test chama o portal do host: a conexão chega pelo gateway
+# da rede do compose, tratado como o proxy reverso (só no ambiente local).
+trusted_proxies: ["127.0.0.1", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
 portal:
   output_dir: "/var/lib/inet-palantir/portal"
+  auth:
+    approver_users: ["noc-chefe"]
 
 # Importação automática (ADR 0006). Regras para os devices dos fakes e do
 # seed (IPs de documentação); a planilha de cada execução vai para output_dir.

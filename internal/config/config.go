@@ -217,6 +217,25 @@ type Telegram struct {
 type Portal struct {
 	BaseURL   string `yaml:"base_url"`
 	OutputDir string `yaml:"output_dir"`
+	// Sources são os IPs ou sub-redes de onde o portal aceita acesso (a rede
+	// do NOC); vazio aceita qualquer origem que passe pelo proxy. Segunda
+	// barreira, além do Caddy (M4.2).
+	Sources []string   `yaml:"sources"`
+	Auth    PortalAuth `yaml:"auth"`
+}
+
+// PortalAuth configura a autenticação do portal, feita pelo proxy reverso
+// (desenvolvimento.md, seção 6.3): o Palantir só lê o usuário que o proxy
+// repassa, e só de uma conexão vinda de trusted_proxies.
+type PortalAuth struct {
+	// UserHeader é o cabeçalho com o usuário autenticado pelo proxy.
+	UserHeader string `yaml:"user_header"`
+	// ApproverUsers têm o papel approver; os demais usuários autenticados
+	// são viewer.
+	ApproverUsers []string `yaml:"approver_users"`
+	// DevUser é o usuário usado sem proxy, só com env: local (ambiente
+	// Docker de teste).
+	DevUser string `yaml:"dev_user"`
 }
 
 // Secrets espelha /etc/inet-palantir/secrets.yaml (seção 3.3).
@@ -291,7 +310,7 @@ func Defaults() Config {
 		},
 		Telegram:  Telegram{Mode: TelegramLog},
 		Provision: Provision{RemovalGrace: 7 * 24 * time.Hour, Concurrency: 4, JobTimeout: 5 * time.Minute},
-		Portal:    Portal{OutputDir: "/var/lib/inet-palantir/portal"},
+		Portal:    Portal{OutputDir: "/var/lib/inet-palantir/portal", Auth: PortalAuth{UserHeader: "X-Forwarded-User"}},
 		Import:    Import{OutputDir: "/var/lib/inet-palantir/import", RetentionRuns: 30},
 		Reconcile: Reconcile{JobTimeout: 10 * time.Minute},
 	}
@@ -540,6 +559,17 @@ func (c *Config) Validate() error {
 	}
 	if c.Portal.OutputDir == "" {
 		add("portal.output_dir: obrigatório")
+	}
+	for i, s := range c.Portal.Sources {
+		if _, ok := ParseSubnet(s); !ok {
+			add("portal.sources[%d]: %q inválido (IP ou sub-rede, ex.: 10.0.0.5 ou 10.0.0.0/24)", i, s)
+		}
+	}
+	if strings.TrimSpace(c.Portal.Auth.UserHeader) == "" {
+		add("portal.auth.user_header: obrigatório")
+	}
+	if c.Portal.Auth.DevUser != "" && c.Env != EnvLocal {
+		add("portal.auth.dev_user: só com env: %s (sem proxy, qualquer um seria esse usuário)", EnvLocal)
 	}
 	if c.Import.OutputDir == "" {
 		add("import.output_dir: obrigatório")
