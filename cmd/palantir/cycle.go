@@ -33,6 +33,10 @@ type cycleOpts struct {
 	// dedupe: gatilhos cujas execuções com as mesmas linhas são juntadas
 	// (o reconcile automático, decisão de 2026-11-30).
 	dedupe []string
+	// overrides: escolhas do portal ainda não gravadas no banco (a
+	// aprovação em dry-run), por normalize.DeviceKey; valem sobre as do
+	// banco.
+	overrides map[string]importer.Override
 }
 
 // automaticTriggers são os gatilhos do reconcile do serve: execuções
@@ -53,6 +57,7 @@ const (
 	triggerReconcileScheduled = "reconcile-agendado"
 	triggerReconcileEvent     = "reconcile-evento"
 	triggerReconcileManual    = "reconcile-manual"
+	triggerApproval           = "aprovacao"
 )
 
 // openCycleDB abre o banco antes do ciclo. Em apply, gravar no NetBox sem
@@ -163,11 +168,17 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	if nbErr != nil {
 		return nil, fmt.Errorf("ler o netbox: %w", nbErr)
 	}
-	build := importer.Build
-	if !scope.All() {
-		build = importer.BuildPartial
+	overrides, err := loadOverrides(ctx, db)
+	if err != nil {
+		return nil, err
 	}
-	res := build(view, nb, &cfg.Import)
+	for k, o := range opts.overrides {
+		if overrides == nil {
+			overrides = map[string]importer.Override{}
+		}
+		overrides[k] = o
+	}
+	res := importer.BuildWith(view, nb, &cfg.Import, importer.Options{Partial: !scope.All(), Overrides: overrides})
 
 	var dir string
 	var files []string
@@ -212,4 +223,28 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	}
 	return &cycleResult{mode: opts.mode, dir: dir, files: files, res: res, applied: applied, failed: failed, runID: runID},
 		errors.Join(applyErr, dbErr, o.err())
+}
+
+// loadOverrides lê as escolhas de site e role feitas no portal (M4.3). Sem
+// banco (dry-run com o banco fora), nenhuma.
+func loadOverrides(ctx context.Context, db importStore) (map[string]importer.Override, error) {
+	if db == nil {
+		return nil, nil
+	}
+	rows, err := db.ListImportOverrides(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("ler as aprovações do portal: %w", err)
+	}
+	out := make(map[string]importer.Override, len(rows))
+	for _, r := range rows {
+		o := importer.Override{By: r.DecidedBy}
+		if r.Site != nil {
+			o.Site = *r.Site
+		}
+		if r.Role != nil {
+			o.Role = *r.Role
+		}
+		out[r.Device] = o
+	}
+	return out, nil
 }

@@ -12,8 +12,10 @@ O `palantir serve` expõe a API HTTP (Gin) em `listen` (padrão `127.0.0.1:8080`
 | `GET /readyz` | Banco e ferramentas integradas acessíveis | — | 0.1 |
 | `GET /api/v1/status` | Última execução de cada job e erros recentes | viewer | 0.5 |
 | `GET /api/v1/pending?status=open` | Lista de pendências | viewer | 0.5 |
-| `POST /api/v1/pending/{id}/approve` | Aprova e grava no NetBox | approver | 0.5 |
-| `POST /api/v1/pending/{id}/exception` | Marca como exceção | approver | 0.5 |
+| `POST /api/v1/pending/{id}/approve` | Aprova device novo sem site ou sem role: cria no NetBox com o site e a role escolhidos | approver | 0.5 |
+| `POST /api/v1/pending/{id}/exception` | Marca como exceção | approver |
+| `POST /api/v1/pending/{id}/reopen` | Reabre uma exceção | approver | 0.5 |
+| `POST /api/v1/pending/{id}/retry` | Repete o provisionamento que falhou | approver | 0.5 | 0.5 |
 | `GET /api/v1/vlans/{group}/{id}/path` | Caminho de uma VLAN | viewer | 0.6 |
 | `POST /api/v1/run/reconcile` | Dispara reconciliação manual | approver | 0.5 |
 | `POST /api/v1/run/collect/{device}` | Coleta um equipamento agora | approver | 0.6 |
@@ -78,6 +80,10 @@ Põe um reconcile manual na fila (gatilho `reconcile-manual`). Responde `{"messa
 ```bash
 curl -u noc -X POST -H 'Content-Type: application/json' https://palantir.example.net/api/v1/run/reconcile
 ```
+
+## Decisões sobre pendências
+
+`POST /api/v1/pending/{id}/approve|exception|reopen|retry`, só approver, com o mesmo cuidado contra CSRF do reconcile manual (`X-CSRF-Token` ou `Content-Type: application/json`). Respondem `{"message": "..."}`: `200` quando a decisão foi aplicada, `404` para pendência inexistente, `409` quando ela não se aplica (já decidida, outro tipo, outro ciclo rodando) e `400` para escolha inválida. O `approve` recebe `site` e `role` no corpo JSON (`{"site": "pop-centro", "role": "sw"}`, com `Content-Type: application/json`) ou, pelo portal, como formulário com o token CSRF. As regras de cada uma estão em [portal.md](portal.md#decisões-sobre-pendências).
 
 ## Autenticação
 

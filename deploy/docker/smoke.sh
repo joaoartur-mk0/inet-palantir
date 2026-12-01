@@ -3,7 +3,7 @@
 # serviço, idempotência da migração, cadastro do seed, coleta (só leitura)
 # do Netdisco, do LibreNMS e do NetBox e importação automática no NetBox
 # local (dry-run, apply e reaplicação sem mudanças), reconcile,
-# provisionamento e portal (viewer e approver).
+# provisionamento, portal (viewer e approver) e decisões sobre pendências.
 set -euo pipefail
 cd "$(dirname "$0")"
 compose=(docker compose -f docker-compose.yml)
@@ -154,6 +154,28 @@ run=$(curl -s -H 'X-Forwarded-User: noc-chefe' -X POST -H 'Content-Type: applica
 echo "$run" | grep -Eq "enfileirado|já há um reconcile" && ok "reconcile pelo portal: $run" || falha "reconcile pelo portal: $run"
 status=$(curl -s -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/api/v1/status)
 echo "$status" | grep -q '"kind":"reconcile"' && ok "/api/v1/status com o job reconcile" || falha "/api/v1/status: $(echo "$status" | head -c 300)"
+
+# Decisões (M4.3): exceção e reabertura de uma pendência real; aprovar e
+# tentar de novo só valem para os tipos certos; o formulário lê sites e
+# roles do NetBox local. A aprovação que cria device é coberta pelos
+# testes (o cenário dos fakes não tem device sem site).
+pid=$(runs_db "SELECT id FROM pending_items WHERE status = 'open' ORDER BY id LIMIT 1")
+if [[ "$pid" =~ ^[0-9]+$ ]]; then
+  api() { curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc-chefe' -X POST -H 'Content-Type: application/json' "http://127.0.0.1:8080/api/v1/pending/$pid/$1"; }
+  [ "$(api exception)" = 200 ] && [ "$(runs_db "SELECT status || ':' || decided_by FROM pending_items WHERE id = $pid")" = "exception:noc-chefe" ] \
+    && ok "pendência #$pid marcada como exceção por noc-chefe" || falha "exceção da pendência #$pid"
+  [ "$(api exception)" = 409 ] && ok "exceção repetida recusada (409)" || falha "exceção repetida não deu 409"
+  [ "$(api reopen)" = 200 ] && [ "$(runs_db "SELECT status FROM pending_items WHERE id = $pid")" = open ] \
+    && ok "pendência #$pid reaberta" || falha "reabrir a pendência #$pid"
+  [ "$(api approve)" = 409 ] && ok "aprovar recusado para $(runs_db "SELECT kind FROM pending_items WHERE id = $pid")" || falha "aprovar não deu 409"
+  [ "$(api retry)" = 409 ] && ok "tentar de novo recusado fora do provisionamento" || falha "tentar de novo não deu 409"
+  [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc' -X POST -H 'Content-Type: application/json' "http://127.0.0.1:8080/api/v1/pending/$pid/exception")" = 403 ] \
+    && ok "viewer não decide (403)" || falha "viewer decidiu uma pendência"
+  form=$(curl -s -H 'X-Forwarded-User: noc-chefe' "http://127.0.0.1:8080/pendencias/$pid/aprovar")
+  echo "$form" | grep -q 'value="pop-centro"' && ok "formulário de aprovação com os sites do NetBox" || falha "formulário de aprovação: $(echo "$form" | head -c 200)"
+else
+  falha "nenhuma pendência aberta para testar as decisões"
+fi
 
 if (( falhas > 0 )); then
   echo "$falhas verificação(ões) falharam"

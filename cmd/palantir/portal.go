@@ -14,7 +14,9 @@ import (
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/api"
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
+	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
 	"github.com/joaoartur-mk0/inet-palantir/internal/jobs"
+	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/portal"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 )
@@ -86,6 +88,13 @@ func registerPortal(router *gin.Engine, cfg *config.Config, pool *pgxpool.Pool, 
 	if err := h.EnableManage(m); err != nil {
 		return fmt.Errorf("portal: %w", err)
 	}
+	db := pgImportStore{Queries: store.New(pool), pool: pool}
+	approve := func(ctx context.Context, device string, ov map[string]importer.Override, mode model.Mode) (*cycleResult, error) {
+		return importCycle(ctx, cfg, log.With("component", "aprovacao", "mode", string(mode)), d.clients, db, cycleOpts{
+			mode: mode, devices: []string{device}, startedAt: time.Now(), trigger: triggerApproval,
+			skipCSV: true, waitLock: approvalLockWait, overrides: ov})
+	}
+	h.Decider = newDecisions(cfg.Modes.ApprovePending, db, d.clients.netbox, approve, d.jc.EnqueueProvision, log)
 	h.Register(router.Group("/", api.Authenticate(portalAuth(cfg, log))))
 	return nil
 }

@@ -125,6 +125,9 @@ func (m *Manage) register(g *gin.RouterGroup, h *Handler) {
 	a.POST("/gerencia/reconcile", m.requireCSRF(false), m.reconcileForm)
 	a.POST("/gerencia/credencial", m.requireCSRF(false), m.setSecret)
 	a.POST("/api/v1/run/reconcile", m.requireCSRF(true), m.reconcileAPI)
+	if h.Decider != nil {
+		m.registerDecisions(a, h)
+	}
 }
 
 type managePage struct {
@@ -193,7 +196,7 @@ func (m *Manage) enqueue(c *gin.Context) (string, int) {
 
 func (m *Manage) reconcileForm(c *gin.Context) {
 	msg, code := m.enqueue(c)
-	c.String(code, "%s", msg)
+	message(c, code, msg)
 }
 
 func (m *Manage) reconcileAPI(c *gin.Context) {
@@ -208,35 +211,35 @@ func (m *Manage) setSecret(c *gin.Context) {
 	ctx := c.Request.Context()
 	user, _ := api.CurrentUser(c)
 	if m.Secrets == nil {
-		c.String(http.StatusServiceUnavailable, "troca de credenciais desligada neste serviço")
+		message(c, http.StatusServiceUnavailable, "troca de credenciais desligada neste serviço")
 		return
 	}
 	key := c.PostForm("chave")
 	value := c.PostForm("valor")
 	switch {
 	case !slices.Contains(m.Secrets.Keys(), key):
-		c.String(http.StatusBadRequest, "chave desconhecida")
+		message(c, http.StatusBadRequest, "chave desconhecida")
 		return
 	case value == "":
-		c.String(http.StatusBadRequest, "informe o valor")
+		message(c, http.StatusBadRequest, "informe o valor")
 		return
 	case len(value) > maxSecretLen:
-		c.String(http.StatusBadRequest, "valor longo demais")
+		message(c, http.StatusBadRequest, "valor longo demais")
 		return
 	}
 	sctx, cancel := context.WithTimeout(ctx, secretTimeout)
 	defer cancel()
 	if err := m.Secrets.Set(sctx, key, value); err != nil {
 		m.Log.WarnContext(ctx, "portal: troca de credencial recusada", "usuario", user, "chave", key, "erro", err.Error())
-		c.String(http.StatusBadRequest, "%s", "nada foi gravado: "+err.Error())
+		message(c, http.StatusBadRequest, "nada foi gravado: "+err.Error())
 		return
 	}
 	m.Log.InfoContext(ctx, "credencial trocada pelo portal", "usuario", user, "chave", key)
 	if m.Restart == nil {
-		c.String(http.StatusOK, "%s gravada; reinicie o serviço para usá-la", key)
+		message(c, http.StatusOK, fmt.Sprintf("%s gravada; reinicie o serviço para usá-la", key))
 		return
 	}
-	c.String(http.StatusOK, "%s gravada; o Palantir reinicia em instantes para usá-la", key)
+	message(c, http.StatusOK, fmt.Sprintf("%s gravada; o Palantir reinicia em instantes para usá-la", key))
 	m.restartOnce.Do(func() {
 		m.Log.InfoContext(ctx, "reinício pedido pelo portal", "usuario", user)
 		time.AfterFunc(m.RestartDelay, m.Restart)
@@ -273,4 +276,11 @@ func (h *Handler) EnableManage(m *Manage) error {
 	h.pages["gerencia"] = t
 	h.Manage = m
 	return nil
+}
+
+// message responde um texto curto para o htmx, que o insere como HTML:
+// escapado, porque pode trazer nomes vindos dos equipamentos ou de erros.
+func message(c *gin.Context, code int, msg string) {
+	c.Header("Cache-Control", "no-store")
+	c.Data(code, "text/html; charset=utf-8", []byte(template.HTMLEscapeString(msg)))
 }

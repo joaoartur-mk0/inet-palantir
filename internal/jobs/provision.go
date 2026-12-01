@@ -437,3 +437,23 @@ func addProvisionWorkers(workers *river.Workers, prov *Provisioning, rec *Reconc
 	}
 	return n
 }
+
+// EnqueueProvision põe o provision_device do device na fila de novo, a
+// pedido de um approver no portal (M4.3). false: já havia um na fila ou
+// rodando (o que estava adiado passa a rodar agora). Respeita modes.provision, como qualquer provision_device.
+func (c *Client) EnqueueProvision(ctx context.Context, netboxID int) (bool, error) {
+	res, err := c.River.Insert(ctx, ProvisionDeviceArgs{NetBoxID: netboxID},
+		&river.InsertOpts{UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}})
+	if err != nil {
+		return false, fmt.Errorf("enfileirar provision_device %d: %w", netboxID, err)
+	}
+	if !res.UniqueSkippedAsDuplicate {
+		return true, nil
+	}
+	// Já havia um, possivelmente adiado (de hora em hora depois das
+	// tentativas): passa a rodar agora. Um job rodando não é tocado.
+	if _, err := c.River.JobRetry(ctx, res.Job.ID); err != nil {
+		return false, fmt.Errorf("antecipar provision_device %d: %w", netboxID, err)
+	}
+	return res.Job.State != rivertype.JobStateRunning, nil
+}

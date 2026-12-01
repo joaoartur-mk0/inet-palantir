@@ -24,7 +24,7 @@ A senha fica no proxy reverso (basic auth do Caddy, `deploy/lxc/Caddyfile.exampl
 | `/` | Último job de cada tipo (estado e último erro) e as execuções recentes | viewer |
 | `/execucoes` | Últimas 100 execuções da importação e do reconcile, com o resumo | viewer |
 | `/execucoes/{id}` | Linhas de uma execução, com filtro por planilha, ação e objeto (htmx em `/execucoes/{id}/linhas`). Uma execução automática sem mudança mostra as linhas da execução de onde vieram | viewer |
-| `/pendencias?status=` | Pendências (`open`, `exception`, `resolved` ou `todas`) e findings abertos. Os botões **Aprovar** e **Exceção** aparecem só para approver e ganham efeito na M4.3 | viewer |
+| `/pendencias?status=` | Pendências (`open`, `exception`, `resolved` ou `todas`) e findings abertos. As decisões (abaixo) aparecem só para approver | viewer |
 | `/mudancas` | Linhas da última execução | viewer |
 | `/equipamento?nome=` | Vínculos em `id_map`, provisionamento recente e pendências do equipamento | viewer |
 | `/gerencia` | Área de gerência (abaixo) | approver |
@@ -40,3 +40,21 @@ Só approver. Todo `POST` exige o token CSRF do usuário (HMAC com uma chave ale
 - **Credenciais:** mostra quais chaves do `secrets.yaml` estão definidas (nunca o valor) e troca uma delas com a mesma edição e validação do `palantir secret set`: a linha da chave muda, comentários e perfis ficam, e nada é gravado se a configuração inteira não validar. Gravado o valor, o `serve` desliga com erro e o systemd (`Restart=on-failure`) o sobe de novo, já com a credencial nova. O valor nunca vai para log, resposta ou banco (R10); o log registra quem trocou qual chave (`credencial trocada pelo portal`).
 
 No LXC o `secrets.yaml` fica em `/var/lib/inet-palantir/secrets/` (symlink em `/etc/inet-palantir/`), o único lugar gravável pelo serviço (`ProtectSystem=strict`); o `config.yaml` continua só de leitura para ele. No ambiente Docker o arquivo é montado só para leitura: use `make docker-secret`.
+
+## Decisões sobre pendências
+
+Só approver, com o token CSRF. Toda decisão grava quem decidiu e quando (`decided_by`, `decided_at`) e vai para o log (`pendência marcada como exceção`, `pendência reaberta`, `pendência aprovada e device criado`, `provisionamento repetido pelo portal`).
+
+| Pendência | Ações |
+| --- | --- |
+| `import_sem_site`, `import_sem_role` (device novo) | **Aprovar** e **Exceção** |
+| `provision_failed` | **Tentar de novo** e **Exceção** |
+| Qualquer outra aberta (cabo divergente, duplicado, site ou role inexistente, IP sem interface, IP em outro objeto, device bloqueado pela R7, órfão no LibreNMS, falha de remoção ou desativação) | **Exceção**: a correção é feita no NetBox e o reconcile fecha a pendência |
+| Exceção | **Reabrir** |
+
+- **Aprovar:** o approver escolhe o site e a role na lista do NetBox (só o que faltava é obrigatório; o resto vem das regras). O Palantir roda um ciclo da importação só daquele device, no modo `modes.approve_pending`, esperando até 60 s se outro ciclo estiver rodando:
+  - em `apply`, o device é criado com o usuário de serviço (aparece assim no changelog do NetBox) e ganha no journal "Aprovado por <usuário> no Palantir (pendência #N): site …, role ….". As pendências de site e de role do device ficam `applied` e a escolha fica registrada em `import_overrides` (só depois de o device existir: uma aprovação que não chega ao fim não é aplicada depois por outro ciclo sem o journal);
+  - em `dry-run` (padrão), nada é gravado, nem a escolha (R2): a resposta diz o que seria criado.
+  - Se o device ainda não pode ser criado (falta a role, site da escolha inexistente), a resposta diz por quê e a pendência continua aberta. Uma pendência aprovada por outra pessoa enquanto o ciclo esperava a trava responde `409`.
+- **Exceção:** a pendência fica `exception`; o reconcile não a fecha nem a reabre.
+- **Tentar de novo:** põe o `provision_device` do device na fila agora, inclusive antecipando o que estava adiado de hora em hora; respeita `modes.provision`. A pendência fecha quando o provisionamento der certo. Falhas de remoção e de desativação já são repetidas pelo job `remove_device`.

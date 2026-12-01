@@ -29,11 +29,12 @@ Um lock consultivo do PostgreSQL cobre as duas etapas: execuções simultâneas 
 | `observed_snapshots` | Fotografia de cada ciclo de observação, uma linha por fonte por ciclo | — | 00001 |
 | `id_map` | Mesmo objeto no NetBox, LibreNMS e Netdisco. A chave de device é a da linha com o mesmo `netbox_id`, senão o nome, ou `<nome>#<netbox_id>` quando o nome já é de outro device (`store.DeviceIDMapKey`, usada pela importação e pelo provisionamento) | `(kind, canonical_key)` | 00001 |
 | `pending_items` | Pendências da reconciliação (decisão humana) | `(kind, object_key)` só entre as abertas (status fora de `resolved`/`applied`) | 00001, 00002 |
+| `import_overrides` | Site e role escolhidos por um approver para um device novo (M4.3), com quem decidiu; valem só na criação (R5) | `device` (`normalize.DeviceKey`) | 00008 |
 | `vlan_paths` | Caminhos de VLAN calculados | `(vlan_group, vlan_id)` | 00001 |
 | `provisioning_log` | Índice `(netbox_id, target, id)` para o marco e os discovers de cada job (migração 00004). Cada ação de provisionamento, com modo e resultado; também os marcos de saída do device (`target = netbox`, `action` `decommission`, `restore` ou `removed`), de onde conta a carência (R8) e a conferência da remoção | — | 00001 |
 | `findings` | Inconsistências técnicas | `(kind, object_key)` só entre os abertos (`resolved_at` nulo) | 00001, 00002 |
 | `webhook_events` | Webhooks recebidos (deduplicação e auditoria) | `(request_id, model, object_id, event)` | 00001, 00003 |
-| `import_runs` | Cada execução do ciclo de importação (ADR 0007): início, fim, modo, escopo, fontes que falharam, resumo, `trigger` (`import`, `reconcile-agendado`, `reconcile-evento`, `reconcile-manual`), `rows_hash` (conteúdo das linhas) e `rows_from` (a execução que guarda as linhas, quando o reconcile automático repetiu as de uma anterior) | `id` | 00005, 00006, 00007 |
+| `import_runs` | Cada execução do ciclo de importação (ADR 0007): início, fim, modo, escopo, fontes que falharam, resumo, `trigger` (`import`, `reconcile-agendado`, `reconcile-evento`, `reconcile-manual`, `aprovacao`), `rows_hash` (conteúdo das linhas) e `rows_from` (a execução que guarda as linhas, quando o reconcile automático repetiu as de uma anterior) | `id` | 00005, 00006, 00007 |
 | `import_rows` | As linhas das planilhas de cada execução, com as colunas dos CSVs e `seq` (a ordem em que foram geradas); apagadas junto com a execução | `(run_id, seq)` | 00005 |
 
 Índices: `observed_snapshots (source, taken_at DESC)` e `pending_items (status)`. O esquema completo, com comentários de cada coluna, está em `migrations/00001_inicial.sql`.

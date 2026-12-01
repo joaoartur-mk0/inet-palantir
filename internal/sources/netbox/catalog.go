@@ -44,34 +44,8 @@ func (s *Store) catalog(ctx context.Context, withDeviceTypes bool) (model.Catalo
 		cat  model.Catalog
 		errs [6]error
 	)
-	wg.Go(func() {
-		cat.Sites, errs[0] = catalogList(ctx, "/api/dcim/sites/", func(ctx context.Context, limit, offset int) (listPage[nbapi.Site], error) {
-			r, err := s.api.DcimSitesListWithResponse(ctx, &nbapi.DcimSitesListParams{Limit: &limit, Offset: &offset})
-			if err != nil {
-				return listPage[nbapi.Site]{}, err
-			}
-			if r.JSON200 == nil {
-				return page[nbapi.Site](r.StatusCode(), r.Body, nil), nil
-			}
-			return page(r.StatusCode(), r.Body, paginated(r.JSON200.Count, r.JSON200.Results)), nil
-		}, func(v nbapi.Site) model.CatalogItem {
-			return model.CatalogItem{ID: int(deref(v.Id)), Slug: v.Slug, Name: v.Name}
-		})
-	})
-	wg.Go(func() {
-		cat.Roles, errs[1] = catalogList(ctx, "/api/dcim/device-roles/", func(ctx context.Context, limit, offset int) (listPage[nbapi.DeviceRole], error) {
-			r, err := s.api.DcimDeviceRolesListWithResponse(ctx, &nbapi.DcimDeviceRolesListParams{Limit: &limit, Offset: &offset})
-			if err != nil {
-				return listPage[nbapi.DeviceRole]{}, err
-			}
-			if r.JSON200 == nil {
-				return page[nbapi.DeviceRole](r.StatusCode(), r.Body, nil), nil
-			}
-			return page(r.StatusCode(), r.Body, paginated(r.JSON200.Count, r.JSON200.Results)), nil
-		}, func(v nbapi.DeviceRole) model.CatalogItem {
-			return model.CatalogItem{ID: int(deref(v.Id)), Slug: v.Slug, Name: v.Name}
-		})
-	})
+	wg.Go(func() { cat.Sites, errs[0] = s.sites(ctx) })
+	wg.Go(func() { cat.Roles, errs[1] = s.roles(ctx) })
 	wg.Go(func() {
 		cat.Manufacturers, errs[2] = catalogList(ctx, "/api/dcim/manufacturers/", func(ctx context.Context, limit, offset int) (listPage[nbapi.Manufacturer], error) {
 			r, err := s.api.DcimManufacturersListWithResponse(ctx, &nbapi.DcimManufacturersListParams{Limit: &limit, Offset: &offset})
@@ -154,4 +128,48 @@ func catalogList[T any](ctx context.Context, op string, get func(ctx context.Con
 	}
 	slices.SortFunc(out, func(a, b model.CatalogItem) int { return cmp.Compare(a.Slug, b.Slug) })
 	return out, nil
+}
+
+func (s *Store) sites(ctx context.Context) ([]model.CatalogItem, error) {
+	return catalogList(ctx, "/api/dcim/sites/", func(ctx context.Context, limit, offset int) (listPage[nbapi.Site], error) {
+		r, err := s.api.DcimSitesListWithResponse(ctx, &nbapi.DcimSitesListParams{Limit: &limit, Offset: &offset})
+		if err != nil {
+			return listPage[nbapi.Site]{}, err
+		}
+		if r.JSON200 == nil {
+			return page[nbapi.Site](r.StatusCode(), r.Body, nil), nil
+		}
+		return page(r.StatusCode(), r.Body, paginated(r.JSON200.Count, r.JSON200.Results)), nil
+	}, func(v nbapi.Site) model.CatalogItem {
+		return model.CatalogItem{ID: int(deref(v.Id)), Slug: v.Slug, Name: v.Name}
+	})
+}
+
+func (s *Store) roles(ctx context.Context) ([]model.CatalogItem, error) {
+	return catalogList(ctx, "/api/dcim/device-roles/", func(ctx context.Context, limit, offset int) (listPage[nbapi.DeviceRole], error) {
+		r, err := s.api.DcimDeviceRolesListWithResponse(ctx, &nbapi.DcimDeviceRolesListParams{Limit: &limit, Offset: &offset})
+		if err != nil {
+			return listPage[nbapi.DeviceRole]{}, err
+		}
+		if r.JSON200 == nil {
+			return page[nbapi.DeviceRole](r.StatusCode(), r.Body, nil), nil
+		}
+		return page(r.StatusCode(), r.Body, paginated(r.JSON200.Count, r.JSON200.Results)), nil
+	}, func(v nbapi.DeviceRole) model.CatalogItem {
+		return model.CatalogItem{ID: int(deref(v.Id)), Slug: v.Slug, Name: v.Name}
+	})
+}
+
+// SitesAndRoles lista só os sites e as roles de device do NetBox, por
+// slug, para a escolha do approver no portal (M4.3). Só lê.
+func (s *Store) SitesAndRoles(ctx context.Context) (sites, roles []model.CatalogItem, err error) {
+	var errS, errR error
+	var wg sync.WaitGroup
+	wg.Go(func() { sites, errS = s.sites(ctx) })
+	wg.Go(func() { roles, errR = s.roles(ctx) })
+	wg.Wait()
+	if err := errors.Join(errS, errR); err != nil {
+		return nil, nil, err
+	}
+	return sites, roles, nil
 }

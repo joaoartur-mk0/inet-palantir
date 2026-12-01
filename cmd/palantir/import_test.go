@@ -27,15 +27,22 @@ import (
 
 // fakeDB guarda o que a importação gravaria no banco.
 type fakeDB struct {
-	mu       sync.Mutex
-	idMap    []store.UpsertIDMapParams
-	pending  []store.UpsertPendingItemParams
-	findings []store.UpsertFindingParams
-	resolved int
-	busy     bool // outro ciclo com a trava
-	tries    int  // tentativas de pegar a trava
-	runs     []store.InsertImportRunParams
-	rows     [][]store.InsertImportRowsParams
+	mu        sync.Mutex
+	idMap     []store.UpsertIDMapParams
+	pending   []store.UpsertPendingItemParams
+	findings  []store.UpsertFindingParams
+	resolved  int
+	busy      bool // outro ciclo com a trava
+	tries     int  // tentativas de pegar a trava
+	runs      []store.InsertImportRunParams
+	rows      [][]store.InsertImportRowsParams
+	overrides []store.ImportOverride
+}
+
+func (f *fakeDB) ListImportOverrides(context.Context) ([]store.ImportOverride, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.overrides, nil
 }
 
 func (f *fakeDB) TryCycleLock(context.Context) (func(), bool, error) {
@@ -381,4 +388,15 @@ func TestPrintFailuresMostraACausaEResumeACascata(t *testing.T) {
 	assert.NotContains(t, out, "Dependentes")
 	assert.Contains(t, out, "Não tentados: 2 objetos")
 	assert.NotContains(t, out, "RB|e1")
+}
+
+func TestLoadOverridesDoBanco(t *testing.T) {
+	site := "pop-norte"
+	db := &fakeDB{overrides: []store.ImportOverride{{Device: "DEV-99", Site: &site, DecidedBy: "chefe"}}}
+	ov, err := loadOverrides(t.Context(), db)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]importer.Override{"DEV-99": {Site: "pop-norte", By: "chefe"}}, ov)
+	none, err := loadOverrides(t.Context(), nil)
+	require.NoError(t, err)
+	assert.Empty(t, none)
 }

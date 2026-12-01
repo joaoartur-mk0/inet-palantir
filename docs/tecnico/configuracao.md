@@ -55,7 +55,7 @@ Todos os padrões são os mais seguros: simulação em todos os fluxos (inclusiv
 
 ### Regras da importação (ADR 0006)
 
-Site e role não vêm de nenhuma fonte. A importação aplica as regras na ordem em que aparecem; a primeira que casar vale. Device sem regra de site ou de role **não é criado**: vai para `nao_resolvidos.csv` e para `pending_items` até a regra ser corrigida. O slug precisa existir no NetBox. Os sites são criados à mão; as roles citadas aqui são criadas pelo `palantir netbox-init` ([cli.md](cli.md#netbox-init)).
+Site e role não vêm de nenhuma fonte. A importação aplica as regras na ordem em que aparecem; a primeira que casar vale. Device sem regra de site ou de role **não é criado**: vai para `nao_resolvidos.csv` e para `pending_items` até a regra ser corrigida ou um approver escolher site e role no portal ([portal.md](portal.md#decisões-sobre-pendências)). A escolha do portal vale antes das regras, só na criação. O slug precisa existir no NetBox. Os sites são criados à mão; as roles citadas aqui são criadas pelo `palantir netbox-init` ([cli.md](cli.md#netbox-init)).
 
 ```yaml
 import:

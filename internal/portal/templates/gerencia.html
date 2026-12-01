@@ -25,3 +25,9 @@
 {{define "fontes"}}<table><tr><th>Fonte</th><th>Resultado</th></tr>
 {{range .}}<tr><td>{{.Name}}</td><td class="{{if .OK}}ok{{else}}erro{{end}}">{{.Verdict}}</td></tr>{{end}}
 </table>{{end}}
+
+{{define "aprovar"}}<form hx-post="/pendencias/{{.ID}}/approve" hx-target="#acao-{{.ID}}" hx-disabled-elt="find button" hx-confirm="Criar o device no NetBox com este site e esta role?">
+<select name="site"><option value="">site…</option>{{range .Sites}}<option value="{{.Slug}}">{{.Name}} ({{.Slug}})</option>{{end}}</select>
+<select name="role"><option value="">role…</option>{{range .Roles}}<option value="{{.Slug}}">{{.Name}} ({{.Slug}})</option>{{end}}</select>
+<button>Aprovar e criar</button> <span class="htmx-indicator muted">gravando…</span>
+</form>{{end}}

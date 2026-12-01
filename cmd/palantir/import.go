@@ -47,6 +47,8 @@ type importStore interface {
 	// import e um reconcile nunca rodam juntos. ok falso: outro ciclo está
 	// rodando. release solta a trava.
 	TryCycleLock(ctx context.Context) (release func(), ok bool, err error)
+	// ListImportOverrides: site e role escolhidos no portal (M4.3).
+	ListImportOverrides(ctx context.Context) ([]store.ImportOverride, error)
 }
 
 // cycleLockClass separa a trava dos ciclos de importação ("IMP") das

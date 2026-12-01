@@ -36,6 +36,14 @@ type IDMap struct {
 	UpdatedAt    pgtype.Timestamptz
 }
 
+type ImportOverride struct {
+	Device    string
+	Site      *string
+	Role      *string
+	DecidedBy string
+	DecidedAt pgtype.Timestamptz
+}
+
 type ImportRow struct {
 	RunID    int64
 	Seq      int32

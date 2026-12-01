@@ -141,9 +141,9 @@ func TestSoApproverVeOsBotoes(t *testing.T) {
 	_, viewer := get(t, portalRouter(t, false), "/pendencias")
 	assert.NotContains(t, viewer, "Aprovar")
 	assert.NotContains(t, viewer, "/gerencia")
+	// Sem as decisões ligadas (Manage e Decider), nenhum botão aparece.
 	_, approver := get(t, portalRouter(t, true), "/pendencias")
-	assert.Contains(t, approver, "Aprovar")
-	assert.Contains(t, approver, "Exceção")
+	assert.NotContains(t, approver, "Aprovar")
 }
 
 func TestPortalServeOHtmxEmbutido(t *testing.T) {

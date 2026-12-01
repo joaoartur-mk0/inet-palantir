@@ -1,0 +1,341 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
+	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+	"github.com/joaoartur-mk0/inet-palantir/internal/normalize"
+	"github.com/joaoartur-mk0/inet-palantir/internal/portal"
+	"github.com/joaoartur-mk0/inet-palantir/internal/provision"
+	"github.com/joaoartur-mk0/inet-palantir/internal/sources/netbox"
+	"github.com/joaoartur-mk0/inet-palantir/internal/store"
+)
+
+// approvalLockWait é quanto a aprovação espera outro ciclo terminar.
+// approvalTimeout é o prazo da aprovação inteira: ela não é cancelada se
+// o navegador fechar no meio (o ciclo poderia parar no meio da gravação).
+var (
+	approvalLockWait = 60 * time.Second
+	approvalTimeout  = 10 * time.Minute
+)
+
+// decisionStore é o que as decisões leem e gravam no banco do Palantir.
+type decisionStore interface {
+	GetPendingItem(ctx context.Context, id int64) (store.PendingItem, error)
+	PendingItemsByObject(ctx context.Context, keys []string) ([]store.PendingItem, error)
+	SetPendingException(ctx context.Context, arg store.SetPendingExceptionParams) (int64, error)
+	ReopenPendingItem(ctx context.Context, arg store.ReopenPendingItemParams) (int64, error)
+	MarkPendingApplied(ctx context.Context, arg store.MarkPendingAppliedParams) (int64, error)
+	UpsertImportOverride(ctx context.Context, arg store.UpsertImportOverrideParams) error
+}
+
+// decisions é o portal.Decider do serve (M4.3).
+type decisions struct {
+	db   decisionStore
+	mode model.Mode // modes.approve_pending
+	log  *slog.Logger
+	// catalog lista sites e roles do NetBox.
+	catalog func(ctx context.Context) (sites, roles []model.CatalogItem, err error)
+	// cycle roda o ciclo da importação só do device, com o override.
+	cycle func(ctx context.Context, device string, ov map[string]importer.Override, mode model.Mode) (*cycleResult, error)
+	// journal registra a aprovação no journal do device (R2: só em apply).
+	journal func(ctx context.Context, deviceID int, msg string, mode model.Mode) error
+	// enqueueProvision põe o provision_device na fila de novo.
+	enqueueProvision func(ctx context.Context, netboxID int) (bool, error)
+}
+
+var _ portal.Decider = (*decisions)(nil)
+
+// approvable são os kinds que a aprovação resolve: device novo sem site
+// ou sem role.
+var approvable = []string{importer.UnresolvedNoSite, importer.UnresolvedNoRole}
+
+func decisionErr(status int, format string, a ...any) error {
+	return &portal.DecisionError{Status: status, Msg: fmt.Sprintf(format, a...)}
+}
+
+func (d *decisions) pending(ctx context.Context, id int64) (store.PendingItem, error) {
+	p, err := d.db.GetPendingItem(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return p, decisionErr(http.StatusNotFound, "pendência #%d não existe", id)
+	}
+	if err != nil {
+		return p, fmt.Errorf("ler a pendência %d: %w", id, err)
+	}
+	return p, nil
+}
+
+func (d *decisions) Choices(ctx context.Context) (sites, roles []portal.Choice, err error) {
+	s, r, err := d.catalog(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("sites e roles do netbox: %w", err)
+	}
+	conv := func(items []model.CatalogItem) []portal.Choice {
+		out := make([]portal.Choice, 0, len(items))
+		for _, i := range items {
+			out = append(out, portal.Choice{Slug: i.Slug, Name: i.Name})
+		}
+		return out
+	}
+	return conv(s), conv(r), nil
+}
+
+func (d *decisions) Exception(ctx context.Context, id int64, user string) (string, error) {
+	p, err := d.pending(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	n, err := d.db.SetPendingException(ctx, store.SetPendingExceptionParams{ID: id, DecidedBy: user})
+	if err != nil {
+		return "", fmt.Errorf("exceção da pendência %d: %w", id, err)
+	}
+	if n == 0 {
+		return "", decisionErr(http.StatusConflict, "a pendência #%d não está aberta (%s)", id, p.Status)
+	}
+	d.log.InfoContext(ctx, "pendência marcada como exceção", "usuario", user, "pendencia", id, "kind", p.Kind, "objeto", p.ObjectKey)
+	return fmt.Sprintf("pendência #%d marcada como exceção", id), nil
+}
+
+func (d *decisions) Reopen(ctx context.Context, id int64, user string) (string, error) {
+	p, err := d.pending(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	n, err := d.db.ReopenPendingItem(ctx, store.ReopenPendingItemParams{ID: id, DecidedBy: user})
+	if err != nil {
+		return "", fmt.Errorf("reabrir a pendência %d: %w", id, err)
+	}
+	if n == 0 {
+		return "", decisionErr(http.StatusConflict, "a pendência #%d não é uma exceção (%s)", id, p.Status)
+	}
+	d.log.InfoContext(ctx, "pendência reaberta", "usuario", user, "pendencia", id, "kind", p.Kind, "objeto", p.ObjectKey)
+	return fmt.Sprintf("pendência #%d reaberta", id), nil
+}
+
+func (d *decisions) Retry(ctx context.Context, id int64, user string) (string, error) {
+	p, err := d.pending(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if p.Kind != provision.PendingFailed {
+		return "", decisionErr(http.StatusConflict, "só um provisionamento que falhou (%s) pode ser repetido", provision.PendingFailed)
+	}
+	if p.Status != "open" {
+		return "", decisionErr(http.StatusConflict, "a pendência #%d não está aberta (%s)", id, p.Status)
+	}
+	netboxID, ok := strings.CutPrefix(p.ObjectKey, "netbox-device:")
+	devID, err := strconv.Atoi(netboxID)
+	if !ok || err != nil || devID <= 0 {
+		return "", decisionErr(http.StatusConflict, "pendência #%d sem o id do device no NetBox", id)
+	}
+	queued, err := d.enqueueProvision(ctx, devID)
+	if err != nil {
+		return "", err
+	}
+	d.log.InfoContext(ctx, "provisionamento repetido pelo portal", "usuario", user, "pendencia", id, "netbox_id", devID)
+	if !queued {
+		return fmt.Sprintf("o provisionamento do device %d já está rodando; a pendência fecha quando ele der certo", devID), nil
+	}
+	return fmt.Sprintf("provisionamento do device %d na fila; a pendência fecha quando ele der certo", devID), nil
+}
+
+// Approve cria o device novo com o site e a role escolhidos. Em apply, a
+// escolha fica em import_overrides (os próximos ciclos a usam até o device
+// existir) e o device ganha um registro no journal com quem aprovou; em
+// dry-run, nada é gravado (R2) e a resposta diz o que seria criado.
+func (d *decisions) Approve(ctx context.Context, id int64, user, site, role string) (string, error) {
+	p, err := d.pending(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	switch {
+	case !slices.Contains(approvable, p.Kind):
+		return "", decisionErr(http.StatusConflict, "pendência do tipo %s não se aprova: corrija no NetBox ou marque como exceção", p.Kind)
+	case p.Status != "open":
+		return "", decisionErr(http.StatusConflict, "a pendência #%d não está aberta (%s)", id, p.Status)
+	}
+	site, role = strings.TrimSpace(site), strings.TrimSpace(role)
+	switch {
+	case p.Kind == importer.UnresolvedNoSite && site == "":
+		return "", decisionErr(http.StatusBadRequest, "escolha o site")
+	case p.Kind == importer.UnresolvedNoRole && role == "":
+		return "", decisionErr(http.StatusBadRequest, "escolha a role")
+	}
+	sites, roles, err := d.catalog(ctx)
+	if err != nil {
+		return "", fmt.Errorf("sites e roles do netbox: %w", err)
+	}
+	has := func(items []model.CatalogItem, slug string) bool {
+		return slices.ContainsFunc(items, func(i model.CatalogItem) bool { return i.Slug == slug })
+	}
+	if site != "" && !has(sites, site) {
+		return "", decisionErr(http.StatusBadRequest, "site %q não existe no NetBox", site)
+	}
+	if role != "" && !has(roles, role) {
+		return "", decisionErr(http.StatusBadRequest, "role %q não existe no NetBox", role)
+	}
+
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), approvalTimeout)
+	defer cancel()
+	key := normalize.DeviceKey(p.ObjectKey)
+	ov := importer.Override{Site: site, Role: role, By: user}
+	// O ciclo recebe a escolha direto; ela só vai para import_overrides
+	// depois de o device ser criado, para uma aprovação que não chegou ao
+	// fim não ser aplicada depois por outro ciclo sem o journal.
+	r, err := d.cycle(ctx, p.ObjectKey, map[string]importer.Override{key: ov}, d.mode)
+	if errors.Is(err, errCycleBusy) {
+		return "", decisionErr(http.StatusConflict, "outro ciclo de importação ou reconcile em andamento; tente de novo em instantes")
+	}
+	if r == nil {
+		return "", fmt.Errorf("aprovar %s: %w", p.ObjectKey, err)
+	}
+	name := r.res.Devices[p.ObjectKey]
+	if name == "" {
+		name = p.ObjectKey
+	}
+	chosen := changesFor(r.res.Plan.Changes, name)
+	planned := name != "" && slices.ContainsFunc(r.res.Plan.Changes, func(c model.Change) bool {
+		return c.Kind == model.KindDevice && c.Key == name && c.Op == model.OpCreate
+	})
+	if d.mode != model.Apply {
+		if !planned {
+			return "", d.notCreated(ctx, id, p.ObjectKey, r.res)
+		}
+		return withWarnings(fmt.Sprintf("dry-run (modes.approve_pending): o device %s seria criado com site %s e role %s; nada foi gravado",
+			name, chosen[model.FieldSite], chosen[model.FieldRole]), err), nil
+	}
+	devID := r.applied.Created[model.RefKey(model.KindDevice, name)]
+	if devID == 0 {
+		if derr := d.decidedMeanwhile(ctx, id); derr != nil {
+			return "", derr
+		}
+		if !planned {
+			return "", d.notCreated(ctx, id, p.ObjectKey, r.res)
+		}
+		return "", fmt.Errorf("o device %s não foi criado no NetBox: %w", name, errors.Join(err, errors.New("veja a execução no portal")))
+	}
+	if oerr := d.db.UpsertImportOverride(ctx, store.UpsertImportOverrideParams{Device: key, Site: nonEmpty(site), Role: nonEmpty(role), DecidedBy: user}); oerr != nil {
+		d.log.WarnContext(ctx, "registrar a aprovação em import_overrides", "device", name, "erro", oerr.Error())
+	}
+	msg := fmt.Sprintf("Aprovado por %s no Palantir (pendência #%d): site %s, role %s.", user, id, chosen[model.FieldSite], chosen[model.FieldRole])
+	jerr := d.journal(ctx, devID, msg, d.mode)
+	if jerr != nil {
+		d.log.WarnContext(ctx, "journal da aprovação no netbox", "device", name, "erro", jerr.Error())
+	}
+	d.closeApproved(ctx, p.ObjectKey, user)
+	d.log.InfoContext(ctx, "pendência aprovada e device criado", "usuario", user, "pendencia", id, "device", name, "netbox_id", devID)
+	out := fmt.Sprintf("device %s criado no NetBox (id %d) com site %s e role %s", name, devID, chosen[model.FieldSite], chosen[model.FieldRole])
+	if jerr != nil {
+		out += "; o registro no journal falhou (veja o log)"
+	}
+	return withWarnings(out, err), nil
+}
+
+// notCreated explica por que o device não foi (nem seria) criado.
+func (d *decisions) notCreated(ctx context.Context, id int64, device string, res *importer.Result) error {
+	if derr := d.decidedMeanwhile(ctx, id); derr != nil {
+		return derr
+	}
+	why := unresolvedFor(res, device)
+	if why == "" {
+		why = "o device já existe no NetBox ou não foi lido pelas fontes"
+	}
+	return decisionErr(http.StatusConflict, "o device %s ainda não pode ser criado: %s", device, why)
+}
+
+// decidedMeanwhile: 409 se a pendência deixou de estar aberta enquanto o
+// ciclo esperava a trava (outra aprovação chegou antes).
+func (d *decisions) decidedMeanwhile(ctx context.Context, id int64) error {
+	if p, err := d.db.GetPendingItem(ctx, id); err == nil && p.Status != "open" {
+		return decisionErr(http.StatusConflict, "a pendência #%d já foi decidida (%s) por %s", id, p.Status, deref(p.DecidedBy))
+	}
+	return nil
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return "outro usuário"
+	}
+	return *s
+}
+
+// withWarnings acrescenta à mensagem o que falhou no ciclo sem impedir a
+// aprovação (uma fonte fora, uma mudança de outro objeto não gravada).
+func withWarnings(msg string, err error) string {
+	if err == nil {
+		return msg
+	}
+	return msg + "; avisos do ciclo: " + err.Error()
+}
+
+// closeApproved fecha as pendências de site e role do device: a aprovação
+// resolveu as duas.
+func (d *decisions) closeApproved(ctx context.Context, object, user string) {
+	items, err := d.db.PendingItemsByObject(ctx, []string{object})
+	if err != nil {
+		d.log.WarnContext(ctx, "fechar pendências aprovadas", "objeto", object, "erro", err.Error())
+		return
+	}
+	for _, it := range items {
+		if !slices.Contains(approvable, it.Kind) || (it.Status != "open" && it.Status != "approved") {
+			continue
+		}
+		if _, err := d.db.MarkPendingApplied(ctx, store.MarkPendingAppliedParams{ID: it.ID, DecidedBy: user}); err != nil {
+			d.log.WarnContext(ctx, "fechar pendência aprovada", "pendencia", it.ID, "erro", err.Error())
+		}
+	}
+}
+
+// changesFor devolve o valor planejado de cada campo do device.
+func changesFor(changes []model.Change, device string) map[string]string {
+	out := map[string]string{}
+	for _, c := range changes {
+		if c.Kind == model.KindDevice && c.Key == device {
+			out[c.Field] = c.To
+		}
+	}
+	return out
+}
+
+// unresolvedFor junta o que ainda impede o device de ser criado.
+func unresolvedFor(res *importer.Result, device string) string {
+	var why []string
+	for _, u := range res.Unresolved {
+		if u.Key == device {
+			why = append(why, u.Detail)
+		}
+	}
+	return strings.Join(why, "; ")
+}
+
+func nonEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+// newDecisions monta as decisões do serve.
+func newDecisions(cfgMode model.Mode, db pgImportStore, nb *netbox.Store, run func(ctx context.Context, device string, ov map[string]importer.Override, mode model.Mode) (*cycleResult, error),
+	enqueue func(ctx context.Context, netboxID int) (bool, error), log *slog.Logger) *decisions {
+	return &decisions{
+		db: db, mode: cfgMode, log: log.With("component", "decisoes"),
+		catalog: nb.SitesAndRoles,
+		cycle:   run,
+		journal: func(ctx context.Context, id int, msg string, mode model.Mode) error {
+			return nb.Journal(ctx, id, netbox.JournalInfo, msg, mode)
+		},
+		enqueueProvision: enqueue,
+	}
+}

@@ -34,6 +34,7 @@ type Querier interface {
 	GetDeviceIDMapByNetBoxID(ctx context.Context, netboxID *int32) (IDMap, error)
 	GetIDMap(ctx context.Context, arg GetIDMapParams) (IDMap, error)
 	GetImportRun(ctx context.Context, id int64) (ImportRun, error)
+	GetPendingItem(ctx context.Context, id int64) (PendingItem, error)
 	// Vale a linha mais recente de cada versão: o provider do goose apaga a linha
 	// ao reverter, mas a API antiga registra a reversão com is_applied = false.
 	// A versão 0 é a linha inicial que o goose cria junto com a tabela.
@@ -58,6 +59,7 @@ type Querier interface {
 	LatestImportRunByTrigger(ctx context.Context, triggers []string) (ImportRun, error)
 	// O job mais recente de cada tipo, para a página inicial e o /api/v1/status.
 	LatestJobs(ctx context.Context) ([]LatestJobsRow, error)
+	ListImportOverrides(ctx context.Context) ([]ImportOverride, error)
 	// As linhas de uma execução, na ordem em que foram geradas.
 	ListImportRows(ctx context.Context, runID int64) ([]ImportRow, error)
 	// As execuções mais recentes primeiro.
@@ -65,12 +67,16 @@ type Querier interface {
 	ListOpenFindings(ctx context.Context, maxItems int32) ([]Finding, error)
 	// Pendências por status (vazio: todas), as vistas mais recentemente primeiro.
 	ListPendingItems(ctx context.Context, arg ListPendingItemsParams) ([]PendingItem, error)
+	// Fecha uma pendência aprovada e gravada no NetBox.
+	MarkPendingApplied(ctx context.Context, arg MarkPendingAppliedParams) (int64, error)
 	// Outros devices do NetBox ligados ao mesmo device do LibreNMS: antes de
 	// desativar ou remover, o vínculo pode já ser de um device recriado.
 	OtherDevicesWithLibreNMSID(ctx context.Context, arg OtherDevicesWithLibreNMSIDParams) ([]int32, error)
 	// Pendências e findings de um objeto (chave exata ou netbox-device:<id>).
 	PendingItemsByObject(ctx context.Context, keys []string) ([]PendingItem, error)
 	ProvisioningLogByDevice(ctx context.Context, arg ProvisioningLogByDeviceParams) ([]ProvisioningLog, error)
+	// Volta uma exceção para aberta.
+	ReopenPendingItem(ctx context.Context, arg ReopenPendingItemParams) (int64, error)
 	// Fecha a pendência aberta de @kind para o objeto, sem decisão humana: o
 	// motivo deixou de existir (ex.: o device ganhou a tag monitorar).
 	ResolvePendingItem(ctx context.Context, arg ResolvePendingItemParams) (int64, error)
@@ -86,6 +92,9 @@ type Querier interface {
 	// Linhas de uma execução, filtradas por planilha (vazio: todas), por ação
 	// (vazio: todas) e por objeto (trecho, sem diferenciar caixa).
 	SearchImportRows(ctx context.Context, arg SearchImportRowsParams) ([]ImportRow, error)
+	// Marca uma pendência aberta como exceção aceita. O reconcile não a fecha
+	// nem a reabre (só itens open são fechados sozinhos).
+	SetPendingException(ctx context.Context, arg SetPendingExceptionParams) (int64, error)
 	// Só leitura: o /readyz nunca cria tabela. Resolve o nome pelo search_path,
 	// como os SELECT abaixo.
 	TableExists(ctx context.Context, name string) (bool, error)
@@ -99,6 +108,8 @@ type Querier interface {
 	// com os mesmos valores não cria linha nova; valores nulos não apagam os já
 	// conhecidos.
 	UpsertIDMap(ctx context.Context, arg UpsertIDMapParams) (IDMap, error)
+	// Guarda o site ou a role escolhidos; o que não veio continua como estava.
+	UpsertImportOverride(ctx context.Context, arg UpsertImportOverrideParams) error
 	// Registra o que a importação não resolveu sozinha (ADR 0006). Idempotente
 	// (R3): um item aberto com a mesma chave só atualiza last_seen e o valor
 	// observado; um item já resolvido vira histórico e o novo abre outra linha
