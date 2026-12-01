@@ -68,7 +68,7 @@ func (f *fakeProvisioner) calls() []int {
 func clienteComProvisionamento(t *testing.T, prov *Provisioning) (context.Context, *Client) {
 	t.Helper()
 	ctx, pool, _ := novoCliente(t)
-	c, err := NewClient(pool, config.Defaults().Concurrency, slog.New(slog.DiscardHandler), prov, nil)
+	c, err := NewClient(pool, config.Defaults().Concurrency, slog.New(slog.DiscardHandler), prov, nil, nil)
 	require.NoError(t, err)
 	return ctx, c
 }

@@ -37,7 +37,7 @@ func clienteComReconcile(t *testing.T, rec *Reconciling) (context.Context, *Clie
 	t.Helper()
 	ctx, pool, _ := novoCliente(t)
 	prov := &Provisioning{Service: &fakeProvisioner{}, RemovalGrace: time.Hour, Debounce: time.Hour}
-	c, err := NewClient(pool, config.Defaults().Concurrency, slog.New(slog.DiscardHandler), prov, rec)
+	c, err := NewClient(pool, config.Defaults().Concurrency, slog.New(slog.DiscardHandler), prov, rec, nil)
 	require.NoError(t, err)
 	return ctx, c
 }
