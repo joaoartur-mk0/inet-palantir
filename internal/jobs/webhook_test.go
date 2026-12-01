@@ -24,7 +24,7 @@ func novoCliente(t *testing.T) (context.Context, *pgxpool.Pool, *Client) {
 	t.Cleanup(pool.Close)
 	_, err = store.Migrate(ctx, pool)
 	require.NoError(t, err)
-	c, err := NewClient(pool, config.Defaults().Concurrency, slog.New(slog.DiscardHandler), nil, nil)
+	c, err := NewClient(pool, config.Defaults().Concurrency, slog.New(slog.DiscardHandler), nil, nil, nil)
 	require.NoError(t, err)
 	return ctx, pool, c
 }

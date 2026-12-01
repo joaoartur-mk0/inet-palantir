@@ -1,0 +1,20 @@
+Palantir: resumo de 30/11 08:00 a 01/12 08:00
+Modos: importação dry-run, reconcile apply, provisionamento dry-run, aprovação apply
+
+Pendências: 5 novas, 12 abertas
+- import_sem_site: 4 (SW-NOVO-01, SW-NOVO-02, SW-NOVO-03, …)
+- provision_failed: 1 (netbox-device:42)
+Decisões: 1 aprovada (chefe), 2 exceções (chefe); 5 resolvidas sozinhas
+
+Provisionamento:
+- librenms ensure: 3 simulada (dry-run)
+- netdisco discover: 1 erro, 2 ok (apply)
+
+Ciclos:
+- aprovacao: 1 execuções (apply), 9 mudanças gravadas
+- reconcile-agendado: 720 execuções (apply), 12 mudanças gravadas, 2 não gravadas
+- import: 1 execuções (dry-run), 30 mudanças planejadas, nada gravado
+
+Findings abertos: collect_failed 2
+
+Portal: https://palantir.example.net/pendencias

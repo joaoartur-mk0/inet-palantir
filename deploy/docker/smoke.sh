@@ -3,7 +3,8 @@
 # serviço, idempotência da migração, cadastro do seed, coleta (só leitura)
 # do Netdisco, do LibreNMS e do NetBox e importação automática no NetBox
 # local (dry-run, apply e reaplicação sem mudanças), reconcile,
-# provisionamento, portal (viewer e approver) e decisões sobre pendências.
+# provisionamento, portal (viewer e approver), decisões sobre pendências e
+# resumo diário.
 set -euo pipefail
 cd "$(dirname "$0")"
 compose=(docker compose -f docker-compose.yml)
@@ -176,6 +177,13 @@ if [[ "$pid" =~ ^[0-9]+$ ]]; then
 else
   falha "nenhuma pendência aberta para testar as decisões"
 fi
+
+# Resumo diário (M4.5): o palantir summary lê o banco e, com --send e
+# telegram.mode: log, só registra a mensagem no log.
+resumo=$("${compose[@]}" exec -T palantir palantir summary --send --config /etc/inet-palantir/config.yaml --secrets /etc/inet-palantir/secrets.yaml 2>&1)
+echo "$resumo" | grep -q "Pendências: " && echo "$resumo" | grep -q "Ciclos:" && echo "$resumo" | grep -q "só registrado no log" \
+  && ok "resumo diário: $(echo "$resumo" | sed -n 's/^Pendências: //p')" || falha "resumo diário: $(echo "$resumo" | head -c 300)"
+echo "$resumo" | grep -Eq "nbt_|Bearer|bot[0-9]+:" && falha "resumo com segredo (R10)" || ok "resumo sem segredo (R10)"
 
 if (( falhas > 0 )); then
   echo "$falhas verificação(ões) falharam"

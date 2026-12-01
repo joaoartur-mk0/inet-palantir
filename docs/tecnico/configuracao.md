@@ -35,7 +35,7 @@ O Palantir lê dois arquivos na inicialização:
 | `schedules.reconcile` | `2m` | intervalo do reconcile agendado (decisão de 2026-11-30), além do ciclo 2 minutos depois de cada evento do NetBox; duração Go; mínimo `1m` (R12) |
 | `schedules.collect_routeros`, `collect_huawei` | `1h` | duração Go (`30m`, `1h`); mínimo `1m` (R12) |
 | `schedules.collect_zte` | `6h` | idem |
-| `schedules.daily_summary` | `08:00` | `HH:MM` |
+| `schedules.daily_summary` | `08:00` | `HH:MM`, no fuso do LXC; horário do resumo diário ([jobs.md](jobs.md#resumo-diário-05)) |
 | `concurrency.collectors` | `8` | ≥ 1 (R12) |
 | `concurrency.per_device_timeout` | `60s` | > 0 (R12); também limita o total das leituras de um device num observador |
 | `telegram.mode` | `log` | `send` ou `log`; `send` exige `chat_id` e `telegram_bot_token` |

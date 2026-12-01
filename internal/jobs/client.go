@@ -51,8 +51,12 @@ var errStopped = errors.New("jobs já desligados")
 // registerWorkers adiciona os workers de cada job e devolve quantos foram
 // registrados. Sem prov, os de provisionamento ficam de fora; sem rec, o
 // reconcile.
-func registerWorkers(workers *river.Workers, prov *Provisioning, rec *Reconciling, pool *pgxpool.Pool, log *slog.Logger) int {
+func registerWorkers(workers *river.Workers, prov *Provisioning, rec *Reconciling, sum *Summarizing, pool *pgxpool.Pool, log *slog.Logger) int {
 	n := 0
+	if sum != nil {
+		river.AddWorker(workers, &summaryWorker{sum: sum})
+		n++
+	}
 	if prov != nil {
 		n += addProvisionWorkers(workers, prov, rec, pool, log)
 	}
@@ -65,11 +69,12 @@ func registerWorkers(workers *river.Workers, prov *Provisioning, rec *Reconcilin
 
 // NewClient cria o cliente River. A fila collect usa concurrency.collectors
 // para limitar a carga na rede (R12). prov liga os jobs de provisionamento
-// (0.4) e rec o reconcile agendado e por evento (0.5); sem nenhum worker
+// (0.4), rec o reconcile agendado e por evento (0.5) e sum o resumo
+// diário (0.5); sem nenhum worker
 // registrado, o cliente só insere jobs e não processa filas.
-func NewClient(pool *pgxpool.Pool, conc config.Concurrency, log *slog.Logger, prov *Provisioning, rec *Reconciling) (*Client, error) {
+func NewClient(pool *pgxpool.Pool, conc config.Concurrency, log *slog.Logger, prov *Provisioning, rec *Reconciling, sum *Summarizing) (*Client, error) {
 	workers := river.NewWorkers()
-	n := registerWorkers(workers, prov, rec, pool, log)
+	n := registerWorkers(workers, prov, rec, sum, pool, log)
 
 	cfg := &river.Config{
 		Logger:          log.With("component", "river"),
@@ -86,7 +91,10 @@ func NewClient(pool *pgxpool.Pool, conc config.Concurrency, log *slog.Logger, pr
 			cfg.Queues[QueueProvision] = river.QueueConfig{MaxWorkers: max(prov.Concurrency, 1)}
 		}
 		if rec != nil && rec.Interval > 0 {
-			cfg.PeriodicJobs = []*river.PeriodicJob{reconcilePeriodic(rec)}
+			cfg.PeriodicJobs = append(cfg.PeriodicJobs, reconcilePeriodic(rec))
+		}
+		if sum != nil {
+			cfg.PeriodicJobs = append(cfg.PeriodicJobs, summaryPeriodic(sum))
 		}
 	}
 

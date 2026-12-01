@@ -19,6 +19,12 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ### Funcionalidades
 
+- Resumo diário (M4.5): o job `daily_summary` manda todo dia, no horário
+  de `schedules.daily_summary` (fuso do LXC), as pendências novas das
+  últimas 24 horas, as decisões, o provisionamento, as mudanças por gatilho
+  e modo e os findings abertos, com o link do portal. Único por dia; o
+  envio segue `telegram.mode`. `palantir summary [--send]` mostra e envia
+  o mesmo resumo (R3, R10).
 - Decisões sobre pendências no portal (M4.3): approver aprova um device
   novo sem site ou sem role escolhendo os dois da lista do NetBox, e o
   Palantir o cria na hora em `modes.approve_pending` (padrão dry-run), com
