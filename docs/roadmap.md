@@ -2,7 +2,7 @@
 
 Cada versão fecha um conjunto de tarefas da seção 9 de [desenvolvimento.md](desenvolvimento.md) que entrega algo utilizável. As tarefas são os passos de cada versão: cada uma é um commit (ou PR) registrado em `[Não lançado]` no [CHANGELOG](../CHANGELOG.md).
 
-Uma versão é lançada quando todas as tarefas dela estão prontas, `make check` e `make docker-test` passam e o CHANGELOG foi atualizado; então `VERSION` recebe `X.Y.0` e a tag `vX.Y.0` é criada. Correções em versão já instalada geram patch.
+Uma versão é lançada quando todas as tarefas dela estão prontas, `make check` e `make docker-test` passam e o CHANGELOG foi atualizado; então `VERSION` recebe `X.Y.0`, o `README.md` passa a apontar a nova versão e a tag `vX.Y.0` é criada. Correções em versão já instalada geram patch.
 
 | Versão | Nome | Tarefas | Status |
 | --- | --- | --- | --- |
