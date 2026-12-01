@@ -43,9 +43,6 @@ type Data struct {
 	Runs         []store.SummaryRunsRow
 }
 
-// maxSamples limita os exemplos de pendências novas.
-const maxSamples = 50
-
 // Collect lê o banco para o período [until-24h, until].
 func Collect(ctx context.Context, q Querier, until time.Time, modes Modes, portalURL string) (Data, error) {
 	d := Data{Since: until.Add(-24 * time.Hour), Until: until, Modes: modes, PortalURL: portalURL}
@@ -54,7 +51,7 @@ func Collect(ctx context.Context, q Querier, until time.Time, modes Modes, porta
 	if d.NewByKind, err = q.SummaryNewPendingByKind(ctx, since); err != nil {
 		return d, fmt.Errorf("pendências novas: %w", err)
 	}
-	if d.Samples, err = q.SummaryNewPendingSamples(ctx, store.SummaryNewPendingSamplesParams{Since: since, MaxItems: maxSamples}); err != nil {
+	if d.Samples, err = q.SummaryNewPendingSamples(ctx, store.SummaryNewPendingSamplesParams{Since: since, PerKind: samplesPerKind}); err != nil {
 		return d, fmt.Errorf("exemplos de pendências: %w", err)
 	}
 	if d.Decisions, err = q.SummaryDecisions(ctx, since); err != nil {

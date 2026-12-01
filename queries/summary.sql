@@ -9,11 +9,17 @@ GROUP BY kind
 ORDER BY total DESC, kind;
 
 -- name: SummaryNewPendingSamples :many
+-- Até @per_kind exemplos de cada tipo, os mais recentes: um tipo com muitos
+-- itens não tira os exemplos dos outros.
 SELECT kind, object_key
-FROM pending_items
-WHERE first_seen >= @since
-ORDER BY first_seen DESC, id DESC
-LIMIT @max_items;
+FROM (
+    SELECT kind, object_key, first_seen, id,
+           row_number() OVER (PARTITION BY kind ORDER BY first_seen DESC, id DESC) AS n
+    FROM pending_items
+    WHERE first_seen >= @since
+) s
+WHERE n <= @per_kind::int
+ORDER BY kind, first_seen DESC, id DESC;
 
 -- name: SummaryDecisions :many
 -- Decisões desde @since: as de pessoas (exceção, aprovação, reabertura) e

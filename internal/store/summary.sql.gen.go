@@ -85,15 +85,19 @@ func (q *Queries) SummaryNewPendingByKind(ctx context.Context, since pgtype.Time
 
 const summaryNewPendingSamples = `-- name: SummaryNewPendingSamples :many
 SELECT kind, object_key
-FROM pending_items
-WHERE first_seen >= $1
-ORDER BY first_seen DESC, id DESC
-LIMIT $2
+FROM (
+    SELECT kind, object_key, first_seen, id,
+           row_number() OVER (PARTITION BY kind ORDER BY first_seen DESC, id DESC) AS n
+    FROM pending_items
+    WHERE first_seen >= $1
+) s
+WHERE n <= $2::int
+ORDER BY kind, first_seen DESC, id DESC
 `
 
 type SummaryNewPendingSamplesParams struct {
-	Since    pgtype.Timestamptz
-	MaxItems int32
+	Since   pgtype.Timestamptz
+	PerKind int32
 }
 
 type SummaryNewPendingSamplesRow struct {
@@ -101,8 +105,10 @@ type SummaryNewPendingSamplesRow struct {
 	ObjectKey string
 }
 
+// Até @per_kind exemplos de cada tipo, os mais recentes: um tipo com muitos
+// itens não tira os exemplos dos outros.
 func (q *Queries) SummaryNewPendingSamples(ctx context.Context, arg SummaryNewPendingSamplesParams) ([]SummaryNewPendingSamplesRow, error) {
-	rows, err := q.db.Query(ctx, summaryNewPendingSamples, arg.Since, arg.MaxItems)
+	rows, err := q.db.Query(ctx, summaryNewPendingSamples, arg.Since, arg.PerKind)
 	if err != nil {
 		return nil, err
 	}

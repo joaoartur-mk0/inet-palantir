@@ -70,7 +70,7 @@ Registrado pelo `serve` (M4.1). Roda o mesmo ciclo do `palantir import` ([cli.md
 
 ## Resumo diário (0.5)
 
-Registrado pelo `serve` (M4.5). O `daily_summary` é um job periódico do River com agenda própria: todo dia no horário de `schedules.daily_summary` (padrão `08:00`), no fuso do LXC (`timedatectl`). O argumento é o dia (`AAAA-MM-DD`) e o job é único por dia em qualquer estado: um reinício do `serve` não manda o mesmo resumo duas vezes (R3). Até 3 tentativas, com prazo de 2 min cada (R12).
+Registrado pelo `serve` (M4.5). O `daily_summary` é um job periódico do River com agenda própria: todo dia no horário de `schedules.daily_summary` (padrão `08:00`), no fuso do LXC (`timedatectl`). O argumento é o dia (`AAAA-MM-DD`) e o job é único por dia em qualquer estado: um reinício do `serve` não manda o mesmo resumo duas vezes (R3). Ao subir, o `serve` confere o dia: se o horário de hoje já passou e o resumo do dia ainda não saiu (o serviço estava fora no horário, num deploy por exemplo), ele sai na hora. Até 3 tentativas, com prazo de 2 min cada (R12).
 
 O resumo cobre as 24 horas anteriores e só lê o banco do Palantir:
 

@@ -63,3 +63,14 @@ func TestR3_ResumoUmaVezPorDia(t *testing.T) {
 	time.Sleep(500 * time.Millisecond)
 	assert.Equal(t, 1, fs.count())
 }
+
+func TestResumoPerdidoSaiAoSubirOServe(t *testing.T) {
+	brt := time.FixedZone("BRT", -3*3600)
+	s := &Summarizing{Hour: 8, Loc: brt}
+	args, _ := s.argsAt(time.Date(2026, 12, 1, 6, 0, 0, 0, brt))
+	assert.Nil(t, args, "de madrugada, espera o horário")
+	args, _ = s.argsAt(time.Date(2026, 12, 1, 8, 1, 0, 0, brt))
+	assert.Equal(t, DailySummaryArgs{Day: "2026-12-01"}, args, "depois do horário (serve fora às 08:00): sai agora")
+	args, _ = s.argsAt(time.Date(2026, 12, 2, 1, 0, 0, 0, time.UTC)) // 22:00 BRT do dia 1
+	assert.Equal(t, DailySummaryArgs{Day: "2026-12-01"}, args, "o dia é o do fuso do serve")
+}

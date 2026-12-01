@@ -77,11 +77,24 @@ func (s *Summarizing) location() *time.Location {
 	return s.Loc
 }
 
-// summaryPeriodic agenda o resumo de cada dia.
+// summaryPeriodic agenda o resumo de cada dia. Também roda ao subir o
+// serve: se o horário de hoje já passou (o serve estava fora às 08:00, num
+// deploy por exemplo), o resumo do dia sai agora; a unicidade por dia
+// impede o segundo envio.
 func summaryPeriodic(s *Summarizing) *river.PeriodicJob {
 	loc := s.location()
 	return river.NewPeriodicJob(dailyAt{hour: s.Hour, minute: s.Minute, loc: loc},
-		func() (river.JobArgs, *river.InsertOpts) {
-			return DailySummaryArgs{Day: time.Now().In(loc).Format(time.DateOnly)}, nil
-		}, nil)
+		func() (river.JobArgs, *river.InsertOpts) { return s.argsAt(time.Now()) },
+		&river.PeriodicJobOpts{RunOnStart: true})
+}
+
+// argsAt é o job do dia de now, ou nil antes do horário de hoje (ao subir
+// o serve de madrugada, o resumo espera o horário).
+func (s *Summarizing) argsAt(now time.Time) (river.JobArgs, *river.InsertOpts) {
+	lt := now.In(s.location())
+	at := time.Date(lt.Year(), lt.Month(), lt.Day(), s.Hour, s.Minute, 0, 0, s.location())
+	if lt.Before(at) {
+		return nil, nil
+	}
+	return DailySummaryArgs{Day: lt.Format(time.DateOnly)}, nil
 }

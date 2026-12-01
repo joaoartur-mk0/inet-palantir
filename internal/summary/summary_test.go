@@ -72,12 +72,13 @@ func TestResumoDeDiaSemNovidade(t *testing.T) {
 	assert.NotContains(t, txt, "Portal:")
 }
 
-func TestResumoCabeNoTelegram(t *testing.T) {
+func TestResumoGrandeComecaPeloEssencial(t *testing.T) {
 	d := dia()
 	for range 2000 {
 		d.NewByKind = append(d.NewByKind, store.SummaryNewPendingByKindRow{Kind: "import_duplicado", Total: 1})
 	}
-	// O notify corta acima de 4096; o resumo continua legível no começo.
+	// O texto passa de 4096 caracteres; o notify o corta, e o essencial
+	// (período, modos, totais) vem primeiro.
 	assert.Greater(t, len([]rune(Text(d, time.UTC))), 4096)
 	assert.Contains(t, Text(d, time.UTC)[:200], "Modos:")
 }

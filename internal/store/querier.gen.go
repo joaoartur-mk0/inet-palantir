@@ -103,6 +103,8 @@ type Querier interface {
 	// Consultas do resumo diário (tarefa M4.5). Só leitura.
 	// Pendências abertas pela primeira vez desde @since, por tipo.
 	SummaryNewPendingByKind(ctx context.Context, since pgtype.Timestamptz) ([]SummaryNewPendingByKindRow, error)
+	// Até @per_kind exemplos de cada tipo, os mais recentes: um tipo com muitos
+	// itens não tira os exemplos dos outros.
 	SummaryNewPendingSamples(ctx context.Context, arg SummaryNewPendingSamplesParams) ([]SummaryNewPendingSamplesRow, error)
 	SummaryOpenFindingsByKind(ctx context.Context) ([]SummaryOpenFindingsByKindRow, error)
 	SummaryOpenPending(ctx context.Context) (int32, error)
