@@ -117,7 +117,8 @@ func approveChoice(c *gin.Context) (site, role string, err error) {
 		Site string `json:"site"`
 		Role string `json:"role"`
 	}
-	if err := json.NewDecoder(io.LimitReader(c.Request.Body, 4096)).Decode(&body); err != nil {
+	// Corpo vazio é escolha vazia: o Approve diz o que falta.
+	if err := json.NewDecoder(io.LimitReader(c.Request.Body, 4096)).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
 		return "", "", &DecisionError{Status: http.StatusBadRequest, Msg: "corpo JSON inválido: use {\"site\": \"...\", \"role\": \"...\"}"}
 	}
 	return body.Site, body.Role, nil
