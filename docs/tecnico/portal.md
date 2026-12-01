@@ -34,7 +34,7 @@ As listas têm limite de 500 itens e cada consulta, de 10 s. Todo texto vindo da
 
 ## Mapa físico
 
-Cada ciclo completo de importação ou reconcile (também em dry-run) grava a foto da topologia em `observed_snapshots` (`source = topologia`, só a mais recente): devices do NetBox, cabos instalados, enlaces observados (LLDP, CDP, MNDP) e o estado das portas desses enlaces. O ciclo de um device só (aprovação, `--device`) não substitui a foto. A página só lê essa foto; nada vai ao NetBox nem às ferramentas a cada acesso (R4).
+Cada ciclo completo de importação ou reconcile (também em dry-run) grava, depois da gravação no NetBox, a foto da topologia em `observed_snapshots` (`source = topologia`, só a mais recente): devices do NetBox, cabos instalados (com os criados no próprio ciclo), enlaces observados (LLDP, CDP, MNDP) e o estado das portas desses enlaces. O ciclo de um device só (aprovação, `--device`) e o ciclo com uma fonte fora não substituem a foto: ela fica com a data do último ciclo completo com todas as fontes, mostrada na página. A página só lê essa foto; nada vai ao NetBox nem às ferramentas a cada acesso (R4).
 
 O mapa de um POP mostra os devices dele e, esmaecidos, os de outros POPs ligados a eles. Cada enlace tem um estado:
 
@@ -46,7 +46,7 @@ O mapa de um POP mostra os devices dele e, esmaecidos, os de outros POPs ligados
 | `sem-cabo` | enlace visto pelas duas pontas sem cabo no NetBox (por exemplo, cabo divergente ou interface que não aceita cabo) | laranja tracejado |
 | `duvida` | enlace visto por um lado só | roxo pontilhado |
 
-Se uma fonte não respondeu no último ciclo, a página avisa que enlaces e estados podem estar incompletos. Clicar num enlace mostra as portas, a origem e o cabo do NetBox; clicar num device abre `/equipamento`. O layout é o `cose` do próprio Cytoscape, sem extensões; o mapa mostra devices e enlaces, não cada porta.
+Clicar num enlace mostra as portas, a origem e o cabo do NetBox; clicar num device abre `/equipamento`. O layout é o `cose` do próprio Cytoscape, sem extensões; o mapa mostra devices e enlaces, não cada porta.
 
 ## Gerência
 

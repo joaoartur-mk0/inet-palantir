@@ -6,6 +6,7 @@ package topology
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
@@ -50,9 +51,6 @@ type Snapshot struct {
 	Devices []Device        `json:"devices"`
 	Links   []Link          `json:"links"`
 	Ports   map[string]Port `json:"ports,omitempty"` // model.InterfaceKey com nomes do NetBox
-	// Unavailable são as fontes que não responderam no ciclo: o mapa avisa
-	// que enlaces e estados podem estar incompletos.
-	Unavailable []string `json:"unavailable,omitempty"`
 }
 
 func linkKey(a, b End) (string, End, End) {
@@ -66,12 +64,16 @@ func linkKey(a, b End) (string, End, End) {
 // Build monta a foto: devices e cabos do NetBox (nb), enlaces e estado das
 // portas observados (view). names leva o nome do device na visão ao nome
 // no NetBox (importer.Result.Devices); enlace de device fora do NetBox não
-// entra.
-func Build(view *model.View, nb *model.Intended, names map[string]string, at time.Time) Snapshot {
+// entra. applied são as mudanças gravadas no NetBox neste ciclo (apply):
+// os devices e cabos criados entram já, sem esperar a próxima leitura.
+func Build(view *model.View, nb *model.Intended, names map[string]string, applied []model.Change, at time.Time) Snapshot {
 	s := Snapshot{TakenAt: at, Ports: map[string]Port{}}
+	known := map[string]bool{}
 	for _, d := range nb.Devices {
+		known[d.Name] = true
 		s.Devices = append(s.Devices, Device{Name: d.Name, Site: d.Site, Role: d.Role, Platform: d.Platform, Status: d.Status, NetBoxID: d.IDs.NetBox})
 	}
+	s.Devices = append(s.Devices, createdDevices(applied, nb.Catalog, known)...)
 	links := map[string]*Link{}
 	var order []string
 	add := func(a, b End) *Link {
@@ -88,6 +90,14 @@ func Build(view *model.View, nb *model.Intended, names map[string]string, at tim
 		l := add(End(c.A), End(c.B))
 		l.Cable, l.CableID = true, c.NetBoxID
 		l.Source = cmp.Or(l.Source, string(c.Source))
+	}
+	for _, c := range applied {
+		if c.Kind != model.KindCable || c.Op != model.OpCreate {
+			continue
+		}
+		if a, b, ok := cableEnds(c.Key); ok {
+			add(a, b).Cable = true
+		}
 	}
 	inNB := func(view string) (string, bool) {
 		n, ok := names[view]
@@ -122,11 +132,56 @@ func Build(view *model.View, nb *model.Intended, names map[string]string, at tim
 			s.Ports[k] = Port{OperUp: i.OperUp, AdminUp: i.AdminUp}
 		}
 	}
-	for _, u := range view.Unavailable {
-		s.Unavailable = append(s.Unavailable, string(u.Source))
-	}
-	slices.Sort(s.Unavailable)
 	return s
+}
+
+// cableEnds lê as pontas da chave de um cabo planejado
+// ("DEV|if~DEV|if", a do importer).
+func cableEnds(key string) (End, End, bool) {
+	a, b, ok := strings.Cut(key, "~")
+	if !ok {
+		return End{}, End{}, false
+	}
+	end := func(k string) (End, bool) {
+		d, i, ok := strings.Cut(k, "|")
+		return End{d, i}, ok && d != "" && i != ""
+	}
+	ea, okA := end(a)
+	eb, okB := end(b)
+	return ea, eb, okA && okB
+}
+
+// createdDevices são os devices criados no ciclo, com o site e a role
+// gravados (o site pelo nome, como vem do NetBox).
+func createdDevices(applied []model.Change, cat model.Catalog, known map[string]bool) []Device {
+	siteName := map[string]string{}
+	for _, st := range cat.Sites {
+		siteName[st.Slug] = st.Name
+	}
+	byName := map[string]*Device{}
+	var order []string
+	for _, c := range applied {
+		if c.Kind != model.KindDevice || c.Op != model.OpCreate || known[c.Key] {
+			continue
+		}
+		d, ok := byName[c.Key]
+		if !ok {
+			d = &Device{Name: c.Key}
+			byName[c.Key] = d
+			order = append(order, c.Key)
+		}
+		switch c.Field {
+		case model.FieldSite:
+			d.Site = cmp.Or(siteName[c.To], c.To)
+		case model.FieldRole:
+			d.Role = c.To
+		}
+	}
+	out := make([]Device, 0, len(order))
+	for _, n := range order {
+		out = append(out, *byName[n])
+	}
+	return out
 }
 
 // Estados de uma aresta do mapa.
@@ -161,12 +216,11 @@ type Edge struct {
 
 // Map é o mapa de um POP.
 type Map struct {
-	Site        string    `json:"site"`
-	TakenAt     time.Time `json:"taken_at"`
-	Sites       []string  `json:"sites"`
-	Nodes       []Node    `json:"nodes"`
-	Edges       []Edge    `json:"edges"`
-	Unavailable []string  `json:"unavailable,omitempty"`
+	Site    string    `json:"site"`
+	TakenAt time.Time `json:"taken_at"`
+	Sites   []string  `json:"sites"`
+	Nodes   []Node    `json:"nodes"`
+	Edges   []Edge    `json:"edges"`
 }
 
 func state(l Link, ports map[string]Port) string {
@@ -190,7 +244,7 @@ func state(l Link, ports map[string]Port) string {
 // BuildMap monta o mapa de um site: os devices dele, os enlaces que tocam
 // um deles e, como vizinhos, os devices de outros sites na outra ponta.
 func BuildMap(s Snapshot, site string) Map {
-	m := Map{Site: site, TakenAt: s.TakenAt, Unavailable: s.Unavailable, Nodes: []Node{}, Edges: []Edge{}}
+	m := Map{Site: site, TakenAt: s.TakenAt, Sites: []string{}, Nodes: []Node{}, Edges: []Edge{}}
 	bySite := map[string]Device{}
 	sites := map[string]bool{}
 	for _, d := range s.Devices {

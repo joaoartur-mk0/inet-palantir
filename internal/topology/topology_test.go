@@ -47,7 +47,6 @@ func cenario() (*model.View, *model.Intended, map[string]string) {
 			// device fora do NetBox: não entra.
 			{A: ref("desconhecido", "eth0"), B: ref("rb-centro-01", "ether5"), BothSides: true},
 		},
-		Unavailable: []model.SourceError{{Source: "librenms"}},
 	}
 	names := map[string]string{"rb-centro-01": "RB-CENTRO-01", "sw-centro-01": "SW-CENTRO-01", "sw-centro-02": "SW-CENTRO-02"}
 	return view, nb, names
@@ -63,7 +62,7 @@ func estados(m Map) map[string]string {
 
 func TestMapaDoPOPComOsEstados(t *testing.T) {
 	view, nb, names := cenario()
-	s := Build(view, nb, names, time.Unix(0, 0))
+	s := Build(view, nb, names, nil, time.Unix(0, 0))
 	m := BuildMap(s, "pop-centro")
 
 	assert.Equal(t, map[string]string{
@@ -83,12 +82,11 @@ func TestMapaDoPOPComOsEstados(t *testing.T) {
 	assert.True(t, foreign["RB-NORTE-01"], "vizinho de outro POP")
 	assert.False(t, foreign["RB-CENTRO-01"])
 	assert.Equal(t, []string{"pop-centro", "pop-norte"}, m.Sites)
-	assert.Equal(t, []string{"librenms"}, m.Unavailable, "o mapa avisa a fonte que faltou")
 }
 
 func TestMapaDeOutroPOPSoComOQueEncostaNele(t *testing.T) {
 	view, nb, names := cenario()
-	m := BuildMap(Build(view, nb, names, time.Unix(0, 0)), "pop-norte")
+	m := BuildMap(Build(view, nb, names, nil, time.Unix(0, 0)), "pop-norte")
 	require.Len(t, m.Edges, 1)
 	assert.Equal(t, StatePortDown, m.Edges[0].State)
 	assert.Len(t, m.Nodes, 2)
@@ -96,7 +94,7 @@ func TestMapaDeOutroPOPSoComOQueEncostaNele(t *testing.T) {
 
 func TestSnapshotIdaEVoltaEmJSON(t *testing.T) {
 	view, nb, names := cenario()
-	s := Build(view, nb, names, time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC))
+	s := Build(view, nb, names, nil, time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC))
 	raw, err := json.Marshal(s)
 	require.NoError(t, err)
 	var back Snapshot
@@ -108,7 +106,7 @@ func TestR4_MapaSoLe(t *testing.T) {
 	view, nb, names := cenario()
 	before, _ := json.Marshal(nb)
 	beforeView, _ := json.Marshal(view)
-	BuildMap(Build(view, nb, names, time.Now()), "pop-centro")
+	BuildMap(Build(view, nb, names, nil, time.Now()), "pop-centro")
 	after, _ := json.Marshal(nb)
 	afterView, _ := json.Marshal(view)
 	assert.JSONEq(t, string(before), string(after), "não muda o NetBox lido")
@@ -118,7 +116,38 @@ func TestR4_MapaSoLe(t *testing.T) {
 func TestR10_SnapshotSemSegredo(t *testing.T) {
 	view, nb, names := cenario()
 	nb.Devices[0].CredentialProfile = "padrao-rb"
-	raw, err := json.Marshal(Build(view, nb, names, time.Now()))
+	raw, err := json.Marshal(Build(view, nb, names, nil, time.Now()))
 	require.NoError(t, err)
 	assert.NotContains(t, string(raw), "padrao-rb", "nem o nome do perfil de credencial")
+}
+
+func TestCaboEDeviceCriadosNoCicloEntramNaFoto(t *testing.T) {
+	view, nb, names := cenario()
+	nb.Catalog.Sites = []model.CatalogItem{{Slug: "pop-centro", Name: "pop-centro"}}
+	names["sw-novo-01"] = "SW-NOVO-01"
+	view.Links = append(view.Links, model.Link{A: ref("sw-novo-01", "ge1"), B: ref("sw-centro-02", "GigabitEthernet0/0/9"), BothSides: true})
+	applied := []model.Change{
+		{Kind: model.KindDevice, Op: model.OpCreate, Key: "SW-NOVO-01", Field: model.FieldSite, To: "pop-centro"},
+		{Kind: model.KindDevice, Op: model.OpCreate, Key: "SW-NOVO-01", Field: model.FieldRole, To: "sw"},
+		// O cabo do enlace sem cabo foi criado neste ciclo.
+		{Kind: model.KindCable, Op: model.OpCreate, Key: "SW-CENTRO-01|GigabitEthernet0/0/9~SW-CENTRO-02|GigabitEthernet0/0/9", Field: "a", To: "x"},
+		{Kind: model.KindCable, Op: model.OpCreate, Key: "chave-invalida"},
+	}
+	m := BuildMap(Build(view, nb, names, applied, time.Now()), "pop-centro")
+	st := estados(m)
+	assert.Equal(t, StateOK, st["GigabitEthernet0/0/9~GigabitEthernet0/0/9"], "cabo criado agora já conta")
+	assert.Equal(t, StateNoCable, st["GigabitEthernet0/0/9~ge1"], "device criado agora já aparece")
+	var novo Node
+	for _, n := range m.Nodes {
+		if n.ID == "SW-NOVO-01" {
+			novo = n
+		}
+	}
+	assert.Equal(t, Node{ID: "SW-NOVO-01", Site: "pop-centro", Role: "sw"}, novo)
+}
+
+func TestMapaSemSites(t *testing.T) {
+	m := BuildMap(Snapshot{Devices: []Device{{Name: "X"}}}, "")
+	assert.Empty(t, m.Sites)
+	assert.NotNil(t, m.Sites, "lista vazia no JSON, não null")
 }

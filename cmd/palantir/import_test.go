@@ -299,6 +299,7 @@ func TestImportComUmaFonteForaContinuaESaiComErro(t *testing.T) {
 	assert.Equal(t, 1, code)
 	assert.Contains(t, stdout, "Fonte indisponível: netdisco")
 	assert.Zero(t, env.db.resolved, "leitura incompleta não fecha pendências")
+	assert.Empty(t, env.db.topology, "com uma fonte fora, a foto boa da topologia fica")
 }
 
 func TestImportModoDaConfiguracaoEDryRunForcado(t *testing.T) {

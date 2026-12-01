@@ -183,11 +183,6 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 		overrides[k] = o
 	}
 	res := importer.BuildWith(view, nb, &cfg.Import, importer.Options{Partial: !scope.All(), Overrides: overrides})
-	if scope.All() {
-		// Só o ciclo completo: o de um device (aprovação, --device) não
-		// substitui a foto da rede inteira.
-		saveTopology(ctx, db, view, nb, res.Devices, log)
-	}
 
 	var dir string
 	var files []string
@@ -211,6 +206,14 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	// Só uma leitura completa (todas as fontes, sem --device) pode fechar
 	// pendências e findings que sumiram.
 	complete := len(failed) == 0 && scope.All()
+	if complete {
+		// Só o ciclo completo, com todas as fontes: o de um device
+		// (aprovação, --device) ou com uma fonte fora não substitui a foto
+		// da rede inteira, que fica com a data do último ciclo bom.
+		topoCtx, topoCancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		saveTopology(topoCtx, db, view, nb, res.Devices, applied.Applied, log)
+		topoCancel()
+	}
 	var dbErr error
 	var runID int64
 	if db != nil {
@@ -259,14 +262,15 @@ func loadOverrides(ctx context.Context, db importStore) (map[string]importer.Ove
 }
 
 // saveTopology guarda a foto da topologia para o mapa físico (M4.4): cabos
-// do NetBox, enlaces observados e estado das portas, também em dry-run
+// do NetBox (com os criados neste ciclo), enlaces observados e estado das
+// portas, também em dry-run
 // (é o banco do Palantir, como na ADR 0007). Falha só vai para o log: o
 // mapa fica com a foto anterior e o ciclo segue.
-func saveTopology(ctx context.Context, db importStore, view *model.View, nb *model.Intended, names map[string]string, log *slog.Logger) {
+func saveTopology(ctx context.Context, db importStore, view *model.View, nb *model.Intended, names map[string]string, applied []model.Change, log *slog.Logger) {
 	if db == nil {
 		return
 	}
-	snap := topology.Build(view, nb, names, time.Now())
+	snap := topology.Build(view, nb, names, applied, time.Now())
 	raw, err := json.Marshal(snap)
 	if err == nil {
 		err = db.ReplaceTopologySnapshot(ctx, store.ReplaceTopologySnapshotParams{Payload: raw, DeviceCount: int32(min(len(snap.Devices), math.MaxInt32))}) // #nosec G115 -- limitado acima

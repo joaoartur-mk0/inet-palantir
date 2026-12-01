@@ -84,8 +84,7 @@ O mapa físico de um site (sem `site`, o primeiro), montado da última foto da t
   "nodes": [{"id": "RB-CENTRO-01", "site": "POP-CENTRO", "role": "rb", "platform": "routeros-v7"},
             {"id": "RB-NORTE-01", "site": "POP-NORTE", "foreign": true}],
   "edges": [{"id": "RB-CENTRO-01|sfp1~RB-NORTE-01|sfp1", "source": "RB-CENTRO-01", "target": "RB-NORTE-01",
-             "a_if": "sfp1", "b_if": "sfp1", "state": "porta-down", "origin": "lldp", "cable_id": 12}],
-  "unavailable": ["librenms"]
+             "a_if": "sfp1", "b_if": "sfp1", "state": "porta-down", "origin": "lldp", "cable_id": 12}]
 }
 ```
 

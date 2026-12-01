@@ -3,8 +3,8 @@
 {{if not .Found}}<p class="muted">Ainda não há foto da topologia: ela é gravada a cada ciclo completo de importação ou reconcile.</p>
 {{else}}{{with .Map}}
 <form class="filtro" method="get" action="/mapa">POP: <select name="site" onchange="this.form.submit()">{{$cur := .Site}}{{range .Sites}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}</select>
-<span class="muted">foto de {{.TakenAt.UTC.Format "2006-01-02 15:04:05"}} UTC · devices: {{len .Nodes}} · enlaces: {{len .Edges}}</span></form>
-{{if .Unavailable}}<p class="erro">Fontes que não responderam no último ciclo: {{range $i, $u := .Unavailable}}{{if $i}}, {{end}}{{$u}}{{end}}. Enlaces e estados podem estar incompletos.</p>{{end}}
+<span class="muted">foto do último ciclo completo com todas as fontes: {{.TakenAt.UTC.Format "2006-01-02 15:04:05"}} UTC · devices: {{len .Nodes}} · enlaces: {{len .Edges}}</span></form>
+{{if not .Sites}}<p class="muted">Nenhum device da foto tem site no NetBox.</p>{{else}}
 <p class="legenda"><span style="color:#2a2">━ ok</span> · <span style="color:#888">┅ cabo sem enlace observado</span> · <span style="color:#c00">━ porta down</span> · <span style="color:#d70">┅ enlace sem cabo</span> · <span style="color:#a6c">┅ visto por um lado só</span> · <span class="muted">nós esmaecidos: outros POPs</span></p>
 <div id="cy" style="height:70vh;border:1px solid #ccc"></div>
 <p id="detalhe" class="muted">Clique num enlace para ver as portas; num device, para abrir a página dele.</p>
@@ -40,5 +40,5 @@
   });
 })();
 </script>
-{{end}}{{end}}
+{{end}}{{end}}{{end}}
 {{end}}{{end}}
