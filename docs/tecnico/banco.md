@@ -26,7 +26,7 @@ Um lock consultivo do PostgreSQL cobre as duas etapas: execuções simultâneas 
 
 | Tabela | Conteúdo | Chave natural | Migração |
 | --- | --- | --- | --- |
-| `observed_snapshots` | Fotografia de cada ciclo de observação, uma linha por fonte por ciclo | — | 00001 |
+| `observed_snapshots` | Fotografia de cada ciclo de observação, uma linha por fonte por ciclo. Hoje só a foto da topologia do mapa físico (`source = topologia`, M4.4), substituída a cada ciclo completo: fica só a mais recente | — | 00001 |
 | `id_map` | Mesmo objeto no NetBox, LibreNMS e Netdisco. A chave de device é a da linha com o mesmo `netbox_id`, senão o nome, ou `<nome>#<netbox_id>` quando o nome já é de outro device (`store.DeviceIDMapKey`, usada pela importação e pelo provisionamento) | `(kind, canonical_key)` | 00001 |
 | `pending_items` | Pendências da reconciliação (decisão humana) | `(kind, object_key)` só entre as abertas (status fora de `resolved`/`applied`) | 00001, 00002 |
 | `import_overrides` | Site e role escolhidos por um approver para um device novo (M4.3), com quem decidiu; valem só na criação (R5) | `device` (`normalize.DeviceKey`) | 00008 |

@@ -20,6 +20,7 @@ import (
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/api"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
+	"github.com/joaoartur-mk0/inet-palantir/internal/topology"
 )
 
 type fakeStore struct{}
@@ -186,4 +187,56 @@ func TestAPIPendenciasTodas(t *testing.T) {
 	assert.Equal(t, http.StatusOK, code)
 	assert.Empty(t, pendingStatus("todas"))
 	assert.Equal(t, "open", pendingStatus("open"))
+}
+
+func (fakeStore) LatestTopologySnapshot(context.Context) (store.LatestTopologySnapshotRow, error) {
+	snap := topology.Snapshot{
+		TakenAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
+		Devices: []topology.Device{{Name: "RB-CENTRO-01", Site: "pop-centro"}, {Name: "SW-<b>X</b>", Site: "pop-centro"}, {Name: "RB-NORTE-01", Site: "pop-norte"}},
+		Links: []topology.Link{
+			{A: topology.End{Device: "RB-CENTRO-01", Interface: "ether1"}, B: topology.End{Device: "SW-<b>X</b>", Interface: "ge1"}, Cable: true, Observed: true, BothSides: true},
+			{A: topology.End{Device: "RB-CENTRO-01", Interface: "sfp1"}, B: topology.End{Device: "RB-NORTE-01", Interface: "sfp1"}, Cable: true},
+		},
+	}
+	raw, _ := json.Marshal(snap)
+	return store.LatestTopologySnapshotRow{Payload: raw}, nil
+}
+
+func TestMapaFisico(t *testing.T) {
+	r := portalRouter(t, false)
+	code, body := get(t, r, "/mapa")
+	require.Equal(t, http.StatusOK, code)
+	assert.Contains(t, body, `<option value="pop-centro" selected>`, "sem site, o primeiro")
+	assert.Contains(t, body, "/static/cytoscape-3.35.0.min.js")
+	assert.Contains(t, body, "devices: 3 · enlaces: 2")
+
+	code, body = get(t, r, "/api/v1/map?site=pop-norte")
+	require.Equal(t, http.StatusOK, code)
+	var m topology.Map
+	require.NoError(t, json.Unmarshal([]byte(body), &m))
+	assert.Equal(t, "pop-norte", m.Site)
+	require.Len(t, m.Edges, 1)
+	assert.Equal(t, topology.StateNoLink, m.Edges[0].State)
+
+	code, _ = get(t, r, "/static/cytoscape-3.35.0.min.js")
+	assert.Equal(t, http.StatusOK, code)
+}
+
+type semSiteStore struct{ fakeStore }
+
+func (semSiteStore) LatestTopologySnapshot(context.Context) (store.LatestTopologySnapshotRow, error) {
+	raw, _ := json.Marshal(topology.Snapshot{Devices: []topology.Device{{Name: "X"}}})
+	return store.LatestTopologySnapshotRow{Payload: raw}, nil
+}
+
+func TestMapaSemDevicesComSite(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h, err := New(semSiteStore{}, "t", slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	r := gin.New()
+	h.Register(r.Group("/", api.Authenticate(api.AuthConfig{DevUser: "noc", UserHeader: "X-Forwarded-User", Log: slog.New(slog.DiscardHandler)})))
+	code, body := get(t, r, "/mapa")
+	require.Equal(t, http.StatusOK, code)
+	assert.Contains(t, body, "Nenhum device da foto tem site no NetBox.")
+	assert.NotContains(t, body, "cytoscape-3.35.0.min.js")
 }

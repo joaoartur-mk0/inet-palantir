@@ -49,6 +49,8 @@ type importStore interface {
 	TryCycleLock(ctx context.Context) (release func(), ok bool, err error)
 	// ListImportOverrides: site e role escolhidos no portal (M4.3).
 	ListImportOverrides(ctx context.Context) ([]store.ImportOverride, error)
+	// ReplaceTopologySnapshot guarda a foto da topologia do ciclo (M4.4).
+	ReplaceTopologySnapshot(ctx context.Context, arg store.ReplaceTopologySnapshotParams) error
 }
 
 // cycleLockClass separa a trava dos ciclos de importação ("IMP") das

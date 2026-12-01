@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"path/filepath"
 	"sync"
 	"time"
@@ -14,6 +16,8 @@ import (
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/normalize"
 	"github.com/joaoartur-mk0/inet-palantir/internal/sources"
+	"github.com/joaoartur-mk0/inet-palantir/internal/store"
+	"github.com/joaoartur-mk0/inet-palantir/internal/topology"
 )
 
 // cycleOpts configura um ciclo de importação (palantir import e, na 0.5, o
@@ -202,6 +206,14 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	// Só uma leitura completa (todas as fontes, sem --device) pode fechar
 	// pendências e findings que sumiram.
 	complete := len(failed) == 0 && scope.All()
+	if complete {
+		// Só o ciclo completo, com todas as fontes: o de um device
+		// (aprovação, --device) ou com uma fonte fora não substitui a foto
+		// da rede inteira, que fica com a data do último ciclo bom.
+		topoCtx, topoCancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		saveTopology(topoCtx, db, view, nb, res.Devices, applied.Applied, log)
+		topoCancel()
+	}
 	var dbErr error
 	var runID int64
 	if db != nil {
@@ -247,4 +259,23 @@ func loadOverrides(ctx context.Context, db importStore) (map[string]importer.Ove
 		out[r.Device] = o
 	}
 	return out, nil
+}
+
+// saveTopology guarda a foto da topologia para o mapa físico (M4.4): cabos
+// do NetBox (com os criados neste ciclo), enlaces observados e estado das
+// portas, também em dry-run
+// (é o banco do Palantir, como na ADR 0007). Falha só vai para o log: o
+// mapa fica com a foto anterior e o ciclo segue.
+func saveTopology(ctx context.Context, db importStore, view *model.View, nb *model.Intended, names map[string]string, applied []model.Change, log *slog.Logger) {
+	if db == nil {
+		return
+	}
+	snap := topology.Build(view, nb, names, applied, time.Now())
+	raw, err := json.Marshal(snap)
+	if err == nil {
+		err = db.ReplaceTopologySnapshot(ctx, store.ReplaceTopologySnapshotParams{Payload: raw, DeviceCount: int32(min(len(snap.Devices), math.MaxInt32))}) // #nosec G115 -- limitado acima
+	}
+	if err != nil {
+		log.WarnContext(ctx, "foto da topologia não gravada; o mapa fica com a anterior", "erro", err.Error())
+	}
 }
