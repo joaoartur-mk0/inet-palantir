@@ -17,6 +17,15 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+## [0.5.0] - 2026-12-01
+
+Reconciliação e portal: o ciclo observado x NetBox roda sozinho a cada 2
+minutos e depois de cada evento, com as divergências no PostgreSQL. O
+portal, atrás do proxy do NOC, mostra execuções, pendências, mudanças,
+equipamentos e o mapa físico de cada POP; o approver aprova devices novos,
+marca exceções, repete provisionamentos, testa as fontes e troca
+credenciais. Um resumo diário vai ao Telegram.
+
 ### Funcionalidades
 
 - Mapa físico (M4.4): cada ciclo completo grava a foto da topologia
