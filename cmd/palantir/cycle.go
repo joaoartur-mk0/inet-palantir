@@ -163,11 +163,11 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	if nbErr != nil {
 		return nil, fmt.Errorf("ler o netbox: %w", nbErr)
 	}
-	build := importer.Build
-	if !scope.All() {
-		build = importer.BuildPartial
+	overrides, err := loadOverrides(ctx, db)
+	if err != nil {
+		return nil, err
 	}
-	res := build(view, nb, &cfg.Import)
+	res := importer.BuildWith(view, nb, &cfg.Import, importer.Options{Partial: !scope.All(), Overrides: overrides})
 
 	var dir string
 	var files []string
@@ -212,4 +212,28 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	}
 	return &cycleResult{mode: opts.mode, dir: dir, files: files, res: res, applied: applied, failed: failed, runID: runID},
 		errors.Join(applyErr, dbErr, o.err())
+}
+
+// loadOverrides lê as escolhas de site e role feitas no portal (M4.3). Sem
+// banco (dry-run com o banco fora), nenhuma.
+func loadOverrides(ctx context.Context, db importStore) (map[string]importer.Override, error) {
+	if db == nil {
+		return nil, nil
+	}
+	rows, err := db.ListImportOverrides(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("ler as aprovações do portal: %w", err)
+	}
+	out := make(map[string]importer.Override, len(rows))
+	for _, r := range rows {
+		o := importer.Override{By: r.DecidedBy}
+		if r.Site != nil {
+			o.Site = *r.Site
+		}
+		if r.Role != nil {
+			o.Role = *r.Role
+		}
+		out[r.Device] = o
+	}
+	return out, nil
 }

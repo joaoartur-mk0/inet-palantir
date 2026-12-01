@@ -83,7 +83,7 @@ type Result struct {
 // atualizar para o NetBox refletir o observado (R5, ADR 0006). Nunca gera
 // exclusão (R4). É função pura: os mesmos dados dão o mesmo plano (R3).
 func Build(view *model.View, nb *model.Intended, rules *config.Import) *Result {
-	return build(view, nb, rules, false)
+	return BuildWith(view, nb, rules, Options{})
 }
 
 // BuildPartial é o Build de uma importação limitada a alguns devices
@@ -91,11 +91,31 @@ func Build(view *model.View, nb *model.Intended, rules *config.Import) *Result {
 // casar pelo IP e não duplicar IPs nem cabos de devices fora do escopo. O
 // que o NetBox tem fora do escopo não entra na planilha de não observados.
 func BuildPartial(view *model.View, nb *model.Intended, rules *config.Import) *Result {
-	return build(view, nb, rules, true)
+	return BuildWith(view, nb, rules, Options{Partial: true})
 }
 
-func build(view *model.View, nb *model.Intended, rules *config.Import, partial bool) *Result {
+// Override é o site ou a role que um approver escolheu no portal para um
+// device novo (M4.3). Vale só na criação: um device que já existe no
+// NetBox mantém site e role (R5).
+type Override struct {
+	Site, Role string
+	// By é quem aprovou; vai para a regra da linha (R9).
+	By string
+}
+
+// Options ajusta o Build.
+type Options struct {
+	// Partial: importação limitada a alguns devices (ver BuildPartial).
+	Partial bool
+	// Overrides por normalize.DeviceKey do nome na visão.
+	Overrides map[string]Override
+}
+
+// BuildWith é o Build com opções.
+func BuildWith(view *model.View, nb *model.Intended, rules *config.Import, opts Options) *Result {
 	p := newPlanner(view, nb, rules)
+	p.overrides = opts.Overrides
+	partial := opts.Partial
 	p.tags()
 	p.devices()
 	p.interfaces()
@@ -116,6 +136,8 @@ type planner struct {
 	nb    *model.Intended
 	rules *config.Import
 	res   *Result
+	// overrides: escolhas do portal para devices novos (M4.3).
+	overrides map[string]Override
 
 	div map[string]model.Divergence // "kind|key|field" → divergência da mescla
 
@@ -562,6 +584,15 @@ func (p *planner) createDevice(d *model.Device) {
 	key := normalize.DeviceKey(d.Name)
 	site, siteRule, okSite := p.rules.SiteFor(key, d.MgmtIP)
 	role, roleRule, okRole := p.rules.RoleFor(key, d.Platform, d.Model)
+	// A escolha de um approver vale antes das regras, só aqui, na criação.
+	if o, ok := p.overrides[key]; ok {
+		if o.Site != "" {
+			site, siteRule, okSite = o.Site, "aprovação de "+o.By, true
+		}
+		if o.Role != "" {
+			role, roleRule, okRole = o.Role, "aprovação de "+o.By, true
+		}
+	}
 	ok := true
 	switch {
 	case !okSite:
