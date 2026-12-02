@@ -139,7 +139,15 @@ type Provision struct {
 type Reconcile struct {
 	// JobTimeout é o prazo de cada ciclo agendado ou por evento (R12).
 	JobTimeout time.Duration `yaml:"job_timeout"`
+	// LinkAbsenceGrace é quanto tempo uma conexão do NetBox (cabo ou
+	// wireless link) fica sem ser vista antes de passar para
+	// decommissioning (M4.7). Nunca é apagada (R4).
+	LinkAbsenceGrace time.Duration `yaml:"link_absence_grace"`
 }
+
+// minLinkAbsenceGrace é a menor carência para retirar uma conexão: uma
+// queda curta ou um ciclo com falha não a retiram.
+const minLinkAbsenceGrace = time.Hour
 
 // maxReconcileJobTimeout limita o prazo de um ciclo do reconcile (R12).
 const maxReconcileJobTimeout = time.Hour
@@ -327,7 +335,7 @@ func Defaults() Config {
 		Provision: Provision{RemovalGrace: 7 * 24 * time.Hour, Concurrency: 4, JobTimeout: 5 * time.Minute},
 		Portal:    Portal{OutputDir: "/var/lib/inet-palantir/portal", Auth: PortalAuth{Mode: PortalAuthProxy, UserHeader: "X-Forwarded-User"}},
 		Import:    Import{OutputDir: "/var/lib/inet-palantir/import", RetentionRuns: 30},
-		Reconcile: Reconcile{JobTimeout: 10 * time.Minute},
+		Reconcile: Reconcile{JobTimeout: 10 * time.Minute, LinkAbsenceGrace: 24 * time.Hour},
 	}
 }
 
@@ -527,6 +535,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Reconcile.JobTimeout <= 0 || c.Reconcile.JobTimeout > maxReconcileJobTimeout {
 		add("reconcile.job_timeout: deve ser maior que zero e no máximo %s (R12)", maxReconcileJobTimeout)
+	}
+	if c.Reconcile.LinkAbsenceGrace < minLinkAbsenceGrace {
+		add("reconcile.link_absence_grace: %s inválido (pelo menos %s)", c.Reconcile.LinkAbsenceGrace, minLinkAbsenceGrace)
 	}
 	if c.Provision.JobTimeout <= 0 || c.Provision.JobTimeout > maxProvisionJobTimeout {
 		add("provision.job_timeout: deve ser maior que zero e no máximo %s (R12)", maxProvisionJobTimeout)

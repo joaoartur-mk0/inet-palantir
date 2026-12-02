@@ -71,6 +71,12 @@ type ImportRun struct {
 	RowsFrom      *int64
 }
 
+type LinkAbsence struct {
+	LinkKey      string
+	FirstMissing pgtype.Timestamptz
+	LastMissing  pgtype.Timestamptz
+}
+
 type ObservedSnapshot struct {
 	ID          int64
 	Source      string
