@@ -38,7 +38,9 @@ O NetBox é a fonte da verdade (estado pretendido). O Palantir lê dele o cadast
 | --- | --- | --- |
 | Devices | `GET /api/dcim/devices/` | `limit=1000`; `tag`, `status`, `site`, `role`, `platform`, `has_primary_ip`, `cf_<nome>` |
 | Interfaces | `GET /api/dcim/interfaces/` | `device_id`, `limit=1000` |
-| Cabos | `GET /api/dcim/cables/` | `device_id`, `site_id`; custom field `link_source` |
+| Cabos | `GET /api/dcim/cables/` | `device_id`, `site_id`; custom field `link_source`; `status` (`connected`, `planned`, `decommissioning`) e `bundle` (M4.7) |
+| Wireless links (M4.7) | `GET /api/wireless/wireless-links/` | `interface_a` e `interface_b` (interface com `device`), `status`. Opcional: sem permissão (403), o ciclo segue sem eles |
+| Cable bundles (M4.7) | `GET /api/dcim/cable-bundles/` | `name`. Opcional: sem permissão (403), o ciclo segue sem eles |
 | IPs | `GET /api/ipam/ip-addresses/` | `device_id`, `assigned_object_id` |
 | VLANs e grupos | `GET /api/ipam/vlans/`, `GET /api/ipam/vlan-groups/` | `group_id`, `vid` |
 | Prefixos | `GET /api/ipam/prefixes/` | `site_id`, `vlan_id` |
@@ -57,6 +59,7 @@ O NetBox é a fonte da verdade (estado pretendido). O Palantir lê dele o cadast
 | 0.4 | Registro no journal do device (`post_provision_check`) | `POST /api/extras/journal-entries/`: obrigatórios `assigned_object_type` (`dcim.device`), `assigned_object_id` e `comments`; `kind` `info` ou `warning`. Exige `add` em journal entry para o usuário `palantir` |
 | 0.4 | Um device para o provisionamento | `GET /api/dcim/devices/?id=<id>` (lista vazia = excluído) |
 | 0.5 | Reconciliação periódica: as mesmas atualizações da 0.3, em ciclo, e `last_seen` | `PATCH` na rota do objeto |
+| 0.5.2 | Conexões (M4.7): criar wireless link entre interfaces sem fio; criar bundle e ligar a ele os cabos entre o mesmo par de devices; retirar (status `decommissioning`) a conexão ausente pelo prazo e devolver (`connected`) quando volta. Nunca apaga (R4) | `POST /api/wireless/wireless-links/` (`interface_a`, `interface_b`, `status`), `PATCH /api/wireless/wireless-links/{id}/` (`status`), `POST /api/dcim/cable-bundles/` (`name`), `PATCH /api/dcim/cables/{id}/` (`status`, `bundle`) |
 
 ### Webhook (0.4)
 

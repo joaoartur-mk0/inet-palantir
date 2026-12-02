@@ -285,6 +285,8 @@ func (s *Store) SnapshotScope(ctx context.Context, scope sources.Scope) (*model.
 		wg                           sync.WaitGroup
 		ifs                          []nbapi.Interface
 		cables                       []nbapi.Cable
+		wireless                     []nbapi.WirelessLink
+		errWL                        error
 		ips                          []nbapi.IPAddress
 		vlans                        []nbapi.VLAN
 		groups                       []nbapi.VLANGroup
@@ -311,6 +313,20 @@ func (s *Store) SnapshotScope(ctx context.Context, scope sources.Scope) (*model.
 			}
 			if r.JSON200 == nil {
 				return page[nbapi.Cable](r.StatusCode(), r.Body, nil), nil
+			}
+			return page(r.StatusCode(), r.Body, paginated(r.JSON200.Count, r.JSON200.Results)), nil
+		})
+	})
+	// Wireless links (M4.7): poucos, vêm inteiros; os de fora do escopo
+	// são descartados abaixo.
+	wg.Go(func() {
+		wireless, errWL = pages(ctx, "/api/wireless/wireless-links/", func(ctx context.Context, limit, offset int) (listPage[nbapi.WirelessLink], error) {
+			r, err := s.api.WirelessWirelessLinksListWithResponse(ctx, &nbapi.WirelessWirelessLinksListParams{Limit: &limit, Offset: &offset})
+			if err != nil {
+				return listPage[nbapi.WirelessLink]{}, err
+			}
+			if r.JSON200 == nil {
+				return page[nbapi.WirelessLink](r.StatusCode(), r.Body, nil), nil
 			}
 			return page(r.StatusCode(), r.Body, paginated(r.JSON200.Count, r.JSON200.Results)), nil
 		})
@@ -354,7 +370,12 @@ func (s *Store) SnapshotScope(ctx context.Context, scope sources.Scope) (*model.
 		})
 	})
 	wg.Wait()
-	if err := errors.Join(errIfs, errCab, errIP, errVL, errVG); err != nil {
+	if optionalMissing(errWL) {
+		s.log.WarnContext(ctx, "netbox: sem acesso aos wireless links; o ciclo segue sem eles (dê permissão de leitura e escrita a wireless link ao token)", "erro", errWL.Error())
+		out.Unreadable = append(out.Unreadable, UnreadableWireless)
+		errWL = nil
+	}
+	if err := errors.Join(errIfs, errCab, errWL, errIP, errVL, errVG); err != nil {
 		return nil, err
 	}
 
@@ -365,6 +386,12 @@ func (s *Store) SnapshotScope(ctx context.Context, scope sources.Scope) (*model.
 	}
 	for _, c := range cables {
 		out.Links = append(out.Links, cableLinks(c, platform)...)
+	}
+	inScope := func(dev string) bool { return only == nil || slices.Contains(*only, dev) }
+	for _, wl := range wireless {
+		if l, ok := wirelessLink(wl, platform); ok && (inScope(l.A.Device) || inScope(l.B.Device)) {
+			out.Links = append(out.Links, l)
+		}
 	}
 	for _, ip := range ips {
 		mi, ok := ipAddr(ip, platform)
@@ -556,9 +583,19 @@ func termination(t nbapi.GenericObject, platform map[string]string) (model.IfRef
 // cableLinks converte um cabo em enlaces entre interfaces. Cabos com várias
 // terminações de cada lado são pareados pela posição.
 func cableLinks(c nbapi.Cable, platform map[string]string) []model.Link {
-	// Só cabo instalado é enlace esperado; planejado ou em desativação não.
-	if c.Status != nil && c.Status.Value != nil && *c.Status.Value != nbapi.CableStatusValueConnected {
+	// Instalado é enlace esperado; em desativação (retirado pelo Palantir
+	// ou por alguém, M4.7) entra com o status, para voltar se reaparecer.
+	// Planejado não é enlace: só ocupa a porta (Interface.Cabled).
+	status := model.LinkConnected
+	if c.Status != nil && c.Status.Value != nil {
+		status = string(*c.Status.Value)
+	}
+	if status != model.LinkConnected && status != model.LinkDecommissioning {
 		return nil
+	}
+	bundle := ""
+	if c.Bundle != nil {
+		bundle = c.Bundle.Name
 	}
 	as, bs := deref(c.ATerminations), deref(c.BTerminations)
 	source := model.LinkSource(cfString(deref(c.CustomFields)[model.FieldLinkSource]))
@@ -568,10 +605,49 @@ func cableLinks(c nbapi.Cable, platform map[string]string) []model.Link {
 		b, okB := termination(bs[k], platform)
 		if okA && okB {
 			out = append(out, model.Link{A: a, B: b, Source: source, BothSides: true, Origins: []model.Origin{model.OriginNetBox},
-				NetBoxID: int(deref(c.Id))})
+				NetBoxID: int(deref(c.Id)), Status: status, Bundle: bundle})
 		}
 	}
 	return out
+}
+
+// Listas opcionais (model.Intended.Unreadable).
+const (
+	UnreadableWireless = "wireless-links"
+	UnreadableBundles  = "cable-bundles"
+)
+
+// optionalMissing: a lista opcional não existe ou o token não pode lê-la
+// (403/404). Outro erro (rede, 500) continua derrubando a leitura.
+func optionalMissing(err error) bool {
+	var se *httpapi.StatusError
+	return errors.As(err, &se) && (se.Status == http.StatusForbidden || se.Status == http.StatusNotFound)
+}
+
+// wirelessLink converte um wireless link entre interfaces de devices
+// (M4.7). Planejado não é enlace.
+func wirelessLink(w nbapi.WirelessLink, platform map[string]string) (model.Link, bool) {
+	status := model.LinkConnected
+	if w.Status != nil && w.Status.Value != nil {
+		status = string(*w.Status.Value)
+	}
+	if status != model.LinkConnected && status != model.LinkDecommissioning {
+		return model.Link{}, false
+	}
+	end := func(i nbapi.BriefInterface) (model.IfRef, bool) {
+		dev := deref(i.Device.Name)
+		if dev == "" || i.Name == "" {
+			return model.IfRef{}, false
+		}
+		return model.IfRef{Device: dev, Interface: normalize.CanonicalIfName(platform[dev], i.Name)}, true
+	}
+	a, okA := end(w.InterfaceA)
+	b, okB := end(w.InterfaceB)
+	if !okA || !okB {
+		return model.Link{}, false
+	}
+	return model.Link{A: a, B: b, BothSides: true, Origins: []model.Origin{model.OriginNetBox},
+		NetBoxID: int(deref(w.Id)), Status: status, Wireless: true}, true
 }
 
 func ipAddr(ip nbapi.IPAddress, platform map[string]string) (model.IPAddr, bool) {

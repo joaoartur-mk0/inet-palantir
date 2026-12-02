@@ -22,16 +22,20 @@ func (s *Store) SnapshotForImport(ctx context.Context) (*model.Intended, error) 
 		wg      sync.WaitGroup
 		out     *model.Intended
 		cat     model.Catalog
+		noBund  bool
 		errSnap error
 		errCat  error
 	)
 	wg.Go(func() { out, errSnap = s.Snapshot(ctx) })
-	wg.Go(func() { cat, errCat = s.catalog(ctx, true) })
+	wg.Go(func() { cat, noBund, errCat = s.catalogWithBundles(ctx) })
 	wg.Wait()
 	if err := errors.Join(errSnap, errCat); err != nil {
 		return nil, err
 	}
 	out.Catalog = cat
+	if noBund {
+		out.Unreadable = append(out.Unreadable, UnreadableBundles)
+	}
 	return out, nil
 }
 
@@ -110,7 +114,7 @@ func (s *Store) catalog(ctx context.Context, withDeviceTypes bool) (model.Catalo
 		})
 	})
 	wg.Wait()
-	if err := errors.Join(errs[:]...); err != nil {
+	if err := errors.Join(errs[:6]...); err != nil {
 		return model.Catalog{}, err
 	}
 	return cat, nil
@@ -172,4 +176,42 @@ func (s *Store) SitesAndRoles(ctx context.Context) (sites, roles []model.Catalog
 		return nil, nil, err
 	}
 	return sites, roles, nil
+}
+
+// catalogWithBundles é o catálogo da importação, com os bundles de cabos
+// (M4.7). Sem acesso aos bundles (403/404), noBundles e o resto segue.
+func (s *Store) catalogWithBundles(ctx context.Context) (cat model.Catalog, noBundles bool, err error) {
+	var (
+		wg      sync.WaitGroup
+		bundles []model.CatalogItem
+		errB    error
+	)
+	wg.Go(func() { cat, err = s.catalog(ctx, true) })
+	wg.Go(func() {
+		bundles, errB = catalogList(ctx, "/api/dcim/cable-bundles/", func(ctx context.Context, limit, offset int) (listPage[nbapi.CableBundle], error) {
+			r, err := s.api.DcimCableBundlesListWithResponse(ctx, &nbapi.DcimCableBundlesListParams{Limit: &limit, Offset: &offset})
+			if err != nil {
+				return listPage[nbapi.CableBundle]{}, err
+			}
+			if r.JSON200 == nil {
+				return page[nbapi.CableBundle](r.StatusCode(), r.Body, nil), nil
+			}
+			return page(r.StatusCode(), r.Body, paginated(r.JSON200.Count, r.JSON200.Results)), nil
+		}, func(v nbapi.CableBundle) model.CatalogItem {
+			return model.CatalogItem{ID: int(deref(v.Id)), Slug: v.Name, Name: v.Name}
+		})
+	})
+	wg.Wait()
+	if err != nil {
+		return cat, false, err
+	}
+	if optionalMissing(errB) {
+		s.log.WarnContext(ctx, "netbox: sem acesso aos cable bundles; o ciclo segue sem eles (dê permissão de leitura e criação de cable bundle ao token)", "erro", errB.Error())
+		return cat, true, nil
+	}
+	if errB != nil {
+		return cat, false, errB
+	}
+	cat.CableBundles = bundles
+	return cat, false, nil
 }

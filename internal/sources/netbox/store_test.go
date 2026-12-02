@@ -39,19 +39,21 @@ var (
 // routes liga cada rota da API ao fixture capturado do NetBox local
 // (testdata/netbox/README.md).
 var routes = map[string]string{
-	"/api/status/":             "status.json",
-	"/api/dcim/devices/":       "devices.json",
-	"/api/dcim/interfaces/":    "interfaces.json",
-	"/api/dcim/cables/":        "cables.json",
-	"/api/ipam/ip-addresses/":  "ip-addresses.json",
-	"/api/ipam/vlans/":         "vlans.json",
-	"/api/dcim/sites/":         "sites.json",
-	"/api/dcim/device-roles/":  "device-roles.json",
-	"/api/dcim/manufacturers/": "manufacturers.json",
-	"/api/dcim/device-types/":  "device-types.json",
-	"/api/dcim/platforms/":     "platforms.json",
-	"/api/extras/tags/":        "tags.json",
-	"/api/ipam/vlan-groups/":   "vlan-groups.json",
+	"/api/status/":                  "status.json",
+	"/api/dcim/devices/":            "devices.json",
+	"/api/dcim/interfaces/":         "interfaces.json",
+	"/api/dcim/cables/":             "cables.json",
+	"/api/ipam/ip-addresses/":       "ip-addresses.json",
+	"/api/ipam/vlans/":              "vlans.json",
+	"/api/dcim/sites/":              "sites.json",
+	"/api/dcim/device-roles/":       "device-roles.json",
+	"/api/dcim/manufacturers/":      "manufacturers.json",
+	"/api/dcim/device-types/":       "device-types.json",
+	"/api/dcim/platforms/":          "platforms.json",
+	"/api/extras/tags/":             "tags.json",
+	"/api/ipam/vlan-groups/":        "vlan-groups.json",
+	"/api/wireless/wireless-links/": "wireless-links.json",
+	"/api/dcim/cable-bundles/":      "cable-bundles.json",
 }
 
 // fakeNetBox serve os fixtures em GET e registra as requisições. Qualquer
@@ -158,9 +160,20 @@ func TestSnapshotMapeiaOSeed(t *testing.T) {
 	assert.Equal(t, uint16(100), *uplink.NativeVLAN)
 	assert.Equal(t, []uint16{200}, uplink.TaggedVLANs)
 
-	require.Len(t, in.Links, 1)
-	l := in.Links[0]
+	require.Len(t, in.Links, 2, "o cabo e o wireless link instalado; o planejado não é enlace")
+	var l, wl model.Link
+	for _, x := range in.Links {
+		if x.Wireless {
+			wl = x
+		} else {
+			l = x
+		}
+	}
 	assert.Equal(t, model.LinkLLDP, l.Source)
+	assert.Equal(t, model.LinkConnected, l.Status)
+	assert.Equal(t, 7, wl.NetBoxID)
+	assert.Equal(t, "RB-CENTRO-01", wl.A.Device)
+	assert.Equal(t, []model.CatalogItem{{ID: 3, Slug: "RB-CENTRO-01 ↔ SW-CENTRO-01", Name: "RB-CENTRO-01 ↔ SW-CENTRO-01"}}, mustCatalog(t).CableBundles)
 	assert.ElementsMatch(t, []string{"SW-CENTRO-01|GigabitEthernet0/0/1", "RB-CENTRO-01|sfp-sfpplus1"},
 		[]string{l.A.Device + "|" + l.A.Interface, l.B.Device + "|" + l.B.Interface})
 
@@ -234,7 +247,7 @@ func TestSnapshotScopeCanonicalizaAPontaRemotaDoCabo(t *testing.T) {
 	s := newStore(t, &fakeNetBox{t: t})
 	in, err := s.SnapshotScope(context.Background(), sources.Scope{Devices: []string{"RB-CENTRO-01"}})
 	require.NoError(t, err)
-	require.Len(t, in.Links, 1)
+	require.Len(t, in.Links, 2)
 	full, err := s.Snapshot(context.Background())
 	require.NoError(t, err)
 	assert.Equal(t, full.Links, in.Links, "mesmo cabo, mesmos nomes, com ou sem escopo")
@@ -254,4 +267,58 @@ func TestIPDeGerenciaCaiParaIPv6(t *testing.T) {
 	md, ok := device(d)
 	require.True(t, ok)
 	assert.Equal(t, "2001:db8::1", md.MgmtIP.String())
+}
+
+func mustCatalog(t *testing.T) model.Catalog {
+	t.Helper()
+	s := newStore(t, &fakeNetBox{t: t})
+	cat, _, err := s.catalogWithBundles(context.Background())
+	require.NoError(t, err)
+	return cat
+}
+
+func TestCaboEmDesativacaoEntraComOStatus(t *testing.T) {
+	v := nbapi.CableStatusValueDecommissioning
+	id := int64(9)
+	c := nbapi.Cable{Id: &id, Bundle: &nbapi.BriefCableBundle{Name: "A ↔ B"}}
+	c.Status = &struct {
+		Label *nbapi.CableStatusLabel `json:"label,omitempty"`
+		Value *nbapi.CableStatusValue `json:"value,omitempty"`
+	}{Value: &v}
+	term := func(dev, ifn string) nbapi.GenericObject {
+		return nbapi.GenericObject{ObjectType: "dcim.interface", Object: map[string]any{"name": ifn, "device": map[string]any{"name": dev}}}
+	}
+	c.ATerminations = &[]nbapi.GenericObject{term("A", "e1")}
+	c.BTerminations = &[]nbapi.GenericObject{term("B", "e1")}
+	links := cableLinks(c, map[string]string{})
+	require.Len(t, links, 1)
+	assert.Equal(t, model.LinkDecommissioning, links[0].Status)
+	assert.Equal(t, "A ↔ B", links[0].Bundle)
+
+	p := nbapi.CableStatusValuePlanned
+	c.Status.Value = &p
+	assert.Empty(t, cableLinks(c, map[string]string{}), "planejado não é enlace")
+}
+
+// semRotas responde 403 nas listas opcionais da M4.7.
+type semRotas struct{ fakeNetBox }
+
+func (f *semRotas) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/api/wireless/wireless-links/" || r.URL.Path == "/api/dcim/cable-bundles/" {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"detail": "You do not have permission to perform this action."}`))
+		return
+	}
+	f.fakeNetBox.ServeHTTP(w, r)
+}
+
+func TestSemPermissaoEmWirelessEBundlesOCicloSegue(t *testing.T) {
+	s := newStore(t, &semRotas{fakeNetBox{t: t}})
+	in, err := s.SnapshotForImport(context.Background())
+	require.NoError(t, err, "token sem permissão nas listas opcionais não derruba a leitura")
+	assert.ElementsMatch(t, []string{UnreadableWireless, UnreadableBundles}, in.Unreadable)
+	assert.Empty(t, in.Catalog.CableBundles)
+	for _, l := range in.Links {
+		assert.False(t, l.Wireless)
+	}
 }

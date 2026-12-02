@@ -47,3 +47,11 @@ output-options:
     # Provisionamento (0.4): registro do post_provision_check no journal do
     # device. Nenhuma rota de exclusão (R4).
     - extras_journal_entries_create
+    # Conexões (M4.7): wireless links, bundles de cabos e status do cabo
+    # (retirar é mudar para decommissioning, nunca apagar, R4).
+    - dcim_cables_partial_update
+    - dcim_cable_bundles_list
+    - dcim_cable_bundles_create
+    - wireless_wireless_links_list
+    - wireless_wireless_links_create
+    - wireless_wireless_links_partial_update
