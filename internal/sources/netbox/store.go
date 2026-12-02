@@ -613,8 +613,8 @@ func cableLinks(c nbapi.Cable, platform map[string]string) []model.Link {
 
 // Listas opcionais (model.Intended.Unreadable).
 const (
-	UnreadableWireless = "wireless-links"
-	UnreadableBundles  = "cable-bundles"
+	UnreadableWireless = model.UnreadableWireless
+	UnreadableBundles  = model.UnreadableBundles
 )
 
 // optionalMissing: a lista opcional não existe ou o token não pode lê-la
