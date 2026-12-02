@@ -34,6 +34,7 @@ leitura.object_types.set([
         ("dcim", "devicerole"), ("dcim", "platform"), ("dcim", "devicetype"), ("dcim", "manufacturer"),
         ("ipam", "ipaddress"), ("ipam", "vlan"), ("ipam", "vlangroup"), ("ipam", "prefix"),
         ("extras", "customfield"), ("extras", "tag"), ("extras", "journalentry"),
+        ("dcim", "cablebundle"), ("wireless", "wirelesslink"),
     ]
 ])
 leitura.users.add(palantir_user)
@@ -46,7 +47,7 @@ escrita.object_types.set([
     ObjectType.objects.get_by_natural_key(app, model) for app, model in [
         ("dcim", "device"), ("dcim", "interface"), ("dcim", "cable"), ("dcim", "platform"),
         ("dcim", "devicetype"), ("dcim", "manufacturer"), ("ipam", "ipaddress"), ("ipam", "vlan"),
-        ("extras", "tag"),
+        ("extras", "tag"), ("dcim", "cablebundle"), ("wireless", "wirelesslink"),
     ]
 ])
 escrita.users.add(palantir_user)

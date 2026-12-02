@@ -17,6 +17,18 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+### Funcionalidades
+
+- Conexões no NetBox (M4.7): enlace sem fio visto pelos dois lados vira
+  wireless link; os cabos entre o mesmo par de devices entram num cable
+  bundle "A ↔ B"; uma conexão (cabo ou wireless link) não vista além de
+  `reconcile.link_absence_grace` (padrão 24 h) passa para
+  `decommissioning`, e volta para `connected` quando reaparece. Nada é
+  apagado (R4); só conta ausência em ciclo completo, com todas as fontes
+  e devices lidos sem falha que informam vizinhos (R11). Sem permissão do
+  token em wireless link ou cable bundle, o ciclo segue sem eles. Mapa
+  físico mostra wireless links e conexões retiradas.
+
 ## [0.5.1] - 2026-12-02
 
 Login próprio do portal, opcional, para acessar o portal direto pelo IP

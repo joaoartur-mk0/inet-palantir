@@ -37,6 +37,10 @@ type Link struct {
 	Observed  bool   `json:"observed,omitempty"`
 	BothSides bool   `json:"both_sides,omitempty"`
 	Source    string `json:"source,omitempty"`
+	// Wireless: wireless link do NetBox em vez de cabo; Retired: conexão
+	// em decommissioning (retirada, M4.7).
+	Wireless bool `json:"wireless,omitempty"`
+	Retired  bool `json:"retired,omitempty"`
 }
 
 // Port é o estado observado de uma porta (nil: a fonte não informa).
@@ -89,14 +93,24 @@ func Build(view *model.View, nb *model.Intended, names map[string]string, applie
 	for _, c := range nb.Links {
 		l := add(End(c.A), End(c.B))
 		l.Cable, l.CableID = true, c.NetBoxID
+		l.Wireless = c.Wireless
+		l.Retired = c.Status == model.LinkDecommissioning
 		l.Source = cmp.Or(l.Source, string(c.Source))
 	}
 	for _, c := range applied {
-		if c.Kind != model.KindCable || c.Op != model.OpCreate {
+		if c.Kind != model.KindCable && c.Kind != model.KindWirelessLink {
 			continue
 		}
-		if a, b, ok := cableEnds(c.Key); ok {
-			add(a, b).Cable = true
+		a, b, ok := cableEnds(c.Key)
+		if !ok {
+			continue
+		}
+		switch {
+		case c.Op == model.OpCreate:
+			l := add(a, b)
+			l.Cable, l.Wireless = true, c.Kind == model.KindWirelessLink
+		case c.Field == model.FieldStatus:
+			add(a, b).Retired = c.To == model.LinkDecommissioning
 		}
 	}
 	inNB := func(view string) (string, bool) {
@@ -191,6 +205,7 @@ const (
 	StatePortDown = "porta-down" // uma das portas está down
 	StateNoCable  = "sem-cabo"   // enlace observado sem cabo no NetBox
 	StateDoubt    = "duvida"     // enlace visto por um lado só
+	StateRetired  = "retirado"   // conexão em decommissioning no NetBox (M4.7)
 )
 
 // Node é um device no mapa; Foreign: de outro POP, vizinho de um do POP.
@@ -212,6 +227,8 @@ type Edge struct {
 	State   string `json:"state"`
 	Origin  string `json:"origin,omitempty"`
 	CableID int    `json:"cable_id,omitempty"`
+	// Wireless: wireless link (CableID é o id dele no NetBox).
+	Wireless bool `json:"wireless,omitempty"`
 }
 
 // Map é o mapa de um POP.
@@ -224,6 +241,9 @@ type Map struct {
 }
 
 func state(l Link, ports map[string]Port) string {
+	if l.Retired {
+		return StateRetired
+	}
 	for _, e := range []End{l.A, l.B} {
 		if p, ok := ports[model.InterfaceKey(e.Device, e.Interface)]; ok && p.OperUp != nil && !*p.OperUp {
 			return StatePortDown
@@ -282,7 +302,7 @@ func BuildMap(s Snapshot, site string) Map {
 		node(b.Device)
 		m.Edges = append(m.Edges, Edge{
 			ID: model.InterfaceKey(a.Device, a.Interface) + "~" + model.InterfaceKey(b.Device, b.Interface), Source: a.Device, Target: b.Device,
-			AIf: a.Interface, BIf: b.Interface, State: state(l, s.Ports), Origin: l.Source, CableID: l.CableID,
+			AIf: a.Interface, BIf: b.Interface, State: state(l, s.Ports), Origin: l.Source, CableID: l.CableID, Wireless: l.Wireless,
 		})
 	}
 	return m
