@@ -17,6 +17,11 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+## [0.5.1] - 2026-12-02
+
+Login próprio do portal, opcional, para acessar o portal direto pelo IP
+enquanto o proxy reverso não estiver em produção.
+
 ### Funcionalidades
 
 - Login próprio do portal, opcional (M4.2): com `portal.auth.mode: basic`
