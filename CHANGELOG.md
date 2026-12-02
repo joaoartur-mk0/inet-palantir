@@ -17,6 +17,16 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+### Funcionalidades
+
+- Login próprio do portal, opcional (M4.2): com `portal.auth.mode: basic`
+  o Palantir pede usuário e senha (HTTP Basic) contra o hash bcrypt de
+  `portal_users` no `secrets.yaml`, para acesso direto pelo IP sem proxy;
+  `palantir secret set-user <nome>` cria ou troca o usuário. Cabeçalho do
+  proxy ignorado nesse modo, `portal.sources` mantido e bloqueio de 5
+  minutos depois de 5 senhas erradas por IP. O modo `proxy` continua o
+  padrão (R10, R12).
+
 ## [0.5.0] - 2026-12-01
 
 Reconciliação e portal: o ciclo observado x NetBox roda sozinho a cada 2
