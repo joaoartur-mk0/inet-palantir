@@ -70,7 +70,7 @@ runuser -u palantir -- palantir secret set-user noc
 systemctl restart inet-palantir
 ```
 
-Abra `http://<ip-do-lxc>:8080/` e entre com o usuário. Sem TLS, a senha trafega sem criptografia na rede: mantenha `portal.sources` restrito. Quando o proxy estiver pronto, volte para `mode: proxy` e `listen: "127.0.0.1:8080"`.
+Abra `http://<ip-do-lxc>:8080/` e entre com o usuário. Sem TLS, a senha trafega sem criptografia na rede: mantenha `portal.sources` restrito. `/healthz`, `/readyz` (que mostra quais ferramentas respondem) e o webhook do NetBox ficam fora do login e do `portal.sources`: limite a porta 8080 à rede do NOC e ao NetBox no firewall do LXC ou do Proxmox. Quando o proxy estiver pronto, volte para `mode: proxy` e `listen: "127.0.0.1:8080"`.
 
 ## Layout
 

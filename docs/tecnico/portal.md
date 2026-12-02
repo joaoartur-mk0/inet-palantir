@@ -20,9 +20,10 @@ Voltar para o proxy é só trocar `mode` para `proxy` (e o `listen` para `127.0.
 1. Origem fora de `portal.sources`: `403`, como no modo proxy. Sem proxy, a origem é o IP da conexão. Com `portal.sources` vazio, o serviço avisa no log ao subir.
 2. Sem login, `401` com `WWW-Authenticate: Basic`: o navegador mostra a janela de usuário e senha.
 3. A senha é conferida contra o hash bcrypt do usuário em `portal_users`; usuário inexistente gasta o mesmo tempo que senha errada. O cabeçalho `X-Forwarded-User` e o `dev_user` são ignorados: ninguém se passa por outro usuário.
-4. 5 senhas erradas de um IP em 5 minutos bloqueiam esse IP por 5 minutos (`429`), mesmo com a senha certa.
+4. 5 senhas erradas de um IP em 5 minutos bloqueiam esse IP por 5 minutos (`429`, com `Retry-After`), mesmo com a senha certa. Um login certo zera as tentativas do IP.
 5. Um login conferido fica 5 minutos num cache em memória (HMAC com chave aleatória do processo, nunca a senha), para as requisições do htmx não refazerem o bcrypt. Trocar a senha exige reiniciar o serviço.
-6. Os papéis seguem `portal.auth.approver_users`.
+6. Os papéis seguem `portal.auth.approver_users`; nesse modo, cada nome precisa existir em `portal_users` (a config recusa o contrário).
+7. `/healthz`, `/readyz` e o webhook ficam fora do login e de `portal.sources`: com `listen: 0.0.0.0:8080`, limite a porta no firewall.
 
 Limitações do HTTP Basic: sem TLS, a senha trafega sem criptografia (limite a rede com `portal.sources`); não há botão de sair, o navegador guarda o login até ser fechado. Em produção completa, use o modo `proxy` com HTTPS.
 

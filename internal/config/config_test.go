@@ -470,6 +470,15 @@ func TestPortalModoBasicComUsuariosDoSecrets(t *testing.T) {
 	assert.NotContains(t, fmt.Sprintf("%v %+v", cfg.Secrets, cfg.Secrets), string(hash), "o hash não aparece formatado (R10)")
 }
 
+func TestPortalBasicRecusaApproverQueNaoExiste(t *testing.T) {
+	hash, err := bcrypt.GenerateFromPassword([]byte("senha-sentinela"), bcrypt.MinCost)
+	require.NoError(t, err)
+	seg := segredosMinimos + "portal_users:\n  noc: \"" + string(hash) + "\"\n"
+	_, err = carregar(t, mesclar(configMinima, "portal: { output_dir: /tmp/p, auth: { mode: basic, approver_users: [Noc] } }\n"), seg)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `portal.auth.approver_users: "Noc" não está em portal_users`)
+}
+
 func TestPortalModoPadraoEProxy(t *testing.T) {
 	cfg, err := carregar(t, configMinima, segredosMinimos)
 	require.NoError(t, err)

@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"encoding/base64"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/netip"
@@ -115,4 +116,42 @@ func TestR10_LoginBasicNaoRegistraASenha(t *testing.T) {
 	for _, s := range []string{"senha-errada-sentinela", senhaBasic, string(users["noc"])} {
 		assert.NotContains(t, logs.String()+w.Body.String(), s)
 	}
+}
+
+func TestLoginBasicTabelaCheiaContinuaContando(t *testing.T) {
+	b := newBasicAuth(basicUsersTeste(t))
+	now := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	b.now = func() time.Time { return now }
+	for i := range maxTrackedIPs {
+		b.fails[fmt.Sprintf("ip-%d", i)] = &attempts{n: 1, first: now.Add(time.Duration(i) * time.Millisecond)}
+	}
+	for range maxFailures {
+		b.fail("10.9.9.9")
+	}
+	assert.True(t, b.blocked("10.9.9.9"), "o IP novo é contado mesmo com a tabela cheia")
+	assert.NotContains(t, b.fails, "ip-0", "sai o mais antigo")
+	assert.LessOrEqual(t, len(b.fails), maxTrackedIPs)
+}
+
+func TestLoginBasicLoginEmCacheZeraAsTentativas(t *testing.T) {
+	b := newBasicAuth(basicUsersTeste(t))
+	require.True(t, b.check("10.0.0.1", "noc", senhaBasic))
+	for range maxFailures - 1 {
+		b.fail("10.0.0.1")
+	}
+	require.True(t, b.check("10.0.0.1", "noc", senhaBasic), "pelo cache")
+	b.fail("10.0.0.1")
+	assert.False(t, b.blocked("10.0.0.1"), "o login certo zerou a contagem")
+}
+
+func TestLoginBasicBloqueadoInformaQuandoTentarDeNovo(t *testing.T) {
+	r := gin.New()
+	ac := AuthConfig{BasicUsers: basicUsersTeste(t), Log: slog.New(slog.DiscardHandler)}
+	r.GET("/ver", Authenticate(ac), func(c *gin.Context) { c.String(http.StatusOK, "ok") })
+	for range maxFailures {
+		pedir(r, http.MethodGet, "/ver", "10.0.0.6:5000", login("noc", "errada"))
+	}
+	w := pedir(r, http.MethodGet, "/ver", "10.0.0.6:5000", login("noc", senhaBasic))
+	require.Equal(t, http.StatusTooManyRequests, w.Code)
+	assert.NotEmpty(t, w.Header().Get("Retry-After"))
 }

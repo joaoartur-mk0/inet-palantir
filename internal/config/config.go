@@ -589,6 +589,11 @@ func (c *Config) Validate() error {
 		if len(c.Secrets.PortalUsers) == 0 {
 			add("portal_users: pelo menos um usuário em secrets.yaml com portal.auth.mode: %s (palantir secret set-user <nome>)", PortalAuthBasic)
 		}
+		for _, a := range c.Portal.Auth.ApproverUsers {
+			if _, ok := c.Secrets.PortalUsers[strings.TrimSpace(a)]; !ok && len(c.Secrets.PortalUsers) > 0 {
+				add("portal.auth.approver_users: %q não está em portal_users (o nome diferencia maiúsculas)", a)
+			}
+		}
 	default:
 		add("portal.auth.mode: %q inválido (%s ou %s)", c.Portal.Auth.Mode, PortalAuthProxy, PortalAuthBasic)
 	}
