@@ -15,6 +15,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/api"
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
@@ -257,4 +258,40 @@ func TestServeReiniciaDepoisDeCredencialTrocadaNoPortal(t *testing.T) {
 	loaded, err := config.Load(cfgPath, secPath)
 	require.NoError(t, err)
 	assert.Equal(t, segredoTeste, loaded.Secrets.NetdiscoToken.Reveal())
+}
+
+func TestServeComLoginProprioDoPortal(t *testing.T) {
+	var lc net.ListenConfig
+	l, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	addr := l.Addr().String()
+	require.NoError(t, l.Close())
+	nb, nd, ln := fonteFalsa(t), fonteFalsa(t), fonteFalsa(t)
+	cfg := cfgTeste("postgres://palantir@"+addr+"/palantir?sslmode=disable&connect_timeout=2", nb.URL, nd.URL, ln.URL)
+	hash, err := bcrypt.GenerateFromPassword([]byte("senha-do-noc"), bcrypt.MinCost)
+	require.NoError(t, err)
+	cfg.Portal.Auth.Mode = config.PortalAuthBasic
+	cfg.Secrets.PortalUsers = map[string]config.Secret{"noc": config.NewSecret(string(hash))}
+	s := subir(t, cfg)
+	s.readyz(t)
+
+	do := func(path, user, pw string) (int, http.Header) {
+		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, s.base+path, nil)
+		if user != "" {
+			req.SetBasicAuth(user, pw)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		return resp.StatusCode, resp.Header
+	}
+	code, hdr := do("/", "", "")
+	assert.Equal(t, http.StatusUnauthorized, code)
+	assert.Contains(t, hdr.Get("WWW-Authenticate"), "Basic")
+	code, _ = do("/static/htmx-2.0.11.min.js", "noc", "errada")
+	assert.Equal(t, http.StatusUnauthorized, code)
+	code, _ = do("/static/htmx-2.0.11.min.js", "noc", "senha-do-noc")
+	assert.Equal(t, http.StatusOK, code)
+	code, _ = do("/healthz", "", "")
+	assert.Equal(t, http.StatusOK, code, "health fica fora do login")
 }
