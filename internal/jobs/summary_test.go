@@ -47,7 +47,12 @@ func TestAgendaDiariaDoResumo(t *testing.T) {
 func TestR3_ResumoUmaVezPorDia(t *testing.T) {
 	ctx, pool, _ := novoCliente(t)
 	fs := &fakeSummarizer{}
-	c, err := NewClient(pool, config.Defaults().Concurrency, slog.New(slog.DiscardHandler), nil, nil, &Summarizing{Service: fs, Hour: 8})
+	// Relógio fixo depois do horário: ao subir, o agendamento insere o
+	// mesmo dia do teste, e a unicidade também barra essa inserção.
+	brt := time.FixedZone("BRT", -3*3600)
+	agora := func() time.Time { return time.Date(2026, 12, 1, 9, 0, 0, 0, brt) }
+	c, err := NewClient(pool, config.Defaults().Concurrency, slog.New(slog.DiscardHandler), nil, nil,
+		&Summarizing{Service: fs, Hour: 8, Loc: brt, Now: agora})
 	require.NoError(t, err)
 	for range 2 {
 		_, err := c.River.Insert(ctx, DailySummaryArgs{Day: "2026-12-01"}, nil)
