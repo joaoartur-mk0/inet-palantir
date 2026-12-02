@@ -17,6 +17,11 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+## [0.5.2] - 2026-12-02
+
+Conexões entre os devices no NetBox: wireless links, cable bundles e
+retirada das conexões que somem.
+
 ### Funcionalidades
 
 - Conexões no NetBox (M4.7): enlace sem fio visto pelos dois lados vira

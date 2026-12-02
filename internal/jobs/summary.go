@@ -19,6 +19,9 @@ type Summarizing struct {
 	// Hour e Minute: schedules.daily_summary, no fuso Loc (o do LXC).
 	Hour, Minute int
 	Loc          *time.Location
+	// Now é o relógio do agendamento; vazio, time.Now. Os testes fixam o
+	// instante para não depender da hora em que rodam.
+	Now func() time.Time
 }
 
 // summaryTimeout é o prazo do resumo (consultas e envio, R12).
@@ -70,6 +73,13 @@ func (d dailyAt) Next(t time.Time) time.Time {
 	return next
 }
 
+func (s *Summarizing) now() time.Time {
+	if s.Now == nil {
+		return time.Now()
+	}
+	return s.Now()
+}
+
 func (s *Summarizing) location() *time.Location {
 	if s.Loc == nil {
 		return time.Local
@@ -84,7 +94,7 @@ func (s *Summarizing) location() *time.Location {
 func summaryPeriodic(s *Summarizing) *river.PeriodicJob {
 	loc := s.location()
 	return river.NewPeriodicJob(dailyAt{hour: s.Hour, minute: s.Minute, loc: loc},
-		func() (river.JobArgs, *river.InsertOpts) { return s.argsAt(time.Now()) },
+		func() (river.JobArgs, *river.InsertOpts) { return s.argsAt(s.now()) },
 		&river.PeriodicJobOpts{RunOnStart: true})
 }
 
