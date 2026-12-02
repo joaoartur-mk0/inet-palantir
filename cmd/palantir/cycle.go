@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
 	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
@@ -197,15 +199,22 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 		}
 	}
 
+	// Só uma leitura completa (todas as fontes, sem --device) pode fechar
+	// pendências e findings que sumiram, e contar ausência de conexões.
+	complete := len(failed) == 0 && scope.All()
+	var absenceErr error
+	if complete {
+		absCtx, absCancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		absenceErr = trackLinkAbsence(absCtx, db, res, nb, cfg.Reconcile.LinkAbsenceGrace, log)
+		absCancel()
+	}
+
 	applied, applyErr := clients.netbox.Apply(ctx, res.Plan, opts.mode)
 	if applyErr != nil && len(applied.Applied) == 0 && len(applied.Failed) == 0 {
 		// Lote recusado na validação: nada foi gravado, mas as planilhas,
 		// os não resolvidos e as falhas de leitura continuam valendo.
 		applyErr = fmt.Errorf("plano recusado pela validação, nada gravado no netbox: %w", applyErr)
 	}
-	// Só uma leitura completa (todas as fontes, sem --device) pode fechar
-	// pendências e findings que sumiram.
-	complete := len(failed) == 0 && scope.All()
 	if complete {
 		// Só o ciclo completo, com todas as fontes: o de um device
 		// (aprovação, --device) ou com uma fonte fora não substitui a foto
@@ -234,7 +243,7 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 		dbErr = errors.Join(dbErr, recErr)
 	}
 	return &cycleResult{mode: opts.mode, dir: dir, files: files, res: res, applied: applied, failed: failed, runID: runID},
-		errors.Join(applyErr, dbErr, o.err())
+		errors.Join(applyErr, dbErr, absenceErr, o.err())
 }
 
 // loadOverrides lê as escolhas de site e role feitas no portal (M4.3). Sem
@@ -278,4 +287,51 @@ func saveTopology(ctx context.Context, db importStore, view *model.View, nb *mod
 	if err != nil {
 		log.WarnContext(ctx, "foto da topologia não gravada; o mapa fica com a anterior", "erro", err.Error())
 	}
+}
+
+// trackLinkAbsence conta a ausência das conexões ativas do NetBox que a
+// leitura podia ver (importer.Result.Presence) e põe no plano a retirada
+// (decommissioning) das que passaram de grace sem ser vistas (M4.7, R4).
+// Também em dry-run: é o banco do Palantir, e o modo decide só a gravação
+// no NetBox. Sem banco, nada é contado nem retirado.
+func trackLinkAbsence(ctx context.Context, db importStore, res *importer.Result, nb *model.Intended, grace time.Duration, log *slog.Logger) error {
+	if db == nil {
+		return nil
+	}
+	var present, absent, known []string
+	for k, seen := range res.Presence {
+		if seen {
+			present = append(present, k)
+		} else {
+			absent = append(absent, k)
+		}
+	}
+	for _, l := range nb.Links {
+		if l.Status == model.LinkConnected {
+			known = append(known, importer.ConnectionKey(l))
+		}
+	}
+	// A contagem de uma conexão de device que falhou neste ciclo não zera:
+	// só sai a linha de conexão vista de novo ou que não existe mais ativa.
+	if _, err := db.ClearLinkAbsences(ctx, present); err != nil {
+		return fmt.Errorf("ausência das conexões: %w", err)
+	}
+	if _, err := db.PruneLinkAbsences(ctx, known); err != nil {
+		return fmt.Errorf("ausência das conexões: %w", err)
+	}
+	if len(absent) > 0 {
+		if err := db.MarkLinksAbsent(ctx, absent); err != nil {
+			return fmt.Errorf("ausência das conexões: %w", err)
+		}
+	}
+	old, err := db.LinksAbsentSince(ctx, pgtype.Timestamptz{Time: time.Now().Add(-grace), Valid: true})
+	if err != nil {
+		return fmt.Errorf("ausência das conexões: %w", err)
+	}
+	n := len(res.Plan.Changes)
+	importer.RetireLinks(res, nb, old)
+	if retired := len(res.Plan.Changes) - n; retired > 0 {
+		log.InfoContext(ctx, "conexões ausentes além da carência: retiradas (decommissioning, sem apagar)", "quantidade", retired, "carencia", grace.String())
+	}
+	return nil
 }

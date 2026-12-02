@@ -190,6 +190,12 @@ type Link struct {
 	Bundle   string `json:"bundle,omitempty"`
 }
 
+// Listas opcionais do NetBox (Intended.Unreadable, M4.7).
+const (
+	UnreadableWireless = "wireless-links"
+	UnreadableBundles  = "cable-bundles"
+)
+
 // Status de uma conexão no NetBox (cabo ou wireless link). Retirar uma
 // conexão é passá-la para decommissioning, nunca apagá-la (R4).
 const (

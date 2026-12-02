@@ -51,6 +51,11 @@ type importStore interface {
 	ListImportOverrides(ctx context.Context) ([]store.ImportOverride, error)
 	// ReplaceTopologySnapshot guarda a foto da topologia do ciclo (M4.4).
 	ReplaceTopologySnapshot(ctx context.Context, arg store.ReplaceTopologySnapshotParams) error
+	// Ausência das conexões do NetBox (M4.7).
+	MarkLinksAbsent(ctx context.Context, keys []string) error
+	ClearLinkAbsences(ctx context.Context, keys []string) (int64, error)
+	PruneLinkAbsences(ctx context.Context, keep []string) (int64, error)
+	LinksAbsentSince(ctx context.Context, before pgtype.Timestamptz) ([]string, error)
 }
 
 // cycleLockClass separa a trava dos ciclos de importação ("IMP") das

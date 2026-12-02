@@ -11,12 +11,15 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -40,6 +43,54 @@ type fakeDB struct {
 	rows      [][]store.InsertImportRowsParams
 	overrides []store.ImportOverride
 	topology  [][]byte
+	absent    map[string]time.Time
+}
+
+func (f *fakeDB) MarkLinksAbsent(_ context.Context, keys []string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.absent == nil {
+		f.absent = map[string]time.Time{}
+	}
+	for _, k := range keys {
+		if _, ok := f.absent[k]; !ok {
+			f.absent[k] = time.Now()
+		}
+	}
+	return nil
+}
+
+func (f *fakeDB) ClearLinkAbsences(_ context.Context, keys []string) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, k := range keys {
+		delete(f.absent, k)
+	}
+	return int64(len(keys)), nil
+}
+
+func (f *fakeDB) PruneLinkAbsences(_ context.Context, keep []string) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for k := range f.absent {
+		if !slices.Contains(keep, k) {
+			delete(f.absent, k)
+		}
+	}
+	return 0, nil
+}
+
+func (f *fakeDB) LinksAbsentSince(_ context.Context, before pgtype.Timestamptz) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []string
+	for k, t := range f.absent {
+		if !t.After(before.Time) {
+			out = append(out, k)
+		}
+	}
+	slices.Sort(out)
+	return out, nil
 }
 
 func (f *fakeDB) ReplaceTopologySnapshot(_ context.Context, a store.ReplaceTopologySnapshotParams) error {
@@ -425,4 +476,50 @@ func TestCicloCompletoGravaAFotoDaTopologia(t *testing.T) {
 	code, _, stderr = runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--device", "dev-06", "--out", t.TempDir())
 	require.Equal(t, 0, code, stderr)
 	assert.Len(t, env.db.topology, 1)
+}
+
+func TestAusenciaDeConexaoRetiraDepoisDaCarencia(t *testing.T) {
+	db := &fakeDB{}
+	nb := &model.Intended{Links: []model.Link{
+		{A: model.IfRef{Device: "A", Interface: "e1"}, B: model.IfRef{Device: "B", Interface: "e1"}, NetBoxID: 10, Status: model.LinkConnected},
+		{A: model.IfRef{Device: "B", Interface: "e4"}, B: model.IfRef{Device: "C", Interface: "e4"}, NetBoxID: 13, Status: model.LinkConnected},
+	}}
+	novo := func() *importer.Result {
+		return &importer.Result{Presence: map[string]bool{"cable:10": true, "cable:13": false}}
+	}
+	log := slog.New(slog.DiscardHandler)
+
+	// Primeiro ciclo: começa a contar, nada é retirado.
+	res := novo()
+	require.NoError(t, trackLinkAbsence(t.Context(), db, res, nb, 24*time.Hour, log))
+	assert.Empty(t, res.Plan.Changes)
+	assert.Contains(t, db.absent, "cable:13")
+
+	// Passou da carência: retirada (decommissioning), sem apagar (R4).
+	db.absent["cable:13"] = time.Now().Add(-25 * time.Hour)
+	res = novo()
+	require.NoError(t, trackLinkAbsence(t.Context(), db, res, nb, 24*time.Hour, log))
+	require.Len(t, res.Plan.Changes, 1)
+	assert.Equal(t, model.LinkDecommissioning, res.Plan.Changes[0].To)
+	assert.Equal(t, 13, res.Plan.Changes[0].ObjectID)
+
+	// Vista de novo: a contagem zera.
+	res = &importer.Result{Presence: map[string]bool{"cable:10": true, "cable:13": true}}
+	require.NoError(t, trackLinkAbsence(t.Context(), db, res, nb, 24*time.Hour, log))
+	assert.NotContains(t, db.absent, "cable:13")
+	assert.Empty(t, res.Plan.Changes)
+
+	// Device que falhou (fora de Presence): a contagem não zera.
+	db.absent["cable:13"] = time.Now().Add(-2 * time.Hour)
+	res = &importer.Result{Presence: map[string]bool{"cable:10": true}}
+	require.NoError(t, trackLinkAbsence(t.Context(), db, res, nb, 24*time.Hour, log))
+	assert.Contains(t, db.absent, "cable:13")
+}
+
+func TestR11_FonteForaNaoContaAusenciaDeConexao(t *testing.T) {
+	env := ambienteImport(t, true)
+	env.ndDown()
+	code, _, _ := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--apply", "--out", t.TempDir())
+	assert.Equal(t, 1, code)
+	assert.Empty(t, env.db.absent, "com uma fonte fora nenhuma conexão conta ausência")
 }
