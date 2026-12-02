@@ -22,6 +22,9 @@ func TestCheckTodasAsFontesOK(t *testing.T) {
 	assert.Regexp(t, `netbox\s+ok`, out)
 	assert.Regexp(t, `netdisco\s+ok`, out)
 	assert.Regexp(t, `librenms\s+ok`, out)
+	// O NetBox falso não tem as rotas de wireless link e cable bundle: o
+	// check avisa, sem falhar (M4.7).
+	assert.Regexp(t, `netbox \(conexões\)\s+aviso: sem permissão de leitura em wireless-links, cable-bundles`, out)
 }
 
 func TestCheckClassificaFalhas(t *testing.T) {

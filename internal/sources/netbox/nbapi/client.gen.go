@@ -164,28 +164,28 @@ func (e BriefL2VPNTypeValue) Valid() bool {
 
 // Defines values for CableLengthUnitLabel.
 const (
-	Centimeters CableLengthUnitLabel = "Centimeters"
-	Feet        CableLengthUnitLabel = "Feet"
-	Inches      CableLengthUnitLabel = "Inches"
-	Kilometers  CableLengthUnitLabel = "Kilometers"
-	Meters      CableLengthUnitLabel = "Meters"
-	Miles       CableLengthUnitLabel = "Miles"
+	CableLengthUnitLabelCentimeters CableLengthUnitLabel = "Centimeters"
+	CableLengthUnitLabelFeet        CableLengthUnitLabel = "Feet"
+	CableLengthUnitLabelInches      CableLengthUnitLabel = "Inches"
+	CableLengthUnitLabelKilometers  CableLengthUnitLabel = "Kilometers"
+	CableLengthUnitLabelMeters      CableLengthUnitLabel = "Meters"
+	CableLengthUnitLabelMiles       CableLengthUnitLabel = "Miles"
 )
 
 // Valid indicates whether the value is a known member of the CableLengthUnitLabel enum.
 func (e CableLengthUnitLabel) Valid() bool {
 	switch e {
-	case Centimeters:
+	case CableLengthUnitLabelCentimeters:
 		return true
-	case Feet:
+	case CableLengthUnitLabelFeet:
 		return true
-	case Inches:
+	case CableLengthUnitLabelInches:
 		return true
-	case Kilometers:
+	case CableLengthUnitLabelKilometers:
 		return true
-	case Meters:
+	case CableLengthUnitLabelMeters:
 		return true
-	case Miles:
+	case CableLengthUnitLabelMiles:
 		return true
 	default:
 		return false
@@ -4542,6 +4542,282 @@ func (e JournalEntryKindValue) Valid() bool {
 	}
 }
 
+// Defines values for PatchedWritableCableRequestLengthUnit.
+const (
+	PatchedWritableCableRequestLengthUnitCm          PatchedWritableCableRequestLengthUnit = "cm"
+	PatchedWritableCableRequestLengthUnitEmpty       PatchedWritableCableRequestLengthUnit = ""
+	PatchedWritableCableRequestLengthUnitFt          PatchedWritableCableRequestLengthUnit = "ft"
+	PatchedWritableCableRequestLengthUnitIn          PatchedWritableCableRequestLengthUnit = "in"
+	PatchedWritableCableRequestLengthUnitKm          PatchedWritableCableRequestLengthUnit = "km"
+	PatchedWritableCableRequestLengthUnitLessThannil PatchedWritableCableRequestLengthUnit = "<nil>"
+	PatchedWritableCableRequestLengthUnitM           PatchedWritableCableRequestLengthUnit = "m"
+	PatchedWritableCableRequestLengthUnitMi          PatchedWritableCableRequestLengthUnit = "mi"
+)
+
+// Valid indicates whether the value is a known member of the PatchedWritableCableRequestLengthUnit enum.
+func (e PatchedWritableCableRequestLengthUnit) Valid() bool {
+	switch e {
+	case PatchedWritableCableRequestLengthUnitCm:
+		return true
+	case PatchedWritableCableRequestLengthUnitEmpty:
+		return true
+	case PatchedWritableCableRequestLengthUnitFt:
+		return true
+	case PatchedWritableCableRequestLengthUnitIn:
+		return true
+	case PatchedWritableCableRequestLengthUnitKm:
+		return true
+	case PatchedWritableCableRequestLengthUnitLessThannil:
+		return true
+	case PatchedWritableCableRequestLengthUnitM:
+		return true
+	case PatchedWritableCableRequestLengthUnitMi:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PatchedWritableCableRequestProfile.
+const (
+	PatchedWritableCableRequestProfileBreakout1c2p2c1p        PatchedWritableCableRequestProfile = "breakout-1c2p-2c1p"
+	PatchedWritableCableRequestProfileBreakout1c4p4c1p        PatchedWritableCableRequestProfile = "breakout-1c4p-4c1p"
+	PatchedWritableCableRequestProfileBreakout1c6p6c1p        PatchedWritableCableRequestProfile = "breakout-1c6p-6c1p"
+	PatchedWritableCableRequestProfileBreakout1c8p8c1p        PatchedWritableCableRequestProfile = "breakout-1c8p-8c1p"
+	PatchedWritableCableRequestProfileBreakout2c4p8c1pShuffle PatchedWritableCableRequestProfile = "breakout-2c4p-8c1p-shuffle"
+	PatchedWritableCableRequestProfileEmpty                   PatchedWritableCableRequestProfile = ""
+	PatchedWritableCableRequestProfileSingle1c12p             PatchedWritableCableRequestProfile = "single-1c12p"
+	PatchedWritableCableRequestProfileSingle1c16p             PatchedWritableCableRequestProfile = "single-1c16p"
+	PatchedWritableCableRequestProfileSingle1c1p              PatchedWritableCableRequestProfile = "single-1c1p"
+	PatchedWritableCableRequestProfileSingle1c2p              PatchedWritableCableRequestProfile = "single-1c2p"
+	PatchedWritableCableRequestProfileSingle1c4p              PatchedWritableCableRequestProfile = "single-1c4p"
+	PatchedWritableCableRequestProfileSingle1c6p              PatchedWritableCableRequestProfile = "single-1c6p"
+	PatchedWritableCableRequestProfileSingle1c8p              PatchedWritableCableRequestProfile = "single-1c8p"
+	PatchedWritableCableRequestProfileTrunk12c1p              PatchedWritableCableRequestProfile = "trunk-12c1p"
+	PatchedWritableCableRequestProfileTrunk24c1p              PatchedWritableCableRequestProfile = "trunk-24c1p"
+	PatchedWritableCableRequestProfileTrunk2c12p              PatchedWritableCableRequestProfile = "trunk-2c12p"
+	PatchedWritableCableRequestProfileTrunk2c1p               PatchedWritableCableRequestProfile = "trunk-2c1p"
+	PatchedWritableCableRequestProfileTrunk2c2p               PatchedWritableCableRequestProfile = "trunk-2c2p"
+	PatchedWritableCableRequestProfileTrunk2c4p               PatchedWritableCableRequestProfile = "trunk-2c4p"
+	PatchedWritableCableRequestProfileTrunk2c4pShuffle        PatchedWritableCableRequestProfile = "trunk-2c4p-shuffle"
+	PatchedWritableCableRequestProfileTrunk2c6p               PatchedWritableCableRequestProfile = "trunk-2c6p"
+	PatchedWritableCableRequestProfileTrunk2c8p               PatchedWritableCableRequestProfile = "trunk-2c8p"
+	PatchedWritableCableRequestProfileTrunk4c1p               PatchedWritableCableRequestProfile = "trunk-4c1p"
+	PatchedWritableCableRequestProfileTrunk4c2p               PatchedWritableCableRequestProfile = "trunk-4c2p"
+	PatchedWritableCableRequestProfileTrunk4c4p               PatchedWritableCableRequestProfile = "trunk-4c4p"
+	PatchedWritableCableRequestProfileTrunk4c4pShuffle        PatchedWritableCableRequestProfile = "trunk-4c4p-shuffle"
+	PatchedWritableCableRequestProfileTrunk4c6p               PatchedWritableCableRequestProfile = "trunk-4c6p"
+	PatchedWritableCableRequestProfileTrunk4c8p               PatchedWritableCableRequestProfile = "trunk-4c8p"
+	PatchedWritableCableRequestProfileTrunk8c1p               PatchedWritableCableRequestProfile = "trunk-8c1p"
+	PatchedWritableCableRequestProfileTrunk8c4p               PatchedWritableCableRequestProfile = "trunk-8c4p"
+)
+
+// Valid indicates whether the value is a known member of the PatchedWritableCableRequestProfile enum.
+func (e PatchedWritableCableRequestProfile) Valid() bool {
+	switch e {
+	case PatchedWritableCableRequestProfileBreakout1c2p2c1p:
+		return true
+	case PatchedWritableCableRequestProfileBreakout1c4p4c1p:
+		return true
+	case PatchedWritableCableRequestProfileBreakout1c6p6c1p:
+		return true
+	case PatchedWritableCableRequestProfileBreakout1c8p8c1p:
+		return true
+	case PatchedWritableCableRequestProfileBreakout2c4p8c1pShuffle:
+		return true
+	case PatchedWritableCableRequestProfileEmpty:
+		return true
+	case PatchedWritableCableRequestProfileSingle1c12p:
+		return true
+	case PatchedWritableCableRequestProfileSingle1c16p:
+		return true
+	case PatchedWritableCableRequestProfileSingle1c1p:
+		return true
+	case PatchedWritableCableRequestProfileSingle1c2p:
+		return true
+	case PatchedWritableCableRequestProfileSingle1c4p:
+		return true
+	case PatchedWritableCableRequestProfileSingle1c6p:
+		return true
+	case PatchedWritableCableRequestProfileSingle1c8p:
+		return true
+	case PatchedWritableCableRequestProfileTrunk12c1p:
+		return true
+	case PatchedWritableCableRequestProfileTrunk24c1p:
+		return true
+	case PatchedWritableCableRequestProfileTrunk2c12p:
+		return true
+	case PatchedWritableCableRequestProfileTrunk2c1p:
+		return true
+	case PatchedWritableCableRequestProfileTrunk2c2p:
+		return true
+	case PatchedWritableCableRequestProfileTrunk2c4p:
+		return true
+	case PatchedWritableCableRequestProfileTrunk2c4pShuffle:
+		return true
+	case PatchedWritableCableRequestProfileTrunk2c6p:
+		return true
+	case PatchedWritableCableRequestProfileTrunk2c8p:
+		return true
+	case PatchedWritableCableRequestProfileTrunk4c1p:
+		return true
+	case PatchedWritableCableRequestProfileTrunk4c2p:
+		return true
+	case PatchedWritableCableRequestProfileTrunk4c4p:
+		return true
+	case PatchedWritableCableRequestProfileTrunk4c4pShuffle:
+		return true
+	case PatchedWritableCableRequestProfileTrunk4c6p:
+		return true
+	case PatchedWritableCableRequestProfileTrunk4c8p:
+		return true
+	case PatchedWritableCableRequestProfileTrunk8c1p:
+		return true
+	case PatchedWritableCableRequestProfileTrunk8c4p:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PatchedWritableCableRequestStatus.
+const (
+	PatchedWritableCableRequestStatusConnected       PatchedWritableCableRequestStatus = "connected"
+	PatchedWritableCableRequestStatusDecommissioning PatchedWritableCableRequestStatus = "decommissioning"
+	PatchedWritableCableRequestStatusPlanned         PatchedWritableCableRequestStatus = "planned"
+)
+
+// Valid indicates whether the value is a known member of the PatchedWritableCableRequestStatus enum.
+func (e PatchedWritableCableRequestStatus) Valid() bool {
+	switch e {
+	case PatchedWritableCableRequestStatusConnected:
+		return true
+	case PatchedWritableCableRequestStatusDecommissioning:
+		return true
+	case PatchedWritableCableRequestStatusPlanned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PatchedWritableCableRequestType.
+const (
+	PatchedWritableCableRequestTypeAoc         PatchedWritableCableRequestType = "aoc"
+	PatchedWritableCableRequestTypeCat3        PatchedWritableCableRequestType = "cat3"
+	PatchedWritableCableRequestTypeCat5        PatchedWritableCableRequestType = "cat5"
+	PatchedWritableCableRequestTypeCat5e       PatchedWritableCableRequestType = "cat5e"
+	PatchedWritableCableRequestTypeCat6        PatchedWritableCableRequestType = "cat6"
+	PatchedWritableCableRequestTypeCat6a       PatchedWritableCableRequestType = "cat6a"
+	PatchedWritableCableRequestTypeCat7        PatchedWritableCableRequestType = "cat7"
+	PatchedWritableCableRequestTypeCat7a       PatchedWritableCableRequestType = "cat7a"
+	PatchedWritableCableRequestTypeCat8        PatchedWritableCableRequestType = "cat8"
+	PatchedWritableCableRequestTypeCoaxial     PatchedWritableCableRequestType = "coaxial"
+	PatchedWritableCableRequestTypeDacActive   PatchedWritableCableRequestType = "dac-active"
+	PatchedWritableCableRequestTypeDacPassive  PatchedWritableCableRequestType = "dac-passive"
+	PatchedWritableCableRequestTypeEmpty       PatchedWritableCableRequestType = ""
+	PatchedWritableCableRequestTypeLessThannil PatchedWritableCableRequestType = "<nil>"
+	PatchedWritableCableRequestTypeLmr100      PatchedWritableCableRequestType = "lmr-100"
+	PatchedWritableCableRequestTypeLmr200      PatchedWritableCableRequestType = "lmr-200"
+	PatchedWritableCableRequestTypeLmr400      PatchedWritableCableRequestType = "lmr-400"
+	PatchedWritableCableRequestTypeMmf         PatchedWritableCableRequestType = "mmf"
+	PatchedWritableCableRequestTypeMmfOm1      PatchedWritableCableRequestType = "mmf-om1"
+	PatchedWritableCableRequestTypeMmfOm2      PatchedWritableCableRequestType = "mmf-om2"
+	PatchedWritableCableRequestTypeMmfOm3      PatchedWritableCableRequestType = "mmf-om3"
+	PatchedWritableCableRequestTypeMmfOm4      PatchedWritableCableRequestType = "mmf-om4"
+	PatchedWritableCableRequestTypeMmfOm5      PatchedWritableCableRequestType = "mmf-om5"
+	PatchedWritableCableRequestTypeMrj21Trunk  PatchedWritableCableRequestType = "mrj21-trunk"
+	PatchedWritableCableRequestTypePower       PatchedWritableCableRequestType = "power"
+	PatchedWritableCableRequestTypeRg11        PatchedWritableCableRequestType = "rg-11"
+	PatchedWritableCableRequestTypeRg213       PatchedWritableCableRequestType = "rg-213"
+	PatchedWritableCableRequestTypeRg59        PatchedWritableCableRequestType = "rg-59"
+	PatchedWritableCableRequestTypeRg6         PatchedWritableCableRequestType = "rg-6"
+	PatchedWritableCableRequestTypeRg62        PatchedWritableCableRequestType = "rg-62"
+	PatchedWritableCableRequestTypeRg8         PatchedWritableCableRequestType = "rg-8"
+	PatchedWritableCableRequestTypeSmf         PatchedWritableCableRequestType = "smf"
+	PatchedWritableCableRequestTypeSmfOs1      PatchedWritableCableRequestType = "smf-os1"
+	PatchedWritableCableRequestTypeSmfOs2      PatchedWritableCableRequestType = "smf-os2"
+	PatchedWritableCableRequestTypeUsb         PatchedWritableCableRequestType = "usb"
+)
+
+// Valid indicates whether the value is a known member of the PatchedWritableCableRequestType enum.
+func (e PatchedWritableCableRequestType) Valid() bool {
+	switch e {
+	case PatchedWritableCableRequestTypeAoc:
+		return true
+	case PatchedWritableCableRequestTypeCat3:
+		return true
+	case PatchedWritableCableRequestTypeCat5:
+		return true
+	case PatchedWritableCableRequestTypeCat5e:
+		return true
+	case PatchedWritableCableRequestTypeCat6:
+		return true
+	case PatchedWritableCableRequestTypeCat6a:
+		return true
+	case PatchedWritableCableRequestTypeCat7:
+		return true
+	case PatchedWritableCableRequestTypeCat7a:
+		return true
+	case PatchedWritableCableRequestTypeCat8:
+		return true
+	case PatchedWritableCableRequestTypeCoaxial:
+		return true
+	case PatchedWritableCableRequestTypeDacActive:
+		return true
+	case PatchedWritableCableRequestTypeDacPassive:
+		return true
+	case PatchedWritableCableRequestTypeEmpty:
+		return true
+	case PatchedWritableCableRequestTypeLessThannil:
+		return true
+	case PatchedWritableCableRequestTypeLmr100:
+		return true
+	case PatchedWritableCableRequestTypeLmr200:
+		return true
+	case PatchedWritableCableRequestTypeLmr400:
+		return true
+	case PatchedWritableCableRequestTypeMmf:
+		return true
+	case PatchedWritableCableRequestTypeMmfOm1:
+		return true
+	case PatchedWritableCableRequestTypeMmfOm2:
+		return true
+	case PatchedWritableCableRequestTypeMmfOm3:
+		return true
+	case PatchedWritableCableRequestTypeMmfOm4:
+		return true
+	case PatchedWritableCableRequestTypeMmfOm5:
+		return true
+	case PatchedWritableCableRequestTypeMrj21Trunk:
+		return true
+	case PatchedWritableCableRequestTypePower:
+		return true
+	case PatchedWritableCableRequestTypeRg11:
+		return true
+	case PatchedWritableCableRequestTypeRg213:
+		return true
+	case PatchedWritableCableRequestTypeRg59:
+		return true
+	case PatchedWritableCableRequestTypeRg6:
+		return true
+	case PatchedWritableCableRequestTypeRg62:
+		return true
+	case PatchedWritableCableRequestTypeRg8:
+		return true
+	case PatchedWritableCableRequestTypeSmf:
+		return true
+	case PatchedWritableCableRequestTypeSmfOs1:
+		return true
+	case PatchedWritableCableRequestTypeSmfOs2:
+		return true
+	case PatchedWritableCableRequestTypeUsb:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PatchedWritableDeviceRequestAirflow.
 const (
 	PatchedWritableDeviceRequestAirflowBottomToTop PatchedWritableDeviceRequestAirflow = "bottom-to-top"
@@ -6207,6 +6483,114 @@ func (e PatchedWritableInterfaceRequestType) Valid() bool {
 	}
 }
 
+// Defines values for PatchedWritableWirelessLinkRequestAuthCipher.
+const (
+	PatchedWritableWirelessLinkRequestAuthCipherAes         PatchedWritableWirelessLinkRequestAuthCipher = "aes"
+	PatchedWritableWirelessLinkRequestAuthCipherAuto        PatchedWritableWirelessLinkRequestAuthCipher = "auto"
+	PatchedWritableWirelessLinkRequestAuthCipherEmpty       PatchedWritableWirelessLinkRequestAuthCipher = ""
+	PatchedWritableWirelessLinkRequestAuthCipherLessThannil PatchedWritableWirelessLinkRequestAuthCipher = "<nil>"
+	PatchedWritableWirelessLinkRequestAuthCipherTkip        PatchedWritableWirelessLinkRequestAuthCipher = "tkip"
+)
+
+// Valid indicates whether the value is a known member of the PatchedWritableWirelessLinkRequestAuthCipher enum.
+func (e PatchedWritableWirelessLinkRequestAuthCipher) Valid() bool {
+	switch e {
+	case PatchedWritableWirelessLinkRequestAuthCipherAes:
+		return true
+	case PatchedWritableWirelessLinkRequestAuthCipherAuto:
+		return true
+	case PatchedWritableWirelessLinkRequestAuthCipherEmpty:
+		return true
+	case PatchedWritableWirelessLinkRequestAuthCipherLessThannil:
+		return true
+	case PatchedWritableWirelessLinkRequestAuthCipherTkip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PatchedWritableWirelessLinkRequestAuthType.
+const (
+	PatchedWritableWirelessLinkRequestAuthTypeEmpty         PatchedWritableWirelessLinkRequestAuthType = ""
+	PatchedWritableWirelessLinkRequestAuthTypeLessThannil   PatchedWritableWirelessLinkRequestAuthType = "<nil>"
+	PatchedWritableWirelessLinkRequestAuthTypeOpen          PatchedWritableWirelessLinkRequestAuthType = "open"
+	PatchedWritableWirelessLinkRequestAuthTypeWep           PatchedWritableWirelessLinkRequestAuthType = "wep"
+	PatchedWritableWirelessLinkRequestAuthTypeWpaEnterprise PatchedWritableWirelessLinkRequestAuthType = "wpa-enterprise"
+	PatchedWritableWirelessLinkRequestAuthTypeWpaPersonal   PatchedWritableWirelessLinkRequestAuthType = "wpa-personal"
+)
+
+// Valid indicates whether the value is a known member of the PatchedWritableWirelessLinkRequestAuthType enum.
+func (e PatchedWritableWirelessLinkRequestAuthType) Valid() bool {
+	switch e {
+	case PatchedWritableWirelessLinkRequestAuthTypeEmpty:
+		return true
+	case PatchedWritableWirelessLinkRequestAuthTypeLessThannil:
+		return true
+	case PatchedWritableWirelessLinkRequestAuthTypeOpen:
+		return true
+	case PatchedWritableWirelessLinkRequestAuthTypeWep:
+		return true
+	case PatchedWritableWirelessLinkRequestAuthTypeWpaEnterprise:
+		return true
+	case PatchedWritableWirelessLinkRequestAuthTypeWpaPersonal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PatchedWritableWirelessLinkRequestDistanceUnit.
+const (
+	PatchedWritableWirelessLinkRequestDistanceUnitEmpty       PatchedWritableWirelessLinkRequestDistanceUnit = ""
+	PatchedWritableWirelessLinkRequestDistanceUnitFt          PatchedWritableWirelessLinkRequestDistanceUnit = "ft"
+	PatchedWritableWirelessLinkRequestDistanceUnitKm          PatchedWritableWirelessLinkRequestDistanceUnit = "km"
+	PatchedWritableWirelessLinkRequestDistanceUnitLessThannil PatchedWritableWirelessLinkRequestDistanceUnit = "<nil>"
+	PatchedWritableWirelessLinkRequestDistanceUnitM           PatchedWritableWirelessLinkRequestDistanceUnit = "m"
+	PatchedWritableWirelessLinkRequestDistanceUnitMi          PatchedWritableWirelessLinkRequestDistanceUnit = "mi"
+)
+
+// Valid indicates whether the value is a known member of the PatchedWritableWirelessLinkRequestDistanceUnit enum.
+func (e PatchedWritableWirelessLinkRequestDistanceUnit) Valid() bool {
+	switch e {
+	case PatchedWritableWirelessLinkRequestDistanceUnitEmpty:
+		return true
+	case PatchedWritableWirelessLinkRequestDistanceUnitFt:
+		return true
+	case PatchedWritableWirelessLinkRequestDistanceUnitKm:
+		return true
+	case PatchedWritableWirelessLinkRequestDistanceUnitLessThannil:
+		return true
+	case PatchedWritableWirelessLinkRequestDistanceUnitM:
+		return true
+	case PatchedWritableWirelessLinkRequestDistanceUnitMi:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PatchedWritableWirelessLinkRequestStatus.
+const (
+	PatchedWritableWirelessLinkRequestStatusConnected       PatchedWritableWirelessLinkRequestStatus = "connected"
+	PatchedWritableWirelessLinkRequestStatusDecommissioning PatchedWritableWirelessLinkRequestStatus = "decommissioning"
+	PatchedWritableWirelessLinkRequestStatusPlanned         PatchedWritableWirelessLinkRequestStatus = "planned"
+)
+
+// Valid indicates whether the value is a known member of the PatchedWritableWirelessLinkRequestStatus enum.
+func (e PatchedWritableWirelessLinkRequestStatus) Valid() bool {
+	switch e {
+	case PatchedWritableWirelessLinkRequestStatusConnected:
+		return true
+	case PatchedWritableWirelessLinkRequestStatusDecommissioning:
+		return true
+	case PatchedWritableWirelessLinkRequestStatusPlanned:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SiteStatusLabel.
 const (
 	SiteStatusLabelActive          SiteStatusLabel = "Active"
@@ -6336,6 +6720,198 @@ func (e VLANStatusValue) Valid() bool {
 	case VLANStatusValueDeprecated:
 		return true
 	case VLANStatusValueReserved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WirelessLinkAuthCipherLabel.
+const (
+	WirelessLinkAuthCipherLabelAES  WirelessLinkAuthCipherLabel = "AES"
+	WirelessLinkAuthCipherLabelAuto WirelessLinkAuthCipherLabel = "Auto"
+	WirelessLinkAuthCipherLabelTKIP WirelessLinkAuthCipherLabel = "TKIP"
+)
+
+// Valid indicates whether the value is a known member of the WirelessLinkAuthCipherLabel enum.
+func (e WirelessLinkAuthCipherLabel) Valid() bool {
+	switch e {
+	case WirelessLinkAuthCipherLabelAES:
+		return true
+	case WirelessLinkAuthCipherLabelAuto:
+		return true
+	case WirelessLinkAuthCipherLabelTKIP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WirelessLinkAuthCipherValue.
+const (
+	WirelessLinkAuthCipherValueAes   WirelessLinkAuthCipherValue = "aes"
+	WirelessLinkAuthCipherValueAuto  WirelessLinkAuthCipherValue = "auto"
+	WirelessLinkAuthCipherValueEmpty WirelessLinkAuthCipherValue = ""
+	WirelessLinkAuthCipherValueTkip  WirelessLinkAuthCipherValue = "tkip"
+)
+
+// Valid indicates whether the value is a known member of the WirelessLinkAuthCipherValue enum.
+func (e WirelessLinkAuthCipherValue) Valid() bool {
+	switch e {
+	case WirelessLinkAuthCipherValueAes:
+		return true
+	case WirelessLinkAuthCipherValueAuto:
+		return true
+	case WirelessLinkAuthCipherValueEmpty:
+		return true
+	case WirelessLinkAuthCipherValueTkip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WirelessLinkAuthTypeLabel.
+const (
+	WirelessLinkAuthTypeLabelOpen           WirelessLinkAuthTypeLabel = "Open"
+	WirelessLinkAuthTypeLabelWEP            WirelessLinkAuthTypeLabel = "WEP"
+	WirelessLinkAuthTypeLabelWPAEnterprise  WirelessLinkAuthTypeLabel = "WPA Enterprise"
+	WirelessLinkAuthTypeLabelWPAPersonalPSK WirelessLinkAuthTypeLabel = "WPA Personal (PSK)"
+)
+
+// Valid indicates whether the value is a known member of the WirelessLinkAuthTypeLabel enum.
+func (e WirelessLinkAuthTypeLabel) Valid() bool {
+	switch e {
+	case WirelessLinkAuthTypeLabelOpen:
+		return true
+	case WirelessLinkAuthTypeLabelWEP:
+		return true
+	case WirelessLinkAuthTypeLabelWPAEnterprise:
+		return true
+	case WirelessLinkAuthTypeLabelWPAPersonalPSK:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WirelessLinkAuthTypeValue.
+const (
+	WirelessLinkAuthTypeValueEmpty         WirelessLinkAuthTypeValue = ""
+	WirelessLinkAuthTypeValueOpen          WirelessLinkAuthTypeValue = "open"
+	WirelessLinkAuthTypeValueWep           WirelessLinkAuthTypeValue = "wep"
+	WirelessLinkAuthTypeValueWpaEnterprise WirelessLinkAuthTypeValue = "wpa-enterprise"
+	WirelessLinkAuthTypeValueWpaPersonal   WirelessLinkAuthTypeValue = "wpa-personal"
+)
+
+// Valid indicates whether the value is a known member of the WirelessLinkAuthTypeValue enum.
+func (e WirelessLinkAuthTypeValue) Valid() bool {
+	switch e {
+	case WirelessLinkAuthTypeValueEmpty:
+		return true
+	case WirelessLinkAuthTypeValueOpen:
+		return true
+	case WirelessLinkAuthTypeValueWep:
+		return true
+	case WirelessLinkAuthTypeValueWpaEnterprise:
+		return true
+	case WirelessLinkAuthTypeValueWpaPersonal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WirelessLinkDistanceUnitLabel.
+const (
+	WirelessLinkDistanceUnitLabelFeet       WirelessLinkDistanceUnitLabel = "Feet"
+	WirelessLinkDistanceUnitLabelKilometers WirelessLinkDistanceUnitLabel = "Kilometers"
+	WirelessLinkDistanceUnitLabelMeters     WirelessLinkDistanceUnitLabel = "Meters"
+	WirelessLinkDistanceUnitLabelMiles      WirelessLinkDistanceUnitLabel = "Miles"
+)
+
+// Valid indicates whether the value is a known member of the WirelessLinkDistanceUnitLabel enum.
+func (e WirelessLinkDistanceUnitLabel) Valid() bool {
+	switch e {
+	case WirelessLinkDistanceUnitLabelFeet:
+		return true
+	case WirelessLinkDistanceUnitLabelKilometers:
+		return true
+	case WirelessLinkDistanceUnitLabelMeters:
+		return true
+	case WirelessLinkDistanceUnitLabelMiles:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WirelessLinkDistanceUnitValue.
+const (
+	WirelessLinkDistanceUnitValueEmpty       WirelessLinkDistanceUnitValue = ""
+	WirelessLinkDistanceUnitValueFt          WirelessLinkDistanceUnitValue = "ft"
+	WirelessLinkDistanceUnitValueKm          WirelessLinkDistanceUnitValue = "km"
+	WirelessLinkDistanceUnitValueLessThannil WirelessLinkDistanceUnitValue = "<nil>"
+	WirelessLinkDistanceUnitValueM           WirelessLinkDistanceUnitValue = "m"
+	WirelessLinkDistanceUnitValueMi          WirelessLinkDistanceUnitValue = "mi"
+)
+
+// Valid indicates whether the value is a known member of the WirelessLinkDistanceUnitValue enum.
+func (e WirelessLinkDistanceUnitValue) Valid() bool {
+	switch e {
+	case WirelessLinkDistanceUnitValueEmpty:
+		return true
+	case WirelessLinkDistanceUnitValueFt:
+		return true
+	case WirelessLinkDistanceUnitValueKm:
+		return true
+	case WirelessLinkDistanceUnitValueLessThannil:
+		return true
+	case WirelessLinkDistanceUnitValueM:
+		return true
+	case WirelessLinkDistanceUnitValueMi:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WirelessLinkStatusLabel.
+const (
+	WirelessLinkStatusLabelConnected       WirelessLinkStatusLabel = "Connected"
+	WirelessLinkStatusLabelDecommissioning WirelessLinkStatusLabel = "Decommissioning"
+	WirelessLinkStatusLabelPlanned         WirelessLinkStatusLabel = "Planned"
+)
+
+// Valid indicates whether the value is a known member of the WirelessLinkStatusLabel enum.
+func (e WirelessLinkStatusLabel) Valid() bool {
+	switch e {
+	case WirelessLinkStatusLabelConnected:
+		return true
+	case WirelessLinkStatusLabelDecommissioning:
+		return true
+	case WirelessLinkStatusLabelPlanned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WirelessLinkStatusValue.
+const (
+	WirelessLinkStatusValueConnected       WirelessLinkStatusValue = "connected"
+	WirelessLinkStatusValueDecommissioning WirelessLinkStatusValue = "decommissioning"
+	WirelessLinkStatusValuePlanned         WirelessLinkStatusValue = "planned"
+)
+
+// Valid indicates whether the value is a known member of the WirelessLinkStatusValue enum.
+func (e WirelessLinkStatusValue) Valid() bool {
+	switch e {
+	case WirelessLinkStatusValueConnected:
+		return true
+	case WirelessLinkStatusValueDecommissioning:
+		return true
+	case WirelessLinkStatusValuePlanned:
 		return true
 	default:
 		return false
@@ -8676,6 +9252,114 @@ func (e WritableVLANRequestStatus) Valid() bool {
 	}
 }
 
+// Defines values for WritableWirelessLinkRequestAuthCipher.
+const (
+	WritableWirelessLinkRequestAuthCipherAes         WritableWirelessLinkRequestAuthCipher = "aes"
+	WritableWirelessLinkRequestAuthCipherAuto        WritableWirelessLinkRequestAuthCipher = "auto"
+	WritableWirelessLinkRequestAuthCipherEmpty       WritableWirelessLinkRequestAuthCipher = ""
+	WritableWirelessLinkRequestAuthCipherLessThannil WritableWirelessLinkRequestAuthCipher = "<nil>"
+	WritableWirelessLinkRequestAuthCipherTkip        WritableWirelessLinkRequestAuthCipher = "tkip"
+)
+
+// Valid indicates whether the value is a known member of the WritableWirelessLinkRequestAuthCipher enum.
+func (e WritableWirelessLinkRequestAuthCipher) Valid() bool {
+	switch e {
+	case WritableWirelessLinkRequestAuthCipherAes:
+		return true
+	case WritableWirelessLinkRequestAuthCipherAuto:
+		return true
+	case WritableWirelessLinkRequestAuthCipherEmpty:
+		return true
+	case WritableWirelessLinkRequestAuthCipherLessThannil:
+		return true
+	case WritableWirelessLinkRequestAuthCipherTkip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WritableWirelessLinkRequestAuthType.
+const (
+	WritableWirelessLinkRequestAuthTypeEmpty         WritableWirelessLinkRequestAuthType = ""
+	WritableWirelessLinkRequestAuthTypeLessThannil   WritableWirelessLinkRequestAuthType = "<nil>"
+	WritableWirelessLinkRequestAuthTypeOpen          WritableWirelessLinkRequestAuthType = "open"
+	WritableWirelessLinkRequestAuthTypeWep           WritableWirelessLinkRequestAuthType = "wep"
+	WritableWirelessLinkRequestAuthTypeWpaEnterprise WritableWirelessLinkRequestAuthType = "wpa-enterprise"
+	WritableWirelessLinkRequestAuthTypeWpaPersonal   WritableWirelessLinkRequestAuthType = "wpa-personal"
+)
+
+// Valid indicates whether the value is a known member of the WritableWirelessLinkRequestAuthType enum.
+func (e WritableWirelessLinkRequestAuthType) Valid() bool {
+	switch e {
+	case WritableWirelessLinkRequestAuthTypeEmpty:
+		return true
+	case WritableWirelessLinkRequestAuthTypeLessThannil:
+		return true
+	case WritableWirelessLinkRequestAuthTypeOpen:
+		return true
+	case WritableWirelessLinkRequestAuthTypeWep:
+		return true
+	case WritableWirelessLinkRequestAuthTypeWpaEnterprise:
+		return true
+	case WritableWirelessLinkRequestAuthTypeWpaPersonal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WritableWirelessLinkRequestDistanceUnit.
+const (
+	WritableWirelessLinkRequestDistanceUnitEmpty       WritableWirelessLinkRequestDistanceUnit = ""
+	WritableWirelessLinkRequestDistanceUnitFt          WritableWirelessLinkRequestDistanceUnit = "ft"
+	WritableWirelessLinkRequestDistanceUnitKm          WritableWirelessLinkRequestDistanceUnit = "km"
+	WritableWirelessLinkRequestDistanceUnitLessThannil WritableWirelessLinkRequestDistanceUnit = "<nil>"
+	WritableWirelessLinkRequestDistanceUnitM           WritableWirelessLinkRequestDistanceUnit = "m"
+	WritableWirelessLinkRequestDistanceUnitMi          WritableWirelessLinkRequestDistanceUnit = "mi"
+)
+
+// Valid indicates whether the value is a known member of the WritableWirelessLinkRequestDistanceUnit enum.
+func (e WritableWirelessLinkRequestDistanceUnit) Valid() bool {
+	switch e {
+	case WritableWirelessLinkRequestDistanceUnitEmpty:
+		return true
+	case WritableWirelessLinkRequestDistanceUnitFt:
+		return true
+	case WritableWirelessLinkRequestDistanceUnitKm:
+		return true
+	case WritableWirelessLinkRequestDistanceUnitLessThannil:
+		return true
+	case WritableWirelessLinkRequestDistanceUnitM:
+		return true
+	case WritableWirelessLinkRequestDistanceUnitMi:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WritableWirelessLinkRequestStatus.
+const (
+	WritableWirelessLinkRequestStatusConnected       WritableWirelessLinkRequestStatus = "connected"
+	WritableWirelessLinkRequestStatusDecommissioning WritableWirelessLinkRequestStatus = "decommissioning"
+	WritableWirelessLinkRequestStatusPlanned         WritableWirelessLinkRequestStatus = "planned"
+)
+
+// Valid indicates whether the value is a known member of the WritableWirelessLinkRequestStatus enum.
+func (e WritableWirelessLinkRequestStatus) Valid() bool {
+	switch e {
+	case WritableWirelessLinkRequestStatusConnected:
+		return true
+	case WritableWirelessLinkRequestStatusDecommissioning:
+		return true
+	case WritableWirelessLinkRequestStatusPlanned:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DcimCablesListParamsLengthUnit.
 const (
 	DcimCablesListParamsLengthUnitCm   DcimCablesListParamsLengthUnit = "cm"
@@ -9450,6 +10134,60 @@ func (e ExtrasCustomFieldsListParamsUiVisibleN) Valid() bool {
 	}
 }
 
+// Defines values for WirelessWirelessLinksListParamsDistanceUnit.
+const (
+	WirelessWirelessLinksListParamsDistanceUnitFt   WirelessWirelessLinksListParamsDistanceUnit = "ft"
+	WirelessWirelessLinksListParamsDistanceUnitKm   WirelessWirelessLinksListParamsDistanceUnit = "km"
+	WirelessWirelessLinksListParamsDistanceUnitM    WirelessWirelessLinksListParamsDistanceUnit = "m"
+	WirelessWirelessLinksListParamsDistanceUnitMi   WirelessWirelessLinksListParamsDistanceUnit = "mi"
+	WirelessWirelessLinksListParamsDistanceUnitNull WirelessWirelessLinksListParamsDistanceUnit = "null"
+)
+
+// Valid indicates whether the value is a known member of the WirelessWirelessLinksListParamsDistanceUnit enum.
+func (e WirelessWirelessLinksListParamsDistanceUnit) Valid() bool {
+	switch e {
+	case WirelessWirelessLinksListParamsDistanceUnitFt:
+		return true
+	case WirelessWirelessLinksListParamsDistanceUnitKm:
+		return true
+	case WirelessWirelessLinksListParamsDistanceUnitM:
+		return true
+	case WirelessWirelessLinksListParamsDistanceUnitMi:
+		return true
+	case WirelessWirelessLinksListParamsDistanceUnitNull:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WirelessWirelessLinksListParamsDistanceUnitN.
+const (
+	WirelessWirelessLinksListParamsDistanceUnitNFt   WirelessWirelessLinksListParamsDistanceUnitN = "ft"
+	WirelessWirelessLinksListParamsDistanceUnitNKm   WirelessWirelessLinksListParamsDistanceUnitN = "km"
+	WirelessWirelessLinksListParamsDistanceUnitNM    WirelessWirelessLinksListParamsDistanceUnitN = "m"
+	WirelessWirelessLinksListParamsDistanceUnitNMi   WirelessWirelessLinksListParamsDistanceUnitN = "mi"
+	WirelessWirelessLinksListParamsDistanceUnitNNull WirelessWirelessLinksListParamsDistanceUnitN = "null"
+)
+
+// Valid indicates whether the value is a known member of the WirelessWirelessLinksListParamsDistanceUnitN enum.
+func (e WirelessWirelessLinksListParamsDistanceUnitN) Valid() bool {
+	switch e {
+	case WirelessWirelessLinksListParamsDistanceUnitNFt:
+		return true
+	case WirelessWirelessLinksListParamsDistanceUnitNKm:
+		return true
+	case WirelessWirelessLinksListParamsDistanceUnitNM:
+		return true
+	case WirelessWirelessLinksListParamsDistanceUnitNMi:
+		return true
+	case WirelessWirelessLinksListParamsDistanceUnitNNull:
+		return true
+	default:
+		return false
+	}
+}
+
 // BriefASN Base serializer class for models inheriting from PrimaryModel.
 type BriefASN struct {
 	// Asn 16- or 32-bit autonomous system number
@@ -9652,6 +10390,43 @@ type BriefIPAddressRequestDnsName1 = string
 
 // BriefIPAddressRequest_DnsName Hostname or FQDN (not case-sensitive)
 type BriefIPAddressRequest_DnsName struct {
+	union json.RawMessage
+}
+
+// BriefInterface Mixin for Interface and VMInterface serializers that adds a `mac_address` shortcut field for
+// creating/updating the primary MACAddress in a single request. The validated write is centralized
+// on the interface model (BaseInterface.set_primary_mac_address); this mixin is a thin adapter that
+// owns the permission check, the shortcut-vs-primary_mac_address conflict guard, and translating the
+// model's validation errors into API errors.
+type BriefInterface struct {
+	UnderscoreOccupied *bool       `json:"_occupied,omitempty"`
+	Cable              *BriefCable `json:"cable,omitempty"`
+	Description        *string     `json:"description,omitempty"`
+
+	// Device Base serializer class for models inheriting from PrimaryModel.
+	Device  BriefDevice `json:"device"`
+	Display *string     `json:"display,omitempty"`
+	Id      *int64      `json:"id,omitempty"`
+	Name    string      `json:"name"`
+	Url     *string     `json:"url,omitempty"`
+}
+
+// BriefInterfaceRequest Mixin for Interface and VMInterface serializers that adds a `mac_address` shortcut field for
+// creating/updating the primary MACAddress in a single request. The validated write is centralized
+// on the interface model (BaseInterface.set_primary_mac_address); this mixin is a thin adapter that
+// owns the permission check, the shortcut-vs-primary_mac_address conflict guard, and translating the
+// model's validation errors into API errors.
+type BriefInterfaceRequest struct {
+	Description *string                      `json:"description,omitempty"`
+	Device      BriefInterfaceRequest_Device `json:"device"`
+	Name        string                       `json:"name"`
+}
+
+// BriefInterfaceRequestDevice0 defines model for BriefInterfaceRequest.Device.0.
+type BriefInterfaceRequestDevice0 = int64
+
+// BriefInterfaceRequest_Device defines model for BriefInterfaceRequest.Device.
+type BriefInterfaceRequest_Device struct {
 	union json.RawMessage
 }
 
@@ -10280,6 +11055,49 @@ type CableStatusValue string
 // * `power` - Power
 // * `usb` - USB
 type CableType string
+
+// CableBundle Base serializer class for models inheriting from PrimaryModel.
+type CableBundle struct {
+	CableCount   *int                    `json:"cable_count,omitempty"`
+	Comments     *string                 `json:"comments,omitempty"`
+	Created      *time.Time              `json:"created,omitempty"`
+	CustomFields *map[string]interface{} `json:"custom_fields,omitempty"`
+	Description  *string                 `json:"description,omitempty"`
+	Display      *string                 `json:"display,omitempty"`
+	DisplayUrl   *string                 `json:"display_url,omitempty"`
+	Id           *int64                  `json:"id,omitempty"`
+	LastUpdated  *time.Time              `json:"last_updated,omitempty"`
+	Name         string                  `json:"name"`
+	Owner        *BriefOwner             `json:"owner,omitempty"`
+	Tags         *[]NestedTag            `json:"tags,omitempty"`
+	Url          *string                 `json:"url,omitempty"`
+}
+
+// CableBundleRequest Base serializer class for models inheriting from PrimaryModel.
+type CableBundleRequest struct {
+	Comments     *string                   `json:"comments,omitempty"`
+	CustomFields *map[string]interface{}   `json:"custom_fields,omitempty"`
+	Description  *string                   `json:"description,omitempty"`
+	Name         string                    `json:"name"`
+	Owner        *CableBundleRequest_Owner `json:"owner,omitempty"`
+	Tags         *[]NestedTagRequest       `json:"tags,omitempty"`
+}
+
+// CableBundleRequestOwner0 defines model for CableBundleRequest.Owner.0.
+type CableBundleRequestOwner0 = int64
+
+// CableBundleRequestOwner1 Extends the built-in ModelSerializer to enforce calling full_clean() on a copy of the associated instance during
+// validation. (DRF does not do this by default; see https://github.com/encode/django-rest-framework/issues/3144)
+//
+// Serializers may declare `model_clean_fields` in Meta, naming scalar model fields whose clean()-normalized values
+// must reach the database. DRF builds a fresh instance from the validated data on create, discarding what clean()
+// wrote.
+type CableBundleRequestOwner1 = BriefOwnerRequest
+
+// CableBundleRequest_Owner defines model for CableBundleRequest.Owner.
+type CableBundleRequest_Owner struct {
+	union json.RawMessage
+}
 
 // CustomField Adds an `owner` field for models which have a ForeignKey to users.Owner.
 type CustomField struct {
@@ -12187,6 +13005,19 @@ type NestedWirelessLink struct {
 	Url        *string `json:"url,omitempty"`
 }
 
+// PaginatedCableBundleList defines model for PaginatedCableBundleList.
+type PaginatedCableBundleList struct {
+	// Count Example: 123
+	Count int `json:"count"`
+
+	// Next Example: http://api.example.org/accounts/?offset=400&limit=100
+	Next *string `json:"next,omitempty"`
+
+	// Previous Example: http://api.example.org/accounts/?offset=200&limit=100
+	Previous *string       `json:"previous,omitempty"`
+	Results  []CableBundle `json:"results"`
+}
+
 // PaginatedCableList defines model for PaginatedCableList.
 type PaginatedCableList struct {
 	// Count Example: 123
@@ -12368,6 +13199,242 @@ type PaginatedVLANList struct {
 	Previous *string `json:"previous,omitempty"`
 	Results  []VLAN  `json:"results"`
 }
+
+// PaginatedWirelessLinkList defines model for PaginatedWirelessLinkList.
+type PaginatedWirelessLinkList struct {
+	// Count Example: 123
+	Count int `json:"count"`
+
+	// Next Example: http://api.example.org/accounts/?offset=400&limit=100
+	Next *string `json:"next,omitempty"`
+
+	// Previous Example: http://api.example.org/accounts/?offset=200&limit=100
+	Previous *string        `json:"previous,omitempty"`
+	Results  []WirelessLink `json:"results"`
+}
+
+// PatchedWritableCableRequest Base serializer class for models inheriting from PrimaryModel.
+type PatchedWritableCableRequest struct {
+	ATerminations *[]GenericObjectRequest             `json:"a_terminations,omitempty"`
+	BTerminations *[]GenericObjectRequest             `json:"b_terminations,omitempty"`
+	Bundle        *PatchedWritableCableRequest_Bundle `json:"bundle,omitempty"`
+	Color         *PatchedWritableCableRequest_Color  `json:"color,omitempty"`
+	Comments      *string                             `json:"comments,omitempty"`
+	CustomFields  *map[string]interface{}             `json:"custom_fields,omitempty"`
+	Description   *string                             `json:"description,omitempty"`
+	Label         *string                             `json:"label,omitempty"`
+	Length        *float64                            `json:"length,omitempty"`
+
+	// LengthUnit * `km` - Kilometers
+	// * `m` - Meters
+	// * `cm` - Centimeters
+	// * `mi` - Miles
+	// * `ft` - Feet
+	// * `in` - Inches
+	LengthUnit *PatchedWritableCableRequestLengthUnit `json:"length_unit,omitempty"`
+	Owner      *PatchedWritableCableRequest_Owner     `json:"owner,omitempty"`
+
+	// Profile * `single-1c1p` - 1C1P
+	// * `single-1c2p` - 1C2P
+	// * `single-1c4p` - 1C4P
+	// * `single-1c6p` - 1C6P
+	// * `single-1c8p` - 1C8P
+	// * `single-1c12p` - 1C12P
+	// * `single-1c16p` - 1C16P
+	// * `trunk-2c1p` - 2C1P trunk
+	// * `trunk-2c2p` - 2C2P trunk
+	// * `trunk-2c4p` - 2C4P trunk
+	// * `trunk-2c4p-shuffle` - 2C4P trunk (shuffle)
+	// * `trunk-2c6p` - 2C6P trunk
+	// * `trunk-2c8p` - 2C8P trunk
+	// * `trunk-2c12p` - 2C12P trunk
+	// * `trunk-4c1p` - 4C1P trunk
+	// * `trunk-4c2p` - 4C2P trunk
+	// * `trunk-4c4p` - 4C4P trunk
+	// * `trunk-4c4p-shuffle` - 4C4P trunk (shuffle)
+	// * `trunk-4c6p` - 4C6P trunk
+	// * `trunk-4c8p` - 4C8P trunk
+	// * `trunk-8c1p` - 8C1P trunk
+	// * `trunk-8c4p` - 8C4P trunk
+	// * `trunk-12c1p` - 12C1P trunk
+	// * `trunk-24c1p` - 24C1P trunk
+	// * `breakout-1c2p-2c1p` - 1C2P:2C1P breakout
+	// * `breakout-1c4p-4c1p` - 1C4P:4C1P breakout
+	// * `breakout-1c6p-6c1p` - 1C6P:6C1P breakout
+	// * `breakout-1c8p-8c1p` - 1C8P:8C1P breakout
+	// * `breakout-2c4p-8c1p-shuffle` - 2C4P:8C1P breakout (shuffle)
+	Profile *PatchedWritableCableRequestProfile `json:"profile,omitempty"`
+
+	// Status * `connected` - Connected
+	// * `planned` - Planned
+	// * `decommissioning` - Decommissioning
+	Status *PatchedWritableCableRequestStatus  `json:"status,omitempty"`
+	Tags   *[]NestedTagRequest                 `json:"tags,omitempty"`
+	Tenant *PatchedWritableCableRequest_Tenant `json:"tenant,omitempty"`
+
+	// Type * `cat3` - CAT3
+	// * `cat5` - CAT5
+	// * `cat5e` - CAT5e
+	// * `cat6` - CAT6
+	// * `cat6a` - CAT6a
+	// * `cat7` - CAT7
+	// * `cat7a` - CAT7a
+	// * `cat8` - CAT8
+	// * `mrj21-trunk` - MRJ21 Trunk
+	// * `dac-active` - Direct Attach Copper (Active)
+	// * `dac-passive` - Direct Attach Copper (Passive)
+	// * `coaxial` - Coaxial
+	// * `rg-6` - RG-6
+	// * `rg-8` - RG-8
+	// * `rg-11` - RG-11
+	// * `rg-59` - RG-59
+	// * `rg-62` - RG-62
+	// * `rg-213` - RG-213
+	// * `lmr-100` - LMR-100
+	// * `lmr-200` - LMR-200
+	// * `lmr-400` - LMR-400
+	// * `mmf` - Multimode Fiber
+	// * `mmf-om1` - Multimode Fiber (OM1)
+	// * `mmf-om2` - Multimode Fiber (OM2)
+	// * `mmf-om3` - Multimode Fiber (OM3)
+	// * `mmf-om4` - Multimode Fiber (OM4)
+	// * `mmf-om5` - Multimode Fiber (OM5)
+	// * `smf` - Single-mode Fiber
+	// * `smf-os1` - Single-mode Fiber (OS1)
+	// * `smf-os2` - Single-mode Fiber (OS2)
+	// * `aoc` - Active Optical Cabling (AOC)
+	// * `power` - Power
+	// * `usb` - USB
+	Type *PatchedWritableCableRequestType `json:"type,omitempty"`
+}
+
+// PatchedWritableCableRequestBundle0 defines model for PatchedWritableCableRequest.Bundle.0.
+type PatchedWritableCableRequestBundle0 = int64
+
+// PatchedWritableCableRequestBundle1 Base serializer class for models inheriting from PrimaryModel.
+type PatchedWritableCableRequestBundle1 = BriefCableBundleRequest
+
+// PatchedWritableCableRequest_Bundle defines model for PatchedWritableCableRequest.Bundle.
+type PatchedWritableCableRequest_Bundle struct {
+	union json.RawMessage
+}
+
+// PatchedWritableCableRequestColor0 defines model for PatchedWritableCableRequest.Color.0.
+type PatchedWritableCableRequestColor0 = string
+
+// PatchedWritableCableRequestColor1 defines model for PatchedWritableCableRequest.Color.1.
+type PatchedWritableCableRequestColor1 = string
+
+// PatchedWritableCableRequest_Color defines model for PatchedWritableCableRequest.Color.
+type PatchedWritableCableRequest_Color struct {
+	union json.RawMessage
+}
+
+// PatchedWritableCableRequestLengthUnit * `km` - Kilometers
+// * `m` - Meters
+// * `cm` - Centimeters
+// * `mi` - Miles
+// * `ft` - Feet
+// * `in` - Inches
+type PatchedWritableCableRequestLengthUnit string
+
+// PatchedWritableCableRequestOwner0 defines model for PatchedWritableCableRequest.Owner.0.
+type PatchedWritableCableRequestOwner0 = int64
+
+// PatchedWritableCableRequestOwner1 Extends the built-in ModelSerializer to enforce calling full_clean() on a copy of the associated instance during
+// validation. (DRF does not do this by default; see https://github.com/encode/django-rest-framework/issues/3144)
+//
+// Serializers may declare `model_clean_fields` in Meta, naming scalar model fields whose clean()-normalized values
+// must reach the database. DRF builds a fresh instance from the validated data on create, discarding what clean()
+// wrote.
+type PatchedWritableCableRequestOwner1 = BriefOwnerRequest
+
+// PatchedWritableCableRequest_Owner defines model for PatchedWritableCableRequest.Owner.
+type PatchedWritableCableRequest_Owner struct {
+	union json.RawMessage
+}
+
+// PatchedWritableCableRequestProfile * `single-1c1p` - 1C1P
+// * `single-1c2p` - 1C2P
+// * `single-1c4p` - 1C4P
+// * `single-1c6p` - 1C6P
+// * `single-1c8p` - 1C8P
+// * `single-1c12p` - 1C12P
+// * `single-1c16p` - 1C16P
+// * `trunk-2c1p` - 2C1P trunk
+// * `trunk-2c2p` - 2C2P trunk
+// * `trunk-2c4p` - 2C4P trunk
+// * `trunk-2c4p-shuffle` - 2C4P trunk (shuffle)
+// * `trunk-2c6p` - 2C6P trunk
+// * `trunk-2c8p` - 2C8P trunk
+// * `trunk-2c12p` - 2C12P trunk
+// * `trunk-4c1p` - 4C1P trunk
+// * `trunk-4c2p` - 4C2P trunk
+// * `trunk-4c4p` - 4C4P trunk
+// * `trunk-4c4p-shuffle` - 4C4P trunk (shuffle)
+// * `trunk-4c6p` - 4C6P trunk
+// * `trunk-4c8p` - 4C8P trunk
+// * `trunk-8c1p` - 8C1P trunk
+// * `trunk-8c4p` - 8C4P trunk
+// * `trunk-12c1p` - 12C1P trunk
+// * `trunk-24c1p` - 24C1P trunk
+// * `breakout-1c2p-2c1p` - 1C2P:2C1P breakout
+// * `breakout-1c4p-4c1p` - 1C4P:4C1P breakout
+// * `breakout-1c6p-6c1p` - 1C6P:6C1P breakout
+// * `breakout-1c8p-8c1p` - 1C8P:8C1P breakout
+// * `breakout-2c4p-8c1p-shuffle` - 2C4P:8C1P breakout (shuffle)
+type PatchedWritableCableRequestProfile string
+
+// PatchedWritableCableRequestStatus * `connected` - Connected
+// * `planned` - Planned
+// * `decommissioning` - Decommissioning
+type PatchedWritableCableRequestStatus string
+
+// PatchedWritableCableRequestTenant0 defines model for PatchedWritableCableRequest.Tenant.0.
+type PatchedWritableCableRequestTenant0 = int64
+
+// PatchedWritableCableRequestTenant1 Base serializer class for models inheriting from PrimaryModel.
+type PatchedWritableCableRequestTenant1 = BriefTenantRequest
+
+// PatchedWritableCableRequest_Tenant defines model for PatchedWritableCableRequest.Tenant.
+type PatchedWritableCableRequest_Tenant struct {
+	union json.RawMessage
+}
+
+// PatchedWritableCableRequestType * `cat3` - CAT3
+// * `cat5` - CAT5
+// * `cat5e` - CAT5e
+// * `cat6` - CAT6
+// * `cat6a` - CAT6a
+// * `cat7` - CAT7
+// * `cat7a` - CAT7a
+// * `cat8` - CAT8
+// * `mrj21-trunk` - MRJ21 Trunk
+// * `dac-active` - Direct Attach Copper (Active)
+// * `dac-passive` - Direct Attach Copper (Passive)
+// * `coaxial` - Coaxial
+// * `rg-6` - RG-6
+// * `rg-8` - RG-8
+// * `rg-11` - RG-11
+// * `rg-59` - RG-59
+// * `rg-62` - RG-62
+// * `rg-213` - RG-213
+// * `lmr-100` - LMR-100
+// * `lmr-200` - LMR-200
+// * `lmr-400` - LMR-400
+// * `mmf` - Multimode Fiber
+// * `mmf-om1` - Multimode Fiber (OM1)
+// * `mmf-om2` - Multimode Fiber (OM2)
+// * `mmf-om3` - Multimode Fiber (OM3)
+// * `mmf-om4` - Multimode Fiber (OM4)
+// * `mmf-om5` - Multimode Fiber (OM5)
+// * `smf` - Single-mode Fiber
+// * `smf-os1` - Single-mode Fiber (OS1)
+// * `smf-os2` - Single-mode Fiber (OS2)
+// * `aoc` - Active Optical Cabling (AOC)
+// * `power` - Power
+// * `usb` - USB
+type PatchedWritableCableRequestType string
 
 // PatchedWritableDeviceRequest Base serializer class for models inheriting from PrimaryModel.
 type PatchedWritableDeviceRequest struct {
@@ -13803,6 +14870,107 @@ type PatchedWritableInterfaceRequest_Vrf struct {
 	union json.RawMessage
 }
 
+// PatchedWritableWirelessLinkRequest Base serializer class for models inheriting from PrimaryModel.
+type PatchedWritableWirelessLinkRequest struct {
+	// AuthCipher * `auto` - Auto
+	// * `tkip` - TKIP
+	// * `aes` - AES
+	AuthCipher *PatchedWritableWirelessLinkRequestAuthCipher `json:"auth_cipher,omitempty"`
+	AuthPsk    *string                                       `json:"auth_psk,omitempty"`
+
+	// AuthType * `open` - Open
+	// * `wep` - WEP
+	// * `wpa-personal` - WPA Personal (PSK)
+	// * `wpa-enterprise` - WPA Enterprise
+	AuthType     *PatchedWritableWirelessLinkRequestAuthType `json:"auth_type,omitempty"`
+	Comments     *string                                     `json:"comments,omitempty"`
+	CustomFields *map[string]interface{}                     `json:"custom_fields,omitempty"`
+	Description  *string                                     `json:"description,omitempty"`
+	Distance     *float64                                    `json:"distance,omitempty"`
+
+	// DistanceUnit * `km` - Kilometers
+	// * `m` - Meters
+	// * `mi` - Miles
+	// * `ft` - Feet
+	DistanceUnit *PatchedWritableWirelessLinkRequestDistanceUnit `json:"distance_unit,omitempty"`
+	InterfaceA   *PatchedWritableWirelessLinkRequest_InterfaceA  `json:"interface_a,omitempty"`
+	InterfaceB   *PatchedWritableWirelessLinkRequest_InterfaceB  `json:"interface_b,omitempty"`
+	Owner        *PatchedWritableWirelessLinkRequest_Owner       `json:"owner,omitempty"`
+	Ssid         *string                                         `json:"ssid,omitempty"`
+
+	// Status * `connected` - Connected
+	// * `planned` - Planned
+	// * `decommissioning` - Decommissioning
+	Status *PatchedWritableWirelessLinkRequestStatus  `json:"status,omitempty"`
+	Tags   *[]NestedTagRequest                        `json:"tags,omitempty"`
+	Tenant *PatchedWritableWirelessLinkRequest_Tenant `json:"tenant,omitempty"`
+}
+
+// PatchedWritableWirelessLinkRequestAuthCipher * `auto` - Auto
+// * `tkip` - TKIP
+// * `aes` - AES
+type PatchedWritableWirelessLinkRequestAuthCipher string
+
+// PatchedWritableWirelessLinkRequestAuthType * `open` - Open
+// * `wep` - WEP
+// * `wpa-personal` - WPA Personal (PSK)
+// * `wpa-enterprise` - WPA Enterprise
+type PatchedWritableWirelessLinkRequestAuthType string
+
+// PatchedWritableWirelessLinkRequestDistanceUnit * `km` - Kilometers
+// * `m` - Meters
+// * `mi` - Miles
+// * `ft` - Feet
+type PatchedWritableWirelessLinkRequestDistanceUnit string
+
+// PatchedWritableWirelessLinkRequestInterfaceA0 defines model for PatchedWritableWirelessLinkRequest.InterfaceA.0.
+type PatchedWritableWirelessLinkRequestInterfaceA0 = int64
+
+// PatchedWritableWirelessLinkRequest_InterfaceA defines model for PatchedWritableWirelessLinkRequest.InterfaceA.
+type PatchedWritableWirelessLinkRequest_InterfaceA struct {
+	union json.RawMessage
+}
+
+// PatchedWritableWirelessLinkRequestInterfaceB0 defines model for PatchedWritableWirelessLinkRequest.InterfaceB.0.
+type PatchedWritableWirelessLinkRequestInterfaceB0 = int64
+
+// PatchedWritableWirelessLinkRequest_InterfaceB defines model for PatchedWritableWirelessLinkRequest.InterfaceB.
+type PatchedWritableWirelessLinkRequest_InterfaceB struct {
+	union json.RawMessage
+}
+
+// PatchedWritableWirelessLinkRequestOwner0 defines model for PatchedWritableWirelessLinkRequest.Owner.0.
+type PatchedWritableWirelessLinkRequestOwner0 = int64
+
+// PatchedWritableWirelessLinkRequestOwner1 Extends the built-in ModelSerializer to enforce calling full_clean() on a copy of the associated instance during
+// validation. (DRF does not do this by default; see https://github.com/encode/django-rest-framework/issues/3144)
+//
+// Serializers may declare `model_clean_fields` in Meta, naming scalar model fields whose clean()-normalized values
+// must reach the database. DRF builds a fresh instance from the validated data on create, discarding what clean()
+// wrote.
+type PatchedWritableWirelessLinkRequestOwner1 = BriefOwnerRequest
+
+// PatchedWritableWirelessLinkRequest_Owner defines model for PatchedWritableWirelessLinkRequest.Owner.
+type PatchedWritableWirelessLinkRequest_Owner struct {
+	union json.RawMessage
+}
+
+// PatchedWritableWirelessLinkRequestStatus * `connected` - Connected
+// * `planned` - Planned
+// * `decommissioning` - Decommissioning
+type PatchedWritableWirelessLinkRequestStatus string
+
+// PatchedWritableWirelessLinkRequestTenant0 defines model for PatchedWritableWirelessLinkRequest.Tenant.0.
+type PatchedWritableWirelessLinkRequestTenant0 = int64
+
+// PatchedWritableWirelessLinkRequestTenant1 Base serializer class for models inheriting from PrimaryModel.
+type PatchedWritableWirelessLinkRequestTenant1 = BriefTenantRequest
+
+// PatchedWritableWirelessLinkRequest_Tenant defines model for PatchedWritableWirelessLinkRequest.Tenant.
+type PatchedWritableWirelessLinkRequest_Tenant struct {
+	union json.RawMessage
+}
+
 // Platform Base serializer class for models inheriting from NestedGroupModel.
 type Platform struct {
 	UnderscoreDepth     *int                    `json:"_depth,omitempty"`
@@ -13998,6 +15166,107 @@ type VLANGroup struct {
 	VidRanges    *[]IntegerRange         `json:"vid_ranges,omitempty"`
 	VlanCount    *int64                  `json:"vlan_count,omitempty"`
 }
+
+// WirelessLink Base serializer class for models inheriting from PrimaryModel.
+type WirelessLink struct {
+	AuthCipher *struct {
+		Label *WirelessLinkAuthCipherLabel `json:"label,omitempty"`
+
+		// Value * `auto` - Auto
+		// * `tkip` - TKIP
+		// * `aes` - AES
+		Value *WirelessLinkAuthCipherValue `json:"value,omitempty"`
+	} `json:"auth_cipher,omitempty"`
+	AuthPsk  *string `json:"auth_psk,omitempty"`
+	AuthType *struct {
+		Label *WirelessLinkAuthTypeLabel `json:"label,omitempty"`
+
+		// Value * `open` - Open
+		// * `wep` - WEP
+		// * `wpa-personal` - WPA Personal (PSK)
+		// * `wpa-enterprise` - WPA Enterprise
+		Value *WirelessLinkAuthTypeValue `json:"value,omitempty"`
+	} `json:"auth_type,omitempty"`
+	Comments     *string                 `json:"comments,omitempty"`
+	Created      *time.Time              `json:"created,omitempty"`
+	CustomFields *map[string]interface{} `json:"custom_fields,omitempty"`
+	Description  *string                 `json:"description,omitempty"`
+	Display      *string                 `json:"display,omitempty"`
+	DisplayUrl   *string                 `json:"display_url,omitempty"`
+	Distance     *float64                `json:"distance,omitempty"`
+	DistanceUnit *struct {
+		Label *WirelessLinkDistanceUnitLabel `json:"label,omitempty"`
+
+		// Value * `km` - Kilometers
+		// * `m` - Meters
+		// * `mi` - Miles
+		// * `ft` - Feet
+		Value *WirelessLinkDistanceUnitValue `json:"value,omitempty"`
+	} `json:"distance_unit,omitempty"`
+	Id *int64 `json:"id,omitempty"`
+
+	// InterfaceA Mixin for Interface and VMInterface serializers that adds a `mac_address` shortcut field for
+	// creating/updating the primary MACAddress in a single request. The validated write is centralized
+	// on the interface model (BaseInterface.set_primary_mac_address); this mixin is a thin adapter that
+	// owns the permission check, the shortcut-vs-primary_mac_address conflict guard, and translating the
+	// model's validation errors into API errors.
+	InterfaceA BriefInterface `json:"interface_a"`
+
+	// InterfaceB Mixin for Interface and VMInterface serializers that adds a `mac_address` shortcut field for
+	// creating/updating the primary MACAddress in a single request. The validated write is centralized
+	// on the interface model (BaseInterface.set_primary_mac_address); this mixin is a thin adapter that
+	// owns the permission check, the shortcut-vs-primary_mac_address conflict guard, and translating the
+	// model's validation errors into API errors.
+	InterfaceB  BriefInterface `json:"interface_b"`
+	LastUpdated *time.Time     `json:"last_updated,omitempty"`
+	Owner       *BriefOwner    `json:"owner,omitempty"`
+	Ssid        *string        `json:"ssid,omitempty"`
+	Status      *struct {
+		Label *WirelessLinkStatusLabel `json:"label,omitempty"`
+
+		// Value * `connected` - Connected
+		// * `planned` - Planned
+		// * `decommissioning` - Decommissioning
+		Value *WirelessLinkStatusValue `json:"value,omitempty"`
+	} `json:"status,omitempty"`
+	Tags   *[]NestedTag `json:"tags,omitempty"`
+	Tenant *BriefTenant `json:"tenant,omitempty"`
+	Url    *string      `json:"url,omitempty"`
+}
+
+// WirelessLinkAuthCipherLabel defines model for WirelessLink.AuthCipher.Label.
+type WirelessLinkAuthCipherLabel string
+
+// WirelessLinkAuthCipherValue * `auto` - Auto
+// * `tkip` - TKIP
+// * `aes` - AES
+type WirelessLinkAuthCipherValue string
+
+// WirelessLinkAuthTypeLabel defines model for WirelessLink.AuthType.Label.
+type WirelessLinkAuthTypeLabel string
+
+// WirelessLinkAuthTypeValue * `open` - Open
+// * `wep` - WEP
+// * `wpa-personal` - WPA Personal (PSK)
+// * `wpa-enterprise` - WPA Enterprise
+type WirelessLinkAuthTypeValue string
+
+// WirelessLinkDistanceUnitLabel defines model for WirelessLink.DistanceUnit.Label.
+type WirelessLinkDistanceUnitLabel string
+
+// WirelessLinkDistanceUnitValue * `km` - Kilometers
+// * `m` - Meters
+// * `mi` - Miles
+// * `ft` - Feet
+type WirelessLinkDistanceUnitValue string
+
+// WirelessLinkStatusLabel defines model for WirelessLink.Status.Label.
+type WirelessLinkStatusLabel string
+
+// WirelessLinkStatusValue * `connected` - Connected
+// * `planned` - Planned
+// * `decommissioning` - Decommissioning
+type WirelessLinkStatusValue string
 
 // WritableCableRequest Base serializer class for models inheriting from PrimaryModel.
 type WritableCableRequest struct {
@@ -16212,6 +17481,238 @@ type WritableVLANRequestTenant1 = BriefTenantRequest
 
 // WritableVLANRequest_Tenant defines model for WritableVLANRequest.Tenant.
 type WritableVLANRequest_Tenant struct {
+	union json.RawMessage
+}
+
+// WritableWirelessLinkRequest Base serializer class for models inheriting from PrimaryModel.
+type WritableWirelessLinkRequest struct {
+	// AuthCipher * `auto` - Auto
+	// * `tkip` - TKIP
+	// * `aes` - AES
+	AuthCipher *WritableWirelessLinkRequestAuthCipher `json:"auth_cipher,omitempty"`
+	AuthPsk    *string                                `json:"auth_psk,omitempty"`
+
+	// AuthType * `open` - Open
+	// * `wep` - WEP
+	// * `wpa-personal` - WPA Personal (PSK)
+	// * `wpa-enterprise` - WPA Enterprise
+	AuthType     *WritableWirelessLinkRequestAuthType `json:"auth_type,omitempty"`
+	Comments     *string                              `json:"comments,omitempty"`
+	CustomFields *map[string]interface{}              `json:"custom_fields,omitempty"`
+	Description  *string                              `json:"description,omitempty"`
+	Distance     *float64                             `json:"distance,omitempty"`
+
+	// DistanceUnit * `km` - Kilometers
+	// * `m` - Meters
+	// * `mi` - Miles
+	// * `ft` - Feet
+	DistanceUnit *WritableWirelessLinkRequestDistanceUnit `json:"distance_unit,omitempty"`
+	InterfaceA   WritableWirelessLinkRequest_InterfaceA   `json:"interface_a"`
+	InterfaceB   WritableWirelessLinkRequest_InterfaceB   `json:"interface_b"`
+	Owner        *WritableWirelessLinkRequest_Owner       `json:"owner,omitempty"`
+	Ssid         *string                                  `json:"ssid,omitempty"`
+
+	// Status * `connected` - Connected
+	// * `planned` - Planned
+	// * `decommissioning` - Decommissioning
+	Status *WritableWirelessLinkRequestStatus  `json:"status,omitempty"`
+	Tags   *[]NestedTagRequest                 `json:"tags,omitempty"`
+	Tenant *WritableWirelessLinkRequest_Tenant `json:"tenant,omitempty"`
+}
+
+// WritableWirelessLinkRequestAuthCipher * `auto` - Auto
+// * `tkip` - TKIP
+// * `aes` - AES
+type WritableWirelessLinkRequestAuthCipher string
+
+// WritableWirelessLinkRequestAuthType * `open` - Open
+// * `wep` - WEP
+// * `wpa-personal` - WPA Personal (PSK)
+// * `wpa-enterprise` - WPA Enterprise
+type WritableWirelessLinkRequestAuthType string
+
+// WritableWirelessLinkRequestDistanceUnit * `km` - Kilometers
+// * `m` - Meters
+// * `mi` - Miles
+// * `ft` - Feet
+type WritableWirelessLinkRequestDistanceUnit string
+
+// WritableWirelessLinkRequestInterfaceA0 defines model for WritableWirelessLinkRequest.InterfaceA.0.
+type WritableWirelessLinkRequestInterfaceA0 = int64
+
+// WritableWirelessLinkRequest_InterfaceA defines model for WritableWirelessLinkRequest.InterfaceA.
+type WritableWirelessLinkRequest_InterfaceA struct {
+	union json.RawMessage
+}
+
+// WritableWirelessLinkRequestInterfaceB0 defines model for WritableWirelessLinkRequest.InterfaceB.0.
+type WritableWirelessLinkRequestInterfaceB0 = int64
+
+// WritableWirelessLinkRequest_InterfaceB defines model for WritableWirelessLinkRequest.InterfaceB.
+type WritableWirelessLinkRequest_InterfaceB struct {
+	union json.RawMessage
+}
+
+// WritableWirelessLinkRequestOwner0 defines model for WritableWirelessLinkRequest.Owner.0.
+type WritableWirelessLinkRequestOwner0 = int64
+
+// WritableWirelessLinkRequestOwner1 Extends the built-in ModelSerializer to enforce calling full_clean() on a copy of the associated instance during
+// validation. (DRF does not do this by default; see https://github.com/encode/django-rest-framework/issues/3144)
+//
+// Serializers may declare `model_clean_fields` in Meta, naming scalar model fields whose clean()-normalized values
+// must reach the database. DRF builds a fresh instance from the validated data on create, discarding what clean()
+// wrote.
+type WritableWirelessLinkRequestOwner1 = BriefOwnerRequest
+
+// WritableWirelessLinkRequest_Owner defines model for WritableWirelessLinkRequest.Owner.
+type WritableWirelessLinkRequest_Owner struct {
+	union json.RawMessage
+}
+
+// WritableWirelessLinkRequestStatus * `connected` - Connected
+// * `planned` - Planned
+// * `decommissioning` - Decommissioning
+type WritableWirelessLinkRequestStatus string
+
+// WritableWirelessLinkRequestTenant0 defines model for WritableWirelessLinkRequest.Tenant.0.
+type WritableWirelessLinkRequestTenant0 = int64
+
+// WritableWirelessLinkRequestTenant1 Base serializer class for models inheriting from PrimaryModel.
+type WritableWirelessLinkRequestTenant1 = BriefTenantRequest
+
+// WritableWirelessLinkRequest_Tenant defines model for WritableWirelessLinkRequest.Tenant.
+type WritableWirelessLinkRequest_Tenant struct {
+	union json.RawMessage
+}
+
+// DcimCableBundlesListParams defines parameters for DcimCableBundlesList.
+type DcimCableBundlesListParams struct {
+	// Brief Return only brief fields for each object.
+	Brief             *bool               `form:"brief,omitempty" json:"brief,omitempty"`
+	Created           *[]time.Time        `form:"created,omitempty" json:"created,omitempty"`
+	CreatedEmpty      *bool               `form:"created__empty,omitempty" json:"created__empty,omitempty"`
+	CreatedGt         *[]time.Time        `form:"created__gt,omitempty" json:"created__gt,omitempty"`
+	CreatedGte        *[]time.Time        `form:"created__gte,omitempty" json:"created__gte,omitempty"`
+	CreatedLt         *[]time.Time        `form:"created__lt,omitempty" json:"created__lt,omitempty"`
+	CreatedLte        *[]time.Time        `form:"created__lte,omitempty" json:"created__lte,omitempty"`
+	CreatedN          *[]time.Time        `form:"created__n,omitempty" json:"created__n,omitempty"`
+	CreatedByRequest  *openapi_types.UUID `form:"created_by_request,omitempty" json:"created_by_request,omitempty"`
+	Description       *[]string           `form:"description,omitempty" json:"description,omitempty"`
+	DescriptionEmpty  *bool               `form:"description__empty,omitempty" json:"description__empty,omitempty"`
+	DescriptionIc     *[]string           `form:"description__ic,omitempty" json:"description__ic,omitempty"`
+	DescriptionIe     *[]string           `form:"description__ie,omitempty" json:"description__ie,omitempty"`
+	DescriptionIew    *[]string           `form:"description__iew,omitempty" json:"description__iew,omitempty"`
+	DescriptionIregex *[]string           `form:"description__iregex,omitempty" json:"description__iregex,omitempty"`
+	DescriptionIsw    *[]string           `form:"description__isw,omitempty" json:"description__isw,omitempty"`
+	DescriptionN      *[]string           `form:"description__n,omitempty" json:"description__n,omitempty"`
+	DescriptionNic    *[]string           `form:"description__nic,omitempty" json:"description__nic,omitempty"`
+	DescriptionNie    *[]string           `form:"description__nie,omitempty" json:"description__nie,omitempty"`
+	DescriptionNiew   *[]string           `form:"description__niew,omitempty" json:"description__niew,omitempty"`
+	DescriptionNisw   *[]string           `form:"description__nisw,omitempty" json:"description__nisw,omitempty"`
+	DescriptionRegex  *[]string           `form:"description__regex,omitempty" json:"description__regex,omitempty"`
+
+	// Fields Comma-separated list of fields to include in the response. Example: `fields=id,name`.
+	Fields           *string      `form:"fields,omitempty" json:"fields,omitempty"`
+	Id               *[]int64     `form:"id,omitempty" json:"id,omitempty"`
+	IdEmpty          *bool        `form:"id__empty,omitempty" json:"id__empty,omitempty"`
+	IdGt             *[]int64     `form:"id__gt,omitempty" json:"id__gt,omitempty"`
+	IdGte            *[]int64     `form:"id__gte,omitempty" json:"id__gte,omitempty"`
+	IdLt             *[]int64     `form:"id__lt,omitempty" json:"id__lt,omitempty"`
+	IdLte            *[]int64     `form:"id__lte,omitempty" json:"id__lte,omitempty"`
+	IdN              *[]int64     `form:"id__n,omitempty" json:"id__n,omitempty"`
+	LastUpdated      *[]time.Time `form:"last_updated,omitempty" json:"last_updated,omitempty"`
+	LastUpdatedEmpty *bool        `form:"last_updated__empty,omitempty" json:"last_updated__empty,omitempty"`
+	LastUpdatedGt    *[]time.Time `form:"last_updated__gt,omitempty" json:"last_updated__gt,omitempty"`
+	LastUpdatedGte   *[]time.Time `form:"last_updated__gte,omitempty" json:"last_updated__gte,omitempty"`
+	LastUpdatedLt    *[]time.Time `form:"last_updated__lt,omitempty" json:"last_updated__lt,omitempty"`
+	LastUpdatedLte   *[]time.Time `form:"last_updated__lte,omitempty" json:"last_updated__lte,omitempty"`
+	LastUpdatedN     *[]time.Time `form:"last_updated__n,omitempty" json:"last_updated__n,omitempty"`
+
+	// Limit Number of results to return per page.
+	Limit             *int                `form:"limit,omitempty" json:"limit,omitempty"`
+	ModifiedByRequest *openapi_types.UUID `form:"modified_by_request,omitempty" json:"modified_by_request,omitempty"`
+	Name              *[]string           `form:"name,omitempty" json:"name,omitempty"`
+	NameEmpty         *bool               `form:"name__empty,omitempty" json:"name__empty,omitempty"`
+	NameIc            *[]string           `form:"name__ic,omitempty" json:"name__ic,omitempty"`
+	NameIe            *[]string           `form:"name__ie,omitempty" json:"name__ie,omitempty"`
+	NameIew           *[]string           `form:"name__iew,omitempty" json:"name__iew,omitempty"`
+	NameIregex        *[]string           `form:"name__iregex,omitempty" json:"name__iregex,omitempty"`
+	NameIsw           *[]string           `form:"name__isw,omitempty" json:"name__isw,omitempty"`
+	NameN             *[]string           `form:"name__n,omitempty" json:"name__n,omitempty"`
+	NameNic           *[]string           `form:"name__nic,omitempty" json:"name__nic,omitempty"`
+	NameNie           *[]string           `form:"name__nie,omitempty" json:"name__nie,omitempty"`
+	NameNiew          *[]string           `form:"name__niew,omitempty" json:"name__niew,omitempty"`
+	NameNisw          *[]string           `form:"name__nisw,omitempty" json:"name__nisw,omitempty"`
+	NameRegex         *[]string           `form:"name__regex,omitempty" json:"name__regex,omitempty"`
+
+	// Offset The initial index from which to return the results.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// Omit Comma-separated list of fields to exclude from the response. Example: `omit=description,tags`.
+	Omit *string `form:"omit,omitempty" json:"omit,omitempty"`
+
+	// Ordering Which field to use when ordering the results.
+	Ordering *string `form:"ordering,omitempty" json:"ordering,omitempty"`
+
+	// Owner Owner (name)
+	Owner *[]string `form:"owner,omitempty" json:"owner,omitempty"`
+
+	// OwnerN Owner (name)
+	OwnerN *[]string `form:"owner__n,omitempty" json:"owner__n,omitempty"`
+
+	// OwnerGroup Owner Group (name)
+	OwnerGroup *[]string `form:"owner_group,omitempty" json:"owner_group,omitempty"`
+
+	// OwnerGroupN Owner Group (name)
+	OwnerGroupN *[]string `form:"owner_group__n,omitempty" json:"owner_group__n,omitempty"`
+
+	// OwnerGroupId Owner Group (ID)
+	OwnerGroupId *[]int64 `form:"owner_group_id,omitempty" json:"owner_group_id,omitempty"`
+
+	// OwnerGroupIdN Owner Group (ID)
+	OwnerGroupIdN *[]int64 `form:"owner_group_id__n,omitempty" json:"owner_group_id__n,omitempty"`
+
+	// OwnerId Owner (ID)
+	OwnerId *[]*int64 `form:"owner_id,omitempty" json:"owner_id,omitempty"`
+
+	// OwnerIdN Owner (ID)
+	OwnerIdN *[]*int64 `form:"owner_id__n,omitempty" json:"owner_id__n,omitempty"`
+
+	// Q Search
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Start Cursor-based pagination: return results with pk >= start, ordered by pk. Mutually exclusive with offset.
+	Start            *int                `form:"start,omitempty" json:"start,omitempty"`
+	Tag              *[]string           `form:"tag,omitempty" json:"tag,omitempty"`
+	TagAny           *[]string           `form:"tag__any,omitempty" json:"tag__any,omitempty"`
+	TagN             *[]string           `form:"tag__n,omitempty" json:"tag__n,omitempty"`
+	TagId            *[]int64            `form:"tag_id,omitempty" json:"tag_id,omitempty"`
+	TagIdAny         *[]int64            `form:"tag_id__any,omitempty" json:"tag_id__any,omitempty"`
+	TagIdN           *[]int64            `form:"tag_id__n,omitempty" json:"tag_id__n,omitempty"`
+	UpdatedByRequest *openapi_types.UUID `form:"updated_by_request,omitempty" json:"updated_by_request,omitempty"`
+}
+
+// DcimCableBundlesCreateJSONBody defines parameters for DcimCableBundlesCreate.
+type DcimCableBundlesCreateJSONBody struct {
+	union json.RawMessage
+}
+
+// DcimCableBundlesCreateMultipartBody defines parameters for DcimCableBundlesCreate.
+type DcimCableBundlesCreateMultipartBody struct {
+	union json.RawMessage
+}
+
+// DcimCableBundlesCreateJSONBody1 defines parameters for DcimCableBundlesCreate.
+type DcimCableBundlesCreateJSONBody1 = []CableBundleRequest
+
+// DcimCableBundlesCreateMultipartBody1 defines parameters for DcimCableBundlesCreate.
+type DcimCableBundlesCreateMultipartBody1 = []CableBundleRequest
+
+// DcimCableBundlesCreate400JSONResponseBody0 defines parameters for DcimCableBundlesCreate.
+type DcimCableBundlesCreate400JSONResponseBody0 map[string]interface{}
+
+// DcimCableBundlesCreate400JSONResponseBody defines parameters for DcimCableBundlesCreate.
+type DcimCableBundlesCreate400JSONResponseBody struct {
 	union json.RawMessage
 }
 
@@ -20620,11 +22121,271 @@ type StatusRetrieveParams struct {
 	Omit *string `form:"omit,omitempty" json:"omit,omitempty"`
 }
 
+// WirelessWirelessLinksListParams defines parameters for WirelessWirelessLinksList.
+type WirelessWirelessLinksListParams struct {
+	AuthCipher       *[]*string `form:"auth_cipher,omitempty" json:"auth_cipher,omitempty"`
+	AuthCipherEmpty  *bool      `form:"auth_cipher__empty,omitempty" json:"auth_cipher__empty,omitempty"`
+	AuthCipherIc     *[]*string `form:"auth_cipher__ic,omitempty" json:"auth_cipher__ic,omitempty"`
+	AuthCipherIe     *[]*string `form:"auth_cipher__ie,omitempty" json:"auth_cipher__ie,omitempty"`
+	AuthCipherIew    *[]*string `form:"auth_cipher__iew,omitempty" json:"auth_cipher__iew,omitempty"`
+	AuthCipherIregex *[]*string `form:"auth_cipher__iregex,omitempty" json:"auth_cipher__iregex,omitempty"`
+	AuthCipherIsw    *[]*string `form:"auth_cipher__isw,omitempty" json:"auth_cipher__isw,omitempty"`
+	AuthCipherN      *[]*string `form:"auth_cipher__n,omitempty" json:"auth_cipher__n,omitempty"`
+	AuthCipherNic    *[]*string `form:"auth_cipher__nic,omitempty" json:"auth_cipher__nic,omitempty"`
+	AuthCipherNie    *[]*string `form:"auth_cipher__nie,omitempty" json:"auth_cipher__nie,omitempty"`
+	AuthCipherNiew   *[]*string `form:"auth_cipher__niew,omitempty" json:"auth_cipher__niew,omitempty"`
+	AuthCipherNisw   *[]*string `form:"auth_cipher__nisw,omitempty" json:"auth_cipher__nisw,omitempty"`
+	AuthCipherRegex  *[]*string `form:"auth_cipher__regex,omitempty" json:"auth_cipher__regex,omitempty"`
+	AuthPsk          *[]string  `form:"auth_psk,omitempty" json:"auth_psk,omitempty"`
+	AuthPskEmpty     *bool      `form:"auth_psk__empty,omitempty" json:"auth_psk__empty,omitempty"`
+	AuthPskIc        *[]string  `form:"auth_psk__ic,omitempty" json:"auth_psk__ic,omitempty"`
+	AuthPskIe        *[]string  `form:"auth_psk__ie,omitempty" json:"auth_psk__ie,omitempty"`
+	AuthPskIew       *[]string  `form:"auth_psk__iew,omitempty" json:"auth_psk__iew,omitempty"`
+	AuthPskIregex    *[]string  `form:"auth_psk__iregex,omitempty" json:"auth_psk__iregex,omitempty"`
+	AuthPskIsw       *[]string  `form:"auth_psk__isw,omitempty" json:"auth_psk__isw,omitempty"`
+	AuthPskN         *[]string  `form:"auth_psk__n,omitempty" json:"auth_psk__n,omitempty"`
+	AuthPskNic       *[]string  `form:"auth_psk__nic,omitempty" json:"auth_psk__nic,omitempty"`
+	AuthPskNie       *[]string  `form:"auth_psk__nie,omitempty" json:"auth_psk__nie,omitempty"`
+	AuthPskNiew      *[]string  `form:"auth_psk__niew,omitempty" json:"auth_psk__niew,omitempty"`
+	AuthPskNisw      *[]string  `form:"auth_psk__nisw,omitempty" json:"auth_psk__nisw,omitempty"`
+	AuthPskRegex     *[]string  `form:"auth_psk__regex,omitempty" json:"auth_psk__regex,omitempty"`
+	AuthType         *[]*string `form:"auth_type,omitempty" json:"auth_type,omitempty"`
+	AuthTypeEmpty    *bool      `form:"auth_type__empty,omitempty" json:"auth_type__empty,omitempty"`
+	AuthTypeIc       *[]*string `form:"auth_type__ic,omitempty" json:"auth_type__ic,omitempty"`
+	AuthTypeIe       *[]*string `form:"auth_type__ie,omitempty" json:"auth_type__ie,omitempty"`
+	AuthTypeIew      *[]*string `form:"auth_type__iew,omitempty" json:"auth_type__iew,omitempty"`
+	AuthTypeIregex   *[]*string `form:"auth_type__iregex,omitempty" json:"auth_type__iregex,omitempty"`
+	AuthTypeIsw      *[]*string `form:"auth_type__isw,omitempty" json:"auth_type__isw,omitempty"`
+	AuthTypeN        *[]*string `form:"auth_type__n,omitempty" json:"auth_type__n,omitempty"`
+	AuthTypeNic      *[]*string `form:"auth_type__nic,omitempty" json:"auth_type__nic,omitempty"`
+	AuthTypeNie      *[]*string `form:"auth_type__nie,omitempty" json:"auth_type__nie,omitempty"`
+	AuthTypeNiew     *[]*string `form:"auth_type__niew,omitempty" json:"auth_type__niew,omitempty"`
+	AuthTypeNisw     *[]*string `form:"auth_type__nisw,omitempty" json:"auth_type__nisw,omitempty"`
+	AuthTypeRegex    *[]*string `form:"auth_type__regex,omitempty" json:"auth_type__regex,omitempty"`
+
+	// Brief Return only brief fields for each object.
+	Brief             *bool               `form:"brief,omitempty" json:"brief,omitempty"`
+	Created           *[]time.Time        `form:"created,omitempty" json:"created,omitempty"`
+	CreatedEmpty      *bool               `form:"created__empty,omitempty" json:"created__empty,omitempty"`
+	CreatedGt         *[]time.Time        `form:"created__gt,omitempty" json:"created__gt,omitempty"`
+	CreatedGte        *[]time.Time        `form:"created__gte,omitempty" json:"created__gte,omitempty"`
+	CreatedLt         *[]time.Time        `form:"created__lt,omitempty" json:"created__lt,omitempty"`
+	CreatedLte        *[]time.Time        `form:"created__lte,omitempty" json:"created__lte,omitempty"`
+	CreatedN          *[]time.Time        `form:"created__n,omitempty" json:"created__n,omitempty"`
+	CreatedByRequest  *openapi_types.UUID `form:"created_by_request,omitempty" json:"created_by_request,omitempty"`
+	Description       *[]string           `form:"description,omitempty" json:"description,omitempty"`
+	DescriptionEmpty  *bool               `form:"description__empty,omitempty" json:"description__empty,omitempty"`
+	DescriptionIc     *[]string           `form:"description__ic,omitempty" json:"description__ic,omitempty"`
+	DescriptionIe     *[]string           `form:"description__ie,omitempty" json:"description__ie,omitempty"`
+	DescriptionIew    *[]string           `form:"description__iew,omitempty" json:"description__iew,omitempty"`
+	DescriptionIregex *[]string           `form:"description__iregex,omitempty" json:"description__iregex,omitempty"`
+	DescriptionIsw    *[]string           `form:"description__isw,omitempty" json:"description__isw,omitempty"`
+	DescriptionN      *[]string           `form:"description__n,omitempty" json:"description__n,omitempty"`
+	DescriptionNic    *[]string           `form:"description__nic,omitempty" json:"description__nic,omitempty"`
+	DescriptionNie    *[]string           `form:"description__nie,omitempty" json:"description__nie,omitempty"`
+	DescriptionNiew   *[]string           `form:"description__niew,omitempty" json:"description__niew,omitempty"`
+	DescriptionNisw   *[]string           `form:"description__nisw,omitempty" json:"description__nisw,omitempty"`
+	DescriptionRegex  *[]string           `form:"description__regex,omitempty" json:"description__regex,omitempty"`
+	Distance          *[]float64          `form:"distance,omitempty" json:"distance,omitempty"`
+	DistanceEmpty     *bool               `form:"distance__empty,omitempty" json:"distance__empty,omitempty"`
+	DistanceGt        *[]float64          `form:"distance__gt,omitempty" json:"distance__gt,omitempty"`
+	DistanceGte       *[]float64          `form:"distance__gte,omitempty" json:"distance__gte,omitempty"`
+	DistanceLt        *[]float64          `form:"distance__lt,omitempty" json:"distance__lt,omitempty"`
+	DistanceLte       *[]float64          `form:"distance__lte,omitempty" json:"distance__lte,omitempty"`
+	DistanceN         *[]float64          `form:"distance__n,omitempty" json:"distance__n,omitempty"`
+
+	// DistanceUnit * `km` - Kilometers
+	// * `m` - Meters
+	// * `mi` - Miles
+	// * `ft` - Feet
+	DistanceUnit       *WirelessWirelessLinksListParamsDistanceUnit `form:"distance_unit,omitempty" json:"distance_unit,omitempty"`
+	DistanceUnitEmpty  *bool                                        `form:"distance_unit__empty,omitempty" json:"distance_unit__empty,omitempty"`
+	DistanceUnitIc     *[]string                                    `form:"distance_unit__ic,omitempty" json:"distance_unit__ic,omitempty"`
+	DistanceUnitIe     *[]string                                    `form:"distance_unit__ie,omitempty" json:"distance_unit__ie,omitempty"`
+	DistanceUnitIew    *[]string                                    `form:"distance_unit__iew,omitempty" json:"distance_unit__iew,omitempty"`
+	DistanceUnitIregex *[]string                                    `form:"distance_unit__iregex,omitempty" json:"distance_unit__iregex,omitempty"`
+	DistanceUnitIsw    *[]string                                    `form:"distance_unit__isw,omitempty" json:"distance_unit__isw,omitempty"`
+
+	// DistanceUnitN * `km` - Kilometers
+	// * `m` - Meters
+	// * `mi` - Miles
+	// * `ft` - Feet
+	DistanceUnitN     *WirelessWirelessLinksListParamsDistanceUnitN `form:"distance_unit__n,omitempty" json:"distance_unit__n,omitempty"`
+	DistanceUnitNic   *[]string                                     `form:"distance_unit__nic,omitempty" json:"distance_unit__nic,omitempty"`
+	DistanceUnitNie   *[]string                                     `form:"distance_unit__nie,omitempty" json:"distance_unit__nie,omitempty"`
+	DistanceUnitNiew  *[]string                                     `form:"distance_unit__niew,omitempty" json:"distance_unit__niew,omitempty"`
+	DistanceUnitNisw  *[]string                                     `form:"distance_unit__nisw,omitempty" json:"distance_unit__nisw,omitempty"`
+	DistanceUnitRegex *[]string                                     `form:"distance_unit__regex,omitempty" json:"distance_unit__regex,omitempty"`
+
+	// Fields Comma-separated list of fields to include in the response. Example: `fields=id,name`.
+	Fields           *string      `form:"fields,omitempty" json:"fields,omitempty"`
+	Id               *[]int64     `form:"id,omitempty" json:"id,omitempty"`
+	IdEmpty          *bool        `form:"id__empty,omitempty" json:"id__empty,omitempty"`
+	IdGt             *[]int64     `form:"id__gt,omitempty" json:"id__gt,omitempty"`
+	IdGte            *[]int64     `form:"id__gte,omitempty" json:"id__gte,omitempty"`
+	IdLt             *[]int64     `form:"id__lt,omitempty" json:"id__lt,omitempty"`
+	IdLte            *[]int64     `form:"id__lte,omitempty" json:"id__lte,omitempty"`
+	IdN              *[]int64     `form:"id__n,omitempty" json:"id__n,omitempty"`
+	InterfaceAId     *[]int64     `form:"interface_a_id,omitempty" json:"interface_a_id,omitempty"`
+	InterfaceAIdN    *[]int64     `form:"interface_a_id__n,omitempty" json:"interface_a_id__n,omitempty"`
+	InterfaceBId     *[]int64     `form:"interface_b_id,omitempty" json:"interface_b_id,omitempty"`
+	InterfaceBIdN    *[]int64     `form:"interface_b_id__n,omitempty" json:"interface_b_id__n,omitempty"`
+	LastUpdated      *[]time.Time `form:"last_updated,omitempty" json:"last_updated,omitempty"`
+	LastUpdatedEmpty *bool        `form:"last_updated__empty,omitempty" json:"last_updated__empty,omitempty"`
+	LastUpdatedGt    *[]time.Time `form:"last_updated__gt,omitempty" json:"last_updated__gt,omitempty"`
+	LastUpdatedGte   *[]time.Time `form:"last_updated__gte,omitempty" json:"last_updated__gte,omitempty"`
+	LastUpdatedLt    *[]time.Time `form:"last_updated__lt,omitempty" json:"last_updated__lt,omitempty"`
+	LastUpdatedLte   *[]time.Time `form:"last_updated__lte,omitempty" json:"last_updated__lte,omitempty"`
+	LastUpdatedN     *[]time.Time `form:"last_updated__n,omitempty" json:"last_updated__n,omitempty"`
+
+	// Limit Number of results to return per page.
+	Limit             *int                `form:"limit,omitempty" json:"limit,omitempty"`
+	ModifiedByRequest *openapi_types.UUID `form:"modified_by_request,omitempty" json:"modified_by_request,omitempty"`
+
+	// Offset The initial index from which to return the results.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// Omit Comma-separated list of fields to exclude from the response. Example: `omit=description,tags`.
+	Omit *string `form:"omit,omitempty" json:"omit,omitempty"`
+
+	// Ordering Which field to use when ordering the results.
+	Ordering *string `form:"ordering,omitempty" json:"ordering,omitempty"`
+
+	// Owner Owner (name)
+	Owner *[]string `form:"owner,omitempty" json:"owner,omitempty"`
+
+	// OwnerN Owner (name)
+	OwnerN *[]string `form:"owner__n,omitempty" json:"owner__n,omitempty"`
+
+	// OwnerGroup Owner Group (name)
+	OwnerGroup *[]string `form:"owner_group,omitempty" json:"owner_group,omitempty"`
+
+	// OwnerGroupN Owner Group (name)
+	OwnerGroupN *[]string `form:"owner_group__n,omitempty" json:"owner_group__n,omitempty"`
+
+	// OwnerGroupId Owner Group (ID)
+	OwnerGroupId *[]int64 `form:"owner_group_id,omitempty" json:"owner_group_id,omitempty"`
+
+	// OwnerGroupIdN Owner Group (ID)
+	OwnerGroupIdN *[]int64 `form:"owner_group_id__n,omitempty" json:"owner_group_id__n,omitempty"`
+
+	// OwnerId Owner (ID)
+	OwnerId *[]*int64 `form:"owner_id,omitempty" json:"owner_id,omitempty"`
+
+	// OwnerIdN Owner (ID)
+	OwnerIdN *[]*int64 `form:"owner_id__n,omitempty" json:"owner_id__n,omitempty"`
+
+	// Q Search
+	Q          *string   `form:"q,omitempty" json:"q,omitempty"`
+	Ssid       *[]string `form:"ssid,omitempty" json:"ssid,omitempty"`
+	SsidEmpty  *bool     `form:"ssid__empty,omitempty" json:"ssid__empty,omitempty"`
+	SsidIc     *[]string `form:"ssid__ic,omitempty" json:"ssid__ic,omitempty"`
+	SsidIe     *[]string `form:"ssid__ie,omitempty" json:"ssid__ie,omitempty"`
+	SsidIew    *[]string `form:"ssid__iew,omitempty" json:"ssid__iew,omitempty"`
+	SsidIregex *[]string `form:"ssid__iregex,omitempty" json:"ssid__iregex,omitempty"`
+	SsidIsw    *[]string `form:"ssid__isw,omitempty" json:"ssid__isw,omitempty"`
+	SsidN      *[]string `form:"ssid__n,omitempty" json:"ssid__n,omitempty"`
+	SsidNic    *[]string `form:"ssid__nic,omitempty" json:"ssid__nic,omitempty"`
+	SsidNie    *[]string `form:"ssid__nie,omitempty" json:"ssid__nie,omitempty"`
+	SsidNiew   *[]string `form:"ssid__niew,omitempty" json:"ssid__niew,omitempty"`
+	SsidNisw   *[]string `form:"ssid__nisw,omitempty" json:"ssid__nisw,omitempty"`
+	SsidRegex  *[]string `form:"ssid__regex,omitempty" json:"ssid__regex,omitempty"`
+
+	// Start Cursor-based pagination: return results with pk >= start, ordered by pk. Mutually exclusive with offset.
+	Start        *int      `form:"start,omitempty" json:"start,omitempty"`
+	Status       *[]string `form:"status,omitempty" json:"status,omitempty"`
+	StatusEmpty  *bool     `form:"status__empty,omitempty" json:"status__empty,omitempty"`
+	StatusIc     *[]string `form:"status__ic,omitempty" json:"status__ic,omitempty"`
+	StatusIe     *[]string `form:"status__ie,omitempty" json:"status__ie,omitempty"`
+	StatusIew    *[]string `form:"status__iew,omitempty" json:"status__iew,omitempty"`
+	StatusIregex *[]string `form:"status__iregex,omitempty" json:"status__iregex,omitempty"`
+	StatusIsw    *[]string `form:"status__isw,omitempty" json:"status__isw,omitempty"`
+	StatusN      *[]string `form:"status__n,omitempty" json:"status__n,omitempty"`
+	StatusNic    *[]string `form:"status__nic,omitempty" json:"status__nic,omitempty"`
+	StatusNie    *[]string `form:"status__nie,omitempty" json:"status__nie,omitempty"`
+	StatusNiew   *[]string `form:"status__niew,omitempty" json:"status__niew,omitempty"`
+	StatusNisw   *[]string `form:"status__nisw,omitempty" json:"status__nisw,omitempty"`
+	StatusRegex  *[]string `form:"status__regex,omitempty" json:"status__regex,omitempty"`
+	Tag          *[]string `form:"tag,omitempty" json:"tag,omitempty"`
+	TagAny       *[]string `form:"tag__any,omitempty" json:"tag__any,omitempty"`
+	TagN         *[]string `form:"tag__n,omitempty" json:"tag__n,omitempty"`
+	TagId        *[]int64  `form:"tag_id,omitempty" json:"tag_id,omitempty"`
+	TagIdAny     *[]int64  `form:"tag_id__any,omitempty" json:"tag_id__any,omitempty"`
+	TagIdN       *[]int64  `form:"tag_id__n,omitempty" json:"tag_id__n,omitempty"`
+
+	// Tenant Tenant (slug)
+	Tenant *[]string `form:"tenant,omitempty" json:"tenant,omitempty"`
+
+	// TenantN Tenant (slug)
+	TenantN *[]string `form:"tenant__n,omitempty" json:"tenant__n,omitempty"`
+
+	// TenantGroup Tenant Group (slug)
+	TenantGroup *[]string `form:"tenant_group,omitempty" json:"tenant_group,omitempty"`
+
+	// TenantGroupN Tenant Group (slug)
+	TenantGroupN *[]string `form:"tenant_group__n,omitempty" json:"tenant_group__n,omitempty"`
+
+	// TenantGroupId Tenant Group (ID)
+	TenantGroupId *[]int64 `form:"tenant_group_id,omitempty" json:"tenant_group_id,omitempty"`
+
+	// TenantGroupIdN Tenant Group (ID)
+	TenantGroupIdN *[]int64 `form:"tenant_group_id__n,omitempty" json:"tenant_group_id__n,omitempty"`
+
+	// TenantId Tenant (ID)
+	TenantId *[]*int64 `form:"tenant_id,omitempty" json:"tenant_id,omitempty"`
+
+	// TenantIdN Tenant (ID)
+	TenantIdN        *[]*int64           `form:"tenant_id__n,omitempty" json:"tenant_id__n,omitempty"`
+	UpdatedByRequest *openapi_types.UUID `form:"updated_by_request,omitempty" json:"updated_by_request,omitempty"`
+}
+
+// WirelessWirelessLinksListParamsDistanceUnit defines parameters for WirelessWirelessLinksList.
+type WirelessWirelessLinksListParamsDistanceUnit string
+
+// WirelessWirelessLinksListParamsDistanceUnitN defines parameters for WirelessWirelessLinksList.
+type WirelessWirelessLinksListParamsDistanceUnitN string
+
+// WirelessWirelessLinksCreateJSONBody defines parameters for WirelessWirelessLinksCreate.
+type WirelessWirelessLinksCreateJSONBody struct {
+	union json.RawMessage
+}
+
+// WirelessWirelessLinksCreateMultipartBody defines parameters for WirelessWirelessLinksCreate.
+type WirelessWirelessLinksCreateMultipartBody struct {
+	union json.RawMessage
+}
+
+// WirelessWirelessLinksCreateJSONBody1 defines parameters for WirelessWirelessLinksCreate.
+type WirelessWirelessLinksCreateJSONBody1 = []WritableWirelessLinkRequest
+
+// WirelessWirelessLinksCreateMultipartBody1 defines parameters for WirelessWirelessLinksCreate.
+type WirelessWirelessLinksCreateMultipartBody1 = []WritableWirelessLinkRequest
+
+// WirelessWirelessLinksCreate400JSONResponseBody0 defines parameters for WirelessWirelessLinksCreate.
+type WirelessWirelessLinksCreate400JSONResponseBody0 map[string]interface{}
+
+// WirelessWirelessLinksCreate400JSONResponseBody defines parameters for WirelessWirelessLinksCreate.
+type WirelessWirelessLinksCreate400JSONResponseBody struct {
+	union json.RawMessage
+}
+
+// DcimCableBundlesCreateJSONRequestBody defines body for DcimCableBundlesCreate for application/json ContentType.
+type DcimCableBundlesCreateJSONRequestBody DcimCableBundlesCreateJSONBody
+
+// DcimCableBundlesCreateMultipartRequestBody defines body for DcimCableBundlesCreate for multipart/form-data ContentType.
+type DcimCableBundlesCreateMultipartRequestBody DcimCableBundlesCreateMultipartBody
+
 // DcimCablesCreateJSONRequestBody defines body for DcimCablesCreate for application/json ContentType.
 type DcimCablesCreateJSONRequestBody DcimCablesCreateJSONBody
 
 // DcimCablesCreateMultipartRequestBody defines body for DcimCablesCreate for multipart/form-data ContentType.
 type DcimCablesCreateMultipartRequestBody DcimCablesCreateMultipartBody
+
+// DcimCablesPartialUpdateJSONRequestBody defines body for DcimCablesPartialUpdate for application/json ContentType.
+type DcimCablesPartialUpdateJSONRequestBody = PatchedWritableCableRequest
+
+// DcimCablesPartialUpdateMultipartRequestBody defines body for DcimCablesPartialUpdate for multipart/form-data ContentType.
+type DcimCablesPartialUpdateMultipartRequestBody = PatchedWritableCableRequest
 
 // DcimDeviceRolesCreateJSONRequestBody defines body for DcimDeviceRolesCreate for application/json ContentType.
 type DcimDeviceRolesCreateJSONRequestBody DcimDeviceRolesCreateJSONBody
@@ -20715,6 +22476,18 @@ type IpamVlansCreateJSONRequestBody IpamVlansCreateJSONBody
 
 // IpamVlansCreateMultipartRequestBody defines body for IpamVlansCreate for multipart/form-data ContentType.
 type IpamVlansCreateMultipartRequestBody IpamVlansCreateMultipartBody
+
+// WirelessWirelessLinksCreateJSONRequestBody defines body for WirelessWirelessLinksCreate for application/json ContentType.
+type WirelessWirelessLinksCreateJSONRequestBody WirelessWirelessLinksCreateJSONBody
+
+// WirelessWirelessLinksCreateMultipartRequestBody defines body for WirelessWirelessLinksCreate for multipart/form-data ContentType.
+type WirelessWirelessLinksCreateMultipartRequestBody WirelessWirelessLinksCreateMultipartBody
+
+// WirelessWirelessLinksPartialUpdateJSONRequestBody defines body for WirelessWirelessLinksPartialUpdate for application/json ContentType.
+type WirelessWirelessLinksPartialUpdateJSONRequestBody = PatchedWritableWirelessLinkRequest
+
+// WirelessWirelessLinksPartialUpdateMultipartRequestBody defines body for WirelessWirelessLinksPartialUpdate for multipart/form-data ContentType.
+type WirelessWirelessLinksPartialUpdateMultipartRequestBody = PatchedWritableWirelessLinkRequest
 
 // AsBriefDeviceTypeRequestManufacturer0 returns the union data inside the BriefDeviceTypeRequest_Manufacturer as a BriefDeviceTypeRequestManufacturer0
 func (t BriefDeviceTypeRequest_Manufacturer) AsBriefDeviceTypeRequestManufacturer0() (BriefDeviceTypeRequestManufacturer0, error) {
@@ -20902,6 +22675,68 @@ func (t *BriefIPAddressRequest_DnsName) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsBriefInterfaceRequestDevice0 returns the union data inside the BriefInterfaceRequest_Device as a BriefInterfaceRequestDevice0
+func (t BriefInterfaceRequest_Device) AsBriefInterfaceRequestDevice0() (BriefInterfaceRequestDevice0, error) {
+	var body BriefInterfaceRequestDevice0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBriefInterfaceRequestDevice0 overwrites any union data inside the BriefInterfaceRequest_Device as the provided BriefInterfaceRequestDevice0
+func (t *BriefInterfaceRequest_Device) FromBriefInterfaceRequestDevice0(v BriefInterfaceRequestDevice0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBriefInterfaceRequestDevice0 performs a merge with any union data inside the BriefInterfaceRequest_Device, using the provided BriefInterfaceRequestDevice0
+func (t *BriefInterfaceRequest_Device) MergeBriefInterfaceRequestDevice0(v BriefInterfaceRequestDevice0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBriefDeviceRequest returns the union data inside the BriefInterfaceRequest_Device as a BriefDeviceRequest
+func (t BriefInterfaceRequest_Device) AsBriefDeviceRequest() (BriefDeviceRequest, error) {
+	var body BriefDeviceRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBriefDeviceRequest overwrites any union data inside the BriefInterfaceRequest_Device as the provided BriefDeviceRequest
+func (t *BriefInterfaceRequest_Device) FromBriefDeviceRequest(v BriefDeviceRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBriefDeviceRequest performs a merge with any union data inside the BriefInterfaceRequest_Device, using the provided BriefDeviceRequest
+func (t *BriefInterfaceRequest_Device) MergeBriefDeviceRequest(v BriefDeviceRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t BriefInterfaceRequest_Device) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *BriefInterfaceRequest_Device) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsBriefModuleRequestDevice0 returns the union data inside the BriefModuleRequest_Device as a BriefModuleRequestDevice0
 func (t BriefModuleRequest_Device) AsBriefModuleRequestDevice0() (BriefModuleRequestDevice0, error) {
 	var body BriefModuleRequestDevice0
@@ -21026,6 +22861,68 @@ func (t *Cable_Color) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsCableBundleRequestOwner0 returns the union data inside the CableBundleRequest_Owner as a CableBundleRequestOwner0
+func (t CableBundleRequest_Owner) AsCableBundleRequestOwner0() (CableBundleRequestOwner0, error) {
+	var body CableBundleRequestOwner0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCableBundleRequestOwner0 overwrites any union data inside the CableBundleRequest_Owner as the provided CableBundleRequestOwner0
+func (t *CableBundleRequest_Owner) FromCableBundleRequestOwner0(v CableBundleRequestOwner0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCableBundleRequestOwner0 performs a merge with any union data inside the CableBundleRequest_Owner, using the provided CableBundleRequestOwner0
+func (t *CableBundleRequest_Owner) MergeCableBundleRequestOwner0(v CableBundleRequestOwner0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsCableBundleRequestOwner1 returns the union data inside the CableBundleRequest_Owner as a CableBundleRequestOwner1
+func (t CableBundleRequest_Owner) AsCableBundleRequestOwner1() (CableBundleRequestOwner1, error) {
+	var body CableBundleRequestOwner1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCableBundleRequestOwner1 overwrites any union data inside the CableBundleRequest_Owner as the provided CableBundleRequestOwner1
+func (t *CableBundleRequest_Owner) FromCableBundleRequestOwner1(v CableBundleRequestOwner1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCableBundleRequestOwner1 performs a merge with any union data inside the CableBundleRequest_Owner, using the provided CableBundleRequestOwner1
+func (t *CableBundleRequest_Owner) MergeCableBundleRequestOwner1(v CableBundleRequestOwner1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t CableBundleRequest_Owner) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *CableBundleRequest_Owner) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsIPAddressDnsName0 returns the union data inside the IPAddress_DnsName as a IPAddressDnsName0
 func (t IPAddress_DnsName) AsIPAddressDnsName0() (IPAddressDnsName0, error) {
 	var body IPAddressDnsName0
@@ -21146,6 +23043,254 @@ func (t ManufacturerRequest_Owner) MarshalJSON() ([]byte, error) {
 }
 
 func (t *ManufacturerRequest_Owner) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsPatchedWritableCableRequestBundle0 returns the union data inside the PatchedWritableCableRequest_Bundle as a PatchedWritableCableRequestBundle0
+func (t PatchedWritableCableRequest_Bundle) AsPatchedWritableCableRequestBundle0() (PatchedWritableCableRequestBundle0, error) {
+	var body PatchedWritableCableRequestBundle0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPatchedWritableCableRequestBundle0 overwrites any union data inside the PatchedWritableCableRequest_Bundle as the provided PatchedWritableCableRequestBundle0
+func (t *PatchedWritableCableRequest_Bundle) FromPatchedWritableCableRequestBundle0(v PatchedWritableCableRequestBundle0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePatchedWritableCableRequestBundle0 performs a merge with any union data inside the PatchedWritableCableRequest_Bundle, using the provided PatchedWritableCableRequestBundle0
+func (t *PatchedWritableCableRequest_Bundle) MergePatchedWritableCableRequestBundle0(v PatchedWritableCableRequestBundle0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPatchedWritableCableRequestBundle1 returns the union data inside the PatchedWritableCableRequest_Bundle as a PatchedWritableCableRequestBundle1
+func (t PatchedWritableCableRequest_Bundle) AsPatchedWritableCableRequestBundle1() (PatchedWritableCableRequestBundle1, error) {
+	var body PatchedWritableCableRequestBundle1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPatchedWritableCableRequestBundle1 overwrites any union data inside the PatchedWritableCableRequest_Bundle as the provided PatchedWritableCableRequestBundle1
+func (t *PatchedWritableCableRequest_Bundle) FromPatchedWritableCableRequestBundle1(v PatchedWritableCableRequestBundle1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePatchedWritableCableRequestBundle1 performs a merge with any union data inside the PatchedWritableCableRequest_Bundle, using the provided PatchedWritableCableRequestBundle1
+func (t *PatchedWritableCableRequest_Bundle) MergePatchedWritableCableRequestBundle1(v PatchedWritableCableRequestBundle1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t PatchedWritableCableRequest_Bundle) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *PatchedWritableCableRequest_Bundle) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsPatchedWritableCableRequestColor0 returns the union data inside the PatchedWritableCableRequest_Color as a PatchedWritableCableRequestColor0
+func (t PatchedWritableCableRequest_Color) AsPatchedWritableCableRequestColor0() (PatchedWritableCableRequestColor0, error) {
+	var body PatchedWritableCableRequestColor0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPatchedWritableCableRequestColor0 overwrites any union data inside the PatchedWritableCableRequest_Color as the provided PatchedWritableCableRequestColor0
+func (t *PatchedWritableCableRequest_Color) FromPatchedWritableCableRequestColor0(v PatchedWritableCableRequestColor0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePatchedWritableCableRequestColor0 performs a merge with any union data inside the PatchedWritableCableRequest_Color, using the provided PatchedWritableCableRequestColor0
+func (t *PatchedWritableCableRequest_Color) MergePatchedWritableCableRequestColor0(v PatchedWritableCableRequestColor0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPatchedWritableCableRequestColor1 returns the union data inside the PatchedWritableCableRequest_Color as a PatchedWritableCableRequestColor1
+func (t PatchedWritableCableRequest_Color) AsPatchedWritableCableRequestColor1() (PatchedWritableCableRequestColor1, error) {
+	var body PatchedWritableCableRequestColor1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPatchedWritableCableRequestColor1 overwrites any union data inside the PatchedWritableCableRequest_Color as the provided PatchedWritableCableRequestColor1
+func (t *PatchedWritableCableRequest_Color) FromPatchedWritableCableRequestColor1(v PatchedWritableCableRequestColor1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePatchedWritableCableRequestColor1 performs a merge with any union data inside the PatchedWritableCableRequest_Color, using the provided PatchedWritableCableRequestColor1
+func (t *PatchedWritableCableRequest_Color) MergePatchedWritableCableRequestColor1(v PatchedWritableCableRequestColor1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t PatchedWritableCableRequest_Color) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *PatchedWritableCableRequest_Color) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsPatchedWritableCableRequestOwner0 returns the union data inside the PatchedWritableCableRequest_Owner as a PatchedWritableCableRequestOwner0
+func (t PatchedWritableCableRequest_Owner) AsPatchedWritableCableRequestOwner0() (PatchedWritableCableRequestOwner0, error) {
+	var body PatchedWritableCableRequestOwner0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPatchedWritableCableRequestOwner0 overwrites any union data inside the PatchedWritableCableRequest_Owner as the provided PatchedWritableCableRequestOwner0
+func (t *PatchedWritableCableRequest_Owner) FromPatchedWritableCableRequestOwner0(v PatchedWritableCableRequestOwner0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePatchedWritableCableRequestOwner0 performs a merge with any union data inside the PatchedWritableCableRequest_Owner, using the provided PatchedWritableCableRequestOwner0
+func (t *PatchedWritableCableRequest_Owner) MergePatchedWritableCableRequestOwner0(v PatchedWritableCableRequestOwner0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPatchedWritableCableRequestOwner1 returns the union data inside the PatchedWritableCableRequest_Owner as a PatchedWritableCableRequestOwner1
+func (t PatchedWritableCableRequest_Owner) AsPatchedWritableCableRequestOwner1() (PatchedWritableCableRequestOwner1, error) {
+	var body PatchedWritableCableRequestOwner1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPatchedWritableCableRequestOwner1 overwrites any union data inside the PatchedWritableCableRequest_Owner as the provided PatchedWritableCableRequestOwner1
+func (t *PatchedWritableCableRequest_Owner) FromPatchedWritableCableRequestOwner1(v PatchedWritableCableRequestOwner1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePatchedWritableCableRequestOwner1 performs a merge with any union data inside the PatchedWritableCableRequest_Owner, using the provided PatchedWritableCableRequestOwner1
+func (t *PatchedWritableCableRequest_Owner) MergePatchedWritableCableRequestOwner1(v PatchedWritableCableRequestOwner1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t PatchedWritableCableRequest_Owner) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *PatchedWritableCableRequest_Owner) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsPatchedWritableCableRequestTenant0 returns the union data inside the PatchedWritableCableRequest_Tenant as a PatchedWritableCableRequestTenant0
+func (t PatchedWritableCableRequest_Tenant) AsPatchedWritableCableRequestTenant0() (PatchedWritableCableRequestTenant0, error) {
+	var body PatchedWritableCableRequestTenant0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPatchedWritableCableRequestTenant0 overwrites any union data inside the PatchedWritableCableRequest_Tenant as the provided PatchedWritableCableRequestTenant0
+func (t *PatchedWritableCableRequest_Tenant) FromPatchedWritableCableRequestTenant0(v PatchedWritableCableRequestTenant0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePatchedWritableCableRequestTenant0 performs a merge with any union data inside the PatchedWritableCableRequest_Tenant, using the provided PatchedWritableCableRequestTenant0
+func (t *PatchedWritableCableRequest_Tenant) MergePatchedWritableCableRequestTenant0(v PatchedWritableCableRequestTenant0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPatchedWritableCableRequestTenant1 returns the union data inside the PatchedWritableCableRequest_Tenant as a PatchedWritableCableRequestTenant1
+func (t PatchedWritableCableRequest_Tenant) AsPatchedWritableCableRequestTenant1() (PatchedWritableCableRequestTenant1, error) {
+	var body PatchedWritableCableRequestTenant1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPatchedWritableCableRequestTenant1 overwrites any union data inside the PatchedWritableCableRequest_Tenant as the provided PatchedWritableCableRequestTenant1
+func (t *PatchedWritableCableRequest_Tenant) FromPatchedWritableCableRequestTenant1(v PatchedWritableCableRequestTenant1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePatchedWritableCableRequestTenant1 performs a merge with any union data inside the PatchedWritableCableRequest_Tenant, using the provided PatchedWritableCableRequestTenant1
+func (t *PatchedWritableCableRequest_Tenant) MergePatchedWritableCableRequestTenant1(v PatchedWritableCableRequestTenant1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t PatchedWritableCableRequest_Tenant) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *PatchedWritableCableRequest_Tenant) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -22758,6 +24903,254 @@ func (t PatchedWritableInterfaceRequest_Vrf) MarshalJSON() ([]byte, error) {
 }
 
 func (t *PatchedWritableInterfaceRequest_Vrf) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsPatchedWritableWirelessLinkRequestInterfaceA0 returns the union data inside the PatchedWritableWirelessLinkRequest_InterfaceA as a PatchedWritableWirelessLinkRequestInterfaceA0
+func (t PatchedWritableWirelessLinkRequest_InterfaceA) AsPatchedWritableWirelessLinkRequestInterfaceA0() (PatchedWritableWirelessLinkRequestInterfaceA0, error) {
+	var body PatchedWritableWirelessLinkRequestInterfaceA0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPatchedWritableWirelessLinkRequestInterfaceA0 overwrites any union data inside the PatchedWritableWirelessLinkRequest_InterfaceA as the provided PatchedWritableWirelessLinkRequestInterfaceA0
+func (t *PatchedWritableWirelessLinkRequest_InterfaceA) FromPatchedWritableWirelessLinkRequestInterfaceA0(v PatchedWritableWirelessLinkRequestInterfaceA0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePatchedWritableWirelessLinkRequestInterfaceA0 performs a merge with any union data inside the PatchedWritableWirelessLinkRequest_InterfaceA, using the provided PatchedWritableWirelessLinkRequestInterfaceA0
+func (t *PatchedWritableWirelessLinkRequest_InterfaceA) MergePatchedWritableWirelessLinkRequestInterfaceA0(v PatchedWritableWirelessLinkRequestInterfaceA0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBriefInterfaceRequest returns the union data inside the PatchedWritableWirelessLinkRequest_InterfaceA as a BriefInterfaceRequest
+func (t PatchedWritableWirelessLinkRequest_InterfaceA) AsBriefInterfaceRequest() (BriefInterfaceRequest, error) {
+	var body BriefInterfaceRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBriefInterfaceRequest overwrites any union data inside the PatchedWritableWirelessLinkRequest_InterfaceA as the provided BriefInterfaceRequest
+func (t *PatchedWritableWirelessLinkRequest_InterfaceA) FromBriefInterfaceRequest(v BriefInterfaceRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBriefInterfaceRequest performs a merge with any union data inside the PatchedWritableWirelessLinkRequest_InterfaceA, using the provided BriefInterfaceRequest
+func (t *PatchedWritableWirelessLinkRequest_InterfaceA) MergeBriefInterfaceRequest(v BriefInterfaceRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t PatchedWritableWirelessLinkRequest_InterfaceA) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *PatchedWritableWirelessLinkRequest_InterfaceA) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsPatchedWritableWirelessLinkRequestInterfaceB0 returns the union data inside the PatchedWritableWirelessLinkRequest_InterfaceB as a PatchedWritableWirelessLinkRequestInterfaceB0
+func (t PatchedWritableWirelessLinkRequest_InterfaceB) AsPatchedWritableWirelessLinkRequestInterfaceB0() (PatchedWritableWirelessLinkRequestInterfaceB0, error) {
+	var body PatchedWritableWirelessLinkRequestInterfaceB0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPatchedWritableWirelessLinkRequestInterfaceB0 overwrites any union data inside the PatchedWritableWirelessLinkRequest_InterfaceB as the provided PatchedWritableWirelessLinkRequestInterfaceB0
+func (t *PatchedWritableWirelessLinkRequest_InterfaceB) FromPatchedWritableWirelessLinkRequestInterfaceB0(v PatchedWritableWirelessLinkRequestInterfaceB0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePatchedWritableWirelessLinkRequestInterfaceB0 performs a merge with any union data inside the PatchedWritableWirelessLinkRequest_InterfaceB, using the provided PatchedWritableWirelessLinkRequestInterfaceB0
+func (t *PatchedWritableWirelessLinkRequest_InterfaceB) MergePatchedWritableWirelessLinkRequestInterfaceB0(v PatchedWritableWirelessLinkRequestInterfaceB0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBriefInterfaceRequest returns the union data inside the PatchedWritableWirelessLinkRequest_InterfaceB as a BriefInterfaceRequest
+func (t PatchedWritableWirelessLinkRequest_InterfaceB) AsBriefInterfaceRequest() (BriefInterfaceRequest, error) {
+	var body BriefInterfaceRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBriefInterfaceRequest overwrites any union data inside the PatchedWritableWirelessLinkRequest_InterfaceB as the provided BriefInterfaceRequest
+func (t *PatchedWritableWirelessLinkRequest_InterfaceB) FromBriefInterfaceRequest(v BriefInterfaceRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBriefInterfaceRequest performs a merge with any union data inside the PatchedWritableWirelessLinkRequest_InterfaceB, using the provided BriefInterfaceRequest
+func (t *PatchedWritableWirelessLinkRequest_InterfaceB) MergeBriefInterfaceRequest(v BriefInterfaceRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t PatchedWritableWirelessLinkRequest_InterfaceB) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *PatchedWritableWirelessLinkRequest_InterfaceB) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsPatchedWritableWirelessLinkRequestOwner0 returns the union data inside the PatchedWritableWirelessLinkRequest_Owner as a PatchedWritableWirelessLinkRequestOwner0
+func (t PatchedWritableWirelessLinkRequest_Owner) AsPatchedWritableWirelessLinkRequestOwner0() (PatchedWritableWirelessLinkRequestOwner0, error) {
+	var body PatchedWritableWirelessLinkRequestOwner0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPatchedWritableWirelessLinkRequestOwner0 overwrites any union data inside the PatchedWritableWirelessLinkRequest_Owner as the provided PatchedWritableWirelessLinkRequestOwner0
+func (t *PatchedWritableWirelessLinkRequest_Owner) FromPatchedWritableWirelessLinkRequestOwner0(v PatchedWritableWirelessLinkRequestOwner0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePatchedWritableWirelessLinkRequestOwner0 performs a merge with any union data inside the PatchedWritableWirelessLinkRequest_Owner, using the provided PatchedWritableWirelessLinkRequestOwner0
+func (t *PatchedWritableWirelessLinkRequest_Owner) MergePatchedWritableWirelessLinkRequestOwner0(v PatchedWritableWirelessLinkRequestOwner0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPatchedWritableWirelessLinkRequestOwner1 returns the union data inside the PatchedWritableWirelessLinkRequest_Owner as a PatchedWritableWirelessLinkRequestOwner1
+func (t PatchedWritableWirelessLinkRequest_Owner) AsPatchedWritableWirelessLinkRequestOwner1() (PatchedWritableWirelessLinkRequestOwner1, error) {
+	var body PatchedWritableWirelessLinkRequestOwner1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPatchedWritableWirelessLinkRequestOwner1 overwrites any union data inside the PatchedWritableWirelessLinkRequest_Owner as the provided PatchedWritableWirelessLinkRequestOwner1
+func (t *PatchedWritableWirelessLinkRequest_Owner) FromPatchedWritableWirelessLinkRequestOwner1(v PatchedWritableWirelessLinkRequestOwner1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePatchedWritableWirelessLinkRequestOwner1 performs a merge with any union data inside the PatchedWritableWirelessLinkRequest_Owner, using the provided PatchedWritableWirelessLinkRequestOwner1
+func (t *PatchedWritableWirelessLinkRequest_Owner) MergePatchedWritableWirelessLinkRequestOwner1(v PatchedWritableWirelessLinkRequestOwner1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t PatchedWritableWirelessLinkRequest_Owner) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *PatchedWritableWirelessLinkRequest_Owner) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsPatchedWritableWirelessLinkRequestTenant0 returns the union data inside the PatchedWritableWirelessLinkRequest_Tenant as a PatchedWritableWirelessLinkRequestTenant0
+func (t PatchedWritableWirelessLinkRequest_Tenant) AsPatchedWritableWirelessLinkRequestTenant0() (PatchedWritableWirelessLinkRequestTenant0, error) {
+	var body PatchedWritableWirelessLinkRequestTenant0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPatchedWritableWirelessLinkRequestTenant0 overwrites any union data inside the PatchedWritableWirelessLinkRequest_Tenant as the provided PatchedWritableWirelessLinkRequestTenant0
+func (t *PatchedWritableWirelessLinkRequest_Tenant) FromPatchedWritableWirelessLinkRequestTenant0(v PatchedWritableWirelessLinkRequestTenant0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePatchedWritableWirelessLinkRequestTenant0 performs a merge with any union data inside the PatchedWritableWirelessLinkRequest_Tenant, using the provided PatchedWritableWirelessLinkRequestTenant0
+func (t *PatchedWritableWirelessLinkRequest_Tenant) MergePatchedWritableWirelessLinkRequestTenant0(v PatchedWritableWirelessLinkRequestTenant0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPatchedWritableWirelessLinkRequestTenant1 returns the union data inside the PatchedWritableWirelessLinkRequest_Tenant as a PatchedWritableWirelessLinkRequestTenant1
+func (t PatchedWritableWirelessLinkRequest_Tenant) AsPatchedWritableWirelessLinkRequestTenant1() (PatchedWritableWirelessLinkRequestTenant1, error) {
+	var body PatchedWritableWirelessLinkRequestTenant1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPatchedWritableWirelessLinkRequestTenant1 overwrites any union data inside the PatchedWritableWirelessLinkRequest_Tenant as the provided PatchedWritableWirelessLinkRequestTenant1
+func (t *PatchedWritableWirelessLinkRequest_Tenant) FromPatchedWritableWirelessLinkRequestTenant1(v PatchedWritableWirelessLinkRequestTenant1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePatchedWritableWirelessLinkRequestTenant1 performs a merge with any union data inside the PatchedWritableWirelessLinkRequest_Tenant, using the provided PatchedWritableWirelessLinkRequestTenant1
+func (t *PatchedWritableWirelessLinkRequest_Tenant) MergePatchedWritableWirelessLinkRequestTenant1(v PatchedWritableWirelessLinkRequestTenant1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t PatchedWritableWirelessLinkRequest_Tenant) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *PatchedWritableWirelessLinkRequest_Tenant) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -25614,6 +28007,440 @@ func (t *WritableVLANRequest_Tenant) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsWritableWirelessLinkRequestInterfaceA0 returns the union data inside the WritableWirelessLinkRequest_InterfaceA as a WritableWirelessLinkRequestInterfaceA0
+func (t WritableWirelessLinkRequest_InterfaceA) AsWritableWirelessLinkRequestInterfaceA0() (WritableWirelessLinkRequestInterfaceA0, error) {
+	var body WritableWirelessLinkRequestInterfaceA0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableWirelessLinkRequestInterfaceA0 overwrites any union data inside the WritableWirelessLinkRequest_InterfaceA as the provided WritableWirelessLinkRequestInterfaceA0
+func (t *WritableWirelessLinkRequest_InterfaceA) FromWritableWirelessLinkRequestInterfaceA0(v WritableWirelessLinkRequestInterfaceA0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableWirelessLinkRequestInterfaceA0 performs a merge with any union data inside the WritableWirelessLinkRequest_InterfaceA, using the provided WritableWirelessLinkRequestInterfaceA0
+func (t *WritableWirelessLinkRequest_InterfaceA) MergeWritableWirelessLinkRequestInterfaceA0(v WritableWirelessLinkRequestInterfaceA0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBriefInterfaceRequest returns the union data inside the WritableWirelessLinkRequest_InterfaceA as a BriefInterfaceRequest
+func (t WritableWirelessLinkRequest_InterfaceA) AsBriefInterfaceRequest() (BriefInterfaceRequest, error) {
+	var body BriefInterfaceRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBriefInterfaceRequest overwrites any union data inside the WritableWirelessLinkRequest_InterfaceA as the provided BriefInterfaceRequest
+func (t *WritableWirelessLinkRequest_InterfaceA) FromBriefInterfaceRequest(v BriefInterfaceRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBriefInterfaceRequest performs a merge with any union data inside the WritableWirelessLinkRequest_InterfaceA, using the provided BriefInterfaceRequest
+func (t *WritableWirelessLinkRequest_InterfaceA) MergeBriefInterfaceRequest(v BriefInterfaceRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t WritableWirelessLinkRequest_InterfaceA) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *WritableWirelessLinkRequest_InterfaceA) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsWritableWirelessLinkRequestInterfaceB0 returns the union data inside the WritableWirelessLinkRequest_InterfaceB as a WritableWirelessLinkRequestInterfaceB0
+func (t WritableWirelessLinkRequest_InterfaceB) AsWritableWirelessLinkRequestInterfaceB0() (WritableWirelessLinkRequestInterfaceB0, error) {
+	var body WritableWirelessLinkRequestInterfaceB0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableWirelessLinkRequestInterfaceB0 overwrites any union data inside the WritableWirelessLinkRequest_InterfaceB as the provided WritableWirelessLinkRequestInterfaceB0
+func (t *WritableWirelessLinkRequest_InterfaceB) FromWritableWirelessLinkRequestInterfaceB0(v WritableWirelessLinkRequestInterfaceB0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableWirelessLinkRequestInterfaceB0 performs a merge with any union data inside the WritableWirelessLinkRequest_InterfaceB, using the provided WritableWirelessLinkRequestInterfaceB0
+func (t *WritableWirelessLinkRequest_InterfaceB) MergeWritableWirelessLinkRequestInterfaceB0(v WritableWirelessLinkRequestInterfaceB0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBriefInterfaceRequest returns the union data inside the WritableWirelessLinkRequest_InterfaceB as a BriefInterfaceRequest
+func (t WritableWirelessLinkRequest_InterfaceB) AsBriefInterfaceRequest() (BriefInterfaceRequest, error) {
+	var body BriefInterfaceRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBriefInterfaceRequest overwrites any union data inside the WritableWirelessLinkRequest_InterfaceB as the provided BriefInterfaceRequest
+func (t *WritableWirelessLinkRequest_InterfaceB) FromBriefInterfaceRequest(v BriefInterfaceRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBriefInterfaceRequest performs a merge with any union data inside the WritableWirelessLinkRequest_InterfaceB, using the provided BriefInterfaceRequest
+func (t *WritableWirelessLinkRequest_InterfaceB) MergeBriefInterfaceRequest(v BriefInterfaceRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t WritableWirelessLinkRequest_InterfaceB) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *WritableWirelessLinkRequest_InterfaceB) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsWritableWirelessLinkRequestOwner0 returns the union data inside the WritableWirelessLinkRequest_Owner as a WritableWirelessLinkRequestOwner0
+func (t WritableWirelessLinkRequest_Owner) AsWritableWirelessLinkRequestOwner0() (WritableWirelessLinkRequestOwner0, error) {
+	var body WritableWirelessLinkRequestOwner0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableWirelessLinkRequestOwner0 overwrites any union data inside the WritableWirelessLinkRequest_Owner as the provided WritableWirelessLinkRequestOwner0
+func (t *WritableWirelessLinkRequest_Owner) FromWritableWirelessLinkRequestOwner0(v WritableWirelessLinkRequestOwner0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableWirelessLinkRequestOwner0 performs a merge with any union data inside the WritableWirelessLinkRequest_Owner, using the provided WritableWirelessLinkRequestOwner0
+func (t *WritableWirelessLinkRequest_Owner) MergeWritableWirelessLinkRequestOwner0(v WritableWirelessLinkRequestOwner0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWritableWirelessLinkRequestOwner1 returns the union data inside the WritableWirelessLinkRequest_Owner as a WritableWirelessLinkRequestOwner1
+func (t WritableWirelessLinkRequest_Owner) AsWritableWirelessLinkRequestOwner1() (WritableWirelessLinkRequestOwner1, error) {
+	var body WritableWirelessLinkRequestOwner1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableWirelessLinkRequestOwner1 overwrites any union data inside the WritableWirelessLinkRequest_Owner as the provided WritableWirelessLinkRequestOwner1
+func (t *WritableWirelessLinkRequest_Owner) FromWritableWirelessLinkRequestOwner1(v WritableWirelessLinkRequestOwner1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableWirelessLinkRequestOwner1 performs a merge with any union data inside the WritableWirelessLinkRequest_Owner, using the provided WritableWirelessLinkRequestOwner1
+func (t *WritableWirelessLinkRequest_Owner) MergeWritableWirelessLinkRequestOwner1(v WritableWirelessLinkRequestOwner1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t WritableWirelessLinkRequest_Owner) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *WritableWirelessLinkRequest_Owner) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsWritableWirelessLinkRequestTenant0 returns the union data inside the WritableWirelessLinkRequest_Tenant as a WritableWirelessLinkRequestTenant0
+func (t WritableWirelessLinkRequest_Tenant) AsWritableWirelessLinkRequestTenant0() (WritableWirelessLinkRequestTenant0, error) {
+	var body WritableWirelessLinkRequestTenant0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableWirelessLinkRequestTenant0 overwrites any union data inside the WritableWirelessLinkRequest_Tenant as the provided WritableWirelessLinkRequestTenant0
+func (t *WritableWirelessLinkRequest_Tenant) FromWritableWirelessLinkRequestTenant0(v WritableWirelessLinkRequestTenant0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableWirelessLinkRequestTenant0 performs a merge with any union data inside the WritableWirelessLinkRequest_Tenant, using the provided WritableWirelessLinkRequestTenant0
+func (t *WritableWirelessLinkRequest_Tenant) MergeWritableWirelessLinkRequestTenant0(v WritableWirelessLinkRequestTenant0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWritableWirelessLinkRequestTenant1 returns the union data inside the WritableWirelessLinkRequest_Tenant as a WritableWirelessLinkRequestTenant1
+func (t WritableWirelessLinkRequest_Tenant) AsWritableWirelessLinkRequestTenant1() (WritableWirelessLinkRequestTenant1, error) {
+	var body WritableWirelessLinkRequestTenant1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableWirelessLinkRequestTenant1 overwrites any union data inside the WritableWirelessLinkRequest_Tenant as the provided WritableWirelessLinkRequestTenant1
+func (t *WritableWirelessLinkRequest_Tenant) FromWritableWirelessLinkRequestTenant1(v WritableWirelessLinkRequestTenant1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableWirelessLinkRequestTenant1 performs a merge with any union data inside the WritableWirelessLinkRequest_Tenant, using the provided WritableWirelessLinkRequestTenant1
+func (t *WritableWirelessLinkRequest_Tenant) MergeWritableWirelessLinkRequestTenant1(v WritableWirelessLinkRequestTenant1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t WritableWirelessLinkRequest_Tenant) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *WritableWirelessLinkRequest_Tenant) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsCableBundleRequest returns the union data inside the DcimCableBundlesCreateJSONBody as a CableBundleRequest
+func (t DcimCableBundlesCreateJSONBody) AsCableBundleRequest() (CableBundleRequest, error) {
+	var body CableBundleRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCableBundleRequest overwrites any union data inside the DcimCableBundlesCreateJSONBody as the provided CableBundleRequest
+func (t *DcimCableBundlesCreateJSONBody) FromCableBundleRequest(v CableBundleRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCableBundleRequest performs a merge with any union data inside the DcimCableBundlesCreateJSONBody, using the provided CableBundleRequest
+func (t *DcimCableBundlesCreateJSONBody) MergeCableBundleRequest(v CableBundleRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsDcimCableBundlesCreateJSONBody1 returns the union data inside the DcimCableBundlesCreateJSONBody as a DcimCableBundlesCreateJSONBody1
+func (t DcimCableBundlesCreateJSONBody) AsDcimCableBundlesCreateJSONBody1() (DcimCableBundlesCreateJSONBody1, error) {
+	var body DcimCableBundlesCreateJSONBody1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDcimCableBundlesCreateJSONBody1 overwrites any union data inside the DcimCableBundlesCreateJSONBody as the provided DcimCableBundlesCreateJSONBody1
+func (t *DcimCableBundlesCreateJSONBody) FromDcimCableBundlesCreateJSONBody1(v DcimCableBundlesCreateJSONBody1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeDcimCableBundlesCreateJSONBody1 performs a merge with any union data inside the DcimCableBundlesCreateJSONBody, using the provided DcimCableBundlesCreateJSONBody1
+func (t *DcimCableBundlesCreateJSONBody) MergeDcimCableBundlesCreateJSONBody1(v DcimCableBundlesCreateJSONBody1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t DcimCableBundlesCreateJSONBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *DcimCableBundlesCreateJSONBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsCableBundleRequest returns the union data inside the DcimCableBundlesCreateMultipartBody as a CableBundleRequest
+func (t DcimCableBundlesCreateMultipartBody) AsCableBundleRequest() (CableBundleRequest, error) {
+	var body CableBundleRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCableBundleRequest overwrites any union data inside the DcimCableBundlesCreateMultipartBody as the provided CableBundleRequest
+func (t *DcimCableBundlesCreateMultipartBody) FromCableBundleRequest(v CableBundleRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCableBundleRequest performs a merge with any union data inside the DcimCableBundlesCreateMultipartBody, using the provided CableBundleRequest
+func (t *DcimCableBundlesCreateMultipartBody) MergeCableBundleRequest(v CableBundleRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsDcimCableBundlesCreateMultipartBody1 returns the union data inside the DcimCableBundlesCreateMultipartBody as a DcimCableBundlesCreateMultipartBody1
+func (t DcimCableBundlesCreateMultipartBody) AsDcimCableBundlesCreateMultipartBody1() (DcimCableBundlesCreateMultipartBody1, error) {
+	var body DcimCableBundlesCreateMultipartBody1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDcimCableBundlesCreateMultipartBody1 overwrites any union data inside the DcimCableBundlesCreateMultipartBody as the provided DcimCableBundlesCreateMultipartBody1
+func (t *DcimCableBundlesCreateMultipartBody) FromDcimCableBundlesCreateMultipartBody1(v DcimCableBundlesCreateMultipartBody1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeDcimCableBundlesCreateMultipartBody1 performs a merge with any union data inside the DcimCableBundlesCreateMultipartBody, using the provided DcimCableBundlesCreateMultipartBody1
+func (t *DcimCableBundlesCreateMultipartBody) MergeDcimCableBundlesCreateMultipartBody1(v DcimCableBundlesCreateMultipartBody1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t DcimCableBundlesCreateMultipartBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *DcimCableBundlesCreateMultipartBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsDcimCableBundlesCreate400JSONResponseBody0 returns the union data inside the DcimCableBundlesCreate400JSONResponseBody as a DcimCableBundlesCreate400JSONResponseBody0
+func (t DcimCableBundlesCreate400JSONResponseBody) AsDcimCableBundlesCreate400JSONResponseBody0() (DcimCableBundlesCreate400JSONResponseBody0, error) {
+	var body DcimCableBundlesCreate400JSONResponseBody0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDcimCableBundlesCreate400JSONResponseBody0 overwrites any union data inside the DcimCableBundlesCreate400JSONResponseBody as the provided DcimCableBundlesCreate400JSONResponseBody0
+func (t *DcimCableBundlesCreate400JSONResponseBody) FromDcimCableBundlesCreate400JSONResponseBody0(v DcimCableBundlesCreate400JSONResponseBody0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeDcimCableBundlesCreate400JSONResponseBody0 performs a merge with any union data inside the DcimCableBundlesCreate400JSONResponseBody, using the provided DcimCableBundlesCreate400JSONResponseBody0
+func (t *DcimCableBundlesCreate400JSONResponseBody) MergeDcimCableBundlesCreate400JSONResponseBody0(v DcimCableBundlesCreate400JSONResponseBody0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBulkOperationError returns the union data inside the DcimCableBundlesCreate400JSONResponseBody as a BulkOperationError
+func (t DcimCableBundlesCreate400JSONResponseBody) AsBulkOperationError() (BulkOperationError, error) {
+	var body BulkOperationError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBulkOperationError overwrites any union data inside the DcimCableBundlesCreate400JSONResponseBody as the provided BulkOperationError
+func (t *DcimCableBundlesCreate400JSONResponseBody) FromBulkOperationError(v BulkOperationError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBulkOperationError performs a merge with any union data inside the DcimCableBundlesCreate400JSONResponseBody, using the provided BulkOperationError
+func (t *DcimCableBundlesCreate400JSONResponseBody) MergeBulkOperationError(v BulkOperationError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t DcimCableBundlesCreate400JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *DcimCableBundlesCreate400JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsWritableCableRequest returns the union data inside the DcimCablesCreateJSONBody as a WritableCableRequest
 func (t DcimCablesCreateJSONBody) AsWritableCableRequest() (WritableCableRequest, error) {
 	var body WritableCableRequest
@@ -28032,6 +30859,192 @@ func (t *IpamVlansCreate400JSONResponseBody) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsWritableWirelessLinkRequest returns the union data inside the WirelessWirelessLinksCreateJSONBody as a WritableWirelessLinkRequest
+func (t WirelessWirelessLinksCreateJSONBody) AsWritableWirelessLinkRequest() (WritableWirelessLinkRequest, error) {
+	var body WritableWirelessLinkRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableWirelessLinkRequest overwrites any union data inside the WirelessWirelessLinksCreateJSONBody as the provided WritableWirelessLinkRequest
+func (t *WirelessWirelessLinksCreateJSONBody) FromWritableWirelessLinkRequest(v WritableWirelessLinkRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableWirelessLinkRequest performs a merge with any union data inside the WirelessWirelessLinksCreateJSONBody, using the provided WritableWirelessLinkRequest
+func (t *WirelessWirelessLinksCreateJSONBody) MergeWritableWirelessLinkRequest(v WritableWirelessLinkRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWirelessWirelessLinksCreateJSONBody1 returns the union data inside the WirelessWirelessLinksCreateJSONBody as a WirelessWirelessLinksCreateJSONBody1
+func (t WirelessWirelessLinksCreateJSONBody) AsWirelessWirelessLinksCreateJSONBody1() (WirelessWirelessLinksCreateJSONBody1, error) {
+	var body WirelessWirelessLinksCreateJSONBody1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWirelessWirelessLinksCreateJSONBody1 overwrites any union data inside the WirelessWirelessLinksCreateJSONBody as the provided WirelessWirelessLinksCreateJSONBody1
+func (t *WirelessWirelessLinksCreateJSONBody) FromWirelessWirelessLinksCreateJSONBody1(v WirelessWirelessLinksCreateJSONBody1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWirelessWirelessLinksCreateJSONBody1 performs a merge with any union data inside the WirelessWirelessLinksCreateJSONBody, using the provided WirelessWirelessLinksCreateJSONBody1
+func (t *WirelessWirelessLinksCreateJSONBody) MergeWirelessWirelessLinksCreateJSONBody1(v WirelessWirelessLinksCreateJSONBody1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t WirelessWirelessLinksCreateJSONBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *WirelessWirelessLinksCreateJSONBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsWritableWirelessLinkRequest returns the union data inside the WirelessWirelessLinksCreateMultipartBody as a WritableWirelessLinkRequest
+func (t WirelessWirelessLinksCreateMultipartBody) AsWritableWirelessLinkRequest() (WritableWirelessLinkRequest, error) {
+	var body WritableWirelessLinkRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWritableWirelessLinkRequest overwrites any union data inside the WirelessWirelessLinksCreateMultipartBody as the provided WritableWirelessLinkRequest
+func (t *WirelessWirelessLinksCreateMultipartBody) FromWritableWirelessLinkRequest(v WritableWirelessLinkRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWritableWirelessLinkRequest performs a merge with any union data inside the WirelessWirelessLinksCreateMultipartBody, using the provided WritableWirelessLinkRequest
+func (t *WirelessWirelessLinksCreateMultipartBody) MergeWritableWirelessLinkRequest(v WritableWirelessLinkRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWirelessWirelessLinksCreateMultipartBody1 returns the union data inside the WirelessWirelessLinksCreateMultipartBody as a WirelessWirelessLinksCreateMultipartBody1
+func (t WirelessWirelessLinksCreateMultipartBody) AsWirelessWirelessLinksCreateMultipartBody1() (WirelessWirelessLinksCreateMultipartBody1, error) {
+	var body WirelessWirelessLinksCreateMultipartBody1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWirelessWirelessLinksCreateMultipartBody1 overwrites any union data inside the WirelessWirelessLinksCreateMultipartBody as the provided WirelessWirelessLinksCreateMultipartBody1
+func (t *WirelessWirelessLinksCreateMultipartBody) FromWirelessWirelessLinksCreateMultipartBody1(v WirelessWirelessLinksCreateMultipartBody1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWirelessWirelessLinksCreateMultipartBody1 performs a merge with any union data inside the WirelessWirelessLinksCreateMultipartBody, using the provided WirelessWirelessLinksCreateMultipartBody1
+func (t *WirelessWirelessLinksCreateMultipartBody) MergeWirelessWirelessLinksCreateMultipartBody1(v WirelessWirelessLinksCreateMultipartBody1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t WirelessWirelessLinksCreateMultipartBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *WirelessWirelessLinksCreateMultipartBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsWirelessWirelessLinksCreate400JSONResponseBody0 returns the union data inside the WirelessWirelessLinksCreate400JSONResponseBody as a WirelessWirelessLinksCreate400JSONResponseBody0
+func (t WirelessWirelessLinksCreate400JSONResponseBody) AsWirelessWirelessLinksCreate400JSONResponseBody0() (WirelessWirelessLinksCreate400JSONResponseBody0, error) {
+	var body WirelessWirelessLinksCreate400JSONResponseBody0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWirelessWirelessLinksCreate400JSONResponseBody0 overwrites any union data inside the WirelessWirelessLinksCreate400JSONResponseBody as the provided WirelessWirelessLinksCreate400JSONResponseBody0
+func (t *WirelessWirelessLinksCreate400JSONResponseBody) FromWirelessWirelessLinksCreate400JSONResponseBody0(v WirelessWirelessLinksCreate400JSONResponseBody0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWirelessWirelessLinksCreate400JSONResponseBody0 performs a merge with any union data inside the WirelessWirelessLinksCreate400JSONResponseBody, using the provided WirelessWirelessLinksCreate400JSONResponseBody0
+func (t *WirelessWirelessLinksCreate400JSONResponseBody) MergeWirelessWirelessLinksCreate400JSONResponseBody0(v WirelessWirelessLinksCreate400JSONResponseBody0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBulkOperationError returns the union data inside the WirelessWirelessLinksCreate400JSONResponseBody as a BulkOperationError
+func (t WirelessWirelessLinksCreate400JSONResponseBody) AsBulkOperationError() (BulkOperationError, error) {
+	var body BulkOperationError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBulkOperationError overwrites any union data inside the WirelessWirelessLinksCreate400JSONResponseBody as the provided BulkOperationError
+func (t *WirelessWirelessLinksCreate400JSONResponseBody) FromBulkOperationError(v BulkOperationError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBulkOperationError performs a merge with any union data inside the WirelessWirelessLinksCreate400JSONResponseBody, using the provided BulkOperationError
+func (t *WirelessWirelessLinksCreate400JSONResponseBody) MergeBulkOperationError(v BulkOperationError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t WirelessWirelessLinksCreate400JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *WirelessWirelessLinksCreate400JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
 
@@ -28106,6 +31119,23 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// DcimCableBundlesList performs a GET /api/dcim/cable-bundles/ (the `DcimCableBundlesList` operationId) request.
+	//
+	// Get a list of cable bundle objects.
+	DcimCableBundlesList(ctx context.Context, params *DcimCableBundlesListParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DcimCableBundlesCreateWithBody performs a POST /api/dcim/cable-bundles/ (the `DcimCableBundlesCreate` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Post a list of cable bundle objects.
+	DcimCableBundlesCreateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DcimCableBundlesCreate performs a POST /api/dcim/cable-bundles/ (the `DcimCableBundlesCreate` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Post a list of cable bundle objects.
+	DcimCableBundlesCreate(ctx context.Context, body DcimCableBundlesCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DcimCablesList performs a GET /api/dcim/cables/ (the `DcimCablesList` operationId) request.
 	//
 	// Get a list of cable objects.
@@ -28122,6 +31152,18 @@ type ClientInterface interface {
 	//
 	// Post a list of cable objects.
 	DcimCablesCreate(ctx context.Context, body DcimCablesCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DcimCablesPartialUpdateWithBody performs a PATCH /api/dcim/cables/{id}/ (the `DcimCablesPartialUpdate` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Patch a cable object.
+	DcimCablesPartialUpdateWithBody(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DcimCablesPartialUpdate performs a PATCH /api/dcim/cables/{id}/ (the `DcimCablesPartialUpdate` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Patch a cable object.
+	DcimCablesPartialUpdate(ctx context.Context, id int64, body DcimCablesPartialUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DcimDeviceRolesList performs a GET /api/dcim/device-roles/ (the `DcimDeviceRolesList` operationId) request.
 	//
@@ -28377,6 +31419,82 @@ type ClientInterface interface {
 	//
 	// A lightweight read-only endpoint for conveying NetBox's current operational status.
 	StatusRetrieve(ctx context.Context, params *StatusRetrieveParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WirelessWirelessLinksList performs a GET /api/wireless/wireless-links/ (the `WirelessWirelessLinksList` operationId) request.
+	//
+	// Get a list of wireless link objects.
+	WirelessWirelessLinksList(ctx context.Context, params *WirelessWirelessLinksListParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WirelessWirelessLinksCreateWithBody performs a POST /api/wireless/wireless-links/ (the `WirelessWirelessLinksCreate` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Post a list of wireless link objects.
+	WirelessWirelessLinksCreateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WirelessWirelessLinksCreate performs a POST /api/wireless/wireless-links/ (the `WirelessWirelessLinksCreate` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Post a list of wireless link objects.
+	WirelessWirelessLinksCreate(ctx context.Context, body WirelessWirelessLinksCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WirelessWirelessLinksPartialUpdateWithBody performs a PATCH /api/wireless/wireless-links/{id}/ (the `WirelessWirelessLinksPartialUpdate` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Patch a wireless link object.
+	WirelessWirelessLinksPartialUpdateWithBody(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WirelessWirelessLinksPartialUpdate performs a PATCH /api/wireless/wireless-links/{id}/ (the `WirelessWirelessLinksPartialUpdate` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Patch a wireless link object.
+	WirelessWirelessLinksPartialUpdate(ctx context.Context, id int64, body WirelessWirelessLinksPartialUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// DcimCableBundlesList performs a GET /api/dcim/cable-bundles/ (the `DcimCableBundlesList` operationId) request.
+//
+// Get a list of cable bundle objects.
+func (c *Client) DcimCableBundlesList(ctx context.Context, params *DcimCableBundlesListParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDcimCableBundlesListRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DcimCableBundlesCreateWithBody performs a POST /api/dcim/cable-bundles/ (the `DcimCableBundlesCreate` operationId) request,
+// with any type of body and a specified content type.
+//
+// Post a list of cable bundle objects.
+func (c *Client) DcimCableBundlesCreateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDcimCableBundlesCreateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DcimCableBundlesCreate performs a POST /api/dcim/cable-bundles/ (the `DcimCableBundlesCreate` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Post a list of cable bundle objects.
+func (c *Client) DcimCableBundlesCreate(ctx context.Context, body DcimCableBundlesCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDcimCableBundlesCreateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // DcimCablesList performs a GET /api/dcim/cables/ (the `DcimCablesList` operationId) request.
@@ -28416,6 +31534,38 @@ func (c *Client) DcimCablesCreateWithBody(ctx context.Context, contentType strin
 // Post a list of cable objects.
 func (c *Client) DcimCablesCreate(ctx context.Context, body DcimCablesCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDcimCablesCreateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DcimCablesPartialUpdateWithBody performs a PATCH /api/dcim/cables/{id}/ (the `DcimCablesPartialUpdate` operationId) request,
+// with any type of body and a specified content type.
+//
+// Patch a cable object.
+func (c *Client) DcimCablesPartialUpdateWithBody(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDcimCablesPartialUpdateRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DcimCablesPartialUpdate performs a PATCH /api/dcim/cables/{id}/ (the `DcimCablesPartialUpdate` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Patch a cable object.
+func (c *Client) DcimCablesPartialUpdate(ctx context.Context, id int64, body DcimCablesPartialUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDcimCablesPartialUpdateRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -29129,6 +32279,1031 @@ func (c *Client) StatusRetrieve(ctx context.Context, params *StatusRetrieveParam
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// WirelessWirelessLinksList performs a GET /api/wireless/wireless-links/ (the `WirelessWirelessLinksList` operationId) request.
+//
+// Get a list of wireless link objects.
+func (c *Client) WirelessWirelessLinksList(ctx context.Context, params *WirelessWirelessLinksListParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWirelessWirelessLinksListRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WirelessWirelessLinksCreateWithBody performs a POST /api/wireless/wireless-links/ (the `WirelessWirelessLinksCreate` operationId) request,
+// with any type of body and a specified content type.
+//
+// Post a list of wireless link objects.
+func (c *Client) WirelessWirelessLinksCreateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWirelessWirelessLinksCreateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WirelessWirelessLinksCreate performs a POST /api/wireless/wireless-links/ (the `WirelessWirelessLinksCreate` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Post a list of wireless link objects.
+func (c *Client) WirelessWirelessLinksCreate(ctx context.Context, body WirelessWirelessLinksCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWirelessWirelessLinksCreateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WirelessWirelessLinksPartialUpdateWithBody performs a PATCH /api/wireless/wireless-links/{id}/ (the `WirelessWirelessLinksPartialUpdate` operationId) request,
+// with any type of body and a specified content type.
+//
+// Patch a wireless link object.
+func (c *Client) WirelessWirelessLinksPartialUpdateWithBody(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWirelessWirelessLinksPartialUpdateRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WirelessWirelessLinksPartialUpdate performs a PATCH /api/wireless/wireless-links/{id}/ (the `WirelessWirelessLinksPartialUpdate` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Patch a wireless link object.
+func (c *Client) WirelessWirelessLinksPartialUpdate(ctx context.Context, id int64, body WirelessWirelessLinksPartialUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWirelessWirelessLinksPartialUpdateRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// NewDcimCableBundlesListRequest constructs an http.Request for the DcimCableBundlesList method
+func NewDcimCableBundlesListRequest(server string, params *DcimCableBundlesListParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/dcim/cable-bundles/")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Brief != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "brief", *params.Brief, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Created != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created", *params.Created, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created__empty", *params.CreatedEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedGt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created__gt", *params.CreatedGt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedGte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created__gte", *params.CreatedGte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedLt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created__lt", *params.CreatedLt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedLte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created__lte", *params.CreatedLte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created__n", *params.CreatedN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedByRequest != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created_by_request", *params.CreatedByRequest, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Description != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description", *params.Description, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__empty", *params.DescriptionEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionIc != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__ic", *params.DescriptionIc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionIe != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__ie", *params.DescriptionIe, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionIew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__iew", *params.DescriptionIew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionIregex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__iregex", *params.DescriptionIregex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionIsw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__isw", *params.DescriptionIsw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__n", *params.DescriptionN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionNic != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__nic", *params.DescriptionNic, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionNie != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__nie", *params.DescriptionNie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionNiew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__niew", *params.DescriptionNiew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionNisw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__nisw", *params.DescriptionNisw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionRegex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__regex", *params.DescriptionRegex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Id != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id", *params.Id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id__empty", *params.IdEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdGt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id__gt", *params.IdGt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdGte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id__gte", *params.IdGte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdLt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id__lt", *params.IdLt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdLte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id__lte", *params.IdLte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id__n", *params.IdN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdated != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated", *params.LastUpdated, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdatedEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated__empty", *params.LastUpdatedEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdatedGt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated__gt", *params.LastUpdatedGt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdatedGte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated__gte", *params.LastUpdatedGte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdatedLt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated__lt", *params.LastUpdatedLt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdatedLte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated__lte", *params.LastUpdatedLte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdatedN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated__n", *params.LastUpdatedN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ModifiedByRequest != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "modified_by_request", *params.ModifiedByRequest, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Name != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name", *params.Name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__empty", *params.NameEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameIc != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__ic", *params.NameIc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameIe != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__ie", *params.NameIe, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameIew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__iew", *params.NameIew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameIregex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__iregex", *params.NameIregex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameIsw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__isw", *params.NameIsw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__n", *params.NameN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameNic != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__nic", *params.NameNic, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameNie != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__nie", *params.NameNie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameNiew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__niew", *params.NameNiew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameNisw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__nisw", *params.NameNisw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NameRegex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name__regex", *params.NameRegex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Omit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "omit", *params.Omit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Ordering != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ordering", *params.Ordering, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Owner != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner", *params.Owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner__n", *params.OwnerN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerGroup != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_group", *params.OwnerGroup, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerGroupN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_group__n", *params.OwnerGroupN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerGroupId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_group_id", *params.OwnerGroupId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerGroupIdN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_group_id__n", *params.OwnerGroupIdN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_id", *params.OwnerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerIdN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_id__n", *params.OwnerIdN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Start != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "start", *params.Start, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Tag != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag", *params.Tag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TagAny != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag__any", *params.TagAny, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TagN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag__n", *params.TagN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TagId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag_id", *params.TagId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TagIdAny != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag_id__any", *params.TagIdAny, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TagIdN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag_id__n", *params.TagIdN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.UpdatedByRequest != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "updated_by_request", *params.UpdatedByRequest, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDcimCableBundlesCreateRequest calls the generic DcimCableBundlesCreate builder with application/json body
+func NewDcimCableBundlesCreateRequest(server string, body DcimCableBundlesCreateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDcimCableBundlesCreateRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewDcimCableBundlesCreateRequestWithBody constructs an http.Request for the DcimCableBundlesCreate method, with any body, and a specified content type
+func NewDcimCableBundlesCreateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/dcim/cable-bundles/")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
 }
 
 // NewDcimCablesListRequest constructs an http.Request for the DcimCablesList method
@@ -31364,6 +35539,53 @@ func NewDcimCablesCreateRequestWithBody(server string, contentType string, body 
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDcimCablesPartialUpdateRequest calls the generic DcimCablesPartialUpdate builder with application/json body
+func NewDcimCablesPartialUpdateRequest(server string, id int64, body DcimCablesPartialUpdateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDcimCablesPartialUpdateRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewDcimCablesPartialUpdateRequestWithBody constructs an http.Request for the DcimCablesPartialUpdate method, with any body, and a specified content type
+func NewDcimCablesPartialUpdateRequestWithBody(server string, id int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/dcim/cables/%s/", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -60603,6 +64825,2007 @@ func NewStatusRetrieveRequest(server string, params *StatusRetrieveParams) (*htt
 	return req, nil
 }
 
+// NewWirelessWirelessLinksListRequest constructs an http.Request for the WirelessWirelessLinksList method
+func NewWirelessWirelessLinksListRequest(server string, params *WirelessWirelessLinksListParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/wireless/wireless-links/")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.AuthCipher != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_cipher", *params.AuthCipher, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthCipherEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_cipher__empty", *params.AuthCipherEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthCipherIc != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_cipher__ic", *params.AuthCipherIc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthCipherIe != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_cipher__ie", *params.AuthCipherIe, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthCipherIew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_cipher__iew", *params.AuthCipherIew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthCipherIregex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_cipher__iregex", *params.AuthCipherIregex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthCipherIsw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_cipher__isw", *params.AuthCipherIsw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthCipherN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_cipher__n", *params.AuthCipherN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthCipherNic != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_cipher__nic", *params.AuthCipherNic, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthCipherNie != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_cipher__nie", *params.AuthCipherNie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthCipherNiew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_cipher__niew", *params.AuthCipherNiew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthCipherNisw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_cipher__nisw", *params.AuthCipherNisw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthCipherRegex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_cipher__regex", *params.AuthCipherRegex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthPsk != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_psk", *params.AuthPsk, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthPskEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_psk__empty", *params.AuthPskEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthPskIc != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_psk__ic", *params.AuthPskIc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthPskIe != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_psk__ie", *params.AuthPskIe, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthPskIew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_psk__iew", *params.AuthPskIew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthPskIregex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_psk__iregex", *params.AuthPskIregex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthPskIsw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_psk__isw", *params.AuthPskIsw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthPskN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_psk__n", *params.AuthPskN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthPskNic != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_psk__nic", *params.AuthPskNic, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthPskNie != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_psk__nie", *params.AuthPskNie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthPskNiew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_psk__niew", *params.AuthPskNiew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthPskNisw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_psk__nisw", *params.AuthPskNisw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthPskRegex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_psk__regex", *params.AuthPskRegex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_type", *params.AuthType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthTypeEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_type__empty", *params.AuthTypeEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthTypeIc != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_type__ic", *params.AuthTypeIc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthTypeIe != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_type__ie", *params.AuthTypeIe, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthTypeIew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_type__iew", *params.AuthTypeIew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthTypeIregex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_type__iregex", *params.AuthTypeIregex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthTypeIsw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_type__isw", *params.AuthTypeIsw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthTypeN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_type__n", *params.AuthTypeN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthTypeNic != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_type__nic", *params.AuthTypeNic, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthTypeNie != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_type__nie", *params.AuthTypeNie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthTypeNiew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_type__niew", *params.AuthTypeNiew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthTypeNisw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_type__nisw", *params.AuthTypeNisw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AuthTypeRegex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "auth_type__regex", *params.AuthTypeRegex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Brief != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "brief", *params.Brief, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Created != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created", *params.Created, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created__empty", *params.CreatedEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedGt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created__gt", *params.CreatedGt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedGte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created__gte", *params.CreatedGte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedLt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created__lt", *params.CreatedLt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedLte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created__lte", *params.CreatedLte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created__n", *params.CreatedN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedByRequest != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created_by_request", *params.CreatedByRequest, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Description != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description", *params.Description, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__empty", *params.DescriptionEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionIc != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__ic", *params.DescriptionIc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionIe != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__ie", *params.DescriptionIe, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionIew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__iew", *params.DescriptionIew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionIregex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__iregex", *params.DescriptionIregex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionIsw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__isw", *params.DescriptionIsw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__n", *params.DescriptionN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionNic != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__nic", *params.DescriptionNic, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionNie != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__nie", *params.DescriptionNie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionNiew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__niew", *params.DescriptionNiew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionNisw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__nisw", *params.DescriptionNisw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DescriptionRegex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description__regex", *params.DescriptionRegex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Distance != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance", *params.Distance, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance__empty", *params.DistanceEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceGt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance__gt", *params.DistanceGt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceGte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance__gte", *params.DistanceGte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceLt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance__lt", *params.DistanceLt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceLte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance__lte", *params.DistanceLte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance__n", *params.DistanceN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceUnit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance_unit", *params.DistanceUnit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceUnitEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance_unit__empty", *params.DistanceUnitEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceUnitIc != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance_unit__ic", *params.DistanceUnitIc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceUnitIe != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance_unit__ie", *params.DistanceUnitIe, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceUnitIew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance_unit__iew", *params.DistanceUnitIew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceUnitIregex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance_unit__iregex", *params.DistanceUnitIregex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceUnitIsw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance_unit__isw", *params.DistanceUnitIsw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceUnitN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance_unit__n", *params.DistanceUnitN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceUnitNic != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance_unit__nic", *params.DistanceUnitNic, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceUnitNie != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance_unit__nie", *params.DistanceUnitNie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceUnitNiew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance_unit__niew", *params.DistanceUnitNiew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceUnitNisw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance_unit__nisw", *params.DistanceUnitNisw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DistanceUnitRegex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "distance_unit__regex", *params.DistanceUnitRegex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Id != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id", *params.Id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id__empty", *params.IdEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdGt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id__gt", *params.IdGt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdGte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id__gte", *params.IdGte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdLt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id__lt", *params.IdLt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdLte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id__lte", *params.IdLte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id__n", *params.IdN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InterfaceAId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "interface_a_id", *params.InterfaceAId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InterfaceAIdN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "interface_a_id__n", *params.InterfaceAIdN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InterfaceBId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "interface_b_id", *params.InterfaceBId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InterfaceBIdN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "interface_b_id__n", *params.InterfaceBIdN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdated != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated", *params.LastUpdated, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdatedEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated__empty", *params.LastUpdatedEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdatedGt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated__gt", *params.LastUpdatedGt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdatedGte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated__gte", *params.LastUpdatedGte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdatedLt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated__lt", *params.LastUpdatedLt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdatedLte != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated__lte", *params.LastUpdatedLte, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LastUpdatedN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_updated__n", *params.LastUpdatedN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ModifiedByRequest != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "modified_by_request", *params.ModifiedByRequest, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Omit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "omit", *params.Omit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Ordering != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ordering", *params.Ordering, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Owner != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner", *params.Owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner__n", *params.OwnerN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerGroup != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_group", *params.OwnerGroup, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerGroupN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_group__n", *params.OwnerGroupN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerGroupId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_group_id", *params.OwnerGroupId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerGroupIdN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_group_id__n", *params.OwnerGroupIdN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_id", *params.OwnerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerIdN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_id__n", *params.OwnerIdN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Ssid != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ssid", *params.Ssid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SsidEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ssid__empty", *params.SsidEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SsidIc != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ssid__ic", *params.SsidIc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SsidIe != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ssid__ie", *params.SsidIe, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SsidIew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ssid__iew", *params.SsidIew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SsidIregex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ssid__iregex", *params.SsidIregex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SsidIsw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ssid__isw", *params.SsidIsw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SsidN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ssid__n", *params.SsidN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SsidNic != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ssid__nic", *params.SsidNic, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SsidNie != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ssid__nie", *params.SsidNie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SsidNiew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ssid__niew", *params.SsidNiew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SsidNisw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ssid__nisw", *params.SsidNisw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SsidRegex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ssid__regex", *params.SsidRegex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Start != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "start", *params.Start, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StatusEmpty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status__empty", *params.StatusEmpty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StatusIc != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status__ic", *params.StatusIc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StatusIe != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status__ie", *params.StatusIe, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StatusIew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status__iew", *params.StatusIew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StatusIregex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status__iregex", *params.StatusIregex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StatusIsw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status__isw", *params.StatusIsw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StatusN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status__n", *params.StatusN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StatusNic != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status__nic", *params.StatusNic, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StatusNie != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status__nie", *params.StatusNie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StatusNiew != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status__niew", *params.StatusNiew, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StatusNisw != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status__nisw", *params.StatusNisw, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StatusRegex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status__regex", *params.StatusRegex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Tag != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag", *params.Tag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TagAny != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag__any", *params.TagAny, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TagN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag__n", *params.TagN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TagId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag_id", *params.TagId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TagIdAny != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag_id__any", *params.TagIdAny, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TagIdN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag_id__n", *params.TagIdN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Tenant != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tenant", *params.Tenant, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TenantN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tenant__n", *params.TenantN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TenantGroup != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tenant_group", *params.TenantGroup, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TenantGroupN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tenant_group__n", *params.TenantGroupN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TenantGroupId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tenant_group_id", *params.TenantGroupId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TenantGroupIdN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tenant_group_id__n", *params.TenantGroupIdN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TenantId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tenant_id", *params.TenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TenantIdN != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tenant_id__n", *params.TenantIdN, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.UpdatedByRequest != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "updated_by_request", *params.UpdatedByRequest, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewWirelessWirelessLinksCreateRequest calls the generic WirelessWirelessLinksCreate builder with application/json body
+func NewWirelessWirelessLinksCreateRequest(server string, body WirelessWirelessLinksCreateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewWirelessWirelessLinksCreateRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewWirelessWirelessLinksCreateRequestWithBody constructs an http.Request for the WirelessWirelessLinksCreate method, with any body, and a specified content type
+func NewWirelessWirelessLinksCreateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/wireless/wireless-links/")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewWirelessWirelessLinksPartialUpdateRequest calls the generic WirelessWirelessLinksPartialUpdate builder with application/json body
+func NewWirelessWirelessLinksPartialUpdateRequest(server string, id int64, body WirelessWirelessLinksPartialUpdateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewWirelessWirelessLinksPartialUpdateRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewWirelessWirelessLinksPartialUpdateRequestWithBody constructs an http.Request for the WirelessWirelessLinksPartialUpdate method, with any body, and a specified content type
+func NewWirelessWirelessLinksPartialUpdateRequestWithBody(server string, id int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/wireless/wireless-links/%s/", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -60647,6 +66870,27 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// DcimCableBundlesListWithResponse performs a GET /api/dcim/cable-bundles/ (the `DcimCableBundlesList` operationId) request.
+	//
+	// Get a list of cable bundle objects.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DcimCableBundlesListWithResponse(ctx context.Context, params *DcimCableBundlesListParams, reqEditors ...RequestEditorFn) (*DcimCableBundlesListResponse, error)
+
+	// DcimCableBundlesCreateWithBodyWithResponse performs a POST /api/dcim/cable-bundles/ (the `DcimCableBundlesCreate` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Post a list of cable bundle objects.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DcimCableBundlesCreateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DcimCableBundlesCreateResponse, error)
+
+	// DcimCableBundlesCreateWithResponse performs a POST /api/dcim/cable-bundles/ (the `DcimCableBundlesCreate` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Post a list of cable bundle objects.
+	DcimCableBundlesCreateWithResponse(ctx context.Context, body DcimCableBundlesCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*DcimCableBundlesCreateResponse, error)
+
 	// DcimCablesListWithResponse performs a GET /api/dcim/cables/ (the `DcimCablesList` operationId) request.
 	//
 	// Get a list of cable objects.
@@ -60667,6 +66911,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Post a list of cable objects.
 	DcimCablesCreateWithResponse(ctx context.Context, body DcimCablesCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*DcimCablesCreateResponse, error)
+
+	// DcimCablesPartialUpdateWithBodyWithResponse performs a PATCH /api/dcim/cables/{id}/ (the `DcimCablesPartialUpdate` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Patch a cable object.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DcimCablesPartialUpdateWithBodyWithResponse(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DcimCablesPartialUpdateResponse, error)
+
+	// DcimCablesPartialUpdateWithResponse performs a PATCH /api/dcim/cables/{id}/ (the `DcimCablesPartialUpdate` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Patch a cable object.
+	DcimCablesPartialUpdateWithResponse(ctx context.Context, id int64, body DcimCablesPartialUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*DcimCablesPartialUpdateResponse, error)
 
 	// DcimDeviceRolesListWithResponse performs a GET /api/dcim/device-roles/ (the `DcimDeviceRolesList` operationId) request.
 	//
@@ -60982,6 +67240,137 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	StatusRetrieveWithResponse(ctx context.Context, params *StatusRetrieveParams, reqEditors ...RequestEditorFn) (*StatusRetrieveResponse, error)
+
+	// WirelessWirelessLinksListWithResponse performs a GET /api/wireless/wireless-links/ (the `WirelessWirelessLinksList` operationId) request.
+	//
+	// Get a list of wireless link objects.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	WirelessWirelessLinksListWithResponse(ctx context.Context, params *WirelessWirelessLinksListParams, reqEditors ...RequestEditorFn) (*WirelessWirelessLinksListResponse, error)
+
+	// WirelessWirelessLinksCreateWithBodyWithResponse performs a POST /api/wireless/wireless-links/ (the `WirelessWirelessLinksCreate` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Post a list of wireless link objects.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	WirelessWirelessLinksCreateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WirelessWirelessLinksCreateResponse, error)
+
+	// WirelessWirelessLinksCreateWithResponse performs a POST /api/wireless/wireless-links/ (the `WirelessWirelessLinksCreate` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Post a list of wireless link objects.
+	WirelessWirelessLinksCreateWithResponse(ctx context.Context, body WirelessWirelessLinksCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*WirelessWirelessLinksCreateResponse, error)
+
+	// WirelessWirelessLinksPartialUpdateWithBodyWithResponse performs a PATCH /api/wireless/wireless-links/{id}/ (the `WirelessWirelessLinksPartialUpdate` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Patch a wireless link object.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	WirelessWirelessLinksPartialUpdateWithBodyWithResponse(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WirelessWirelessLinksPartialUpdateResponse, error)
+
+	// WirelessWirelessLinksPartialUpdateWithResponse performs a PATCH /api/wireless/wireless-links/{id}/ (the `WirelessWirelessLinksPartialUpdate` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Patch a wireless link object.
+	WirelessWirelessLinksPartialUpdateWithResponse(ctx context.Context, id int64, body WirelessWirelessLinksPartialUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*WirelessWirelessLinksPartialUpdateResponse, error)
+}
+
+type DcimCableBundlesListResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PaginatedCableBundleList
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DcimCableBundlesListResponse) GetJSON200() *PaginatedCableBundleList {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r DcimCableBundlesListResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DcimCableBundlesListResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DcimCableBundlesListResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DcimCableBundlesListResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DcimCableBundlesCreateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CableBundle
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *DcimCableBundlesCreate400JSONResponseBody
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *BulkOperationError
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r DcimCableBundlesCreateResponse) GetJSON201() *CableBundle {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DcimCableBundlesCreateResponse) GetJSON400() *DcimCableBundlesCreate400JSONResponseBody {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DcimCableBundlesCreateResponse) GetJSON403() *BulkOperationError {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r DcimCableBundlesCreateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DcimCableBundlesCreateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DcimCableBundlesCreateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DcimCableBundlesCreateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type DcimCablesListResponse struct {
@@ -61074,6 +67463,47 @@ func (r DcimCablesCreateResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DcimCablesCreateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DcimCablesPartialUpdateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Cable
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DcimCablesPartialUpdateResponse) GetJSON200() *Cable {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r DcimCablesPartialUpdateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DcimCablesPartialUpdateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DcimCablesPartialUpdateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DcimCablesPartialUpdateResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -62478,6 +68908,182 @@ func (r StatusRetrieveResponse) ContentType() string {
 	return ""
 }
 
+type WirelessWirelessLinksListResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PaginatedWirelessLinkList
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r WirelessWirelessLinksListResponse) GetJSON200() *PaginatedWirelessLinkList {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r WirelessWirelessLinksListResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WirelessWirelessLinksListResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WirelessWirelessLinksListResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WirelessWirelessLinksListResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type WirelessWirelessLinksCreateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *WirelessLink
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *WirelessWirelessLinksCreate400JSONResponseBody
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *BulkOperationError
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r WirelessWirelessLinksCreateResponse) GetJSON201() *WirelessLink {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r WirelessWirelessLinksCreateResponse) GetJSON400() *WirelessWirelessLinksCreate400JSONResponseBody {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r WirelessWirelessLinksCreateResponse) GetJSON403() *BulkOperationError {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r WirelessWirelessLinksCreateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WirelessWirelessLinksCreateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WirelessWirelessLinksCreateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WirelessWirelessLinksCreateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type WirelessWirelessLinksPartialUpdateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WirelessLink
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r WirelessWirelessLinksPartialUpdateResponse) GetJSON200() *WirelessLink {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r WirelessWirelessLinksPartialUpdateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WirelessWirelessLinksPartialUpdateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WirelessWirelessLinksPartialUpdateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WirelessWirelessLinksPartialUpdateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DcimCableBundlesListWithResponse performs a GET /api/dcim/cable-bundles/ (the `DcimCableBundlesList` operationId) request.
+//
+// Get a list of cable bundle objects.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DcimCableBundlesListWithResponse(ctx context.Context, params *DcimCableBundlesListParams, reqEditors ...RequestEditorFn) (*DcimCableBundlesListResponse, error) {
+	rsp, err := c.DcimCableBundlesList(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDcimCableBundlesListResponse(rsp)
+}
+
+// DcimCableBundlesCreateWithBodyWithResponse performs a POST /api/dcim/cable-bundles/ (the `DcimCableBundlesCreate` operationId) request,
+// with any type of body and a specified content type.
+//
+// Post a list of cable bundle objects.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DcimCableBundlesCreateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DcimCableBundlesCreateResponse, error) {
+	rsp, err := c.DcimCableBundlesCreateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDcimCableBundlesCreateResponse(rsp)
+}
+
+// DcimCableBundlesCreateWithResponse performs a POST /api/dcim/cable-bundles/ (the `DcimCableBundlesCreate` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Post a list of cable bundle objects.
+func (c *ClientWithResponses) DcimCableBundlesCreateWithResponse(ctx context.Context, body DcimCableBundlesCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*DcimCableBundlesCreateResponse, error) {
+	rsp, err := c.DcimCableBundlesCreate(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDcimCableBundlesCreateResponse(rsp)
+}
+
 // DcimCablesListWithResponse performs a GET /api/dcim/cables/ (the `DcimCablesList` operationId) request.
 //
 // Get a list of cable objects.
@@ -62515,6 +69121,32 @@ func (c *ClientWithResponses) DcimCablesCreateWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseDcimCablesCreateResponse(rsp)
+}
+
+// DcimCablesPartialUpdateWithBodyWithResponse performs a PATCH /api/dcim/cables/{id}/ (the `DcimCablesPartialUpdate` operationId) request,
+// with any type of body and a specified content type.
+//
+// Patch a cable object.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DcimCablesPartialUpdateWithBodyWithResponse(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DcimCablesPartialUpdateResponse, error) {
+	rsp, err := c.DcimCablesPartialUpdateWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDcimCablesPartialUpdateResponse(rsp)
+}
+
+// DcimCablesPartialUpdateWithResponse performs a PATCH /api/dcim/cables/{id}/ (the `DcimCablesPartialUpdate` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Patch a cable object.
+func (c *ClientWithResponses) DcimCablesPartialUpdateWithResponse(ctx context.Context, id int64, body DcimCablesPartialUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*DcimCablesPartialUpdateResponse, error) {
+	rsp, err := c.DcimCablesPartialUpdate(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDcimCablesPartialUpdateResponse(rsp)
 }
 
 // DcimDeviceRolesListWithResponse performs a GET /api/dcim/device-roles/ (the `DcimDeviceRolesList` operationId) request.
@@ -63102,6 +69734,137 @@ func (c *ClientWithResponses) StatusRetrieveWithResponse(ctx context.Context, pa
 	return ParseStatusRetrieveResponse(rsp)
 }
 
+// WirelessWirelessLinksListWithResponse performs a GET /api/wireless/wireless-links/ (the `WirelessWirelessLinksList` operationId) request.
+//
+// Get a list of wireless link objects.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) WirelessWirelessLinksListWithResponse(ctx context.Context, params *WirelessWirelessLinksListParams, reqEditors ...RequestEditorFn) (*WirelessWirelessLinksListResponse, error) {
+	rsp, err := c.WirelessWirelessLinksList(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWirelessWirelessLinksListResponse(rsp)
+}
+
+// WirelessWirelessLinksCreateWithBodyWithResponse performs a POST /api/wireless/wireless-links/ (the `WirelessWirelessLinksCreate` operationId) request,
+// with any type of body and a specified content type.
+//
+// Post a list of wireless link objects.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) WirelessWirelessLinksCreateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WirelessWirelessLinksCreateResponse, error) {
+	rsp, err := c.WirelessWirelessLinksCreateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWirelessWirelessLinksCreateResponse(rsp)
+}
+
+// WirelessWirelessLinksCreateWithResponse performs a POST /api/wireless/wireless-links/ (the `WirelessWirelessLinksCreate` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Post a list of wireless link objects.
+func (c *ClientWithResponses) WirelessWirelessLinksCreateWithResponse(ctx context.Context, body WirelessWirelessLinksCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*WirelessWirelessLinksCreateResponse, error) {
+	rsp, err := c.WirelessWirelessLinksCreate(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWirelessWirelessLinksCreateResponse(rsp)
+}
+
+// WirelessWirelessLinksPartialUpdateWithBodyWithResponse performs a PATCH /api/wireless/wireless-links/{id}/ (the `WirelessWirelessLinksPartialUpdate` operationId) request,
+// with any type of body and a specified content type.
+//
+// Patch a wireless link object.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) WirelessWirelessLinksPartialUpdateWithBodyWithResponse(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WirelessWirelessLinksPartialUpdateResponse, error) {
+	rsp, err := c.WirelessWirelessLinksPartialUpdateWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWirelessWirelessLinksPartialUpdateResponse(rsp)
+}
+
+// WirelessWirelessLinksPartialUpdateWithResponse performs a PATCH /api/wireless/wireless-links/{id}/ (the `WirelessWirelessLinksPartialUpdate` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Patch a wireless link object.
+func (c *ClientWithResponses) WirelessWirelessLinksPartialUpdateWithResponse(ctx context.Context, id int64, body WirelessWirelessLinksPartialUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*WirelessWirelessLinksPartialUpdateResponse, error) {
+	rsp, err := c.WirelessWirelessLinksPartialUpdate(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWirelessWirelessLinksPartialUpdateResponse(rsp)
+}
+
+// ParseDcimCableBundlesListResponse parses an HTTP response from a DcimCableBundlesListWithResponse call
+func ParseDcimCableBundlesListResponse(rsp *http.Response) (*DcimCableBundlesListResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DcimCableBundlesListResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PaginatedCableBundleList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDcimCableBundlesCreateResponse parses an HTTP response from a DcimCableBundlesCreateWithResponse call
+func ParseDcimCableBundlesCreateResponse(rsp *http.Response) (*DcimCableBundlesCreateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DcimCableBundlesCreateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CableBundle
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest DcimCableBundlesCreate400JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest BulkOperationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseDcimCablesListResponse parses an HTTP response from a DcimCablesListWithResponse call
 func ParseDcimCablesListResponse(rsp *http.Response) (*DcimCablesListResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -63162,6 +69925,32 @@ func ParseDcimCablesCreateResponse(rsp *http.Response) (*DcimCablesCreateRespons
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDcimCablesPartialUpdateResponse parses an HTTP response from a DcimCablesPartialUpdateWithResponse call
+func ParseDcimCablesPartialUpdateResponse(rsp *http.Response) (*DcimCablesPartialUpdateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DcimCablesPartialUpdateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Cable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	}
 
@@ -64106,6 +70895,98 @@ func ParseStatusRetrieveResponse(rsp *http.Response) (*StatusRetrieveResponse, e
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest map[string]interface{}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWirelessWirelessLinksListResponse parses an HTTP response from a WirelessWirelessLinksListWithResponse call
+func ParseWirelessWirelessLinksListResponse(rsp *http.Response) (*WirelessWirelessLinksListResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WirelessWirelessLinksListResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PaginatedWirelessLinkList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWirelessWirelessLinksCreateResponse parses an HTTP response from a WirelessWirelessLinksCreateWithResponse call
+func ParseWirelessWirelessLinksCreateResponse(rsp *http.Response) (*WirelessWirelessLinksCreateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WirelessWirelessLinksCreateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest WirelessLink
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest WirelessWirelessLinksCreate400JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest BulkOperationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWirelessWirelessLinksPartialUpdateResponse parses an HTTP response from a WirelessWirelessLinksPartialUpdateWithResponse call
+func ParseWirelessWirelessLinksPartialUpdateResponse(rsp *http.Response) (*WirelessWirelessLinksPartialUpdateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WirelessWirelessLinksPartialUpdateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WirelessLink
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

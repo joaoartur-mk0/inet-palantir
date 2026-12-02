@@ -13,6 +13,7 @@ const (
 	ifLAG      = "lag"
 	ifVirtual  = "virtual"
 	ifBridge   = "bridge"
+	ifWireless = "other-wireless" // genérico: o padrão (802.11ac, ax...) não vem das fontes
 	ifOther    = "other"
 	ifGPON     = "gpon"
 	if100TX    = "100base-tx"
@@ -52,6 +53,8 @@ func ifType(platform string, i model.Interface, isLAG bool) (typ string, exact b
 		return ifVirtual, true
 	case i.Type == "gpon" || strings.HasPrefix(low, "gpon"):
 		return ifGPON, true
+	case i.Type == "ieee80211" || strings.HasPrefix(low, "wlan") || strings.HasPrefix(low, "wifi"):
+		return ifWireless, true
 	}
 
 	switch platform {

@@ -593,7 +593,7 @@ Estas regras valem para todo o código e são repetidas no guia do repositório 
 | R1 | Nada é escrito em equipamento de rede | Coletores só leem; executor SSH com lista permitida por platform; sem métodos de escrita na API RouterOS |
 | R2 | Toda gravação externa respeita `Mode` | `dry-run` registra a intenção e não chama a API; teste com fake que falha se for chamado em `dry-run` |
 | R3 | Idempotência | Chaves naturais (nome + IP, `kind` + `object_key`); rodar duas vezes não muda o resultado |
-| R4 | O Palantir nunca apaga objeto do NetBox | Exclusão só por decisão humana no próprio NetBox |
+| R4 | O Palantir nunca apaga objeto do NetBox | Exclusão só por decisão humana no próprio NetBox. Uma conexão que some é retirada mudando o status para `decommissioning` (M4.7), nunca apagada |
 | R5 | O observado vence no NetBox, exceto nos campos protegidos (ADR 0006) | Lista fechada de campos protegidos num objeto existente: nome principal, tags (exceto `porta-inativa`, gerida pelo Palantir) e agrupamentos (site, location, região, tenant, role e grupos); o resto segue a visão mesclada. O que não for resolvido vai para o registro de divergências (planilhas CSV e `import_rows`, ADR 0007) |
 | R6 | Sem laço de sincronização | Webhook com `username` do Palantir é ignorado; teste de ponta a ponta com fake do NetBox |
 | R7 | Só provisiona device ativo, com IP primário, platform e tag `monitorar` | Validação antes de chamar LibreNMS ou Netdisco; falha vira pendência, não erro silencioso |
@@ -713,6 +713,7 @@ Cada tarefa abaixo é uma branch e um PR. A coluna de aceite é o que você conf
 | M4.3 | Aprovar e marcar exceção, com gravação no NetBox e auditoria | Aprovação aparece no changelog do NetBox com o usuário de serviço e o nome de quem aprovou no journal |
 | M4.4 | Mapa físico pelos cabos do NetBox com estado observado (Cytoscape.js) | NOC confere o mapa de 2 POPs |
 | M4.5 | `daily_summary` no Telegram | Resumo com pendências novas, provisionamentos e mudanças |
+| M4.7 | Conexões no NetBox: wireless links entre interfaces sem fio, cable bundles por par de devices, retirada (`decommissioning`) da conexão ausente além de `reconcile.link_absence_grace` e devolução quando volta (0.5.2) | `TestR4_RetirarConexaoNaoApaga`; `TestR3_` (conexão que volta não duplica); `TestR11_` (fonte fora não conta ausência); `TestR2_` (dry-run não grava) |
 | M4.6 | Divergências da importação no PostgreSQL (ADR 0007): `import_runs` e `import_rows`, também em dry-run, retenção de 30 execuções, CSV exportado do banco | `TestR3_ReimportarCriaNovaExecucaoSemDuplicar`; `TestR9_` com as divergências no banco; CSV do banco igual ao gravado direto; dry-run não grava no NetBox (`TestR2_`) |
 
 ### M5 · Coletores

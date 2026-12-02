@@ -254,6 +254,7 @@ func TestValidate(t *testing.T) {
 		{"origem do portal inválida", "portal: { output_dir: /tmp/p, sources: [\"noc\"] }\n", "portal.sources[0]"},
 		{"usuário de teste fora do local", "env: prod\nportal: { output_dir: /tmp/p, auth: { dev_user: admin } }\n", "portal.auth.dev_user"},
 		{"retenção da importação zero", "import: { output_dir: /tmp/x, retention_runs: 0 }\n", "import.retention_runs"},
+		{"carência de conexão curta demais", "reconcile: { link_absence_grace: 10m }\n", "reconcile.link_absence_grace"},
 		{"modo de autenticação inválido", "portal: { output_dir: /tmp/p, auth: { mode: ldap } }\n", "portal.auth.mode"},
 		{"basic sem usuários", "portal: { output_dir: /tmp/p, auth: { mode: basic } }\n", "portal_users: pelo menos um usuário"},
 	}

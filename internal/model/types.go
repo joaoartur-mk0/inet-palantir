@@ -182,7 +182,26 @@ type Link struct {
 	LastSeen  time.Time  `json:"last_seen,omitzero"`
 	Origins   []Origin   `json:"origins,omitempty"`
 	NetBoxID  int        `json:"netbox_id,omitempty"` // id do cabo, só no NetBox
+	// Só no NetBox (M4.7): status da conexão (connected ou
+	// decommissioning), se é um wireless link em vez de cabo e o bundle
+	// do cabo (nome), se houver.
+	Status   string `json:"status,omitempty"`
+	Wireless bool   `json:"wireless,omitempty"`
+	Bundle   string `json:"bundle,omitempty"`
 }
+
+// Listas opcionais do NetBox (Intended.Unreadable, M4.7).
+const (
+	UnreadableWireless = "wireless-links"
+	UnreadableBundles  = "cable-bundles"
+)
+
+// Status de uma conexão no NetBox (cabo ou wireless link). Retirar uma
+// conexão é passá-la para decommissioning, nunca apagá-la (R4).
+const (
+	LinkConnected       = "connected"
+	LinkDecommissioning = "decommissioning"
+)
 
 // VLAN é uma VLAN conhecida num device.
 type VLAN struct {
@@ -263,6 +282,10 @@ type Intended struct {
 	UnassignedIPs []IPAddr `json:"unassigned_ips,omitempty"`
 	// Catalog é o cadastro base, para resolver referências na gravação.
 	Catalog Catalog `json:"catalog,omitzero"`
+	// Unreadable são as listas opcionais que o token não pode ler (sem
+	// permissão ou rota): wireless-links e cable-bundles (M4.7). O ciclo
+	// segue sem elas, e o plano não cria esses objetos.
+	Unreadable []string `json:"unreadable,omitempty"`
 }
 
 // CatalogItem é um objeto do cadastro base do NetBox.
@@ -282,6 +305,8 @@ type Catalog struct {
 	DeviceTypes   []CatalogItem `json:"device_types,omitempty"`
 	Platforms     []CatalogItem `json:"platforms,omitempty"`
 	Tags          []CatalogItem `json:"tags,omitempty"`
+	// CableBundles são os bundles de cabos, por nome (Slug = Name).
+	CableBundles []CatalogItem `json:"cable_bundles,omitempty"`
 }
 
 // Candidate é um valor proposto por uma fonte para um campo.

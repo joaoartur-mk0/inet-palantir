@@ -14,6 +14,8 @@ type Querier interface {
 	// Lock consultivo de sessão que serializa palantir migrate (River e goose).
 	// É liberado ao fechar a conexão dedicada que o obteve.
 	AcquireMigrationLock(ctx context.Context, key int64) error
+	// Conexões vistas de novo, ou que não existem mais no NetBox, saem.
+	ClearLinkAbsences(ctx context.Context, keys []string) (int64, error)
 	// Discovers com sucesso (apply) do device no Netdisco desde o fim do último
 	// ciclo de saída (marco restore ou removed): o primeiro marca o cadastro a
 	// conferir no post_provision_check.
@@ -62,6 +64,8 @@ type Querier interface {
 	// O job mais recente de cada tipo, para a página inicial e o /api/v1/status.
 	LatestJobs(ctx context.Context) ([]LatestJobsRow, error)
 	LatestTopologySnapshot(ctx context.Context) (LatestTopologySnapshotRow, error)
+	// Conexões ausentes desde antes de @before (passaram do prazo).
+	LinksAbsentSince(ctx context.Context, before pgtype.Timestamptz) ([]string, error)
 	ListImportOverrides(ctx context.Context) ([]ImportOverride, error)
 	// As linhas de uma execução, na ordem em que foram geradas.
 	ListImportRows(ctx context.Context, runID int64) ([]ImportRow, error)
@@ -70,6 +74,8 @@ type Querier interface {
 	ListOpenFindings(ctx context.Context, maxItems int32) ([]Finding, error)
 	// Pendências por status (vazio: todas), as vistas mais recentemente primeiro.
 	ListPendingItems(ctx context.Context, arg ListPendingItemsParams) ([]PendingItem, error)
+	// Registra as conexões não vistas neste ciclo; a primeira ausência fica.
+	MarkLinksAbsent(ctx context.Context, keys []string) error
 	// Fecha uma pendência aprovada e gravada no NetBox.
 	MarkPendingApplied(ctx context.Context, arg MarkPendingAppliedParams) (int64, error)
 	// Outros devices do NetBox ligados ao mesmo device do LibreNMS: antes de
@@ -78,6 +84,8 @@ type Querier interface {
 	// Pendências e findings de um objeto (chave exata ou netbox-device:<id>).
 	PendingItemsByObject(ctx context.Context, keys []string) ([]PendingItem, error)
 	ProvisioningLogByDevice(ctx context.Context, arg ProvisioningLogByDeviceParams) ([]ProvisioningLog, error)
+	// Tira as linhas de conexões que não estão mais na lista acompanhada.
+	PruneLinkAbsences(ctx context.Context, keep []string) (int64, error)
 	// Volta uma exceção para aberta.
 	ReopenPendingItem(ctx context.Context, arg ReopenPendingItemParams) (int64, error)
 	// Foto da topologia para o mapa físico (tarefa M4.4). Fica só a mais

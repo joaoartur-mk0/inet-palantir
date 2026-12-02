@@ -17,9 +17,11 @@ Usuário de serviço `palantir`, sem senha, com um token v2 (vai no `palantir se
 
 | Permissão | Ações | Objetos |
 | --- | --- | --- |
-| leitura | `view` | DCIM: device, interface, cable, site, device role, platform, device type, manufacturer; IPAM: IP address, VLAN, VLAN group, prefix; Extras: custom field, tag, journal entry |
-| importação | `add`, `change` (nunca `delete`, R4) | DCIM: device, interface, cable, platform, device type, manufacturer; IPAM: IP address, VLAN; Extras: tag |
+| leitura | `view` | DCIM: device, interface, cable, cable bundle, site, device role, platform, device type, manufacturer; IPAM: IP address, VLAN, VLAN group, prefix; Wireless: wireless link; Extras: custom field, tag, journal entry |
+| importação | `add`, `change` (nunca `delete`, R4) | DCIM: device, interface, cable, cable bundle, platform, device type, manufacturer; IPAM: IP address, VLAN; Wireless: wireless link; Extras: tag |
 | journal (0.4) | `add` | Extras: journal entry (resultado do `post_provision_check`) |
+
+Na atualização para a 0.5.2, acrescente **cable bundle** (DCIM) e **wireless link** (Wireless) às permissões de leitura e de importação. Sem elas, o ciclo segue, avisa no log e não cria bundles nem wireless links.
 
 Os **sites** também são manuais. O resto do cadastro base (custom fields, tags, fabricantes, platforms e roles) é criado pelo `palantir netbox-init` depois da instalação, com um token de administrador que não é gravado.
 

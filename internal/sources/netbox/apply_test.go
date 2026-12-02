@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -512,4 +513,70 @@ func TestApplyPortaInativaSemIfTagsNoPlano(t *testing.T) {
 	_, err := newStore(t, f).Apply(context.Background(), plan, model.Apply)
 	require.NoError(t, err)
 	assert.Equal(t, map[string]any{"tags": []any{float64(3), float64(5)}}, f.reqs[0].body)
+}
+
+// conexoesPlan: bundle novo com um cabo existente e um novo, wireless link
+// novo, retirada e devolução de conexões (M4.7).
+func conexoesPlan() model.Plan {
+	var ch []model.Change
+	add := func(c []model.Change) { ch = append(ch, c...) }
+	add(cs(model.KindCable, model.OpCreate, "A|e2~B|e2", 0, "a", "A|e2", "b", "B|e2", "bundle", "A ↔ B", "tags", model.TagImported))
+	add(cs(model.KindCable, model.OpUpdate, "A|e1~B|e1", 10, "bundle", "A ↔ B"))
+	add(cs(model.KindCableBundle, model.OpCreate, "A ↔ B", 0, "name", "A ↔ B"))
+	add(cs(model.KindWirelessLink, model.OpCreate, "A|wlan1~C|wlan1", 0, "a", "A|wlan1", "b", "C|wlan1", "tags", model.TagImported))
+	add(cs(model.KindCable, model.OpUpdate, "B|e4~C|e4", 13, "status", model.LinkDecommissioning))
+	add(cs(model.KindWirelessLink, model.OpUpdate, "A|wlan2~C|wlan2", 7, "status", model.LinkConnected))
+	return model.Plan{Changes: ch, Refs: map[string]int{
+		"interface:A|e2": 21, "interface:B|e2": 22, "interface:A|wlan1": 31, "interface:C|wlan1": 32, "tag:" + model.TagImported: 4,
+	}}
+}
+
+func TestApplyConexoes(t *testing.T) {
+	f := &writeNetBox{t: t}
+	res, err := newStore(t, f).Apply(context.Background(), conexoesPlan(), model.Apply)
+	require.NoError(t, err)
+	assert.Len(t, res.Applied, len(conexoesPlan().Changes))
+
+	bundle := f.find(http.MethodPost, "/api/dcim/cable-bundles/")
+	require.Len(t, bundle, 1)
+	assert.Equal(t, "A ↔ B", bundle[0].body["name"])
+	bundleID := float64(res.Created[model.RefKey(model.KindCableBundle, "A ↔ B")])
+	require.NotZero(t, bundleID)
+
+	cable := f.find(http.MethodPost, "/api/dcim/cables/")
+	require.Len(t, cable, 1)
+	assert.Equal(t, bundleID, cable[0].body["bundle"], "o cabo novo já entra no bundle criado antes")
+	assert.Equal(t, model.LinkConnected, cable[0].body["status"])
+	assert.Equal(t, map[string]any{"bundle": bundleID}, f.find(http.MethodPatch, "/api/dcim/cables/10/")[0].body)
+	assert.Equal(t, map[string]any{"status": model.LinkDecommissioning}, f.find(http.MethodPatch, "/api/dcim/cables/13/")[0].body)
+
+	wl := f.find(http.MethodPost, "/api/wireless/wireless-links/")
+	require.Len(t, wl, 1)
+	assert.Equal(t, float64(31), wl[0].body["interface_a"])
+	assert.Equal(t, float64(32), wl[0].body["interface_b"])
+	assert.Equal(t, model.LinkConnected, wl[0].body["status"])
+	assert.Equal(t, []any{float64(4)}, wl[0].body["tags"])
+	assert.Equal(t, map[string]any{"status": model.LinkConnected}, f.find(http.MethodPatch, "/api/wireless/wireless-links/7/")[0].body)
+
+	// Ordem: o bundle antes dos cabos que apontam para ele.
+	idx := func(method, path string) int {
+		return slices.IndexFunc(f.reqs, func(r request) bool { return r.method == method && r.path == path })
+	}
+	assert.Less(t, idx(http.MethodPost, "/api/dcim/cable-bundles/"), idx(http.MethodPost, "/api/dcim/cables/"))
+	assert.Less(t, idx(http.MethodPost, "/api/dcim/cable-bundles/"), idx(http.MethodPatch, "/api/dcim/cables/10/"))
+}
+
+func TestR2_ConexoesEmDryRunNaoChamamAPI(t *testing.T) {
+	f := &writeNetBox{t: t}
+	res, err := newStore(t, f).Apply(context.Background(), conexoesPlan(), model.DryRun)
+	require.NoError(t, err)
+	assert.Len(t, res.Planned, len(conexoesPlan().Changes))
+	assert.Empty(t, f.reqs)
+}
+
+func TestApplyStatusDeConexaoInvalido(t *testing.T) {
+	f := &writeNetBox{t: t}
+	_, err := newStore(t, f).Apply(context.Background(), model.Plan{Changes: cs(model.KindCable, model.OpUpdate, "A|e1~B|e1", 10, "status", "apagado")}, model.Apply)
+	require.ErrorIs(t, err, ErrInvalidChange)
+	assert.Empty(t, f.reqs)
 }

@@ -188,6 +188,14 @@ echo "$mapa" | grep -q '"source":"RB-CENTRO-01"' && echo "$mapa" | grep -q '"sta
   && [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/static/cytoscape-3.35.0.min.js)" = 200 ] \
   && ok "página do mapa e Cytoscape.js embutido" || falha "página do mapa ou Cytoscape.js"
 
+# Conexões (M4.7): com as permissões do seed, o Palantir lê wireless links
+# e cable bundles sem aviso de falta de acesso.
+if "${compose[@]}" logs palantir 2>&1 | grep -q "sem acesso aos wireless links\|sem acesso aos cable bundles"; then
+  falha "o usuário palantir não lê wireless links ou cable bundles (permissões do seed)"
+else
+  ok "wireless links e cable bundles lidos (permissões do seed)"
+fi
+
 # Resumo diário (M4.5): o palantir summary lê o banco e, com --send e
 # telegram.mode: log, só registra a mensagem no log.
 resumo=$("${compose[@]}" exec -T palantir palantir summary --send --config /etc/inet-palantir/config.yaml --secrets /etc/inet-palantir/secrets.yaml 2>&1)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"sync"
 	"text/tabwriter"
 	"time"
@@ -61,6 +62,16 @@ func runCheck(ctx context.Context, args []string, stdout io.Writer) error {
 	for i, c := range checks {
 		fmt.Fprintf(tw, "%s\t%s\n", c.name, checkVerdict(results[i]))
 		failed = failed || results[i] != nil
+	}
+	// Listas opcionais da M4.7: sem permissão, o ciclo segue sem elas; aqui
+	// só avisa, sem falhar o check.
+	if results[0] == nil {
+		verdict := "ok"
+		if miss := clients.netbox.OptionalAccess(ctx); len(miss) > 0 {
+			verdict = "aviso: sem permissão de leitura em " + strings.Join(miss, ", ") +
+				" (sem elas o Palantir não cria wireless links nem bundles; veja deploy-lxc.md)"
+		}
+		fmt.Fprintf(tw, "netbox (conexões)\t%s\n", verdict)
 	}
 	if err := tw.Flush(); err != nil {
 		return err

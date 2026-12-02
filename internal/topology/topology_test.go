@@ -151,3 +151,23 @@ func TestMapaSemSites(t *testing.T) {
 	assert.Empty(t, m.Sites)
 	assert.NotNil(t, m.Sites, "lista vazia no JSON, não null")
 }
+
+func TestMapaMostraSemFioERetirados(t *testing.T) {
+	view, nb, names := cenario()
+	nb.Links = append(nb.Links,
+		model.Link{A: ref("RB-CENTRO-01", "wlan1"), B: ref("SW-CENTRO-02", "wlan1"), Wireless: true, NetBoxID: 7, Status: model.LinkConnected},
+		model.Link{A: ref("SW-CENTRO-01", "ge9"), B: ref("SW-CENTRO-02", "ge9"), NetBoxID: 20, Status: model.LinkDecommissioning})
+	applied := []model.Change{
+		{Kind: model.KindCable, Op: model.OpUpdate, Key: "SW-CENTRO-01|GigabitEthernet0/0/2~SW-CENTRO-02|GigabitEthernet0/0/2", Field: model.FieldStatus, To: model.LinkDecommissioning},
+		{Kind: model.KindWirelessLink, Op: model.OpCreate, Key: "RB-CENTRO-01|wlan2~SW-CENTRO-01|wlan2", Field: model.FieldA},
+	}
+	m := BuildMap(Build(view, nb, names, applied, time.Now()), "pop-centro")
+	byIf := map[string]Edge{}
+	for _, e := range m.Edges {
+		byIf[e.AIf+"~"+e.BIf] = e
+	}
+	assert.True(t, byIf["wlan1~wlan1"].Wireless)
+	assert.Equal(t, StateRetired, byIf["ge9~ge9"].State)
+	assert.Equal(t, StateRetired, byIf["GigabitEthernet0/0/2~GigabitEthernet0/0/2"].State, "retirada neste ciclo")
+	assert.True(t, byIf["wlan2~wlan2"].Wireless, "wireless link criado neste ciclo")
+}

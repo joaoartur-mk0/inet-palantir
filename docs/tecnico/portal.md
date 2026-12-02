@@ -68,6 +68,9 @@ O mapa de um POP mostra os devices dele e, esmaecidos, os de outros POPs ligados
 | `porta-down` | uma das portas está down (estado do LibreNMS ou do Netdisco) | vermelho |
 | `sem-cabo` | enlace visto pelas duas pontas sem cabo no NetBox (por exemplo, cabo divergente ou interface que não aceita cabo) | laranja tracejado |
 | `duvida` | enlace visto por um lado só | roxo pontilhado |
+| `retirado` | conexão em `decommissioning` no NetBox (M4.7) | cinza pontilhado fino |
+
+Wireless links aparecem com traço longo, sobre a cor do estado.
 
 Clicar num enlace mostra as portas, a origem e o cabo do NetBox; clicar num device abre `/equipamento`. O layout é o `cose` do próprio Cytoscape, sem extensões; o mapa mostra devices e enlaces, não cada porta.
 

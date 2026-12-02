@@ -1,0 +1,8 @@
+{"count": 2, "next": null, "previous": null, "results": [
+  {"id": 7, "display": "enlace-pop", "interface_a": {"id": 40, "display": "wlan1", "device": {"id": 1, "display": "RB-CENTRO-01", "name": "RB-CENTRO-01"}, "name": "wlan1"},
+   "interface_b": {"id": 41, "display": "wlan1", "device": {"id": 4, "display": "SW-CENTRO-02", "name": "SW-CENTRO-02"}, "name": "wlan1"},
+   "ssid": "", "status": {"value": "connected", "label": "Connected"}, "tags": []},
+  {"id": 8, "display": "planejado", "interface_a": {"id": 42, "display": "wlan2", "device": {"id": 1, "display": "RB-CENTRO-01", "name": "RB-CENTRO-01"}, "name": "wlan2"},
+   "interface_b": {"id": 43, "display": "wlan2", "device": {"id": 4, "display": "SW-CENTRO-02", "name": "SW-CENTRO-02"}, "name": "wlan2"},
+   "ssid": "", "status": {"value": "planned", "label": "Planned"}, "tags": []}
+]}

@@ -32,6 +32,7 @@ O Palantir lê dois arquivos na inicialização:
 | `collectors.enabled`, `collectors.routeros_api`, `collectors.ssh` | `false` | coleta direta (R13) |
 | `collectors.allowed_sites` | `[]` (todos) | restringe a coleta direta a sites |
 | `reconcile.job_timeout` | `10m` | prazo de cada ciclo do job reconcile; maior que zero, no máximo `1h` (R12) |
+| `reconcile.link_absence_grace` | `24h` | quanto tempo uma conexão do NetBox (cabo ou wireless link) fica sem ser vista antes de passar para `decommissioning` (M4.7); nunca é apagada (R4). Pelo menos `1h`. Atenção: só conta ausência em device que informa vizinhos (LLDP, CDP, MNDP), mas não confere porta a porta. Uma conexão numa porta sem LLDP (ou um wireless link entre rádios que não mandam LLDP pelo enlace) é vista como ausente e retirada depois do prazo; nesse caso, ligue o LLDP nas portas ou aumente a carência |
 | `schedules.reconcile` | `2m` | intervalo do reconcile agendado (decisão de 2026-11-30), além do ciclo 2 minutos depois de cada evento do NetBox; duração Go; mínimo `1m` (R12) |
 | `schedules.collect_routeros`, `collect_huawei` | `1h` | duração Go (`30m`, `1h`); mínimo `1m` (R12) |
 | `schedules.collect_zte` | `6h` | idem |

@@ -131,11 +131,19 @@ func noValue(c model.Change) bool {
 // kindOrder lista os tipos aceitos; a ordem de gravação é a de rank.
 var kindOrder = map[string]int{
 	model.KindManufacturer: 0, model.KindPlatform: 1, model.KindTag: 2, model.KindDeviceType: 3, model.KindVLAN: 4,
-	model.KindDevice: 5, model.KindInterface: 7, model.KindIP: 9, model.KindCable: 12,
+	model.KindDevice: 5, model.KindInterface: 7, model.KindIP: 9,
+	// Conexões (M4.7): o bundle antes dos cabos que apontam para ele.
+	model.KindCableBundle: 12, model.KindCable: 13, model.KindWirelessLink: 14,
 }
 
-// updatable são os tipos com rota de atualização (routes).
-var updatable = map[string]bool{model.KindDevice: true, model.KindInterface: true, model.KindIP: true}
+// updatable são os tipos com rota de atualização (routes). Cabo e wireless
+// link só mudam de status ou ganham bundle (M4.7).
+var updatable = map[string]bool{model.KindDevice: true, model.KindInterface: true, model.KindIP: true,
+	model.KindCable: true, model.KindWirelessLink: true}
+
+// linkStatuses são os status que o Palantir grava numa conexão: retirar é
+// decommissioning, nunca apagar (R4).
+var linkStatuses = []string{model.LinkConnected, model.LinkDecommissioning}
 
 // rank é a posição de gravação: cada objeto só referencia objetos de
 // posição anterior.
@@ -356,8 +364,10 @@ func (w *writer) body(g *group, resolve func(kind, key string) (int, bool)) (map
 			if _, ok := b["status"]; !ok {
 				b["status"] = "active"
 			}
-		case model.KindCable:
-			b["status"] = "connected"
+		case model.KindCable, model.KindWirelessLink:
+			if _, ok := b["status"]; !ok {
+				b["status"] = model.LinkConnected
+			}
 		}
 	}
 	if len(cf) > 0 {
@@ -384,8 +394,24 @@ func (w *writer) setField(g *group, f, v string, b, cf map[string]any, ref func(
 		b["model"] = v
 	case f == model.FieldName, f == model.FieldDescription, f == "color":
 		b[f] = v
+	case f == model.FieldStatus && (g.kind == model.KindCable || g.kind == model.KindWirelessLink):
+		if !slices.Contains(linkStatuses, v) {
+			return fmt.Errorf("status de conexão %q: %w", v, ErrInvalidChange)
+		}
+		b["status"] = v
 	case f == model.FieldStatus:
 		b["status"] = v
+	case f == model.FieldBundle:
+		return setRef("bundle", model.KindCableBundle, v)
+	case (f == model.FieldA || f == model.FieldB) && g.kind == model.KindWirelessLink:
+		id, err := ref(model.KindInterface, v)
+		if err != nil {
+			return err
+		}
+		if id == nil {
+			return fmt.Errorf("ponta do wireless link vazia: %w", ErrInvalidChange)
+		}
+		b["interface_"+f] = id
 	case f == model.FieldSerial:
 		b["serial"] = strings.TrimSpace(v)
 	case f == model.FieldFirmware:
@@ -564,11 +590,15 @@ func (w *writer) routes() (map[string]route[createFn], map[string]route[updateFn
 		model.KindInterface:    {"/api/dcim/interfaces/", c.DcimInterfacesCreateWithBody},
 		model.KindIP:           {"/api/ipam/ip-addresses/", c.IpamIpAddressesCreateWithBody},
 		model.KindCable:        {"/api/dcim/cables/", c.DcimCablesCreateWithBody},
+		model.KindCableBundle:  {"/api/dcim/cable-bundles/", c.DcimCableBundlesCreateWithBody},
+		model.KindWirelessLink: {"/api/wireless/wireless-links/", c.WirelessWirelessLinksCreateWithBody},
 	}
 	updates := map[string]route[updateFn]{
-		model.KindDevice:    {"/api/dcim/devices/%d/", c.DcimDevicesPartialUpdateWithBody},
-		model.KindInterface: {"/api/dcim/interfaces/%d/", c.DcimInterfacesPartialUpdateWithBody},
-		model.KindIP:        {"/api/ipam/ip-addresses/%d/", c.IpamIpAddressesPartialUpdateWithBody},
+		model.KindDevice:       {"/api/dcim/devices/%d/", c.DcimDevicesPartialUpdateWithBody},
+		model.KindInterface:    {"/api/dcim/interfaces/%d/", c.DcimInterfacesPartialUpdateWithBody},
+		model.KindIP:           {"/api/ipam/ip-addresses/%d/", c.IpamIpAddressesPartialUpdateWithBody},
+		model.KindCable:        {"/api/dcim/cables/%d/", c.DcimCablesPartialUpdateWithBody},
+		model.KindWirelessLink: {"/api/wireless/wireless-links/%d/", c.WirelessWirelessLinksPartialUpdateWithBody},
 	}
 	return creates, updates
 }

@@ -77,6 +77,11 @@ type Result struct {
 	// Devices leva o nome de cada device resolvido na visão ao nome no
 	// NetBox (o existente, ou o que será criado).
 	Devices map[string]string
+	// Presence são as conexões ativas do NetBox que a leitura podia ver
+	// (ConnectionKey → vista neste ciclo), para contar a ausência (M4.7).
+	// Fora: conexão de device não observado ou que falhou na leitura, e
+	// conexão entre devices que não informaram nenhum vizinho.
+	Presence map[string]bool
 }
 
 // Build compara a visão mesclada com o NetBox e devolve o que criar e
@@ -116,6 +121,7 @@ func BuildWith(view *model.View, nb *model.Intended, rules *config.Import, opts 
 	p := newPlanner(view, nb, rules)
 	p.overrides = opts.Overrides
 	partial := opts.Partial
+	p.partial = partial
 	p.tags()
 	p.devices()
 	p.interfaces()
@@ -123,6 +129,7 @@ func BuildWith(view *model.View, nb *model.Intended, rules *config.Import, opts 
 	p.ips()
 	p.primaryIPs()
 	p.cables()
+	p.connections()
 	if !partial {
 		p.notObserved()
 	}
@@ -138,6 +145,8 @@ type planner struct {
 	res   *Result
 	// overrides: escolhas do portal para devices novos (M4.3).
 	overrides map[string]Override
+	// partial: importação limitada a alguns devices (BuildPartial).
+	partial bool
 
 	div map[string]model.Divergence // "kind|key|field" → divergência da mescla
 
@@ -161,6 +170,8 @@ type planner struct {
 	usedVLANs map[uint16]bool
 	vlanNames map[uint16]string
 	created   map[string]bool // RefKey de objetos do cadastro base já planejados
+	// newCables são os cabos criados nesta importação (para os bundles).
+	newCables []newCable
 
 	mgmtIP map[string]netip.Prefix // nome no NetBox → IP de gerência a usar como primário
 	ipOK   map[string]string       // IP que existe ou será criado → device (nome no NetBox) dono
@@ -229,6 +240,7 @@ func newPlanner(view *model.View, nb *model.Intended, rules *config.Import) *pla
 	}{
 		{model.FieldSite, c.Sites}, {model.FieldRole, c.Roles}, {model.KindManufacturer, c.Manufacturers},
 		{model.KindDeviceType, c.DeviceTypes}, {model.KindPlatform, c.Platforms}, {model.KindTag, c.Tags},
+		{model.KindCableBundle, c.CableBundles},
 	} {
 		for _, it := range set.items {
 			p.res.Plan.Refs[model.RefKey(set.kind, it.Slug)] = it.ID
@@ -1138,6 +1150,19 @@ func (p *planner) cables() {
 		if cabled[a] == k && cabled[b] == k {
 			continue // cabo já existe
 		}
+		if isWireless(p.ifTyp[a]) && isWireless(p.ifTyp[b]) && !p.unreadable(model.UnreadableWireless) {
+			if cabled[a] != "" || cabled[b] != "" {
+				p.unresolved(UnresolvedCableConflict, k, fmt.Sprintf("o NetBox tem outra conexão numa das pontas (%s / %s); o Palantir não apaga conexão (R4)",
+					cmp.Or(cabled[a], "-"), cmp.Or(cabled[b], "-")))
+				continue
+			}
+			for _, f := range []struct{ field, to string }{{model.FieldA, a}, {model.FieldB, b}, {model.FieldTags, model.TagImported}} {
+				p.change(SheetLinks, model.Change{Kind: model.KindWirelessLink, Op: model.OpCreate, Key: k, Field: f.field, To: f.to,
+					Origin: firstOrigin(l.Origins), Reason: "enlace sem fio visto pelos dois lados"}, model.KindCable, k, "")
+			}
+			cabled[a], cabled[b] = k, k
+			continue
+		}
 		if !cableable(p.ifTyp[a]) || !cableable(p.ifTyp[b]) {
 			p.res.Rows = append(p.res.Rows, Row{Sheet: SheetLinks, Object: k, Field: model.FieldType,
 				Chosen: p.ifTyp[a] + " / " + p.ifTyp[b], Reason: "o NetBox não aceita cabo em interface virtual, LAG, bridge ou sem fio; o enlace fica só na topologia",
@@ -1160,6 +1185,7 @@ func (p *planner) cables() {
 				Origin: firstOrigin(l.Origins), Reason: reason}, model.KindCable, k, "")
 		}
 		cabled[a], cabled[b] = k, k
+		p.newCables = append(p.newCables, newCable{a: da, b: db, key: k})
 	}
 }
 

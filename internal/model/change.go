@@ -16,6 +16,8 @@ const (
 	KindVLAN         = "vlan"
 	KindIP           = "ip"
 	KindCable        = "cable"
+	KindWirelessLink = "wireless_link"
+	KindCableBundle  = "cable_bundle"
 )
 
 // Op é a operação de uma mudança. Não existe exclusão: o Palantir nunca
@@ -70,6 +72,7 @@ const (
 	FieldA            = "a"
 	FieldB            = "b"
 	FieldLinkSource   = "link_source"
+	FieldBundle       = "bundle" // nome do cable bundle do cabo
 	// CustomFieldFirmware é o custom field de device onde vai FieldFirmware
 	// (decisão de 2026-11-11).
 	CustomFieldFirmware = "firmware_version"
