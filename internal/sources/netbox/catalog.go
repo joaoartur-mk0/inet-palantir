@@ -215,3 +215,36 @@ func (s *Store) catalogWithBundles(ctx context.Context) (cat model.Catalog, noBu
 	cat.CableBundles = bundles
 	return cat, false, nil
 }
+
+// OptionalAccess devolve as listas opcionais (wireless links e cable
+// bundles, M4.7) que o token não pode ler: o ciclo segue sem elas, e o
+// palantir check avisa. Só lê, uma página de um item de cada.
+func (s *Store) OptionalAccess(ctx context.Context) []string {
+	one := 1
+	var out []string
+	if _, err := pages(ctx, "/api/wireless/wireless-links/", func(ctx context.Context, _, offset int) (listPage[nbapi.WirelessLink], error) {
+		r, err := s.api.WirelessWirelessLinksListWithResponse(ctx, &nbapi.WirelessWirelessLinksListParams{Limit: &one, Offset: &offset})
+		if err != nil {
+			return listPage[nbapi.WirelessLink]{}, err
+		}
+		if r.JSON200 == nil {
+			return page[nbapi.WirelessLink](r.StatusCode(), r.Body, nil), nil
+		}
+		return page(r.StatusCode(), r.Body, paginated(len(r.JSON200.Results), r.JSON200.Results)), nil
+	}); optionalMissing(err) {
+		out = append(out, UnreadableWireless)
+	}
+	if _, err := pages(ctx, "/api/dcim/cable-bundles/", func(ctx context.Context, _, offset int) (listPage[nbapi.CableBundle], error) {
+		r, err := s.api.DcimCableBundlesListWithResponse(ctx, &nbapi.DcimCableBundlesListParams{Limit: &one, Offset: &offset})
+		if err != nil {
+			return listPage[nbapi.CableBundle]{}, err
+		}
+		if r.JSON200 == nil {
+			return page[nbapi.CableBundle](r.StatusCode(), r.Body, nil), nil
+		}
+		return page(r.StatusCode(), r.Body, paginated(len(r.JSON200.Results), r.JSON200.Results)), nil
+	}); optionalMissing(err) {
+		out = append(out, UnreadableBundles)
+	}
+	return out
+}

@@ -128,8 +128,15 @@ func (p *planner) bundles() {
 	for _, c := range p.newCables {
 		add(c.a, c.b, bundleCable{key: c.key})
 	}
+	inScope := map[string]bool{} // na importação parcial, só os devices dela
+	for _, n := range p.devName {
+		inScope[n] = true
+	}
 	pairs := slices.SortedFunc(maps.Keys(byPair), func(x, y pair) int { return cmp.Or(cmp.Compare(x.a, y.a), cmp.Compare(x.b, y.b)) })
 	for _, pr := range pairs {
+		if p.partial && !inScope[pr.a] && !inScope[pr.b] {
+			continue // um ciclo de um device não mexe em cabos de outros
+		}
 		list := byPair[pr]
 		free := slices.ContainsFunc(list, func(c bundleCable) bool { return c.bundle == "" })
 		if len(list) < 2 || !free {

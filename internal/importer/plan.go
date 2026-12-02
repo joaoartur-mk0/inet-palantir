@@ -121,6 +121,7 @@ func BuildWith(view *model.View, nb *model.Intended, rules *config.Import, opts 
 	p := newPlanner(view, nb, rules)
 	p.overrides = opts.Overrides
 	partial := opts.Partial
+	p.partial = partial
 	p.tags()
 	p.devices()
 	p.interfaces()
@@ -144,6 +145,8 @@ type planner struct {
 	res   *Result
 	// overrides: escolhas do portal para devices novos (M4.3).
 	overrides map[string]Override
+	// partial: importação limitada a alguns devices (BuildPartial).
+	partial bool
 
 	div map[string]model.Divergence // "kind|key|field" → divergência da mescla
 

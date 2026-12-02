@@ -196,6 +196,8 @@ palantir summary [--send] [--config ...] [--secrets ...]
 
 Mostra o resumo diário das últimas 24 horas, o mesmo do job `daily_summary` ([jobs.md](jobs.md#resumo-diário-05)). Só lê o banco do Palantir. Com `--send`, também o envia: `telegram.mode: send` manda ao Telegram e `log` só registra no log. Serve para conferir o texto antes de ligar o envio.
 
+O `check` também confere se o token pode ler wireless links e cable bundles (M4.7): sem permissão, mostra um aviso na linha `netbox (conexões)`, sem falhar.
+
 ## fakeserver
 
 ```

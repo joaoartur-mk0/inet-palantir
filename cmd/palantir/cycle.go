@@ -186,6 +186,20 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	}
 	res := importer.BuildWith(view, nb, &cfg.Import, importer.Options{Partial: !scope.All(), Overrides: overrides})
 
+	// Só uma leitura completa (todas as fontes, sem --device) pode fechar
+	// pendências e findings que sumiram, e contar ausência de conexões. A
+	// retirada entra no plano antes das planilhas, para os CSVs e as
+	// linhas do banco serem iguais (ADR 0007). Falha ao contar a ausência
+	// só vai para o log: o resto do ciclo segue.
+	complete := len(failed) == 0 && scope.All()
+	if complete {
+		absCtx, absCancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		if err := trackLinkAbsence(absCtx, db, res, nb, cfg.Reconcile.LinkAbsenceGrace, log); err != nil {
+			log.WarnContext(ctx, "ausência das conexões não contada neste ciclo; nada é retirado", "erro", err.Error())
+		}
+		absCancel()
+	}
+
 	var dir string
 	var files []string
 	if !opts.skipCSV {
@@ -197,16 +211,6 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 		if files, err = importer.WriteCSV(dir, res); err != nil {
 			return nil, err
 		}
-	}
-
-	// Só uma leitura completa (todas as fontes, sem --device) pode fechar
-	// pendências e findings que sumiram, e contar ausência de conexões.
-	complete := len(failed) == 0 && scope.All()
-	var absenceErr error
-	if complete {
-		absCtx, absCancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-		absenceErr = trackLinkAbsence(absCtx, db, res, nb, cfg.Reconcile.LinkAbsenceGrace, log)
-		absCancel()
 	}
 
 	applied, applyErr := clients.netbox.Apply(ctx, res.Plan, opts.mode)
@@ -243,7 +247,7 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 		dbErr = errors.Join(dbErr, recErr)
 	}
 	return &cycleResult{mode: opts.mode, dir: dir, files: files, res: res, applied: applied, failed: failed, runID: runID},
-		errors.Join(applyErr, dbErr, absenceErr, o.err())
+		errors.Join(applyErr, dbErr, o.err())
 }
 
 // loadOverrides lê as escolhas de site e role feitas no portal (M4.3). Sem
@@ -298,7 +302,9 @@ func trackLinkAbsence(ctx context.Context, db importStore, res *importer.Result,
 	if db == nil {
 		return nil
 	}
-	var present, absent, known []string
+	// Listas vazias, nunca nil: nil vira NULL no PostgreSQL e o
+	// "= ANY(NULL)" não apaga nada.
+	present, absent, known := []string{}, []string{}, []string{}
 	for k, seen := range res.Presence {
 		if seen {
 			present = append(present, k)

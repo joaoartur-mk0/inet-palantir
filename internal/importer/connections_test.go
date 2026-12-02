@@ -172,3 +172,12 @@ func TestInterfaceSemFioObservadaETipoSemFio(t *testing.T) {
 	typ, _ = ifType(model.PlatformRouterOSv7, model.Interface{Name: "wlan2"}, false)
 	assert.Equal(t, ifWireless, typ)
 }
+
+func TestImportacaoParcialSoFazBundleDoProprioDevice(t *testing.T) {
+	view, nb := conexoes()
+	// Escopo só RB-C: o par A-B fica de fora.
+	view.Devices = slices.DeleteFunc(view.Devices, func(d model.Device) bool { return d.Name != "RB-C" })
+	res := BuildPartial(view, nb, testRules(t))
+	assert.Empty(t, changesOf(res, model.KindCableBundle, bundleAB))
+	assert.NotContains(t, changesOf(res, model.KindCable, "RB-A|ether1~RB-B|ether1"), model.FieldBundle)
+}
