@@ -139,12 +139,14 @@ Instalador. Pergunta o perfil (`producao` grava `env: prod`; `testes`, `env: lab
 ```
 palantir secret list [--secrets ...]
 palantir secret set <chave> [<chave>...] [--config ...] [--secrets ...]
+palantir secret set-user <nome> [--config ...] [--secrets ...]
 ```
 
 Gerencia o `secrets.yaml` sem editar o arquivo à mão e sem exibir valores (R10).
 
 - `list`: para cada chave de texto (`netbox_token`, `netbox_webhook_secret`, `netdisco_token`, `netdisco_username`, `netdisco_password`, `librenms_token`, `telegram_bot_token`), mostra `definida`, `vazia` ou `ausente`; dos perfis de credencial, só os nomes.
 - `set <chave> [<chave>...]`: pede cada valor sem eco no terminal ou lê uma linha da entrada padrão por chave (`... | palantir secret set librenms_token`). Chaves que só valem juntas vão na mesma chamada, validadas uma vez: `palantir secret set netdisco_username netdisco_password`. Senhas (`*_password`) são gravadas como digitadas (só a quebra de linha sai); tokens e usuários perdem os espaços das pontas; valor só com espaços é recusado. A mesma regra vale para o `palantir setup`. As flags podem vir antes ou depois da ação. Nunca por flag ou argumento. Troca só a linha da chave (comentários e o resto do arquivo ficam iguais; chave ausente é acrescentada no fim; se `--secrets` for um symlink, o arquivo de destino é o atualizado), valida com o mesmo carregador do `serve` e só então substitui o arquivo, mantendo dono, grupo e permissão 0600. Se a validação falhar, nada é gravado.
+- `set-user <nome>`: cria ou troca um usuário do login próprio do portal (`portal.auth.mode: basic`). Num terminal, pede a senha duas vezes sem eco; fora dele, lê uma linha da entrada padrão. Senha de 8 a 72 bytes. Grava em `portal_users` só o hash bcrypt (custo 12), mudando só a linha do usuário, com a mesma validação do `set`. O `list` mostra os nomes dos usuários, nunca o hash. Para remover um usuário, apague a linha dele à mão.
 - Perfis de credencial (`credential_profiles`) e valores em várias linhas não são editados pelo comando.
 - O `serve` só lê o valor novo depois de reiniciar (`systemctl restart inet-palantir`; no Docker, `make docker-secret` já reinicia). Os demais comandos leem o arquivo a cada execução.
 

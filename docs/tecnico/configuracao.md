@@ -43,9 +43,10 @@ O Palantir lê dois arquivos na inicialização:
 | `portal.base_url` | — | se preenchido, URL `http(s)://` |
 | `portal.output_dir` | `/var/lib/inet-palantir/portal` | obrigatório |
 | `portal.sources` | — | IPs ou sub-redes de onde o portal aceita acesso (a rede do NOC), além da restrição no Caddy; vazio aceita qualquer origem que passe pelo proxy |
-| `portal.auth.user_header` | `X-Forwarded-User` | cabeçalho com o usuário autenticado pelo proxy (o Caddy repassa o do `basic_auth`); só vale numa conexão de `trusted_proxies` |
+| `portal.auth.mode` | `proxy` | quem autentica o portal: `proxy` (o proxy reverso pede a senha e repassa o usuário; recomendado em produção) ou `basic` (o próprio Palantir pede usuário e senha, contra `portal_users` do `secrets.yaml`, para acesso direto pelo IP sem proxy). `basic` exige pelo menos um usuário ([portal.md](portal.md#autenticação-e-papéis)) |
+| `portal.auth.user_header` | `X-Forwarded-User` | cabeçalho com o usuário autenticado pelo proxy (o Caddy repassa o do `basic_auth`); só vale numa conexão de `trusted_proxies`, e só com `mode: proxy` |
 | `portal.auth.approver_users` | — | usuários com o papel approver (aprovar, exceção, reconcile, credenciais); os demais autenticados são viewer |
-| `portal.auth.dev_user` | — | usuário sem proxy, só com `env: local` (ambiente Docker) |
+| `portal.auth.dev_user` | — | usuário sem proxy, só com `env: local` (ambiente Docker); ignorado com `mode: basic` |
 | `import.output_dir` | `/var/lib/inet-palantir/import` | obrigatório; cada execução de `palantir import` grava as planilhas num subdiretório `<data-hora>` (UTC) |
 | `import.retention_runs` | `30` | quantas execuções de cada gatilho (`import`, `reconcile-agendado`, `reconcile-evento`, `reconcile-manual`) ficam no banco (ADR 0007); as mais antigas, com as linhas, são apagadas ao fim de cada ciclo, menos as que guardam as linhas de uma que ficou. Pelo menos 1 |
 | `import.sites` | `[]` | regras de site, ver abaixo; `site` obrigatório e `name` ou `subnets` |
@@ -105,6 +106,7 @@ netdisco_password: "..."
 | `librenms_token` | sim |
 | `telegram_bot_token` | só com `telegram.mode: send` |
 | `credential_profiles.<nome>` | não; cada perfil precisa de pelo menos uma credencial |
+| `portal_users.<nome>` | com `portal.auth.mode: basic`, pelo menos um. Valor: o hash bcrypt da senha, nunca a senha; grave com `palantir secret set-user <nome>`. Nome com letras, números, ponto, hífen e sublinhado |
 
 Perfil de credenciais (referenciado pelo custom field `credential_profile` do device; o NetBox guarda só o nome):
 

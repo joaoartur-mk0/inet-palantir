@@ -49,8 +49,22 @@ func portalAuth(cfg *config.Config, log *slog.Logger) api.AuthConfig {
 		UserHeader:     cfg.Portal.Auth.UserHeader,
 		Approvers:      cfg.Portal.Auth.ApproverUsers,
 		DevUser:        cfg.Portal.Auth.DevUser,
+		BasicUsers:     basicUsers(cfg),
 		Log:            log,
 	}
+}
+
+// basicUsers são os usuários do login próprio do portal (portal.auth.mode:
+// basic), com o hash da senha; nil no modo proxy.
+func basicUsers(cfg *config.Config) map[string][]byte {
+	if cfg.Portal.Auth.Mode != config.PortalAuthBasic {
+		return nil
+	}
+	out := make(map[string][]byte, len(cfg.Secrets.PortalUsers))
+	for name, hash := range cfg.Secrets.PortalUsers {
+		out[name] = []byte(hash.Reveal())
+	}
+	return out
 }
 
 // portalDeps é o que a gerência do portal usa do serve.

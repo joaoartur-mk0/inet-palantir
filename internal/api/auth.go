@@ -27,7 +27,8 @@ func (r Role) String() string {
 	return "viewer"
 }
 
-// AuthConfig configura a autenticação do portal, feita pelo proxy reverso.
+// AuthConfig configura a autenticação do portal: pelo proxy reverso
+// (padrão) ou, com BasicUsers, pelo próprio Palantir.
 type AuthConfig struct {
 	// Sources são as origens aceitas (a rede do NOC); vazio aceita todas.
 	Sources []netip.Prefix
@@ -37,7 +38,10 @@ type AuthConfig struct {
 	Approvers      []string
 	// DevUser é o usuário sem proxy (só env: local, validado na config).
 	DevUser string
-	Log     *slog.Logger
+	// BasicUsers liga o login próprio (portal.auth.mode: basic): usuário →
+	// hash bcrypt da senha. Nesse modo, UserHeader e DevUser são ignorados.
+	BasicUsers map[string][]byte
+	Log        *slog.Logger
 }
 
 // Chaves do usuário no contexto do Gin.
@@ -51,6 +55,10 @@ const (
 // outro endereço ele é ignorado, e um cliente não se passa por outro
 // usuário. Sem usuário: 401. Origem fora de Sources: 403.
 func Authenticate(ac AuthConfig) gin.HandlerFunc {
+	var basic *basicAuth
+	if len(ac.BasicUsers) > 0 {
+		basic = newBasicAuth(ac.BasicUsers)
+	}
 	return func(c *gin.Context) {
 		reject := func(code int, motivo string) {
 			ac.Log.WarnContext(c.Request.Context(), "acesso ao portal recusado", "motivo", motivo, "origem", c.ClientIP(), "rota", c.FullPath())
@@ -62,15 +70,23 @@ func Authenticate(ac AuthConfig) gin.HandlerFunc {
 			return
 		}
 		var user string
-		if peer, err := netip.ParseAddr(c.RemoteIP()); err == nil && inPrefixes(ac.TrustedProxies, peer.Unmap()) {
-			user = strings.TrimSpace(c.GetHeader(ac.UserHeader))
-		}
-		if user == "" {
-			user = ac.DevUser
-		}
-		if user == "" || len(user) > 128 || strings.ContainsAny(user, "\r\n") {
-			reject(http.StatusUnauthorized, "sem usuário autenticado pelo proxy")
-			return
+		switch {
+		case basic != nil:
+			var ok bool
+			if user, ok = basic.login(c, reject); !ok {
+				return
+			}
+		default:
+			if peer, err := netip.ParseAddr(c.RemoteIP()); err == nil && inPrefixes(ac.TrustedProxies, peer.Unmap()) {
+				user = strings.TrimSpace(c.GetHeader(ac.UserHeader))
+			}
+			if user == "" {
+				user = ac.DevUser
+			}
+			if user == "" || len(user) > 128 || strings.ContainsAny(user, "\r\n") {
+				reject(http.StatusUnauthorized, "sem usuário autenticado pelo proxy")
+				return
+			}
 		}
 		role := RoleViewer
 		if slices.ContainsFunc(ac.Approvers, func(a string) bool { return strings.TrimSpace(a) == user }) {

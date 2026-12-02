@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v3"
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 )
@@ -228,6 +229,11 @@ type Portal struct {
 // (desenvolvimento.md, seção 6.3): o Palantir só lê o usuário que o proxy
 // repassa, e só de uma conexão vinda de trusted_proxies.
 type PortalAuth struct {
+	// Mode é quem autentica: proxy (padrão, o proxy reverso repassa o
+	// usuário em UserHeader) ou basic (o próprio Palantir pede usuário e
+	// senha, contra portal_users do secrets.yaml, para acesso direto pelo
+	// IP sem proxy).
+	Mode string `yaml:"mode"`
 	// UserHeader é o cabeçalho com o usuário autenticado pelo proxy.
 	UserHeader string `yaml:"user_header"`
 	// ApproverUsers têm o papel approver; os demais usuários autenticados
@@ -237,6 +243,12 @@ type PortalAuth struct {
 	// Docker de teste).
 	DevUser string `yaml:"dev_user"`
 }
+
+// Modos de autenticação do portal (portal.auth.mode).
+const (
+	PortalAuthProxy = "proxy"
+	PortalAuthBasic = "basic"
+)
 
 // Secrets espelha /etc/inet-palantir/secrets.yaml (seção 3.3).
 type Secrets struct {
@@ -253,6 +265,9 @@ type Secrets struct {
 	LibreNMSToken       Secret                       `yaml:"librenms_token"`
 	TelegramBotToken    Secret                       `yaml:"telegram_bot_token"`
 	CredentialProfiles  map[string]CredentialProfile `yaml:"credential_profiles"`
+	// PortalUsers são os usuários do portal com portal.auth.mode: basic:
+	// nome → hash bcrypt da senha (palantir secret set-user), nunca a senha.
+	PortalUsers map[string]Secret `yaml:"portal_users"`
 }
 
 // CredentialProfile agrupa as credenciais referenciadas pelo custom field
@@ -310,7 +325,7 @@ func Defaults() Config {
 		},
 		Telegram:  Telegram{Mode: TelegramLog},
 		Provision: Provision{RemovalGrace: 7 * 24 * time.Hour, Concurrency: 4, JobTimeout: 5 * time.Minute},
-		Portal:    Portal{OutputDir: "/var/lib/inet-palantir/portal", Auth: PortalAuth{UserHeader: "X-Forwarded-User"}},
+		Portal:    Portal{OutputDir: "/var/lib/inet-palantir/portal", Auth: PortalAuth{Mode: PortalAuthProxy, UserHeader: "X-Forwarded-User"}},
 		Import:    Import{OutputDir: "/var/lib/inet-palantir/import", RetentionRuns: 30},
 		Reconcile: Reconcile{JobTimeout: 10 * time.Minute},
 	}
@@ -565,8 +580,22 @@ func (c *Config) Validate() error {
 			add("portal.sources[%d]: %q inválido (IP ou sub-rede, ex.: 10.0.0.5 ou 10.0.0.0/24)", i, s)
 		}
 	}
-	if strings.TrimSpace(c.Portal.Auth.UserHeader) == "" {
-		add("portal.auth.user_header: obrigatório")
+	switch c.Portal.Auth.Mode {
+	case PortalAuthProxy:
+		if strings.TrimSpace(c.Portal.Auth.UserHeader) == "" {
+			add("portal.auth.user_header: obrigatório com portal.auth.mode: %s", PortalAuthProxy)
+		}
+	case PortalAuthBasic:
+		if len(c.Secrets.PortalUsers) == 0 {
+			add("portal_users: pelo menos um usuário em secrets.yaml com portal.auth.mode: %s (palantir secret set-user <nome>)", PortalAuthBasic)
+		}
+		for _, a := range c.Portal.Auth.ApproverUsers {
+			if _, ok := c.Secrets.PortalUsers[strings.TrimSpace(a)]; !ok && len(c.Secrets.PortalUsers) > 0 {
+				add("portal.auth.approver_users: %q não está em portal_users (o nome diferencia maiúsculas)", a)
+			}
+		}
+	default:
+		add("portal.auth.mode: %q inválido (%s ou %s)", c.Portal.Auth.Mode, PortalAuthProxy, PortalAuthBasic)
 	}
 	if c.Portal.Auth.DevUser != "" && c.Env != EnvLocal {
 		add("portal.auth.dev_user: só com env: %s (sem proxy, qualquer um seria esse usuário)", EnvLocal)
@@ -602,7 +631,36 @@ func (s *Secrets) validate() []error {
 	for _, name := range slices.Sorted(maps.Keys(s.CredentialProfiles)) {
 		errs = append(errs, s.CredentialProfiles[name].validate(name)...)
 	}
+	for _, name := range slices.Sorted(maps.Keys(s.PortalUsers)) {
+		if err := ValidPortalUser(name); err != nil {
+			errs = append(errs, fmt.Errorf("portal_users: %w", err))
+			continue
+		}
+		// Só o formato: a mensagem nunca cita o hash (R10).
+		if _, err := bcrypt.Cost([]byte(s.PortalUsers[name].Reveal())); err != nil {
+			errs = append(errs, fmt.Errorf("portal_users.%s: não é um hash bcrypt (grave com palantir secret set-user %s)", name, name))
+		}
+	}
 	return errs
+}
+
+func portalUserRune(r rune) bool {
+	return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '-' || r == '_'
+}
+
+// maxPortalUser é o maior nome de usuário do portal.
+const maxPortalUser = 64
+
+// ValidPortalUser confere o nome de um usuário do portal: letras, números,
+// ponto, hífen e sublinhado (o login Basic separa usuário e senha por ":").
+func ValidPortalUser(name string) error {
+	if name == "" || len(name) > maxPortalUser {
+		return fmt.Errorf("nome de usuário vazio ou com mais de %d caracteres", maxPortalUser)
+	}
+	if strings.IndexFunc(name, func(r rune) bool { return !portalUserRune(r) }) >= 0 {
+		return fmt.Errorf("usuário %q: use só letras, números, ponto, hífen e sublinhado", name)
+	}
+	return nil
 }
 
 func (p CredentialProfile) validate(name string) []error {

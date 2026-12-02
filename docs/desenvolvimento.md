@@ -564,7 +564,7 @@ Regras gerais: no máximo 5 tentativas com backoff; a fila `collect` tem concorr
 | `POST /api/v1/run/collect/{device}` | Coleta um equipamento agora | approver |
 | `GET /` e páginas do portal | Equipamento, VLAN, POP, pendências, mudanças, mapas | viewer |
 
-Autenticação: delegada ao proxy reverso (basic auth no Caddy; LDAP ou OIDC se a INET adotar), que repassa o usuário no cabeçalho `portal.auth.user_header`, aceito só a partir de `trusted_proxies`. Acesso só da rede do NOC (`portal.sources`). Usuários de `portal.auth.approver_users` são `approver`; os demais, `viewer`. A área de gerência (approver) testa as fontes, dispara o reconcile e troca credenciais do `secrets.yaml`, com token CSRF e sem exibir valores ([portal.md](tecnico/portal.md)).
+Autenticação: delegada ao proxy reverso (basic auth no Caddy; LDAP ou OIDC se a INET adotar), que repassa o usuário no cabeçalho `portal.auth.user_header`, aceito só a partir de `trusted_proxies`. Acesso só da rede do NOC (`portal.sources`). Usuários de `portal.auth.approver_users` são `approver`; os demais, `viewer`. Opcional: `portal.auth.mode: basic` faz o próprio Palantir pedir usuário e senha (hash bcrypt em `portal_users` do `secrets.yaml`), para acesso direto pelo IP sem proxy. A área de gerência (approver) testa as fontes, dispara o reconcile e troca credenciais do `secrets.yaml`, com token CSRF e sem exibir valores ([portal.md](tecnico/portal.md)).
 
 ### 6.4 Linha de comando
 

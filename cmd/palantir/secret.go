@@ -23,6 +23,7 @@ import (
 //
 //	palantir secret list
 //	palantir secret set <chave> [<chave>...]
+//	palantir secret set-user <nome>
 //
 // O valor é pedido sem eco no terminal ou lido da entrada padrão (uma linha
 // por chave); nunca vem de flag ou argumento, que ficariam no histórico e
@@ -55,13 +56,15 @@ func runSecret(_ context.Context, args []string, stdout io.Writer) error {
 			return usageError{errors.New("informe a chave: palantir secret set <chave> [<chave>...]")}
 		}
 		return secretSet(cf, pos, stdout)
+	case "set-user":
+		return secretSetUser(cf, pos, stdout)
 	default:
-		return usageError{fmt.Errorf("ação %q desconhecida (list ou set)", action)}
+		return usageError{fmt.Errorf("ação %q desconhecida (list, set ou set-user)", action)}
 	}
 }
 
 func secretUsage(w io.Writer) {
-	fmt.Fprintf(w, "Uso:\n  palantir secret list [--secrets arquivo]\n  palantir secret set <chave> [<chave>...] [--config arquivo] [--secrets arquivo]\n\nChaves que dependem uma da outra (netdisco_username e netdisco_password) vão juntas.\nChaves: %s\n",
+	fmt.Fprintf(w, "Uso:\n  palantir secret list [--secrets arquivo]\n  palantir secret set <chave> [<chave>...] [--config arquivo] [--secrets arquivo]\n  palantir secret set-user <nome> [--config arquivo] [--secrets arquivo]   usuário do portal (portal.auth.mode: basic)\n\nChaves que dependem uma da outra (netdisco_username e netdisco_password) vão juntas.\nChaves: %s\n",
 		strings.Join(config.SecretKeys(), ", "))
 }
 
@@ -137,6 +140,13 @@ func secretList(path string, stdout io.Writer) error {
 			names = append(names, v.Content[i].Value)
 		}
 		fmt.Fprintf(tw, "credential_profiles\t%s\n", strings.Join(names, ", "))
+	}
+	if v := mapValue(m, portalUsersKey); v != nil && v.Kind == yaml.MappingNode {
+		var names []string
+		for i := 0; i+1 < len(v.Content); i += 2 {
+			names = append(names, v.Content[i].Value)
+		}
+		fmt.Fprintf(tw, "%s\t%s\n", portalUsersKey, strings.Join(names, ", "))
 	}
 	return tw.Flush()
 }

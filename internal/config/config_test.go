@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.yaml.in/yaml/v3"
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 )
@@ -253,6 +254,8 @@ func TestValidate(t *testing.T) {
 		{"origem do portal inválida", "portal: { output_dir: /tmp/p, sources: [\"noc\"] }\n", "portal.sources[0]"},
 		{"usuário de teste fora do local", "env: prod\nportal: { output_dir: /tmp/p, auth: { dev_user: admin } }\n", "portal.auth.dev_user"},
 		{"retenção da importação zero", "import: { output_dir: /tmp/x, retention_runs: 0 }\n", "import.retention_runs"},
+		{"modo de autenticação inválido", "portal: { output_dir: /tmp/p, auth: { mode: ldap } }\n", "portal.auth.mode"},
+		{"basic sem usuários", "portal: { output_dir: /tmp/p, auth: { mode: basic } }\n", "portal_users: pelo menos um usuário"},
 	}
 	for _, c := range casos {
 		t.Run(c.nome, func(t *testing.T) {
@@ -453,4 +456,47 @@ func TestR12_ProvisionComLimiteEPrazo(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 4, cfg.Provision.Concurrency)
 	assert.Equal(t, 5*time.Minute, cfg.Provision.JobTimeout)
+}
+
+func TestPortalModoBasicComUsuariosDoSecrets(t *testing.T) {
+	hash, err := bcrypt.GenerateFromPassword([]byte("senha-sentinela"), bcrypt.MinCost)
+	require.NoError(t, err)
+	seg := segredosMinimos + "portal_users:\n  noc: \"" + string(hash) + "\"\n"
+	cfg, err := carregar(t, mesclar(configMinima, "portal: { output_dir: /tmp/p, auth: { mode: basic, approver_users: [noc] } }\n"), seg)
+	require.NoError(t, err)
+	assert.Equal(t, PortalAuthBasic, cfg.Portal.Auth.Mode)
+	require.Contains(t, cfg.Secrets.PortalUsers, "noc")
+	assert.NoError(t, bcrypt.CompareHashAndPassword([]byte(cfg.Secrets.PortalUsers["noc"].Reveal()), []byte("senha-sentinela")))
+	assert.NotContains(t, fmt.Sprintf("%v %+v", cfg.Secrets, cfg.Secrets), string(hash), "o hash não aparece formatado (R10)")
+}
+
+func TestPortalBasicRecusaApproverQueNaoExiste(t *testing.T) {
+	hash, err := bcrypt.GenerateFromPassword([]byte("senha-sentinela"), bcrypt.MinCost)
+	require.NoError(t, err)
+	seg := segredosMinimos + "portal_users:\n  noc: \"" + string(hash) + "\"\n"
+	_, err = carregar(t, mesclar(configMinima, "portal: { output_dir: /tmp/p, auth: { mode: basic, approver_users: [Noc] } }\n"), seg)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `portal.auth.approver_users: "Noc" não está em portal_users`)
+}
+
+func TestPortalModoPadraoEProxy(t *testing.T) {
+	cfg, err := carregar(t, configMinima, segredosMinimos)
+	require.NoError(t, err)
+	assert.Equal(t, PortalAuthProxy, cfg.Portal.Auth.Mode)
+}
+
+func TestR10_HashInvalidoNoSecretsNaoApareceNoErro(t *testing.T) {
+	seg := segredosMinimos + "portal_users:\n  noc: \"senha-em-texto-sentinela\"\n  \"nome errado\": \"x\"\n"
+	_, err := carregar(t, mesclar(configMinima, "portal: { output_dir: /tmp/p, auth: { mode: basic } }\n"), seg)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "portal_users.noc: não é um hash bcrypt")
+	assert.Contains(t, err.Error(), "use só letras")
+	assert.NotContains(t, err.Error(), "senha-em-texto-sentinela")
+}
+
+func TestValidPortalUser(t *testing.T) {
+	assert.NoError(t, ValidPortalUser("noc.chefe-1_a"))
+	for _, n := range []string{"", "a:b", "com espaço", strings.Repeat("x", 65), "joão"} {
+		assert.Error(t, ValidPortalUser(n), n)
+	}
 }

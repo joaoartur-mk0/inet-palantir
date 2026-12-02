@@ -49,6 +49,29 @@ portal:
 
 Para conferir: abra `https://<palantir>/` com um usuário do Caddy; a barra mostra o usuário e o papel. Detalhes em [portal.md](../tecnico/portal.md).
 
+### Acesso direto pelo IP, sem proxy (modo `basic`)
+
+Enquanto o proxy não estiver montado, o próprio Palantir pode pedir usuário e senha. No `config.yaml`:
+
+```yaml
+listen: "0.0.0.0:8080"
+portal:
+  base_url: "http://<ip-do-lxc>:8080"
+  sources: ["10.0.0.0/24"]              # rede do NOC: sem proxy, é a única restrição de origem
+  auth:
+    mode: basic
+    approver_users: [noc]
+```
+
+Crie o usuário (a senha é pedida duas vezes, sem eco; só o hash vai para o `secrets.yaml`) e reinicie:
+
+```bash
+runuser -u palantir -- palantir secret set-user noc
+systemctl restart inet-palantir
+```
+
+Abra `http://<ip-do-lxc>:8080/` e entre com o usuário. Sem TLS, a senha trafega sem criptografia na rede: mantenha `portal.sources` restrito. `/healthz`, `/readyz` (que mostra quais ferramentas respondem) e o webhook do NetBox ficam fora do login e do `portal.sources`: limite a porta 8080 à rede do NOC e ao NetBox no firewall do LXC ou do Proxmox. Quando o proxy estiver pronto, volte para `mode: proxy` e `listen: "127.0.0.1:8080"`.
+
 ## Layout
 
 | Caminho | Conteúdo | Dono e permissão |

@@ -106,8 +106,14 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Lis
 		_ = ln.Close()
 		return err
 	}
-	if len(cfg.Portal.Sources) == 0 {
+	switch {
+	case cfg.Portal.Auth.Mode == config.PortalAuthBasic && len(cfg.Portal.Sources) == 0:
+		log.WarnContext(ctx, "portal.auth.mode: basic com portal.sources vazio: o login do portal fica aberto a qualquer origem; limite à rede do NOC")
+	case len(cfg.Portal.Sources) == 0:
 		log.WarnContext(ctx, "portal.sources vazio: o portal aceita qualquer origem autenticada pelo proxy")
+	}
+	if cfg.Portal.Auth.Mode == config.PortalAuthBasic {
+		log.InfoContext(ctx, "portal com login próprio (portal.auth.mode: basic)", "usuarios", len(cfg.Secrets.PortalUsers))
 	}
 	if len(cfg.NetBox.WebhookSources) == 0 {
 		log.WarnContext(ctx, "netbox.webhook_sources vazio: todo webhook do netbox será recusado")
