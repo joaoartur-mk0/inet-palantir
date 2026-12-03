@@ -20,6 +20,32 @@
 <p id="credencial"></p>
 <p class="muted">O valor não aparece aqui nem no log. A troca é validada com a configuração inteira antes de gravar; depois o serviço reinicia para usá-la.</p>
 {{else}}<p class="muted">troca de credenciais desligada neste serviço</p>{{end}}
+<h3>Perfis de credencial</h3>
+{{if .ProfilesOn}}{{if .ProfileErr}}<p class="erro">{{.ProfileErr}}</p>{{end}}
+{{if .Profiles}}<table><tr><th>Perfil</th><th>SNMP</th><th>SSH</th><th>Telnet</th><th>RouterOS</th></tr>
+{{range .Profiles}}<tr><td>{{.Name}}</td>
+<td>{{with .SNMP}}{{.Option}}{{else}}<span class="muted">—</span>{{end}}</td>
+<td>{{with .SSH}}{{.User}}{{else}}<span class="muted">—</span>{{end}}</td>
+<td>{{with .Telnet}}{{.User}}{{else}}<span class="muted">—</span>{{end}}</td>
+<td>{{with .RouterOS}}{{.User}} ({{.Option}}){{else}}<span class="muted">—</span>{{end}}</td></tr>{{end}}
+</table>{{else}}<p class="muted">nenhum perfil cadastrado</p>{{end}}
+<form hx-post="/gerencia/perfil" hx-target="#perfil" hx-confirm="Gravar o perfil e reiniciar o Palantir?" autocomplete="off" class="perfil">
+<p><label>Perfil <input name="nome" required maxlength="64" pattern="[a-z0-9._\-]+" list="perfis" placeholder="padrao-rb"></label>
+<datalist id="perfis">{{range .Profiles}}<option value="{{.Name}}">{{end}}</datalist></p>
+<p><label><input type="checkbox" name="snmp" value="1"> SNMP v2c</label> <input type="hidden" name="snmp_opcao" value="v2c">
+<input type="password" name="snmp_comunidade" placeholder="comunidade" autocomplete="new-password" maxlength="4096"></p>
+<p><label><input type="checkbox" name="ssh" value="1"> SSH</label> <input name="ssh_usuario" placeholder="usuário" maxlength="256">
+<input type="password" name="ssh_senha" placeholder="senha" autocomplete="new-password" maxlength="4096"></p>
+<p><label><input type="checkbox" name="telnet" value="1"> Telnet</label> <input name="telnet_usuario" placeholder="usuário só de leitura" maxlength="256">
+<input type="password" name="telnet_senha" placeholder="senha" autocomplete="new-password" maxlength="4096"></p>
+<p><label><input type="checkbox" name="routeros" value="1"> RouterOS</label> <input name="routeros_usuario" placeholder="usuário" maxlength="256">
+<input type="password" name="routeros_senha" placeholder="senha" autocomplete="new-password" maxlength="4096">
+<select name="routeros_opcao"><option>api-ssl</option><option>rest</option></select></p>
+<button>Gravar e reiniciar</button>
+</form>
+<p id="perfil"></p>
+<p class="muted">Marque cada forma de conexão do perfil; a desmarcada sai dele. Ao editar um perfil, senha ou comunidade em branco mantém o valor atual. Nenhum segredo aparece aqui nem no log. O Telnet fica gravado para a coleta da 0.6; use um usuário só de leitura.</p>
+{{else}}<p class="muted">edição de perfis desligada neste serviço</p>{{end}}
 {{end}}{{end}}
 
 {{define "fontes"}}<table><tr><th>Fonte</th><th>Resultado</th></tr>

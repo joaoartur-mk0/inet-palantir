@@ -312,6 +312,8 @@ credential_profiles:
     routeros: { user: palantir, transport: telnet }
   ssh-sem-usuario:
     ssh: { password: "x" }
+  telnet-sem-senha:
+    telnet: { user: leitura }
 `
 	_, err := carregar(t, configMinima, segredos)
 	require.Error(t, err)
@@ -324,9 +326,22 @@ credential_profiles:
 		"credential_profiles.ros-sem-senha.routeros: user e password",
 		"credential_profiles.ros-sem-senha.routeros.transport",
 		"credential_profiles.ssh-sem-usuario.ssh: user e password",
+		"credential_profiles.telnet-sem-senha.telnet: user e password",
 	} {
 		assert.Contains(t, err.Error(), esperado)
 	}
+}
+
+func TestPerfilSoComTelnetValida(t *testing.T) {
+	segredos := segredosMinimos + `  so-telnet:
+    telnet: { user: leitura, password: "x" }
+`
+	cfg, err := carregar(t, configMinima, segredos)
+	require.NoError(t, err)
+	p := cfg.Secrets.CredentialProfiles["so-telnet"]
+	require.NotNil(t, p.Telnet)
+	assert.Equal(t, "leitura", p.Telnet.User)
+	assert.Equal(t, "x", p.Telnet.Password.Reveal())
 }
 
 func TestSecretVazio(t *testing.T) {

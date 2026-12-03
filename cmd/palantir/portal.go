@@ -97,7 +97,8 @@ func registerPortal(router *gin.Engine, cfg *config.Config, pool *pgxpool.Pool, 
 		Log:          log,
 	}
 	if d.files != nil {
-		m.Secrets = &fileSecrets{config: d.files.config, secrets: d.files.secrets}
+		fs := &fileSecrets{config: d.files.config, secrets: d.files.secrets}
+		m.Secrets, m.Profiles = fs, fs
 	}
 	if err := h.EnableManage(m); err != nil {
 		return fmt.Errorf("portal: %w", err)
