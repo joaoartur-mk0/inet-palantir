@@ -11,8 +11,9 @@ Uma versão é lançada quando todas as tarefas dela estão prontas, `make check
 | 0.3 | Importação inicial | M2.1–M2.5, M0.5 | lançada (v0.3.0, 2026-11-23) |
 | 0.4 | Provisionamento | M3.1–M3.5 | lançada (v0.4.0, 2026-11-30) |
 | 0.5 | Reconciliação e portal | M4.1–M4.8 | lançada (v0.5.0, 2026-12-01; v0.5.1 e v0.5.2, 2026-12-02; v0.5.3 e v0.5.4, 2026-12-07) |
-| 0.6 | Coleta direta e caminhos de VLAN | M5.1–M5.5, M6.1–M6.4 | planejada |
+| 0.6 | Topologia e VLANs (SNMP) | M6.1–M6.4 | em andamento |
 | 1.0 | Produção | M6.5, device types detalhados, homologação, `1.0.0-rc.N` | planejada |
+| Futuro | Coleta direta (API, SSH, Telnet) | M5.1–M5.5 | depois da 1.0 ([ADR 0008](adr/0008-escopo-1.0-so-snmp.md)) |
 
 ## 0.1 · Fundação
 
@@ -57,16 +58,19 @@ Fecha o ciclo observado x pretendido, com o portal onde as pendências são deci
 - Regras cobertas: R4, R5.
 - Uso: pendências, aprovação com auditoria, mapa físico e resumo no Telegram.
 
-## 0.6 · Coleta direta e caminhos de VLAN
+## 0.6 · Topologia e VLANs (SNMP)
 
-Os caminhos de VLAN dependem dos dados dos coletores (bridge VLAN, PPPoE, service-ports); com só SNMP a maioria sai `partial`, então são entregues e validados juntos.
+A topologia e os caminhos de VLAN a partir do que o Netdisco e o LibreNMS coletam por SNMP: modo e VLANs das portas, enlaces LLDP/CDP e IPs por interface ([ADR 0008](adr/0008-escopo-1.0-so-snmp.md)).
 
-- Tarefas: M5.1–M5.5 coletores, `sshexec`, concorrência e cobertura; M6.1–M6.4 `vlanpath`, findings, páginas e mapas de VLAN, histórico em Git.
-- Regras cobertas: R1, R11, R12, R13 (dupla habilitação).
-- Pré-requisito: fixtures anonimizados em `testdata/` (seção 8.2).
-- Divisão possível: se ficar grande, separar em 0.6 (coletores) e 0.7 (VLAN).
+- Tarefas: M6.1 `vlanpath` (origem no gateway observado ou declarada, percurso pelos enlaces); M6.2 findings de VLAN detectáveis por SNMP; M6.3 páginas e mapas de VLAN e da topologia L2, exportação Graphviz e draw.io; M6.4 histórico observado em YAML num repositório Git.
+- Regras cobertas: R9, R11.
+- Limite: o que o SNMP não informa (service-ports e tradução de VLAN das OLTs, bridge VLAN do RouterOS sem MIB, PPPoE e DHCP) deixa o caminho `partial`, com o motivo; origens PPPoE e DHCP entram como declaradas.
 
 ## 1.0 · Produção
 
 - Tarefas: M6.5 retenção, backup e runbook; homologação completa no laboratório; `1.0.0-rc.N` em piloto de 1 a 2 POPs; `1.0.0`.
 - Critério: R1–R13 com teste `TestR<n>_...`; restauração de backup testada; runbook revisado pelo NOC.
+
+## Futuro · Coleta direta
+
+Depois da 1.0 ([ADR 0008](adr/0008-escopo-1.0-so-snmp.md)): M5.1–M5.5, como estão em [desenvolvimento.md](desenvolvimento.md), com a dupla habilitação (R13) e a lista de comandos permitidos (R1). Pré-requisito: fixtures anonimizados em `testdata/` (seção 8.2) e acesso liberado nos equipamentos.

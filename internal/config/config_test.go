@@ -256,6 +256,11 @@ func TestValidate(t *testing.T) {
 		{"retenção da importação zero", "import: { output_dir: /tmp/x, retention_runs: 0 }\n", "import.retention_runs"},
 		{"carência de conexão curta demais", "reconcile: { link_absence_grace: 10m }\n", "reconcile.link_absence_grace"},
 		{"modo de autenticação inválido", "portal: { output_dir: /tmp/p, auth: { mode: ldap } }\n", "portal.auth.mode"},
+		{"origem de VLAN com VID inválido", "vlanpath: { origins: [{ vlan: 4095, device: RB }] }\n", "vlanpath.origins[0].vlan"},
+		{"origem de VLAN sem device", "vlanpath: { origins: [{ vlan: 10 }] }\n", "vlanpath.origins[0].device"},
+		{"origem de VLAN com tipo gateway", "vlanpath: { origins: [{ vlan: 10, device: RB, kind: gateway }] }\n", "vlanpath.origins[0].kind"},
+		{"origem de VLAN repetida", "vlanpath: { origins: [{ vlan: 10, device: RB }, { vlan: 10, device: RB }] }\n", "vlanpath.origins[1]: repetida"},
+		{"origem de VLAN repetida com espaços e tipo padrão", "vlanpath: { origins: [{ vlan: 10, device: RB }, { vlan: 10, device: \" RB \", kind: declarada }] }\n", "vlanpath.origins[1]: repetida"},
 		{"basic sem usuários", "portal: { output_dir: /tmp/p, auth: { mode: basic } }\n", "portal_users: pelo menos um usuário"},
 	}
 	for _, c := range casos {
@@ -515,4 +520,17 @@ func TestValidPortalUser(t *testing.T) {
 	for _, n := range []string{"", "a:b", "com espaço", strings.Repeat("x", 65), "joão"} {
 		assert.Error(t, ValidPortalUser(n), n)
 	}
+}
+
+func TestOrigensDeVLANDeclaradas(t *testing.T) {
+	c, err := carregar(t, mesclar(configMinima, "vlanpath: { origins: [{ vlan: 100, device: \" RB-CENTRO-01 \", interface: bridge1, kind: pppoe }, { vlan: 200, device: SW }] }\n"), segredosMinimos)
+	require.NoError(t, err)
+	assert.Equal(t, []model.VLANOrigin{
+		{VLAN: 100, Device: "RB-CENTRO-01", Interface: "bridge1", Kind: model.OriginPPPoE},
+		{VLAN: 200, Device: "SW", Kind: model.OriginDeclarada},
+	}, c.VLANPath.Declared())
+
+	c, err = carregar(t, configMinima, segredosMinimos)
+	require.NoError(t, err)
+	assert.Empty(t, c.VLANPath.Declared(), "sem origens por padrão")
 }

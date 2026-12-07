@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -53,6 +54,7 @@ type Config struct {
 	Reconcile      Reconcile   `yaml:"reconcile"`
 	Import         Import      `yaml:"import"`
 	Collectors     Collectors  `yaml:"collectors"`
+	VLANPath       VLANPath    `yaml:"vlanpath"`
 	Schedules      Schedules   `yaml:"schedules"`
 	Concurrency    Concurrency `yaml:"concurrency"`
 	Telegram       Telegram    `yaml:"telegram"`
@@ -143,6 +145,41 @@ type Reconcile struct {
 	// wireless link) fica sem ser vista antes de passar para
 	// decommissioning (M4.7). Nunca é apagada (R4).
 	LinkAbsenceGrace time.Duration `yaml:"link_absence_grace"`
+}
+
+// VLANPath configura os caminhos de VLAN (M6.1).
+type VLANPath struct {
+	// Origins são as origens que o SNMP não mostra (PPPoE, DHCP, upstream):
+	// somam-se aos gateways observados (interface de VLAN com IP).
+	Origins []VLANOrigin `yaml:"origins"`
+}
+
+// VLANOrigin é uma origem de VLAN declarada.
+type VLANOrigin struct {
+	VLAN      int    `yaml:"vlan"`
+	Device    string `yaml:"device"`
+	Interface string `yaml:"interface"`
+	Kind      string `yaml:"kind"` // pppoe, dhcp ou declarada
+}
+
+// declaredKinds são os tipos aceitos numa origem declarada; gateway é
+// sempre observado.
+var declaredKinds = []model.OriginKind{model.OriginPPPoE, model.OriginDHCP, model.OriginDeclarada}
+
+// Declared devolve as origens declaradas no formato do modelo, sem espaços
+// nas pontas e com o tipo padrão. O nome do device e da interface são
+// casados com a visão em vlanpath.Compute. Só deve ser chamada numa
+// configuração validada.
+func (v VLANPath) Declared() []model.VLANOrigin {
+	out := make([]model.VLANOrigin, 0, len(v.Origins))
+	for _, o := range v.Origins {
+		out = append(out, model.VLANOrigin{
+			VLAN:   uint16(o.VLAN), // #nosec G115 -- 1..4094 conferido em Validate
+			Device: strings.TrimSpace(o.Device), Interface: strings.TrimSpace(o.Interface),
+			Kind: model.OriginKind(cmp.Or(strings.TrimSpace(o.Kind), string(model.OriginDeclarada))),
+		})
+	}
+	return out
 }
 
 // minLinkAbsenceGrace é a menor carência para retirar uma conexão: uma
@@ -627,6 +664,25 @@ func (c *Config) Validate() error {
 		add("import.retention_runs: %d inválido (pelo menos 1)", c.Import.RetentionRuns)
 	}
 	errs = append(errs, c.Import.compile()...)
+	seenOrigin := map[model.VLANOrigin]bool{}
+	declared := c.VLANPath.Declared()
+	for i, o := range c.VLANPath.Origins {
+		if o.VLAN < 1 || o.VLAN > 4094 {
+			add("vlanpath.origins[%d].vlan: %d inválido (1 a 4094)", i, o.VLAN)
+		}
+		if strings.TrimSpace(o.Device) == "" {
+			add("vlanpath.origins[%d].device: obrigatório (nome do device como na visão)", i)
+		}
+		if k := strings.TrimSpace(o.Kind); k != "" && !slices.Contains(declaredKinds, model.OriginKind(k)) {
+			add("vlanpath.origins[%d].kind: %q inválido (pppoe, dhcp ou declarada; gateway é sempre observado)", i, k)
+		}
+		if o.VLAN >= 1 && o.VLAN <= 4094 {
+			if seenOrigin[declared[i]] {
+				add("vlanpath.origins[%d]: repetida", i)
+			}
+			seenOrigin[declared[i]] = true
+		}
+	}
 
 	errs = append(errs, c.Secrets.validate()...)
 	slices.SortFunc(errs, func(a, b error) int { return strings.Compare(a.Error(), b.Error()) })

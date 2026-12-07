@@ -34,6 +34,7 @@ func commands() []command {
 		{name: "serve", summary: "API, portal e workers", run: runServe},
 		{name: "migrate", summary: "migrações do Palantir e do River", run: runMigrate},
 		{name: "collect", summary: "coleta e imprime a observação normalizada", run: runCollect},
+		{name: "vlanpath", summary: "calcula e imprime os caminhos de VLAN a partir das fontes (só leitura)", run: runVLANPath},
 		{name: "import", summary: "cadastra no NetBox o que as fontes observam (dry-run por padrão)", run: runImport},
 		{name: "provision", summary: "provisiona um device no LibreNMS e no Netdisco", run: notImplemented("0.4")},
 		{name: "reconcile", summary: "um ciclo completo de reconciliação sob demanda", run: runReconcile},

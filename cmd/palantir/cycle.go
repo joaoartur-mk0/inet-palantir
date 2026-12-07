@@ -23,6 +23,7 @@ import (
 	portalsrc "github.com/joaoartur-mk0/inet-palantir/internal/sources/portal"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 	"github.com/joaoartur-mk0/inet-palantir/internal/topology"
+	"github.com/joaoartur-mk0/inet-palantir/internal/vlanpath"
 )
 
 // cycleOpts configura um ciclo de importação (palantir import e, na 0.5, o
@@ -242,6 +243,9 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 		topoCtx, topoCancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 		saveTopology(topoCtx, db, view, nb, res.Devices, applied.Applied, log)
 		topoCancel()
+		vlanCtx, vlanCancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		saveVLANPaths(vlanCtx, db, view, cfg.VLANPath.Declared(), log)
+		vlanCancel()
 	}
 	if opts.mode == model.Apply && db != nil && len(pending) > 0 {
 		linkCtx, linkCancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
@@ -411,6 +415,26 @@ func saveTopology(ctx context.Context, db importStore, view *model.View, nb *mod
 	if err != nil {
 		log.WarnContext(ctx, "foto da topologia não gravada; o mapa fica com a anterior", "erro", err.Error())
 	}
+}
+
+// saveVLANPaths calcula e guarda os caminhos de VLAN do ciclo (M6.1),
+// também em dry-run (é o banco do Palantir, como a foto da topologia).
+// Falha só vai para o log: ficam os caminhos do ciclo anterior e o ciclo
+// segue (R11).
+func saveVLANPaths(ctx context.Context, db importStore, view *model.View, declared []model.VLANOrigin, log *slog.Logger) {
+	if db == nil {
+		return
+	}
+	paths := vlanpath.Compute(view, declared)
+	raw, err := json.Marshal(paths)
+	if err == nil {
+		err = db.ReplaceVLANPaths(ctx, raw)
+	}
+	if err != nil {
+		log.WarnContext(ctx, "caminhos de VLAN não gravados; ficam os do ciclo anterior", "erro", err.Error())
+		return
+	}
+	log.InfoContext(ctx, "caminhos de VLAN calculados", "vlans", len(paths))
 }
 
 // trackLinkAbsence conta a ausência das conexões ativas do NetBox que a

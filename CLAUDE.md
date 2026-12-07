@@ -116,7 +116,7 @@ Detalhes e testes de cada regra em `docs/desenvolvimento.md`, seção 7.
 - **R10** — Segredos nunca em log, banco, fixture, teste ou Git. Use `config.Secret`.
 - **R11** — Falha em um equipamento não interrompe o ciclo; vira finding `collect_failed`.
 - **R12** — Concorrência e timeout por equipamento sempre configuráveis; nada de laço sem intervalo.
-- **R13** — Coleta direta (API RouterOS ou SSH) é desligada por padrão. Só conecta se `collectors.enabled`, o método em `collectors.*` e o custom field `palantir_collect` do device estiverem habilitados.
+- **R13** — Coleta direta (API RouterOS ou SSH) é desligada por padrão. Só conecta se `collectors.enabled`, o método em `collectors.*` e o custom field `palantir_collect` do device estiverem habilitados. Até a 1.0 não há coletor: só SNMP, via Netdisco e LibreNMS (ADR 0008).
 
 Se uma tarefa parecer exigir quebrar qualquer regra, pare e pergunte.
 

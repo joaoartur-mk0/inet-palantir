@@ -17,6 +17,21 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+### Funcionalidades
+
+- Caminhos de VLAN a partir dos dados SNMP (`internal/vlanpath`): origem pelo
+  IP em interface de VLAN ou declarada em `vlanpath.origins`, saltos pelos
+  links que carregam a VLAN e status `complete`, `partial`, `broken`,
+  `multi_origin` ou `no_origin`. Todo ciclo completo grava os caminhos em
+  `vlan_paths` (migração 00011) e o comando `palantir vlanpath` os imprime
+  (M6.1).
+
+### Outros
+
+- Escopo até a 1.0 só com SNMP (ADR 0008): a 0.6 passa a ser "Topologia e
+  VLANs (SNMP)" (M6.1–M6.4) e a coleta direta (M5.1–M5.5: API RouterOS, SSH,
+  Telnet) fica para depois da 1.0.
+
 ## [0.5.4] - 2026-12-07
 
 IP de gerência sempre como primário.

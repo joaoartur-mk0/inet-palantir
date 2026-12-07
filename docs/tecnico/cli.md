@@ -29,6 +29,7 @@ Referência rápida de todos os comandos, com os alvos do `make`, em [comandos.m
 | `provision` | Provisiona um device no LibreNMS e no Netdisco | 0.4 |
 | `summary` | Mostra o resumo das últimas 24 horas; com `--send`, envia como o job `daily_summary` | 0.5 (disponível) |
 | `reconcile` | Um ciclo de reconcile sob demanda: o mesmo ciclo da importação, no modo `modes.reconcile` (dry-run por padrão) | 0.5 (disponível) |
+| `vlanpath` | Calcula e imprime os caminhos de VLAN a partir do Netdisco e do LibreNMS (só leitura) | 0.6 (disponível) |
 
 Comandos previstos e ainda não entregues respondem `não implementado: previsto para a versão X` e saem com código 1.
 
@@ -187,6 +188,14 @@ palantir check [--timeout 1m] [--config ...] [--secrets ...]
 ```
 
 Faz uma leitura autenticada leve em cada ferramenta (as mesmas do `/readyz`: `GET /api/status/` no NetBox, `GET /api/v1/statistics` no Netdisco e `GET /api/v0/ping` no LibreNMS), ao mesmo tempo, e mostra uma linha por ferramenta: `ok`, `credencial recusada` (401 ou 403), `rota não encontrada, confira a URL` (404), `erro` (outro HTTP) ou `inacessível` (rede, DNS, timeout). Com `netdisco.auth: login`, confere também usuário e senha (faz um `POST /login`; ver a nota sobre chaves em `docs/apis/netdisco/README.md`). `--timeout` (padrão `1m`) limita o teste inteiro. Sai com código 1 se alguma falhar. Só lê.
+
+## vlanpath
+
+```
+palantir vlanpath [--vlan N]... [--format text|json] [--timeout 10m] [--config ...] [--secrets ...]
+```
+
+Lê o Netdisco e o LibreNMS, mescla como o ciclo (R9) e imprime os caminhos de VLAN calculados pelo `internal/vlanpath` (M6.1), com as origens de `vlanpath.origins` ([configuracao.md](configuracao.md#origens-de-vlan-m61)). Por VLAN: status (`complete`, `partial`, `broken`, `multi_origin`, `no_origin`), origens, saltos (device, interface de entrada e de saída, `tagged` ou `sem tag`; "não informa VLANs" quando o outro lado não informa), devices não alcançados e motivos. `--vlan` (repetível) filtra; `--format json` imprime os mesmos campos gravados em `vlan_paths`. A saída é estável: duas leituras das mesmas fontes dão o mesmo texto. Não grava nada, nem no banco do Palantir; os caminhos gravados são os do último ciclo completo. Fonte que falha: imprime o que conseguiu e sai com código 1.
 
 ## summary
 

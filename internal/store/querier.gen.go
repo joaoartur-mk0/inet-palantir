@@ -80,6 +80,7 @@ type Querier interface {
 	ListPendingItems(ctx context.Context, arg ListPendingItemsParams) ([]PendingItem, error)
 	// Todos os cadastros do portal, ativos primeiro.
 	ListPortalDevices(ctx context.Context) ([]PortalDevice, error)
+	ListVLANPaths(ctx context.Context) ([]ListVLANPathsRow, error)
 	// Registra as conexões não vistas neste ciclo; a primeira ausência fica.
 	MarkLinksAbsent(ctx context.Context, keys []string) error
 	// Fecha uma pendência aprovada e gravada no NetBox.
@@ -98,6 +99,10 @@ type Querier interface {
 	// recente: o mapa mostra o estado de agora, e o banco não cresce a cada
 	// ciclo.
 	ReplaceTopologySnapshot(ctx context.Context, arg ReplaceTopologySnapshotParams) error
+	// Caminhos de VLAN (tarefa M6.1). Cada ciclo completo troca o conjunto
+	// inteiro numa só instrução: o que não veio no ciclo sai, o resto é
+	// regravado. É o banco do Palantir; nada vai para fora (R2 não se aplica).
+	ReplaceVLANPaths(ctx context.Context, paths []byte) error
 	// Fecha a pendência aberta de @kind para o objeto, sem decisão humana: o
 	// motivo deixou de existir (ex.: o device ganhou a tag monitorar).
 	ResolvePendingItem(ctx context.Context, arg ResolvePendingItemParams) (int64, error)
