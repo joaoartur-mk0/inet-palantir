@@ -25,6 +25,8 @@ Na atualização para a 0.5.2, acrescente **cable bundle** (DCIM) e **wireless l
 
 Na atualização para a 0.5.3, a migração 00010 (`portal_devices`) é aplicada pelo `palantir migrate` da instalação; o token não precisa de permissão nova. O cadastro pelo portal grava no modo `modes.approve_pending` (dry-run por padrão).
 
+Na atualização para a 0.5.4, não há migração nem permissão nova. No primeiro ciclo em apply, os devices cujo IP de gerência nenhuma fonte informa numa interface ganham a interface virtual `mgmt` com esse IP como primário.
+
 Os **sites** também são manuais. O resto do cadastro base (custom fields, tags, fabricantes, platforms e roles) é criado pelo `palantir netbox-init` depois da instalação, com um token de administrador que não é gravado.
 
 ## Webhook no NetBox (manual)
