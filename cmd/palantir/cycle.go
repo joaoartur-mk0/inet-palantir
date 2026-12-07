@@ -19,6 +19,7 @@ import (
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/normalize"
 	"github.com/joaoartur-mk0/inet-palantir/internal/sources"
+	"github.com/joaoartur-mk0/inet-palantir/internal/sources/netbox"
 	portalsrc "github.com/joaoartur-mk0/inet-palantir/internal/sources/portal"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 	"github.com/joaoartur-mk0/inet-palantir/internal/topology"
@@ -180,7 +181,7 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	}
 	// Os cadastros do portal (M4.8) entram depois das fontes: só o que
 	// nenhuma delas enxerga vira device observado pela fonte portal.
-	declared, pobs := portalDevices(ctx, db, opts.portalExtra, obs, scope, log)
+	declared, pobs, pending := portalDevices(ctx, db, opts.portalExtra, obs, scope, log)
 	if pobs != nil {
 		obs = append(obs, pobs)
 	}
@@ -242,6 +243,11 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 		saveTopology(topoCtx, db, view, nb, res.Devices, applied.Applied, log)
 		topoCancel()
 	}
+	if opts.mode == model.Apply && db != nil && len(pending) > 0 {
+		linkCtx, linkCancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		linkPortalDevices(linkCtx, db, pending, &cycleResult{res: res, applied: applied, view: view, nb: nb}, clients.netbox.Journal, log)
+		linkCancel()
+	}
 	var dbErr error
 	var runID int64
 	if db != nil {
@@ -271,7 +277,9 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 // foi criado fica de fora: o que ele declara só vale na criação, e o
 // device do NetBox segue o observado. Falha na leitura só vai para o log:
 // sem os cadastros, o ciclo segue como antes (R11) e nada é apagado (R4).
-func portalDevices(ctx context.Context, db importStore, extra []portalsrc.Device, obs []*model.Observation, scope sources.Scope, log *slog.Logger) (map[netip.Addr]importer.Declared, *model.Observation) {
+// pending são as linhas do banco no escopo, para linkPortalDevices.
+func portalDevices(ctx context.Context, db importStore, extra []portalsrc.Device, obs []*model.Observation, scope sources.Scope,
+	log *slog.Logger) (declared map[netip.Addr]importer.Declared, pobs *model.Observation, pending []store.PortalDevice) {
 	var rows []store.PortalDevice
 	if db != nil {
 		var err error
@@ -281,23 +289,71 @@ func portalDevices(ctx context.Context, db importStore, extra []portalsrc.Device
 		}
 	}
 	devs := make([]portalsrc.Device, 0, len(rows)+len(extra))
-	add := func(d portalsrc.Device) {
+	add := func(d portalsrc.Device) bool {
 		if scope.Match(d.Name, d.IP) || scope.Match(portalsrc.DefaultName(d.IP), d.IP) {
 			devs = append(devs, d)
+			return true
 		}
+		return false
 	}
 	for _, r := range rows {
-		if r.NetboxID == nil {
-			add(portalDevice(r))
+		if r.NetboxID == nil && add(portalDevice(r)) {
+			pending = append(pending, r)
 		}
 	}
 	for _, d := range extra {
 		add(d)
 	}
 	if len(devs) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
-	return portalsrc.Declared(devs), portalsrc.Observation(devs, obs, time.Now())
+	return portalsrc.Declared(devs), portalsrc.Observation(devs, obs, time.Now()), pending
+}
+
+// portalJournal registra no journal de um device do NetBox.
+type portalJournal func(ctx context.Context, deviceID int, kind, msg string, mode model.Mode) error
+
+// linkPortalDevices liga cada cadastro pendente ao device do NetBox com o
+// IP dele depois da gravação, qualquer que seja o ciclo (o do cadastro, o
+// reconcile agendado, a aprovação de uma pendência): o device criado
+// neste ciclo ganha o journal do cadastro; um device que já existia só é
+// vinculado. Ligado, o cadastro sai da fonte portal e o device segue o
+// NetBox e o observado (R5). Só em apply; falhas vão para o log e o
+// próximo ciclo tenta de novo.
+func linkPortalDevices(ctx context.Context, db importStore, pending []store.PortalDevice, r *cycleResult, journal portalJournal, log *slog.Logger) {
+	for _, row := range pending {
+		f := findDevice(r, row.MgmtIp)
+		created := 0
+		if f.name != "" {
+			created = r.applied.Created[model.RefKey(model.KindDevice, f.name)]
+		}
+		id := created
+		if id == 0 {
+			id = f.existing
+		}
+		if id == 0 && f.name != "" && r.nb != nil {
+			id = netboxIDOf(r.nb, f.name) // casou pelo nome (device sem IP primário)
+		}
+		if id == 0 {
+			continue
+		}
+		n32, err := int32Of(id)
+		if err == nil {
+			err = db.SetPortalDeviceNetBoxID(ctx, store.SetPortalDeviceNetBoxIDParams{NetboxID: &n32, ID: row.ID})
+		}
+		if err != nil {
+			log.WarnContext(ctx, "vincular o cadastro do portal ao device do netbox", "cadastro", row.ID, "netbox_id", id, "erro", err.Error())
+			continue
+		}
+		log.InfoContext(ctx, "cadastro do portal vinculado ao device do netbox", "cadastro", row.ID, "device", f.name, "netbox_id", id, "criado", created > 0)
+		if created == 0 {
+			continue
+		}
+		msg := fmt.Sprintf("Cadastrado por %s no Palantir (cadastro #%d do portal), perfil %s.", row.CreatedBy, row.ID, row.CredentialProfile)
+		if jerr := journal(ctx, created, netbox.JournalInfo, msg, model.Apply); jerr != nil {
+			log.WarnContext(ctx, "journal do cadastro no netbox", "device", f.name, "erro", jerr.Error())
+		}
+	}
 }
 
 // portalDevice converte a linha do banco.

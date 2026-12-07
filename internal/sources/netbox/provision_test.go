@@ -94,3 +94,16 @@ func TestDevicesWithIP(t *testing.T) {
 	assert.Contains(t, query, "address=192.0.2.10")
 	assert.Equal(t, []int{11}, ids, "só interfaces de device")
 }
+
+func TestDevicesNamed(t *testing.T) {
+	var query string
+	s := newStore(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.RawQuery
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"count":1,"results":[{"id":42,"name":"SW-X","device_type":{"id":1,"manufacturer":{"id":1,"name":"H","slug":"h"},"model":"M","slug":"m"},"role":{"id":1,"name":"S","slug":"s"},"site":{"id":1,"name":"P","slug":"p"},"status":{"value":"active","label":"Active"}}]}`))
+	}))
+	ids, err := s.DevicesNamed(t.Context(), "sw-x")
+	require.NoError(t, err)
+	assert.Contains(t, query, "name__ie=sw-x")
+	assert.Equal(t, []int{42}, ids)
+}

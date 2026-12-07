@@ -10,7 +10,7 @@ Uma versão é lançada quando todas as tarefas dela estão prontas, `make check
 | 0.2 | Visão observada | M1.1–M1.5 | lançada (v0.2.0, 2026-11-11) |
 | 0.3 | Importação inicial | M2.1–M2.5, M0.5 | lançada (v0.3.0, 2026-11-23) |
 | 0.4 | Provisionamento | M3.1–M3.5 | lançada (v0.4.0, 2026-11-30) |
-| 0.5 | Reconciliação e portal | M4.1–M4.7 | lançada (v0.5.0, 2026-12-01; v0.5.1 e v0.5.2, 2026-12-02) |
+| 0.5 | Reconciliação e portal | M4.1–M4.8 | lançada (v0.5.0, 2026-12-01; v0.5.1 e v0.5.2, 2026-12-02); M4.8 em andamento para a 0.5.3 |
 | 0.6 | Coleta direta e caminhos de VLAN | M5.1–M5.5, M6.1–M6.4 | planejada |
 | 1.0 | Produção | M6.5, device types detalhados, homologação, `1.0.0-rc.N` | planejada |
 
@@ -53,7 +53,7 @@ O NetBox passa a comandar o LibreNMS e o Netdisco.
 
 Fecha o ciclo observado x pretendido, com o portal onde as pendências são decididas.
 
-- Tarefas: M4.1 `reconcile`; M4.2 portal e autenticação, com uma área de gerência (estado das fontes, teste de conexão e troca de credenciais, sobre a mesma lógica de `palantir check` e `palantir secret`); M4.3 aprovação e exceção; M4.4 mapa físico; M4.5 resumo diário; M4.6 divergências da importação no PostgreSQL (ADR 0007); M4.7 conexões no NetBox (wireless links, cable bundles e retirada das conexões ausentes, na 0.5.2).
+- Tarefas: M4.1 `reconcile`; M4.2 portal e autenticação, com uma área de gerência (estado das fontes, teste de conexão e troca de credenciais, sobre a mesma lógica de `palantir check` e `palantir secret`); M4.3 aprovação e exceção; M4.4 mapa físico; M4.5 resumo diário; M4.6 divergências da importação no PostgreSQL (ADR 0007); M4.7 conexões no NetBox (wireless links, cable bundles e retirada das conexões ausentes, na 0.5.2); M4.8 cadastro de devices e de perfis de credencial pelo portal (na 0.5.3).
 - Regras cobertas: R4, R5.
 - Uso: pendências, aprovação com auditoria, mapa físico e resumo no Telegram.
 

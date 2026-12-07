@@ -89,13 +89,15 @@ type registryEnv struct {
 	journals []string
 	nbIPs    map[netip.Addr]int // IPs que já estão em devices do NetBox
 	nbDevs   map[int]*model.Device
-	created  bool // o ciclo cria o device
+	nbNames  map[string]int // nomes que já estão no NetBox
+	linked   int            // device existente que o ciclo vincula (0: nenhum)
+	created  bool           // o ciclo cria o device
 	logs     *bytes.Buffer
 }
 
 func newRegistryEnv(t *testing.T, mode model.Mode) *registryEnv {
 	t.Helper()
-	e := &registryEnv{db: &fakeRegistryDB{}, nbIPs: map[netip.Addr]int{}, nbDevs: map[int]*model.Device{}, created: true, logs: &bytes.Buffer{}}
+	e := &registryEnv{db: &fakeRegistryDB{}, nbIPs: map[netip.Addr]int{}, nbDevs: map[int]*model.Device{}, nbNames: map[string]int{}, created: true, logs: &bytes.Buffer{}}
 	e.g = &registry{
 		db: e.db, mode: mode, log: slog.New(slog.NewJSONHandler(e.logs, nil)),
 		profiles: []string{"padrao-huawei", "padrao-mikrotik"},
@@ -108,6 +110,12 @@ func newRegistryEnv(t *testing.T, mode model.Mode) *registryEnv {
 		},
 		existing: func(_ context.Context, ip netip.Addr) ([]int, error) {
 			if id, ok := e.nbIPs[ip]; ok {
+				return []int{id}, nil
+			}
+			return nil, nil
+		},
+		named: func(_ context.Context, name string) ([]int, error) {
+			if id, ok := e.nbNames[name]; ok {
 				return []int{id}, nil
 			}
 			return nil, nil
@@ -136,6 +144,18 @@ func newRegistryEnv(t *testing.T, mode model.Mode) *registryEnv {
 			}
 			r.view.Devices = []model.Device{{Name: name, MgmtIP: d.IP}}
 			res.Devices[name] = name
+			// O ciclo liga o cadastro ao device (linkPortalDevices).
+			link := func(id int) {
+				for i := range e.db.rows {
+					if e.db.rows[i].MgmtIp == d.IP && e.db.rows[i].NetboxID == nil && m == model.Apply {
+						e.db.rows[i].NetboxID = new(int32(id)) // #nosec G115 -- ids pequenos do teste
+					}
+				}
+			}
+			if e.linked > 0 {
+				link(e.linked)
+				return r, nil
+			}
 			if !e.created {
 				res.Unresolved = []importer.Unresolved{{Kind: importer.UnresolvedNoRole, Key: name, Detail: "nenhuma regra de import.roles casa"}}
 				return r, nil
@@ -153,6 +173,7 @@ func newRegistryEnv(t *testing.T, mode model.Mode) *registryEnv {
 			}
 			if m == model.Apply {
 				r.applied.Created = map[string]int{model.RefKey(model.KindDevice, name): 77}
+				link(77)
 			}
 			return r, nil
 		},
@@ -220,8 +241,7 @@ func TestCadastroEmApplyCriaERegistraOID(t *testing.T) {
 	assert.Equal(t, "chefe", e.db.rows[0].CreatedBy)
 	require.Len(t, e.cycles, 1)
 	assert.Empty(t, e.cycles[0], "em apply o ciclo lê o cadastro do banco")
-	require.Len(t, e.journals, 1)
-	assert.Contains(t, e.journals[0], "Cadastrado por chefe")
+	assert.Empty(t, e.journals, "o journal do cadastro é do ciclo (linkPortalDevices)")
 
 	row, err := e.g.Get(t.Context(), 1)
 	require.NoError(t, err)
@@ -426,4 +446,31 @@ func TestEscolhasDoCadastro(t *testing.T) {
 	assert.Equal(t, []string{"padrao-huawei", "padrao-mikrotik"}, ch.Profiles)
 	assert.Contains(t, ch.Platforms, "huawei-vrp")
 	assert.Equal(t, "pop-centro", ch.Sites[0].Slug)
+}
+
+func TestCadastroComNomeDeOutroDeviceRecusado(t *testing.T) {
+	e := newRegistryEnv(t, model.Apply)
+	e.nbNames["SW-CENTRO-01"] = 5
+	in := novoSW
+	in.Name = "SW-CENTRO-01"
+	_, err := e.g.Create(t.Context(), in, "chefe")
+	assert.Equal(t, http.StatusConflict, statusOf(t, err))
+	assert.Empty(t, e.db.rows)
+	assert.Empty(t, e.cycles)
+
+	// Sem nome, vale o derivado do IP.
+	e.nbNames["DEV-192-0-2-77"] = 6
+	_, err = e.g.Create(t.Context(), novoSW, "chefe")
+	assert.Equal(t, http.StatusConflict, statusOf(t, err))
+}
+
+func TestCadastroVinculadoADeviceExistente(t *testing.T) {
+	e := newRegistryEnv(t, model.Apply)
+	e.linked = 31
+	msg, err := e.g.Create(t.Context(), novoSW, "chefe")
+	require.NoError(t, err)
+	assert.Contains(t, msg, "vinculado")
+	require.NotNil(t, e.db.rows[0].NetboxID)
+	assert.EqualValues(t, 31, *e.db.rows[0].NetboxID)
+	assert.False(t, e.db.rows[0].RetiredAt.Valid, "o cadastro fica, ligado ao device")
 }

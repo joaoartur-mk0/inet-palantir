@@ -275,3 +275,20 @@ func TestPerfilRecusadoNaoReinicia(t *testing.T) {
 	case <-time.After(50 * time.Millisecond):
 	}
 }
+
+func TestFormularioDoPerfilVemPreenchido(t *testing.T) {
+	e := newManageEnv(t, true)
+	w := e.do(t, http.MethodGet, "/gerencia/perfil?nome=padrao-rb", "chefe", nil, nil)
+	require.Equal(t, http.StatusOK, w.Code)
+	body := w.Body.String()
+	assert.Contains(t, body, `name="snmp" value="1" checked`)
+	assert.Contains(t, body, `name="routeros" value="1" checked`)
+	assert.NotContains(t, body, `name="ssh" value="1" checked`)
+	assert.Contains(t, body, `name="routeros_usuario" placeholder="usuário" maxlength="256" value="palantir"`)
+	assert.Contains(t, body, "em branco mantém")
+
+	assert.Equal(t, http.StatusNotFound, e.do(t, http.MethodGet, "/gerencia/perfil?nome=outro", "chefe", nil, nil).Code)
+	assert.Equal(t, http.StatusForbidden, e.do(t, http.MethodGet, "/gerencia/perfil?nome=padrao-rb", "fulano", nil, nil).Code)
+	page := e.do(t, http.MethodGet, "/gerencia", "chefe", nil, nil).Body.String()
+	assert.Contains(t, page, `hx-get="/gerencia/perfil?nome=padrao-rb"`)
+}

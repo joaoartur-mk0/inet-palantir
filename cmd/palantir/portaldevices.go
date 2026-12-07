@@ -55,8 +55,10 @@ type registry struct {
 	profiles []string // perfis de credencial carregados pelo serve
 	// catalog lê sites, roles e platforms do NetBox.
 	catalog func(ctx context.Context) (model.Catalog, error)
-	// existing devolve os devices do NetBox que já têm o IP.
+	// existing devolve os devices do NetBox que já têm o IP; named, os
+	// que já têm o nome.
 	existing func(ctx context.Context, ip netip.Addr) ([]int, error)
+	named    func(ctx context.Context, name string) ([]int, error)
 	// device lê um device do NetBox pelo id (nil se não existe).
 	device func(ctx context.Context, id int) (*model.Device, error)
 	// cycle roda o ciclo da importação só do IP; extra é o cadastro ainda
@@ -203,15 +205,22 @@ func hasSlug(items []model.CatalogItem, slug string) bool {
 	return slices.ContainsFunc(items, func(i model.CatalogItem) bool { return i.Slug == slug })
 }
 
-// notInNetBox: 409 se o IP já está num device do NetBox. O Palantir não
-// cria outro (R3); o existente segue o observado (R5).
-func (g *registry) notInNetBox(ctx context.Context, ip netip.Addr) error {
-	ids, err := g.existing(ctx, ip)
+// notInNetBox: 409 se o IP ou o nome já estão num device do NetBox. O
+// Palantir não cria outro (R3), e um nome repetido faria a importação
+// casar com o device errado; o existente segue o observado (R5).
+func (g *registry) notInNetBox(ctx context.Context, v validated) error {
+	ids, err := g.existing(ctx, v.ip)
 	if err != nil {
-		return fmt.Errorf("procurar o IP %s no netbox: %w", ip, err)
+		return fmt.Errorf("procurar o IP %s no netbox: %w", v.ip, err)
 	}
 	if len(ids) > 0 {
-		return decisionErr(http.StatusConflict, "o IP %s já está no device %d do NetBox; o cadastro não cria outro (R3)", ip, ids[0])
+		return decisionErr(http.StatusConflict, "o IP %s já está no device %d do NetBox; o cadastro não cria outro (R3)", v.ip, ids[0])
+	}
+	if ids, err = g.named(ctx, v.label()); err != nil {
+		return fmt.Errorf("procurar o nome %s no netbox: %w", v.label(), err)
+	}
+	if len(ids) > 0 {
+		return decisionErr(http.StatusConflict, "o nome %s já é do device %d do NetBox; escolha outro nome", v.label(), ids[0])
 	}
 	return nil
 }
@@ -240,6 +249,10 @@ func uniqueViolation(err error) bool {
 // Em dry-run, nada é gravado: o ciclo roda com o cadastro em memória e a
 // resposta diz o que seria criado (R2).
 func (g *registry) Create(ctx context.Context, in portal.DeviceInput, user string) (string, error) {
+	// Prazo da ação inteira, da validação à gravação; ela não é cancelada
+	// se o navegador fechar no meio (o ciclo pararia no meio da gravação).
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), approvalTimeout)
+	defer cancel()
 	v, err := g.validate(ctx, in)
 	if err != nil {
 		return "", err
@@ -247,11 +260,9 @@ func (g *registry) Create(ctx context.Context, in portal.DeviceInput, user strin
 	if err := g.notRegistered(ctx, v.ip, 0); err != nil {
 		return "", err
 	}
-	if err := g.notInNetBox(ctx, v.ip); err != nil {
+	if err := g.notInNetBox(ctx, v); err != nil {
 		return "", err
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), approvalTimeout)
-	defer cancel()
 	if g.mode != model.Apply {
 		return g.preview(ctx, v, user, fmt.Sprintf("o device %s", v.label()))
 	}
@@ -286,9 +297,11 @@ func (g *registry) preview(ctx context.Context, v validated, user, what string) 
 		f.name, orDash(ch[model.FieldSite]), orDash(ch[model.FieldRole]), v.profile, platformWarning(v.platform)), err), nil
 }
 
-// materialize roda o ciclo em apply depois de gravar o cadastro e registra
-// o device criado. Se o device ainda não pôde ser criado, o cadastro fica
-// pendente: os próximos ciclos o tentam de novo.
+// materialize roda o ciclo em apply depois de gravar o cadastro. O próprio
+// ciclo liga o cadastro ao device do IP e registra o journal
+// (linkPortalDevices); aqui só se lê o resultado. Se o device ainda não
+// pôde ser criado, o cadastro fica pendente e os próximos ciclos o tentam
+// de novo.
 func (g *registry) materialize(ctx context.Context, id int64, v validated, user, verb string) (string, error) {
 	pending := fmt.Sprintf("cadastro #%d %s; o device %s ainda não foi criado no NetBox", id, verb, v.label())
 	r, err := g.cycle(ctx, v.ip.String(), nil, g.mode)
@@ -299,38 +312,17 @@ func (g *registry) materialize(ctx context.Context, id int64, v validated, user,
 		return pending + ": " + err.Error(), nil
 	}
 	f := findDevice(r, v.ip)
-	devID := 0
-	if f.name != "" {
-		devID = r.applied.Created[model.RefKey(model.KindDevice, f.name)]
-	}
-	if devID == 0 {
-		if nbID := f.existing; nbID > 0 {
-			// Outro caminho criou o device com o IP antes deste ciclo (R3).
-			if _, rerr := g.db.RetirePortalDevice(ctx, store.RetirePortalDeviceParams{UserName: &user, ID: id}); rerr != nil {
-				g.log.WarnContext(ctx, "encerrar cadastro de device já existente", "cadastro", id, "erro", rerr.Error())
-			}
-			return "", decisionErr(http.StatusConflict, "o IP %s já está no device %d do NetBox; o cadastro #%d foi encerrado (R3)", v.ip, nbID, id)
-		}
+	row, rerr := g.db.GetPortalDevice(ctx, id)
+	if rerr != nil || row.NetboxID == nil {
 		return withWarnings(pending+": "+f.why(r)+"; resolva em Pendências", err), nil
 	}
-	n32, cerr := int32Of(devID)
-	if cerr == nil {
-		cerr = g.db.SetPortalDeviceNetBoxID(ctx, store.SetPortalDeviceNetBoxIDParams{NetboxID: &n32, ID: id})
+	nbID := int(*row.NetboxID)
+	if f.name == "" || r.applied.Created[model.RefKey(model.KindDevice, f.name)] != nbID {
+		g.log.InfoContext(ctx, "cadastro do portal vinculado a device existente", "usuario", user, "cadastro", id, "netbox_id", nbID)
+		return withWarnings(fmt.Sprintf("o IP %s já está no device %d do NetBox; o cadastro #%d foi vinculado a ele (R3)", v.ip, nbID, id), err), nil
 	}
-	if cerr != nil {
-		g.log.WarnContext(ctx, "registrar o id do device criado no cadastro", "cadastro", id, "netbox_id", devID, "erro", cerr.Error())
-	}
-	msg := fmt.Sprintf("Cadastrado por %s no Palantir (cadastro #%d do portal), perfil %s.", user, id, v.profile)
-	jerr := g.journal(ctx, devID, msg, g.mode)
-	if jerr != nil {
-		g.log.WarnContext(ctx, "journal do cadastro no netbox", "device", f.name, "erro", jerr.Error())
-	}
-	g.log.InfoContext(ctx, "device do portal criado no netbox", "usuario", user, "cadastro", id, "device", f.name, "netbox_id", devID)
-	out := fmt.Sprintf("device %s criado no NetBox (id %d) com o perfil %s", f.name, devID, v.profile)
-	if jerr != nil {
-		out += "; o registro no journal falhou (veja o log)"
-	}
-	return withWarnings(out+platformWarning(v.platform), err), nil
+	g.log.InfoContext(ctx, "device do portal criado no netbox", "usuario", user, "cadastro", id, "device", f.name, "netbox_id", nbID)
+	return withWarnings(fmt.Sprintf("device %s criado no NetBox (id %d) com o perfil %s", f.name, nbID, v.profile)+platformWarning(v.platform), err), nil
 }
 
 func int32Of(n int) (int32, error) {
@@ -437,6 +429,10 @@ func netboxIDOf(nb *model.Intended, name string) int {
 // criado: só perfil, platform e descrição, gravados direto no device do
 // NetBox; nome, site, role, IP e modelo seguem o NetBox e o observado (R5).
 func (g *registry) Update(ctx context.Context, id int64, in portal.DeviceInput, user string) (string, error) {
+	// Prazo da ação inteira, da validação à gravação; ela não é cancelada
+	// se o navegador fechar no meio (o ciclo pararia no meio da gravação).
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), approvalTimeout)
+	defer cancel()
 	row, err := g.row(ctx, id)
 	if err != nil {
 		return "", err
@@ -456,14 +452,12 @@ func (g *registry) Update(ctx context.Context, id int64, in portal.DeviceInput, 
 			return "", err
 		}
 	}
-	if err := g.notInNetBox(ctx, v.ip); err != nil {
+	if err := g.notInNetBox(ctx, v); err != nil {
 		return "", err
 	}
 	if g.mode != model.Apply {
 		return fmt.Sprintf("dry-run (modes.approve_pending): o cadastro #%d (%s) seria alterado e o ciclo rodaria de novo; nada foi gravado", id, v.label()), nil
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), approvalTimeout)
-	defer cancel()
 	_, err = g.db.UpdatePortalDevice(ctx, store.UpdatePortalDeviceParams{MgmtIp: v.ip, Name: nonEmpty(v.name),
 		Platform: nonEmpty(v.platform), Model: nonEmpty(v.model), Site: nonEmpty(v.site), Role: nonEmpty(v.role),
 		CredentialProfile: v.profile, Description: nonEmpty(v.description), UserName: user, ID: id})
@@ -545,8 +539,6 @@ func (g *registry) updateCreated(ctx context.Context, row store.PortalDevice, in
 	if g.mode != model.Apply {
 		return fmt.Sprintf("dry-run (modes.approve_pending): o device %s teria %s alterados; nada foi gravado", dev.Name, strings.Join(fields, ", ")), nil
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), approvalTimeout)
-	defer cancel()
 	if _, err := g.apply(ctx, plan, g.mode); err != nil {
 		return "", fmt.Errorf("alterar o device %s no netbox: %w", dev.Name, err)
 	}
@@ -568,6 +560,10 @@ func (g *registry) updateCreated(ctx context.Context, row store.PortalDevice, in
 // Retire encerra o cadastro. Device já criado passa a decommissioning no
 // NetBox (nunca é apagado, R4) e assim fica, mesmo se continuar observado.
 func (g *registry) Retire(ctx context.Context, id int64, user string) (string, error) {
+	// Prazo da ação inteira, da validação à gravação; ela não é cancelada
+	// se o navegador fechar no meio (o ciclo pararia no meio da gravação).
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), approvalTimeout)
+	defer cancel()
 	row, err := g.row(ctx, id)
 	if err != nil {
 		return "", err
@@ -602,8 +598,6 @@ func (g *registry) Retire(ctx context.Context, id int64, user string) (string, e
 		}
 		return fmt.Sprintf("dry-run (modes.approve_pending): o cadastro #%d (%s) seria encerrado; nada foi gravado", id, label), nil
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), approvalTimeout)
-	defer cancel()
 	out := fmt.Sprintf("cadastro #%d (%s) encerrado", id, label)
 	if len(plan.Changes) > 0 {
 		if _, err := g.apply(ctx, plan, g.mode); err != nil {
@@ -633,6 +627,7 @@ func newRegistry(cfg *config.Config, db registryStore, nb *netbox.Store,
 		profiles: slices.Sorted(maps.Keys(cfg.Secrets.CredentialProfiles)),
 		catalog:  nb.Catalog,
 		existing: nb.DevicesWithIP,
+		named:    nb.DevicesNamed,
 		device:   nb.Device,
 		cycle:    run,
 		apply:    nb.Apply,

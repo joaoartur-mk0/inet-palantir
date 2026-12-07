@@ -106,6 +106,14 @@ func TestPerfilCriaOMapaQuandoFalta(t *testing.T) {
 	assert.Equal(t, "c", perfis(t, out)["p"].SNMP.Community.Reveal())
 }
 
+func TestPerfilComMapaVazioNoArquivo(t *testing.T) {
+	raw := []byte("netbox_token: \"x\"\ncredential_profiles: # perfis do NOC\n#  antigo:\n#    snmp: { version: v2c }\n")
+	out, err := updateProfileText(raw, portal.ProfileInput{Name: "p", SSH: &portal.BlockInput{User: "u", Secret: "s"}})
+	require.NoError(t, err)
+	assert.Equal(t, "u", perfis(t, out)["p"].SSH.User)
+	assert.Contains(t, string(out), "# perfis do NOC")
+}
+
 func TestR10_PerfilGravadoValidaAntesENaoVaza(t *testing.T) {
 	cfgPath, secPath := arquivosSecret(t)
 	fs := &fileSecrets{config: cfgPath, secrets: secPath}

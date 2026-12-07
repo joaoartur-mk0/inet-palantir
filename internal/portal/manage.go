@@ -161,6 +161,7 @@ func (m *Manage) register(g *gin.RouterGroup, h *Handler) {
 	a.POST("/gerencia/reconcile", m.requireCSRF(false), m.reconcileForm)
 	a.POST("/gerencia/credencial", m.requireCSRF(false), m.setSecret)
 	a.POST("/gerencia/perfil", m.requireCSRF(false), m.setProfile)
+	a.GET("/gerencia/perfil", func(c *gin.Context) { m.profileForm(c, h) })
 	a.POST("/api/v1/run/reconcile", m.requireCSRF(true), m.reconcileAPI)
 	if h.Decider != nil {
 		m.registerDecisions(a, h)
@@ -176,6 +177,7 @@ type managePage struct {
 	ProfilesOn bool
 	Profiles   []Profile
 	ProfileErr string
+	NewProfile Profile // formulário de perfil novo (vazio)
 }
 
 func (m *Manage) page(c *gin.Context, h *Handler) {
@@ -346,6 +348,32 @@ func (m *Manage) setProfile(c *gin.Context) {
 	}
 	message(c, http.StatusOK, fmt.Sprintf("perfil %s gravado; o Palantir reinicia em instantes para usá-lo", in.Name))
 	m.restart(ctx, user)
+}
+
+// profileForm é o trecho com o formulário do perfil ?nome=, preenchido
+// com as formas de conexão que ele já tem (nunca o segredo, R10): editar
+// sem marcar uma delas a tiraria do perfil.
+func (m *Manage) profileForm(c *gin.Context, h *Handler) {
+	if m.Profiles == nil {
+		message(c, http.StatusServiceUnavailable, "edição de perfis desligada neste serviço")
+		return
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), queryLimit)
+	defer cancel()
+	list, err := m.Profiles.Profiles(ctx)
+	if err != nil {
+		m.Log.ErrorContext(c.Request.Context(), "portal: ler perfis de credencial", "erro", err.Error())
+		message(c, http.StatusInternalServerError, "não foi possível ler os perfis; veja o log do serviço")
+		return
+	}
+	name := c.Query("nome")
+	for _, p := range list {
+		if p.Name == name {
+			h.fragment(c, "perfil_form", p)
+			return
+		}
+	}
+	message(c, http.StatusNotFound, "perfil "+name+" não existe")
 }
 
 // restart agenda um único reinício do serviço.

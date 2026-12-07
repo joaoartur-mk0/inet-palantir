@@ -341,6 +341,16 @@ func (p *planner) tags() {
 	}
 }
 
+// baseTag cria, se faltar, uma das tags base, com o nome, a cor e a
+// descrição do netbox-init.
+func (p *planner) baseTag(slug string) {
+	for _, t := range model.BaseTags() {
+		if t.Slug == slug {
+			p.createBase(model.KindTag, t.Slug, map[string]string{model.FieldName: t.Name, "color": t.Color, model.FieldDescription: t.Description})
+		}
+	}
+}
+
 var reSlug = regexp.MustCompile(`[^a-z0-9]+`)
 
 func slugify(s string) string {
@@ -689,6 +699,7 @@ func (p *planner) createDevice(d *model.Device) {
 	}
 	if declared && d.MgmtIP.IsValid() {
 		by := "cadastro de " + decl.By + " no portal"
+		p.baseTag(model.TagMonitor) // criada pelo netbox-init; garantida se faltar
 		c(model.FieldCredentialProfile, "", decl.Profile, by)
 		c(model.FieldDescription, "", decl.Description, by)
 		c(model.FieldTags, "", model.TagImported+","+model.TagMonitor, "objeto criado pela importação; monitorar pelo "+by)

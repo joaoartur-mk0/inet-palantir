@@ -15,6 +15,7 @@ import (
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+	"github.com/joaoartur-mk0/inet-palantir/internal/normalize"
 )
 
 // MgmtInterface é a interface criada para o IP de gerência de um device
@@ -65,12 +66,13 @@ func Observation(devs []Device, others []*model.Observation, at time.Time) *mode
 		}
 		seen[d.IP] = true // dois cadastros com o mesmo IP não chegam aqui (índice único)
 		name := d.name()
+		ifName := normalize.CanonicalIfName(d.Platform, MgmtInterface)
 		obs.Devices = append(obs.Devices, model.Device{
 			Name: name, Platform: d.Platform, Model: d.Model, MgmtIP: d.IP, Origin: model.OriginPortal,
 		})
-		obs.Interfaces = append(obs.Interfaces, model.Interface{Device: name, Name: MgmtInterface, Type: "virtual"})
+		obs.Interfaces = append(obs.Interfaces, model.Interface{Device: name, Name: ifName, Type: "virtual"})
 		obs.IPs = append(obs.IPs, model.IPAddr{
-			Device: name, Interface: MgmtInterface, Address: netip.PrefixFrom(d.IP, d.IP.BitLen()), Origin: model.OriginPortal,
+			Device: name, Interface: ifName, Address: netip.PrefixFrom(d.IP, d.IP.BitLen()), Origin: model.OriginPortal,
 		})
 	}
 	if len(obs.Devices) == 0 {

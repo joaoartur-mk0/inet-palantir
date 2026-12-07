@@ -135,3 +135,31 @@ func (s *Store) DevicesWithIP(ctx context.Context, ip netip.Addr) ([]int, error)
 	}
 	return ids, nil
 }
+
+// DevicesNamed devolve os devices com o nome, sem diferenciar maiúsculas
+// (GET /api/dcim/devices/?name__ie=<nome>). Usado pelo cadastro do portal
+// (M4.8): um nome já usado faria a importação casar com outro device. Só
+// lê.
+func (s *Store) DevicesNamed(ctx context.Context, name string) ([]int, error) {
+	names := []string{name}
+	devs, err := pages(ctx, "/api/dcim/devices/?name__ie="+name, func(ctx context.Context, limit, offset int) (listPage[nbapi.Device], error) {
+		r, err := s.api.DcimDevicesListWithResponse(ctx, &nbapi.DcimDevicesListParams{NameIe: &names, Limit: &limit, Offset: &offset})
+		if err != nil {
+			return listPage[nbapi.Device]{}, err
+		}
+		if r.JSON200 == nil {
+			return page[nbapi.Device](r.StatusCode(), r.Body, nil), nil
+		}
+		return page(r.StatusCode(), r.Body, paginated(r.JSON200.Count, r.JSON200.Results)), nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int, 0, len(devs))
+	for _, d := range devs {
+		if id := int(deref(d.Id)); id > 0 {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
+}

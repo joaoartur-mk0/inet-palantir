@@ -61,3 +61,14 @@ func TestSemDeclaracaoNaoGanhaMonitorar(t *testing.T) {
 	assert.Equal(t, model.TagImported, dev[model.FieldTags].To)
 	assert.NotContains(t, dev, model.FieldCredentialProfile)
 }
+
+func TestDeclaradoGaranteATagMonitorar(t *testing.T) {
+	view, nb := scenario()
+	nb.Catalog.Tags = slices.DeleteFunc(slices.Clone(nb.Catalog.Tags), func(i model.CatalogItem) bool { return i.Slug == model.TagMonitor })
+	decl := map[netip.Addr]Declared{netip.MustParseAddr("203.0.113.9"): {Site: "pop-norte", Role: "sw", Profile: "p", By: "chefe"}}
+	res := BuildWith(view, nb, testRules(t), Options{Declared: decl})
+	tag := changesOf(res, model.KindTag, model.TagMonitor)
+	require.NotEmpty(t, tag, "sem a tag no NetBox, o plano a cria antes do device")
+	assert.Equal(t, model.TagMonitor, tag[model.FieldName].To)
+	assert.Empty(t, changesOf(Build(view, nb, testRules(t)), model.KindTag, model.TagMonitor), "sem cadastro, nada muda")
+}

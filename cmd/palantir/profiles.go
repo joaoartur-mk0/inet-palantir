@@ -124,6 +124,11 @@ func updateProfileText(raw []byte, in portal.ProfileInput) ([]byte, error) {
 		profiles = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
 		root.Content = append(root.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: profilesKey}, profiles)
 	}
+	if profiles.Kind == yaml.ScalarNode && profiles.Tag == "!!null" {
+		// "credential_profiles:" sem nenhum perfil: vira um mapa, com os
+		// comentários da chave.
+		profiles.Kind, profiles.Tag, profiles.Value, profiles.Style = yaml.MappingNode, "!!map", "", 0
+	}
 	if profiles.Kind != yaml.MappingNode {
 		return nil, fmt.Errorf("%s em formato que o portal não edita; ajuste o arquivo à mão", profilesKey)
 	}
@@ -275,6 +280,8 @@ func onlyProfileChanged(before, after []byte, name string) bool {
 		if len(pa) == 0 {
 			delete(a, profilesKey)
 		}
+	} else if v, ok := a[profilesKey]; ok && v == nil {
+		delete(a, profilesKey) // "credential_profiles:" sem perfil
 	}
 	if len(pb) == 0 {
 		delete(b, profilesKey)

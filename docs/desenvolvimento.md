@@ -714,6 +714,7 @@ Cada tarefa abaixo é uma branch e um PR. A coluna de aceite é o que você conf
 | M4.4 | Mapa físico pelos cabos do NetBox com estado observado (Cytoscape.js) | NOC confere o mapa de 2 POPs |
 | M4.5 | `daily_summary` no Telegram | Resumo com pendências novas, provisionamentos e mudanças |
 | M4.7 | Conexões no NetBox: wireless links entre interfaces sem fio, cable bundles por par de devices, retirada (`decommissioning`) da conexão ausente além de `reconcile.link_absence_grace` e devolução quando volta (0.5.2) | `TestR4_RetirarConexaoNaoApaga`; `TestR3_` (conexão que volta não duplica); `TestR11_` (fonte fora não conta ausência); `TestR2_` (dry-run não grava) |
+| M4.8 | Cadastro de devices pelo portal: perfis de credencial (com Telnet) editados na gerência e devices que nenhuma fonte vê cadastrados em `/cadastro`, criados pelo ciclo da importação com perfil e tag `monitorar`, editados (só perfil, platform e descrição depois de criados) e retirados para `decommissioning` (0.5.3) | `TestR2_CadastroPeloPortalEmDryRunNaoGrava`; `TestR3_CadastroRepetidoNaoDuplica`; `TestR4_RetirarDeviceNaoApaga`; `TestR5_EdicaoNaoMudaNomeSiteRoleNemTags`; `TestR10_PerfilGravadoValidaAntesENaoVaza` |
 | M4.6 | Divergências da importação no PostgreSQL (ADR 0007): `import_runs` e `import_rows`, também em dry-run, retenção de 30 execuções, CSV exportado do banco | `TestR3_ReimportarCriaNovaExecucaoSemDuplicar`; `TestR9_` com as divergências no banco; CSV do banco igual ao gravado direto; dry-run não grava no NetBox (`TestR2_`) |
 
 ### M5 · Coletores

@@ -51,6 +51,7 @@ O Palantir:
 | `/mudancas` | Linhas da última execução | viewer |
 | `/equipamento?nome=` | Vínculos em `id_map`, provisionamento recente e pendências do equipamento | viewer |
 | `/mapa?site=` | Mapa físico de um POP (abaixo) | viewer |
+| `/cadastro` | Devices cadastrados pelo portal (abaixo); o formulário e as ações só para approver | viewer |
 | `/gerencia` | Área de gerência (abaixo) | approver |
 
 As listas têm limite de 500 itens e cada consulta, de 10 s. Todo texto vindo das fontes (descrições de porta, nomes) é escapado pelo `html/template`.
@@ -82,6 +83,8 @@ Só approver. Todo `POST` exige o token CSRF do usuário (HMAC com uma chave ale
 - **Rodar reconcile agora:** põe na fila um job `reconcile` com gatilho `reconcile-manual`. Se já há um reconcile na fila ou rodando, avisa e não enfileira outro (um por vez).
 - **Credenciais:** mostra quais chaves do `secrets.yaml` estão definidas (nunca o valor) e troca uma delas com a mesma edição e validação do `palantir secret set`: a linha da chave muda, comentários e perfis ficam, e nada é gravado se a configuração inteira não validar. Gravado o valor, o `serve` desliga com erro e o systemd (`Restart=on-failure`) o sobe de novo, já com a credencial nova. O valor nunca vai para log, resposta ou banco (R10); o log registra quem trocou qual chave (`credencial trocada pelo portal`).
 
+- **Perfis de credencial (M4.8):** lista os perfis de `credential_profiles` com os blocos que cada um tem (SNMP, SSH, Telnet, RouterOS) e o usuário, nunca a senha ou a comunidade. O formulário cria um perfil; o botão **Editar** de cada perfil traz o formulário com as formas de conexão que ele já tem (usuário, versão e transporte, nunca o segredo). Cada forma marcada fica no perfil, a desmarcada sai; senha ou comunidade em branco mantém o valor atual. Um `credential_profiles:` vazio no arquivo vira o mapa do primeiro perfil. A gravação usa a mesma edição do `secrets.yaml` (comentários ficam, só o perfil muda), valida a configuração inteira antes de gravar e reinicia o serviço como na troca de credencial. O log registra quem gravou qual perfil, sem segredo (R10). O bloco Telnet fica guardado para a coleta da 0.6.
+
 No LXC o `secrets.yaml` fica em `/var/lib/inet-palantir/secrets/` (symlink em `/etc/inet-palantir/`), o único lugar gravável pelo serviço (`ProtectSystem=strict`); o `config.yaml` continua só de leitura para ele. No ambiente Docker o arquivo é montado só para leitura: use `make docker-secret`.
 
 ## Decisões sobre pendências
@@ -101,3 +104,24 @@ Só approver, com o token CSRF. Toda decisão grava quem decidiu e quando (`deci
   - Se o device ainda não pode ser criado (falta a role, site da escolha inexistente), a resposta diz por quê e a pendência continua aberta. Uma pendência aprovada por outra pessoa enquanto o ciclo esperava a trava responde `409`.
 - **Exceção:** a pendência fica `exception`; o reconcile não a fecha nem a reabre.
 - **Tentar de novo:** põe o `provision_device` do device na fila agora, inclusive antecipando o que estava adiado de hora em hora; respeita `modes.provision`. A pendência fecha quando o provisionamento der certo. Falhas de remoção e de desativação já são repetidas pelo job `remove_device`.
+
+## Cadastro de devices
+
+Para o device que nenhuma fonte enxerga (ou que ainda não está no NetBox), um approver o cadastra pelo portal em `/cadastro` (M4.8). O cadastro é uma fonte a mais do ciclo de importação (`portal_devices`, fonte `portal`); o device nasce no NetBox pelo mesmo caminho dos importados, e não por uma gravação à parte.
+
+| Campo | Regra |
+| --- | --- |
+| IP de gerência | obrigatório; não pode estar em outro cadastro ativo nem num device do NetBox (R3) |
+| Nome | opcional; em branco, `DEV-<IP>` (pontos viram hífens). Não pode ser o nome de um device do NetBox: a importação casaria com ele |
+| Perfil de credencial | obrigatório; um dos perfis carregados do `secrets.yaml` |
+| Platform | opcional, entre as conhecidas; sem ela o device é criado mas não é provisionado (R7), e a página avisa |
+| Site e role | opcionais, entre os do NetBox; em branco, valem as regras da importação e o que faltar vira pendência (M4.3) |
+| Modelo, descrição | opcionais |
+
+- **Cadastrar:** no modo `modes.approve_pending`. Em `apply`, grava o cadastro e roda o ciclo da importação só daquele IP (espera até 60 s por outro ciclo). O device é criado com o site e a role do cadastro, o custom field `credential_profile`, a descrição e as tags `importado-v1` e `monitorar`, com interface `mgmt` e o IP como primário, (a tag é criada se faltar), e ganha no journal "Cadastrado por <usuário> no Palantir (cadastro #N do portal), perfil …". Se o device ainda não pode ser criado (role sem regra, por exemplo), o cadastro fica pendente, a resposta diz por quê e os próximos ciclos tentam de novo. Em `dry-run` (padrão), o ciclo roda com o cadastro em memória e nada é gravado, nem o cadastro (R2).
+- **Vínculo:** todo ciclo em `apply` (o do cadastro, o reconcile agendado, a aprovação de uma pendência) liga cada cadastro pendente ao device do NetBox com o IP dele: o criado naquele ciclo ganha o journal acima; um que já existia só é vinculado. Vinculado, o cadastro sai da fonte `portal` e o device segue o NetBox e o observado (R5).
+- **Fonte que enxerga o device:** se o Netdisco ou o LibreNMS veem o IP, o observado vence (R9): o device vem deles e o cadastro só acrescenta, na criação, site, role, perfil e descrição.
+- **Editar:** um cadastro pendente muda inteiro e o ciclo roda de novo. Num device já criado, só perfil, platform e descrição mudam, gravados direto no device do NetBox, com journal; IP, nome, modelo, site e role ficam travados (R5) e se alteram no NetBox. A platform precisa já existir no NetBox.
+- **Retirar:** um device já criado passa a `decommissioning` no NetBox, com journal, e assim fica mesmo se continuar observado (a importação não mexe no status de device existente); nada é apagado (R4). O cadastro fica no banco, encerrado, com quem retirou.
+
+Todo `POST` exige o token CSRF; as mensagens são escapadas. O log registra quem cadastrou, alterou ou retirou cada device.
