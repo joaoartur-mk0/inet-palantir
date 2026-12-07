@@ -17,6 +17,10 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+## [0.5.4] - 2026-12-07
+
+IP de gerência sempre como primário.
+
 ### Correções
 
 - IP de gerência sem interface (M4.8): o IP do SNMP é sempre o primário.
