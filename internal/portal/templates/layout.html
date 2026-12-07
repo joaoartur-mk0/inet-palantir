@@ -17,7 +17,7 @@ button{margin-right:.3em}form.filtro *{margin-right:.5em}
 </head>
 <body{{if .CSRF}} hx-headers='{"X-CSRF-Token": "{{.CSRF}}"}'{{end}}>
 <nav>
-<a href="/">Início</a><a href="/execucoes">Execuções</a><a href="/pendencias">Pendências</a><a href="/mudancas">Mudanças</a><a href="/equipamento">Equipamento</a><a href="/mapa">Mapa</a>{{if .Approver}}<a href="/gerencia">Gerência</a>{{end}}
+<a href="/">Início</a><a href="/execucoes">Execuções</a><a href="/pendencias">Pendências</a><a href="/mudancas">Mudanças</a><a href="/equipamento">Equipamento</a><a href="/mapa">Mapa</a>{{if .Cadastro}}<a href="/cadastro">Cadastro</a>{{end}}{{if .Approver}}<a href="/gerencia">Gerência</a>{{end}}
 <span>{{.User}} ({{if .Approver}}approver{{else}}viewer{{end}}) · palantir {{.Version}}</span>
 </nav>
 <main>

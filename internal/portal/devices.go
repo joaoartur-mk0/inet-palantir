@@ -2,7 +2,8 @@ package portal
 
 import (
 	"context"
-	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // Estados de um cadastro do portal.
@@ -25,7 +26,7 @@ type DeviceRow struct {
 	NetBoxID                        int
 	State                           string
 	CreatedBy, UpdatedBy, RetiredBy string
-	UpdatedAt                       time.Time
+	UpdatedAt                       pgtype.Timestamptz
 }
 
 // DeviceChoices são as opções do formulário.

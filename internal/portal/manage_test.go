@@ -74,6 +74,7 @@ type manageEnv struct {
 	restarts chan struct{}
 	queued   bool
 	decider  *fakeDecider
+	devices  *fakeDevices
 }
 
 func newManageEnv(t *testing.T, approver bool) *manageEnv {
@@ -97,6 +98,8 @@ func newManageEnv(t *testing.T, approver bool) *manageEnv {
 	require.NoError(t, h.EnableManage(e.m))
 	e.decider = &fakeDecider{}
 	h.Decider = e.decider
+	e.devices = &fakeDevices{}
+	h.Devices = e.devices
 	e.r = gin.New()
 	ac := api.AuthConfig{UserHeader: "X-Forwarded-User", Log: log, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.1/32")}}
 	if approver {

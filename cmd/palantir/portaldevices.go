@@ -106,7 +106,7 @@ func deviceRow(r store.PortalDevice) portal.DeviceRow {
 		ID: r.ID,
 		DeviceInput: portal.DeviceInput{IP: r.MgmtIp.String(), Name: str(r.Name), Platform: str(r.Platform), Model: str(r.Model),
 			Site: str(r.Site), Role: str(r.Role), Profile: r.CredentialProfile, Description: str(r.Description)},
-		CreatedBy: r.CreatedBy, UpdatedBy: r.UpdatedBy, RetiredBy: str(r.RetiredBy), UpdatedAt: r.UpdatedAt.Time,
+		CreatedBy: r.CreatedBy, UpdatedBy: r.UpdatedBy, RetiredBy: str(r.RetiredBy), UpdatedAt: r.UpdatedAt,
 		State: portal.DeviceStatePending,
 	}
 	if r.NetboxID != nil {
