@@ -56,6 +56,9 @@ type importStore interface {
 	ClearLinkAbsences(ctx context.Context, keys []string) (int64, error)
 	PruneLinkAbsences(ctx context.Context, keep []string) (int64, error)
 	LinksAbsentSince(ctx context.Context, before pgtype.Timestamptz) ([]string, error)
+	// ListActivePortalDevices: os devices cadastrados pelo portal (M4.8).
+	ListActivePortalDevices(ctx context.Context) ([]store.PortalDevice, error)
+	SetPortalDeviceNetBoxID(ctx context.Context, arg store.SetPortalDeviceNetBoxIDParams) error
 }
 
 // cycleLockClass separa a trava dos ciclos de importação ("IMP") das

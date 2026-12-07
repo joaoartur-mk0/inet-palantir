@@ -284,6 +284,9 @@ type CredentialProfile struct {
 	SNMP     *SNMPCredential     `yaml:"snmp"`
 	RouterOS *RouterOSCredential `yaml:"routeros"`
 	SSH      *SSHCredential      `yaml:"ssh"`
+	// Telnet é aceito desde a 0.5.3 (cadastro pelo portal); a coleta por
+	// Telnet entra na 0.6, com usuário só de leitura (R1).
+	Telnet *TelnetCredential `yaml:"telnet"`
 }
 
 // SNMPCredential é a credencial SNMP usada no cadastro do LibreNMS.
@@ -301,6 +304,12 @@ type RouterOSCredential struct {
 
 // SSHCredential é a credencial SSH (Huawei, ZTE).
 type SSHCredential struct {
+	User     string `yaml:"user"`
+	Password Secret `yaml:"password"`
+}
+
+// TelnetCredential é a credencial Telnet, só de leitura.
+type TelnetCredential struct {
 	User     string `yaml:"user"`
 	Password Secret `yaml:"password"`
 }
@@ -679,8 +688,8 @@ func (p CredentialProfile) validate(name string) []error {
 	add := func(format string, a ...any) {
 		errs = append(errs, fmt.Errorf("credential_profiles.%s.%s", name, fmt.Sprintf(format, a...)))
 	}
-	if p.SNMP == nil && p.RouterOS == nil && p.SSH == nil {
-		add("perfil sem nenhuma credencial (snmp, routeros ou ssh)")
+	if p.SNMP == nil && p.RouterOS == nil && p.SSH == nil && p.Telnet == nil {
+		add("perfil sem nenhuma credencial (snmp, routeros, ssh ou telnet)")
 	}
 	if p.SNMP != nil {
 		if p.SNMP.Version != "v2c" {
@@ -700,6 +709,9 @@ func (p CredentialProfile) validate(name string) []error {
 	}
 	if p.SSH != nil && (p.SSH.User == "" || p.SSH.Password.IsZero()) {
 		add("ssh: user e password obrigatórios")
+	}
+	if p.Telnet != nil && (p.Telnet.User == "" || p.Telnet.Password.IsZero()) {
+		add("telnet: user e password obrigatórios")
 	}
 	return errs
 }

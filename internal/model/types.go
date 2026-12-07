@@ -16,6 +16,10 @@ const (
 	OriginNetBox   Origin = "netbox"
 	OriginNetdisco Origin = "netdisco"
 	OriginLibreNMS Origin = "librenms"
+	// OriginPortal é o device cadastrado pelo portal (M4.8): declarado por
+	// uma pessoa, não observado. Só entra no ciclo quando nenhuma fonte
+	// enxerga o IP; senão vale o observado (ADR 0006).
+	OriginPortal Origin = "portal"
 )
 
 // CollectorOrigin devolve a origem de um coletor direto (ex.: collector:routeros).

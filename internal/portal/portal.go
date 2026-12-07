@@ -58,6 +58,9 @@ type Handler struct {
 	// Decider decide sobre pendências (M4.3); nil deixa os botões sem
 	// efeito. Só vale com Manage (token CSRF).
 	Decider Decider
+	// Devices cadastra devices pelo portal (M4.8); nil desliga. Só vale
+	// com Manage (token CSRF).
+	Devices DeviceManager
 	pages   map[string]*template.Template
 }
 
@@ -74,7 +77,7 @@ const (
 func New(s Store, version string, log *slog.Logger) (*Handler, error) {
 	h := &Handler{Store: s, Version: version, Log: log, pages: map[string]*template.Template{}}
 	funcs := h.funcs()
-	for _, p := range []string{"inicio", "execucoes", "execucao", "linhas", "pendencias", "mudancas", "equipamento", "mapa"} {
+	for _, p := range []string{"inicio", "execucoes", "execucao", "linhas", "pendencias", "mudancas", "equipamento", "mapa", "cadastro"} {
 		files := []string{"templates/layout.html", "templates/" + p + ".html"}
 		switch p {
 		case "linhas":
@@ -112,6 +115,9 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET("/api/v1/map", h.apiMap)
 	if h.Manage != nil {
 		h.Manage.register(g, h)
+		if h.Devices != nil {
+			h.registerCadastro(g)
+		}
 	}
 }
 
@@ -122,12 +128,15 @@ type view struct {
 	Version  string
 	CSRF     string
 	Page     string
+	// Cadastro liga o link da página de devices do portal (M4.8).
+	Cadastro bool
 	Data     any
 }
 
 func (h *Handler) render(c *gin.Context, page string, data any) {
 	user, role := api.CurrentUser(c)
-	v := view{User: user, Approver: role == api.RoleApprover, Version: h.Version, Page: page, Data: data}
+	v := view{User: user, Approver: role == api.RoleApprover, Version: h.Version, Page: page, Data: data,
+		Cadastro: h.Devices != nil && h.Manage != nil}
 	if h.Manage != nil {
 		v.CSRF = h.Manage.csrfToken(user)
 	}

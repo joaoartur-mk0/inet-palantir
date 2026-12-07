@@ -73,6 +73,9 @@ const (
 	FieldB            = "b"
 	FieldLinkSource   = "link_source"
 	FieldBundle       = "bundle" // nome do cable bundle do cabo
+	// FieldCredentialProfile é o custom field credential_profile do device:
+	// só o nome do perfil, nunca a credencial (R10).
+	FieldCredentialProfile = "credential_profile" // #nosec G101 -- nome do campo, não credencial
 	// CustomFieldFirmware é o custom field de device onde vai FieldFirmware
 	// (decisão de 2026-11-11).
 	CustomFieldFirmware = "firmware_version"

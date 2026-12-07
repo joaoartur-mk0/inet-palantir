@@ -1,0 +1,66 @@
+package store_test
+
+import (
+	"net/netip"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/joaoartur-mk0/inet-palantir/internal/store"
+)
+
+func ptr(s string) *string { return &s }
+
+func TestDevicesDoPortal(t *testing.T) {
+	ctx, pool := novoPool(t)
+	_, err := store.Migrate(ctx, pool)
+	require.NoError(t, err)
+	q := store.New(pool)
+	ip := netip.MustParseAddr("10.0.0.10")
+
+	d, err := q.CreatePortalDevice(ctx, store.CreatePortalDeviceParams{MgmtIp: ip, Name: ptr("SW-NOVO"), CredentialProfile: "padrao-huawei", UserName: "chefe"})
+	require.NoError(t, err)
+	assert.Equal(t, "chefe", d.CreatedBy)
+	assert.Equal(t, "chefe", d.UpdatedBy)
+	assert.Nil(t, d.Site)
+
+	// O mesmo IP não entra duas vezes enquanto o cadastro está ativo (R3).
+	_, err = q.CreatePortalDevice(ctx, store.CreatePortalDeviceParams{MgmtIp: ip, CredentialProfile: "x", UserName: "outro"})
+	var pgErr *pgconn.PgError
+	require.ErrorAs(t, err, &pgErr)
+	assert.Equal(t, "23505", pgErr.Code)
+
+	up, err := q.UpdatePortalDevice(ctx, store.UpdatePortalDeviceParams{ID: d.ID, MgmtIp: ip, Name: ptr("SW-NOVO"), Site: ptr("centro"),
+		CredentialProfile: "padrao-huawei", UserName: "outro"})
+	require.NoError(t, err)
+	assert.Equal(t, "centro", *up.Site)
+	assert.Equal(t, "outro", up.UpdatedBy)
+	assert.Equal(t, "chefe", up.CreatedBy)
+
+	require.NoError(t, q.SetPortalDeviceNetBoxID(ctx, store.SetPortalDeviceNetBoxIDParams{ID: d.ID, NetboxID: new(int32(42))}))
+	active, err := q.ListActivePortalDevices(ctx)
+	require.NoError(t, err)
+	require.Len(t, active, 1)
+	assert.EqualValues(t, 42, *active[0].NetboxID)
+
+	// Retirar tira da fonte, mas a linha fica (R4); o IP pode voltar.
+	r, err := q.RetirePortalDevice(ctx, store.RetirePortalDeviceParams{ID: d.ID, UserName: ptr("chefe")})
+	require.NoError(t, err)
+	assert.True(t, r.RetiredAt.Valid)
+	_, err = q.RetirePortalDevice(ctx, store.RetirePortalDeviceParams{ID: d.ID, UserName: ptr("chefe")})
+	assert.Error(t, err, "retirar de novo não acha linha ativa")
+	_, err = q.UpdatePortalDevice(ctx, store.UpdatePortalDeviceParams{ID: d.ID, MgmtIp: ip, CredentialProfile: "x", UserName: "chefe"})
+	assert.Error(t, err, "retirado não se edita")
+	active, err = q.ListActivePortalDevices(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, active)
+
+	_, err = q.CreatePortalDevice(ctx, store.CreatePortalDeviceParams{MgmtIp: ip, CredentialProfile: "padrao-huawei", UserName: "chefe"})
+	require.NoError(t, err)
+	all, err := q.ListPortalDevices(ctx)
+	require.NoError(t, err)
+	require.Len(t, all, 2)
+	assert.False(t, all[0].RetiredAt.Valid, "ativos primeiro")
+}

@@ -4,7 +4,7 @@
 # do Netdisco, do LibreNMS e do NetBox e importação automática no NetBox
 # local (dry-run, apply e reaplicação sem mudanças), reconcile,
 # provisionamento, portal (viewer e approver), decisões sobre pendências,
-# mapa físico e resumo diário.
+# cadastro de devices pelo portal, mapa físico e resumo diário.
 set -euo pipefail
 cd "$(dirname "$0")"
 compose=(docker compose -f docker-compose.yml)
@@ -176,6 +176,28 @@ if [[ "$pid" =~ ^[0-9]+$ ]]; then
   echo "$form" | grep -q 'value="pop-centro"' && ok "formulário de aprovação com os sites do NetBox" || falha "formulário de aprovação: $(echo "$form" | head -c 200)"
 else
   falha "nenhuma pendência aberta para testar as decisões"
+fi
+
+# Cadastro pelo portal (M4.8): o viewer vê a lista, só o approver com o
+# token CSRF cadastra. O ambiente local roda modes.approve_pending em
+# dry-run: a resposta diz o que seria criado e nada vai para o banco nem
+# para o NetBox (R2). Sem perfil de credencial no ambiente, o cadastro é
+# recusado na validação.
+[ "$(portal -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/cadastro)" = 200 ] && ok "cadastro de devices visível ao viewer" || falha "cadastro de devices para o viewer"
+cad=$(curl -s -H 'X-Forwarded-User: noc-chefe' http://127.0.0.1:8080/cadastro)
+csrf=$(echo "$cad" | sed -n 's/.*"X-CSRF-Token": "\([0-9a-f]*\)".*/\1/p' | head -1)
+perfil=$(echo "$cad" | tr '\n' ' ' | sed -n 's/.*name="perfil"[^>]*><option value="">perfil…<\/option><option>\([^<]*\)<\/option>.*/\1/p')
+role=$(echo "$cad" | tr '\n' ' ' | sed -n 's/.*name="role"><option value="">[^<]*<\/option><option value="\([^"]*\)".*/\1/p')
+cadastra() { curl -s -w '\n%{http_code}' -H 'X-Forwarded-User: noc-chefe' "$@" http://127.0.0.1:8080/cadastro \
+  --data-urlencode ip=192.0.2.200 --data-urlencode site=pop-centro --data-urlencode "role=$role" --data-urlencode "perfil=${perfil:-nenhum}"; }
+[ "$(cadastra | tail -1)" = 403 ] && ok "cadastro sem token CSRF recusado (403)" || falha "cadastro sem token CSRF não deu 403"
+resp=$(cadastra -H "X-CSRF-Token: $csrf")
+gravados=$(runs_db "SELECT count(*) FROM portal_devices")
+if [ -n "$perfil" ]; then
+  echo "$resp" | grep -q "dry-run" && [ "$gravados" = 0 ] && [ "$("${nbshell[@]}" -c "from ipam.models import IPAddress; print('IPS=%d' % IPAddress.objects.filter(address__net_host='192.0.2.200').count())" 2>&1 | sed -n 's/^IPS=//p')" = 0 ] \
+    && ok "cadastro pelo portal em dry-run, nada gravado (R2): $(echo "$resp" | head -1 | head -c 160)" || falha "cadastro em dry-run: $(echo "$resp" | head -c 300)"
+else
+  [ "$(echo "$resp" | tail -1)" = 400 ] && [ "$gravados" = 0 ] && ok "sem perfil de credencial no ambiente: cadastro recusado (400)" || falha "cadastro sem perfil: $(echo "$resp" | head -c 300)"
 fi
 
 # Mapa físico (M4.4): a foto do último ciclo completo tem o POP do seed,

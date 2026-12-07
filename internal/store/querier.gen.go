@@ -22,6 +22,7 @@ type Querier interface {
 	CountDiscovers(ctx context.Context, netboxID int32) (int64, error)
 	// Pedidos de remoção (marco removed) desde o último decommission do device.
 	CountRemovedSinceExit(ctx context.Context, arg CountRemovedSinceExitParams) (int64, error)
+	CreatePortalDevice(ctx context.Context, arg CreatePortalDeviceParams) (PortalDevice, error)
 	// Retenção: fica com as @keep execuções mais recentes de cada gatilho e com
 	// as que guardam as linhas de outra (rows_from); as linhas vão junto.
 	DeleteOldImportRuns(ctx context.Context, keep int32) (int64, error)
@@ -39,6 +40,7 @@ type Querier interface {
 	GetIDMap(ctx context.Context, arg GetIDMapParams) (IDMap, error)
 	GetImportRun(ctx context.Context, id int64) (ImportRun, error)
 	GetPendingItem(ctx context.Context, id int64) (PendingItem, error)
+	GetPortalDevice(ctx context.Context, id int64) (PortalDevice, error)
 	// Vale a linha mais recente de cada versão: o provider do goose apaga a linha
 	// ao reverter, mas a API antiga registra a reversão com is_applied = false.
 	// A versão 0 é a linha inicial que o goose cria junto com a tabela.
@@ -66,6 +68,8 @@ type Querier interface {
 	LatestTopologySnapshot(ctx context.Context) (LatestTopologySnapshotRow, error)
 	// Conexões ausentes desde antes de @before (passaram do prazo).
 	LinksAbsentSince(ctx context.Context, before pgtype.Timestamptz) ([]string, error)
+	// Os cadastros entregues ao ciclo como a fonte "portal".
+	ListActivePortalDevices(ctx context.Context) ([]PortalDevice, error)
 	ListImportOverrides(ctx context.Context) ([]ImportOverride, error)
 	// As linhas de uma execução, na ordem em que foram geradas.
 	ListImportRows(ctx context.Context, runID int64) ([]ImportRow, error)
@@ -74,6 +78,8 @@ type Querier interface {
 	ListOpenFindings(ctx context.Context, maxItems int32) ([]Finding, error)
 	// Pendências por status (vazio: todas), as vistas mais recentemente primeiro.
 	ListPendingItems(ctx context.Context, arg ListPendingItemsParams) ([]PendingItem, error)
+	// Todos os cadastros do portal, ativos primeiro.
+	ListPortalDevices(ctx context.Context) ([]PortalDevice, error)
 	// Registra as conexões não vistas neste ciclo; a primeira ausência fica.
 	MarkLinksAbsent(ctx context.Context, keys []string) error
 	// Fecha uma pendência aprovada e gravada no NetBox.
@@ -103,6 +109,7 @@ type Querier interface {
 	// foram resolvidos (regra corrigida, device com IP...). Só itens com kind
 	// começando por @kind_prefix e sem decisão humana (status open).
 	ResolveStalePendingItems(ctx context.Context, arg ResolveStalePendingItemsParams) (int64, error)
+	RetirePortalDevice(ctx context.Context, arg RetirePortalDeviceParams) (PortalDevice, error)
 	RiverAppliedVersions(ctx context.Context) ([]int64, error)
 	// Linhas de uma execução, filtradas por planilha (vazio: todas), por ação
 	// (vazio: todas) e por objeto (trecho, sem diferenciar caixa).
@@ -110,6 +117,7 @@ type Querier interface {
 	// Marca uma pendência aberta como exceção aceita. O reconcile não a fecha
 	// nem a reabre (só itens open são fechados sozinhos).
 	SetPendingException(ctx context.Context, arg SetPendingExceptionParams) (int64, error)
+	SetPortalDeviceNetBoxID(ctx context.Context, arg SetPortalDeviceNetBoxIDParams) error
 	// Decisões desde @since: as de pessoas (exceção, aprovação, reabertura) e
 	// as fechadas sozinhas pelo Palantir (decided_by = 'palantir').
 	SummaryDecisions(ctx context.Context, since pgtype.Timestamptz) ([]SummaryDecisionsRow, error)
@@ -134,6 +142,7 @@ type Querier interface {
 	// mesmo device por vez. @class separa estas travas das outras do banco.
 	TryLockDevice(ctx context.Context, arg TryLockDeviceParams) (bool, error)
 	UnlockDevice(ctx context.Context, arg UnlockDeviceParams) error
+	UpdatePortalDevice(ctx context.Context, arg UpdatePortalDeviceParams) (PortalDevice, error)
 	// Registra uma inconsistência técnica, como collect_failed (R11).
 	UpsertFinding(ctx context.Context, arg UpsertFindingParams) error
 	// Grava o vínculo de um objeto entre as ferramentas. Idempotente (R3): repetir

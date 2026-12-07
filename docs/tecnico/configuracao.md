@@ -116,6 +116,9 @@ Perfil de credenciais (referenciado pelo custom field `credential_profile` do de
 | `snmp` | `version`, `community` | só `v2c` por enquanto; `community` obrigatória |
 | `routeros` | `user`, `password`, `transport` | `transport`: `api-ssl` ou `rest` |
 | `ssh` | `user`, `password` | ambos obrigatórios |
+| `telnet` | `user`, `password` | ambos obrigatórios; guardado para a coleta da 0.6 (use um usuário só de leitura) |
+
+Os perfis também podem ser criados e editados na gerência do portal ([portal.md](portal.md#gerência)).
 
 Para trocar um valor sem editar o arquivo: `palantir secret set <chave>` (ver [cli.md](cli.md#secret)).
 

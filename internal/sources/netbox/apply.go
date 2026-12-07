@@ -417,6 +417,13 @@ func (w *writer) setField(g *group, f, v string, b, cf map[string]any, ref func(
 	case f == model.FieldFirmware:
 		// Custom field firmware_version do cadastro base (decisão de 2026-11-11).
 		cf[model.CustomFieldFirmware] = strings.TrimSpace(v)
+	case f == model.FieldCredentialProfile && g.kind == model.KindDevice:
+		// Só o nome do perfil; a credencial fica no secrets.yaml (R10).
+		if v == "" {
+			cf[model.FieldCredentialProfile] = nil
+			return nil
+		}
+		cf[model.FieldCredentialProfile] = strings.TrimSpace(v)
 	case f == model.FieldLibreNMSID:
 		if v == "" {
 			cf["librenms_id"] = nil

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,6 +27,8 @@ import (
 	"github.com/joaoartur-mk0/inet-palantir/internal/fakes"
 	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+	"github.com/joaoartur-mk0/inet-palantir/internal/sources"
+	portalsrc "github.com/joaoartur-mk0/inet-palantir/internal/sources/portal"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 	"github.com/joaoartur-mk0/inet-palantir/internal/topology"
 )
@@ -44,6 +47,24 @@ type fakeDB struct {
 	overrides []store.ImportOverride
 	topology  [][]byte
 	absent    map[string]time.Time
+	portal    []store.PortalDevice
+}
+
+func (f *fakeDB) ListActivePortalDevices(context.Context) ([]store.PortalDevice, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.portal, nil
+}
+
+func (f *fakeDB) SetPortalDeviceNetBoxID(_ context.Context, a store.SetPortalDeviceNetBoxIDParams) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.portal {
+		if f.portal[i].ID == a.ID {
+			f.portal[i].NetboxID = a.NetboxID
+		}
+	}
+	return nil
 }
 
 func (f *fakeDB) MarkLinksAbsent(_ context.Context, keys []string) error {
@@ -522,4 +543,84 @@ func TestR11_FonteForaNaoContaAusenciaDeConexao(t *testing.T) {
 	code, _, _ := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--apply", "--out", t.TempDir())
 	assert.Equal(t, 1, code)
 	assert.Empty(t, env.db.absent, "com uma fonte fora nenhuma conexão conta ausência")
+}
+
+func TestDeviceDoPortalEntraNoCicloComPerfilETag(t *testing.T) {
+	env := ambienteImport(t, false)
+	env.db.portal = []store.PortalDevice{
+		// Nenhuma fonte enxerga: entra como device da fonte portal.
+		{MgmtIp: netip.MustParseAddr("192.0.2.77"), Platform: new("huawei-vrp"), CredentialProfile: "padrao-huawei", CreatedBy: "chefe"},
+	}
+	out := t.TempDir()
+	code, _, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", out)
+	require.Equal(t, 0, code, stderr)
+	raw, err := os.ReadFile(filepath.Join(out, "devices.csv"))
+	require.NoError(t, err)
+	txt := string(raw)
+	assert.Contains(t, txt, "DEV-192-0-2-77")
+	assert.Contains(t, txt, "padrao-huawei")
+	assert.Contains(t, txt, model.TagImported+","+model.TagMonitor)
+	assert.Contains(t, txt, "cadastro de chefe no portal")
+	ips, err := os.ReadFile(filepath.Join(out, "ips.csv"))
+	require.NoError(t, err)
+	assert.Contains(t, string(ips), "192.0.2.77/32", "o IP vai para a interface mgmt e vira primário")
+}
+
+func TestDevicesDoPortalForaDoEscopoFicamDeFora(t *testing.T) {
+	db := &fakeDB{portal: []store.PortalDevice{
+		{MgmtIp: netip.MustParseAddr("10.0.0.1"), CredentialProfile: "p", CreatedBy: "chefe"},
+		{MgmtIp: netip.MustParseAddr("10.0.0.2"), Name: new("SW-X"), CredentialProfile: "p", CreatedBy: "chefe"},
+	}}
+	log := slog.New(slog.DiscardHandler)
+	decl, obs, _ := portalDevices(t.Context(), db, nil, nil, sources.Scope{Devices: []string{"10.0.0.2"}}, log)
+	require.NotNil(t, obs)
+	require.Len(t, obs.Devices, 1)
+	assert.Equal(t, "SW-X", obs.Devices[0].Name)
+	assert.Len(t, decl, 1)
+
+	decl, obs, _ = portalDevices(t.Context(), nil, nil, nil, sources.Scope{}, log)
+	assert.Nil(t, decl)
+	assert.Nil(t, obs, "sem banco, sem cadastros")
+
+	// O cadastro em dry-run entra só na memória; o já criado fica de fora.
+	db.portal[1].NetboxID = new(int32(7))
+	extra := []portalsrc.Device{{IP: netip.MustParseAddr("10.0.0.3"), Profile: "p", By: "chefe"}}
+	decl, obs, _ = portalDevices(t.Context(), db, extra, nil, sources.Scope{}, log)
+	require.NotNil(t, obs)
+	var ips []netip.Addr
+	for _, d := range obs.Devices {
+		ips = append(ips, d.MgmtIP)
+	}
+	assert.ElementsMatch(t, []netip.Addr{netip.MustParseAddr("10.0.0.1"), netip.MustParseAddr("10.0.0.3")}, ips)
+	assert.Len(t, decl, 2)
+}
+
+func TestCadastroPendenteVinculadoPorQualquerCiclo(t *testing.T) {
+	ip := func(s string) netip.Addr { return netip.MustParseAddr(s) }
+	db := &fakeDB{portal: []store.PortalDevice{
+		{ID: 1, MgmtIp: ip("192.0.2.1"), CredentialProfile: "p1", CreatedBy: "chefe"}, // criado neste ciclo
+		{ID: 2, MgmtIp: ip("192.0.2.2"), CredentialProfile: "p1", CreatedBy: "chefe"}, // já existia com o IP
+		{ID: 3, MgmtIp: ip("192.0.2.3"), CredentialProfile: "p1", CreatedBy: "chefe"}, // ainda sem device
+	}}
+	r := &cycleResult{
+		view: &model.View{Devices: []model.Device{{Name: "DEV-192-0-2-1", MgmtIP: ip("192.0.2.1")}, {Name: "SW-B", MgmtIP: ip("192.0.2.2")},
+			{Name: "DEV-192-0-2-3", MgmtIP: ip("192.0.2.3")}}},
+		nb:      &model.Intended{Devices: []model.Device{{Name: "SW-B", MgmtIP: ip("192.0.2.2"), IDs: model.ExternalIDs{NetBox: 20}}}},
+		res:     &importer.Result{Devices: map[string]string{"DEV-192-0-2-1": "DEV-192-0-2-1", "SW-B": "SW-B", "DEV-192-0-2-3": "DEV-192-0-2-3"}},
+		applied: model.ApplyResult{Created: map[string]int{model.RefKey(model.KindDevice, "DEV-192-0-2-1"): 10}},
+	}
+	var journals []string
+	journal := func(_ context.Context, id int, _, msg string, m model.Mode) error {
+		assert.Equal(t, model.Apply, m)
+		journals = append(journals, fmt.Sprintf("%d %s", id, msg))
+		return nil
+	}
+	linkPortalDevices(t.Context(), db, slices.Clone(db.portal), r, journal, slog.New(slog.DiscardHandler))
+	require.NotNil(t, db.portal[0].NetboxID)
+	assert.EqualValues(t, 10, *db.portal[0].NetboxID)
+	require.NotNil(t, db.portal[1].NetboxID)
+	assert.EqualValues(t, 20, *db.portal[1].NetboxID)
+	assert.Nil(t, db.portal[2].NetboxID, "sem device, o cadastro segue pendente")
+	assert.Equal(t, []string{"10 Cadastrado por chefe no Palantir (cadastro #1 do portal), perfil p1."}, journals,
+		"só o device criado neste ciclo ganha o journal")
 }

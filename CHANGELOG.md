@@ -17,6 +17,20 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+### Funcionalidades
+
+- Perfis de credencial pelo portal (M4.8): a gerência lista os perfis
+  (sem segredo) e cria ou edita um perfil, com validação da configuração
+  inteira antes de gravar e reinício do serviço; perfis ganham o bloco
+  `telnet` (guardado para a coleta da 0.6).
+- Cadastro de devices pelo portal (M4.8): `/cadastro` registra devices
+  que nenhuma fonte vê (IP, perfil e, opcionais, nome, platform, site,
+  role, modelo e descrição; migração 00010). O device nasce no NetBox
+  pelo ciclo da importação, com o perfil, a tag `monitorar` e o IP como
+  primário; depois de criado, só perfil, platform e descrição mudam pelo
+  portal, e retirar o passa a `decommissioning` (R4, R5). Em dry-run
+  nada é gravado (R2).
+
 ## [0.5.2] - 2026-12-02
 
 Conexões entre os devices no NetBox: wireless links, cable bundles e

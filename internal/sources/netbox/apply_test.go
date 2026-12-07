@@ -580,3 +580,12 @@ func TestApplyStatusDeConexaoInvalido(t *testing.T) {
 	require.ErrorIs(t, err, ErrInvalidChange)
 	assert.Empty(t, f.reqs)
 }
+
+func TestApplyGravaPerfilDeCredencialNoCustomField(t *testing.T) {
+	f := &writeNetBox{t: t}
+	plan := model.Plan{Changes: cs(model.KindDevice, model.OpUpdate, "SW", 7, model.FieldCredentialProfile, " padrao-huawei ", model.FieldDescription, "galpão")}
+	_, err := newStore(t, f).Apply(context.Background(), plan, model.Apply)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{"description": "galpão", "custom_fields": map[string]any{"credential_profile": "padrao-huawei"}},
+		f.find(http.MethodPatch, "/api/dcim/devices/7/")[0].body)
+}

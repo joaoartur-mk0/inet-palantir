@@ -13,6 +13,7 @@ import (
 	"mime"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -38,6 +39,39 @@ type SecretStore interface {
 	Set(ctx context.Context, key, value string) error
 }
 
+// ProfileStore cria e edita perfis de credencial (credential_profiles do
+// secrets.yaml). Profiles nunca devolve senha nem comunidade; SetProfile
+// valida o arquivo inteiro antes de gravar (R10).
+type ProfileStore interface {
+	Profiles(ctx context.Context) ([]Profile, error)
+	SetProfile(ctx context.Context, in ProfileInput) error
+}
+
+// Profile é um perfil como o portal o mostra: os blocos que ele tem, com
+// usuário, versão ou transporte, sem nenhum segredo.
+type Profile struct {
+	Name                        string
+	SNMP, SSH, Telnet, RouterOS *ProfileBlock
+}
+
+// ProfileBlock é um bloco de um perfil, sem o segredo. Option é a versão
+// do SNMP ou o transporte do RouterOS.
+type ProfileBlock struct {
+	User, Option string
+}
+
+// ProfileInput é o formulário do perfil. Bloco nil sai do perfil.
+type ProfileInput struct {
+	Name                        string
+	SNMP, SSH, Telnet, RouterOS *BlockInput
+}
+
+// BlockInput é um bloco do formulário. Secret (senha ou comunidade) em
+// branco mantém o valor atual.
+type BlockInput struct {
+	User, Option, Secret string
+}
+
 // Manage é a área de gerência do portal, só para approver: estado das
 // fontes, reconcile sob demanda e troca de credenciais.
 type Manage struct {
@@ -49,6 +83,8 @@ type Manage struct {
 	Reconcile func(context.Context) (bool, error)
 	// Secrets nil desliga a troca de credenciais.
 	Secrets SecretStore
+	// Profiles nil desliga a edição de perfis de credencial.
+	Profiles ProfileStore
 	// Restart reinicia o serviço para ele ler a credencial nova.
 	Restart func()
 	// RestartDelay dá tempo de a resposta chegar ao navegador.
@@ -124,6 +160,8 @@ func (m *Manage) register(g *gin.RouterGroup, h *Handler) {
 	a.POST("/gerencia/testar", m.requireCSRF(false), func(c *gin.Context) { m.test(c, h) })
 	a.POST("/gerencia/reconcile", m.requireCSRF(false), m.reconcileForm)
 	a.POST("/gerencia/credencial", m.requireCSRF(false), m.setSecret)
+	a.POST("/gerencia/perfil", m.requireCSRF(false), m.setProfile)
+	a.GET("/gerencia/perfil", func(c *gin.Context) { m.profileForm(c, h) })
 	a.POST("/api/v1/run/reconcile", m.requireCSRF(true), m.reconcileAPI)
 	if h.Decider != nil {
 		m.registerDecisions(a, h)
@@ -131,11 +169,15 @@ func (m *Manage) register(g *gin.RouterGroup, h *Handler) {
 }
 
 type managePage struct {
-	Sources   []string
-	Reconcile bool
-	Keys      []string
-	Defined   map[string]bool
-	SecretErr string
+	Sources    []string
+	Reconcile  bool
+	Keys       []string
+	Defined    map[string]bool
+	SecretErr  string
+	ProfilesOn bool
+	Profiles   []Profile
+	ProfileErr string
+	NewProfile Profile // formulário de perfil novo (vazio)
 }
 
 func (m *Manage) page(c *gin.Context, h *Handler) {
@@ -153,6 +195,17 @@ func (m *Manage) page(c *gin.Context, h *Handler) {
 			p.SecretErr = "não foi possível ler o secrets.yaml; veja o log do serviço"
 		}
 		p.Defined = d
+	}
+	if m.Profiles != nil {
+		p.ProfilesOn = true
+		ctx, cancel := context.WithTimeout(c.Request.Context(), queryLimit)
+		list, err := m.Profiles.Profiles(ctx)
+		cancel()
+		if err != nil {
+			m.Log.ErrorContext(c.Request.Context(), "portal: ler perfis de credencial", "erro", err.Error())
+			p.ProfileErr = "não foi possível ler os perfis do secrets.yaml; veja o log do serviço"
+		}
+		p.Profiles = list
 	}
 	h.render(c, "gerencia", p)
 }
@@ -240,6 +293,91 @@ func (m *Manage) setSecret(c *gin.Context) {
 		return
 	}
 	message(c, http.StatusOK, fmt.Sprintf("%s gravada; o Palantir reinicia em instantes para usá-la", key))
+	m.restart(ctx, user)
+}
+
+// profileInput lê o formulário do perfil: cada bloco marcado vira um
+// BlockInput; os demais saem do perfil.
+func profileInput(c *gin.Context) ProfileInput {
+	in := ProfileInput{Name: strings.TrimSpace(c.PostForm("nome"))}
+	block := func(prefix, secretField string) *BlockInput {
+		if c.PostForm(prefix) == "" {
+			return nil
+		}
+		return &BlockInput{
+			User:   c.PostForm(prefix + "_usuario"),
+			Option: c.PostForm(prefix + "_opcao"),
+			Secret: c.PostForm(prefix + "_" + secretField),
+		}
+	}
+	in.SNMP = block("snmp", "comunidade")
+	in.SSH = block("ssh", "senha")
+	in.Telnet = block("telnet", "senha")
+	in.RouterOS = block("routeros", "senha")
+	return in
+}
+
+// setProfile cria ou troca um perfil de credencial. Os segredos só passam
+// pelo formulário e pelo ProfileStore: nunca vão para log, resposta ou
+// banco (R10). O log de auditoria registra quem gravou qual perfil.
+func (m *Manage) setProfile(c *gin.Context) {
+	ctx := c.Request.Context()
+	user, _ := api.CurrentUser(c)
+	if m.Profiles == nil {
+		message(c, http.StatusServiceUnavailable, "edição de perfis desligada neste serviço")
+		return
+	}
+	in := profileInput(c)
+	for _, b := range []*BlockInput{in.SNMP, in.SSH, in.Telnet, in.RouterOS} {
+		if b != nil && (len(b.Secret) > maxSecretLen || len(b.User) > maxSecretLen || len(b.Option) > maxSecretLen) {
+			message(c, http.StatusBadRequest, "valor longo demais")
+			return
+		}
+	}
+	sctx, cancel := context.WithTimeout(ctx, secretTimeout)
+	defer cancel()
+	if err := m.Profiles.SetProfile(sctx, in); err != nil {
+		m.Log.WarnContext(ctx, "portal: perfil de credencial recusado", "usuario", user, "perfil", in.Name, "erro", err.Error())
+		message(c, http.StatusBadRequest, "nada foi gravado: "+err.Error())
+		return
+	}
+	m.Log.InfoContext(ctx, "perfil de credencial gravado pelo portal", "usuario", user, "perfil", in.Name)
+	if m.Restart == nil {
+		message(c, http.StatusOK, fmt.Sprintf("perfil %s gravado; reinicie o serviço para usá-lo", in.Name))
+		return
+	}
+	message(c, http.StatusOK, fmt.Sprintf("perfil %s gravado; o Palantir reinicia em instantes para usá-lo", in.Name))
+	m.restart(ctx, user)
+}
+
+// profileForm é o trecho com o formulário do perfil ?nome=, preenchido
+// com as formas de conexão que ele já tem (nunca o segredo, R10): editar
+// sem marcar uma delas a tiraria do perfil.
+func (m *Manage) profileForm(c *gin.Context, h *Handler) {
+	if m.Profiles == nil {
+		message(c, http.StatusServiceUnavailable, "edição de perfis desligada neste serviço")
+		return
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), queryLimit)
+	defer cancel()
+	list, err := m.Profiles.Profiles(ctx)
+	if err != nil {
+		m.Log.ErrorContext(c.Request.Context(), "portal: ler perfis de credencial", "erro", err.Error())
+		message(c, http.StatusInternalServerError, "não foi possível ler os perfis; veja o log do serviço")
+		return
+	}
+	name := c.Query("nome")
+	for _, p := range list {
+		if p.Name == name {
+			h.fragment(c, "perfil_form", p)
+			return
+		}
+	}
+	message(c, http.StatusNotFound, "perfil "+name+" não existe")
+}
+
+// restart agenda um único reinício do serviço.
+func (m *Manage) restart(ctx context.Context, user string) {
 	m.restartOnce.Do(func() {
 		m.Log.InfoContext(ctx, "reinício pedido pelo portal", "usuario", user)
 		time.AfterFunc(m.RestartDelay, m.Restart)
