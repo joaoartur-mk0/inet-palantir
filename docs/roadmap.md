@@ -10,7 +10,7 @@ Uma versão é lançada quando todas as tarefas dela estão prontas, `make check
 | 0.2 | Visão observada | M1.1–M1.5 | lançada (v0.2.0, 2026-11-11) |
 | 0.3 | Importação inicial | M2.1–M2.5, M0.5 | lançada (v0.3.0, 2026-11-23) |
 | 0.4 | Provisionamento | M3.1–M3.5 | lançada (v0.4.0, 2026-11-30) |
-| 0.5 | Reconciliação e portal | M4.1–M4.8 | lançada (v0.5.0, 2026-12-01; v0.5.1 e v0.5.2, 2026-12-02); M4.8 em andamento para a 0.5.3 |
+| 0.5 | Reconciliação e portal | M4.1–M4.8 | lançada (v0.5.0, 2026-12-01; v0.5.1 e v0.5.2, 2026-12-02; v0.5.3, 2026-12-07) |
 | 0.6 | Coleta direta e caminhos de VLAN | M5.1–M5.5, M6.1–M6.4 | planejada |
 | 1.0 | Produção | M6.5, device types detalhados, homologação, `1.0.0-rc.N` | planejada |
 
