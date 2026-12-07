@@ -31,6 +31,7 @@ import (
 	portalsrc "github.com/joaoartur-mk0/inet-palantir/internal/sources/portal"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 	"github.com/joaoartur-mk0/inet-palantir/internal/topology"
+	"github.com/joaoartur-mk0/inet-palantir/internal/vlanpath"
 )
 
 // fakeDB guarda o que a importação gravaria no banco.
@@ -46,6 +47,8 @@ type fakeDB struct {
 	rows      [][]store.InsertImportRowsParams
 	overrides []store.ImportOverride
 	topology  [][]byte
+	vlanPaths [][]byte
+	vlanErr   error
 	absent    map[string]time.Time
 	portal    []store.PortalDevice
 }
@@ -118,6 +121,16 @@ func (f *fakeDB) ReplaceTopologySnapshot(_ context.Context, a store.ReplaceTopol
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.topology = append(f.topology, a.Payload)
+	return nil
+}
+
+func (f *fakeDB) ReplaceVLANPaths(_ context.Context, paths []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.vlanErr != nil {
+		return f.vlanErr
+	}
+	f.vlanPaths = append(f.vlanPaths, paths)
 	return nil
 }
 
@@ -372,6 +385,7 @@ func TestImportComUmaFonteForaContinuaESaiComErro(t *testing.T) {
 	assert.Contains(t, stdout, "Fonte indisponível: netdisco")
 	assert.Zero(t, env.db.resolved, "leitura incompleta não fecha pendências")
 	assert.Empty(t, env.db.topology, "com uma fonte fora, a foto boa da topologia fica")
+	assert.Empty(t, env.db.vlanPaths, "nem os caminhos de VLAN")
 }
 
 func TestImportModoDaConfiguracaoEDryRunForcado(t *testing.T) {
@@ -651,4 +665,29 @@ func TestDeclaradoVistoSemInterfaceGanhaMgmt(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotContains(t, string(raw), "198.51.100.7 não aparece", e.Name())
 	}
+}
+
+func TestCicloCompletoGravaOsCaminhosDeVLAN(t *testing.T) {
+	env := ambienteImport(t, false)
+	code, _, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", t.TempDir())
+	require.Equal(t, 0, code, stderr)
+	require.Len(t, env.db.vlanPaths, 1, "também em dry-run")
+	var paths []vlanpath.Path
+	require.NoError(t, json.Unmarshal(env.db.vlanPaths[0], &paths))
+	assert.NotEmpty(t, paths)
+
+	// O ciclo de um device não substitui os caminhos da rede inteira.
+	code, _, stderr = runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--device", "dev-06", "--out", t.TempDir())
+	require.Equal(t, 0, code, stderr)
+	assert.Len(t, env.db.vlanPaths, 1)
+}
+
+func TestR11_FalhaNosCaminhosDeVLANNaoDerrubaOCiclo(t *testing.T) {
+	env := ambienteImport(t, false)
+	env.db.vlanErr = errors.New("banco fora")
+	code, _, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", t.TempDir())
+	require.Equal(t, 0, code, stderr)
+	assert.Len(t, env.db.topology, 1, "o resto do ciclo segue")
+	assert.Empty(t, env.db.vlanPaths)
+	assert.Len(t, env.db.runs, 1, "a execução é registrada")
 }

@@ -52,6 +52,7 @@ O Palantir lê dois arquivos na inicialização:
 | `import.retention_runs` | `30` | quantas execuções de cada gatilho (`import`, `reconcile-agendado`, `reconcile-evento`, `reconcile-manual`) ficam no banco (ADR 0007); as mais antigas, com as linhas, são apagadas ao fim de cada ciclo, menos as que guardam as linhas de uma que ficou. Pelo menos 1 |
 | `import.sites` | `[]` | regras de site, ver abaixo; `site` obrigatório e `name` ou `subnets` |
 | `import.roles` | `[]` | regras de role, ver abaixo; `role` obrigatório e `platforms`, `model` ou `name` |
+| `vlanpath.origins` | `[]` | origens de VLAN que o SNMP não mostra (PPPoE, DHCP), ver abaixo; `vlan` (1–4094) e `device` obrigatórios |
 
 Todos os padrões são os mais seguros: simulação em todos os fluxos (inclusive `approve_pending`, que precisa ser ligado explicitamente com `apply`), coleta direta desligada e Telegram só no log.
 
@@ -73,6 +74,19 @@ import:
 ```
 
 Expressão inválida, sub-rede inválida, `site` ou `role` que não é slug do NetBox (letras, números, `-` e `_`) ou regra sem critério são erro na carga da configuração. Em `subnets`, um IP sem máscara vale como `/32` (IPv4) ou `/128` (IPv6); IPv4 escrito como IPv6 mapeado (`::ffff:10.0.0.0/120`) vale como o IPv4 equivalente.
+
+### Origens de VLAN (M6.1)
+
+O `internal/vlanpath` acha sozinho a origem de uma VLAN quando um device tem IP numa interface que diz o VID (`vlan100`, `Vlanif100`, `ether1.100`). PPPoE, DHCP ou origens que o SNMP não mostra são declarados em `vlanpath.origins`:
+
+```yaml
+vlanpath:
+  origins:
+    - { vlan: 100, device: rb-centro-01, interface: ether1, kind: pppoe }
+    - { vlan: 200, device: rb-centro-01 }   # kind padrão: declarada
+```
+
+`vlan` de 1 a 4094 e `device` são obrigatórios; `kind` é `pppoe`, `dhcp` ou `declarada`. A mesma origem repetida é erro na carga. O padrão é `origins: []`. O `device` é comparado como entre as fontes (sem caixa e sem domínio) e a `interface` passa pelo nome canônico da platform; um device que não está entre os observados aparece como motivo no caminho da VLAN.
 
 ### Netdisco
 

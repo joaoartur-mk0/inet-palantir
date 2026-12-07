@@ -157,6 +157,7 @@ type VlanPath struct {
 	Status     string
 	Hops       []byte
 	ComputedAt pgtype.Timestamptz
+	Detail     []byte
 }
 
 type WebhookEvent struct {

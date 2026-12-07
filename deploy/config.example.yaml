@@ -39,6 +39,10 @@ collectors:                      # coleta direta (R13): tudo desligado por padr�
   ssh: false
   allowed_sites: []
 
+vlanpath:                        # caminhos de VLAN (M6.1)
+  origins: []                    # origens que o SNMP não mostra; os gateways (Vlanif com IP) são observados
+  # - { vlan: 100, device: RB-CENTRO-01, interface: bridge-pppoe, kind: pppoe }   # kind: pppoe, dhcp ou declarada
+
 schedules:                       # mínimo de 1m (R12)
   reconcile: 2m                  # e 2 minutos depois de cada evento do NetBox
   collect_routeros: 1h

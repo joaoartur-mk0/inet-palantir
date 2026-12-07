@@ -84,6 +84,19 @@ gatilho=$(runs_db "SELECT trigger FROM import_runs WHERE id = ${rec_id:-0}")
 echo "$rec" | grep -q "nada a mudar" && [ "$gatilho" = "reconcile-manual" ] \
   && ok "reconcile dry-run: nada a mudar, execução #$rec_id ($gatilho)" || falha "reconcile: '$gatilho' $(echo "$rec" | sed -n '1,12p')"
 
+# Caminhos de VLAN (M6.1): o ciclo completo grava vlan_paths (também em
+# dry-run, é o banco do Palantir), e o palantir vlanpath dá a mesma saída
+# em duas leituras (R3).
+caminhos=$(runs_db "SELECT count(*) FROM vlan_paths")
+[ "${caminhos:-0}" -gt 0 ] 2>/dev/null && ok "caminhos de VLAN gravados pelo ciclo: $caminhos" || falha "vlan_paths vazia: '$caminhos'"
+vlanpath=("${compose[@]}" exec -T palantir palantir vlanpath --config /etc/inet-palantir/config.yaml --secrets /etc/inet-palantir/secrets.yaml)
+v1=$("${vlanpath[@]}" 2>/dev/null) && v2=$("${vlanpath[@]}" 2>/dev/null)
+if [ -n "$v1" ] && [ "$v1" = "$v2" ]; then
+  ok "vlanpath: $(echo "$v1" | grep -c '^VLAN ') VLANs, mesma saída nas duas leituras"
+else
+  falha "vlanpath falhou ou mudou entre duas leituras: $(echo "$v1" | head -3)"
+fi
+
 # Provisionamento (0.4): o webhook real do NetBox local chega ao Palantir,
 # vira netbox_event e provision_device, e cada ação fica em
 # provisioning_log. Com modes.provision: dry-run (padrão), nada é gravado
@@ -156,11 +169,20 @@ echo "$run" | grep -Eq "enfileirado|já há um reconcile" && ok "reconcile pelo 
 status=$(curl -s -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/api/v1/status)
 echo "$status" | grep -q '"kind":"reconcile"' && ok "/api/v1/status com o job reconcile" || falha "/api/v1/status: $(echo "$status" | head -c 300)"
 
-# Decisões (M4.3): exceção e reabertura de uma pendência real; aprovar e
+# Decisões (M4.3): exceção e reabertura de uma pendência; aprovar e
 # tentar de novo só valem para os tipos certos; o formulário lê sites e
 # roles do NetBox local. A aprovação que cria device é coberta pelos
-# testes (o cenário dos fakes não tem device sem site).
+# testes (o cenário dos fakes não tem device sem site). Desde a 0.5.4 a
+# importação dos fakes não deixa pendência aberta: sem nenhuma, o roteiro
+# cria uma de teste no banco do Palantir, com um kind fora de import_ (o
+# reconcile na fila não a fecha).
 pid=$(runs_db "SELECT id FROM pending_items WHERE status = 'open' ORDER BY id LIMIT 1")
+if ! [[ "$pid" =~ ^[0-9]+$ ]]; then
+  runs_db "UPDATE pending_items SET status = 'open', decided_by = NULL, decided_at = NULL
+    WHERE kind = 'teste_smoke' AND status NOT IN ('resolved', 'applied')" >/dev/null
+  pid=$(runs_db "SELECT id FROM pending_items WHERE kind = 'teste_smoke' AND status = 'open' LIMIT 1")
+  [[ "$pid" =~ ^[0-9]+$ ]] || pid=$(runs_db "INSERT INTO pending_items (kind, object_key, source) VALUES ('teste_smoke', 'SMOKE-01', 'smoke') RETURNING id" | head -1)
+fi
 if [[ "$pid" =~ ^[0-9]+$ ]]; then
   api() { curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc-chefe' -X POST -H 'Content-Type: application/json' "http://127.0.0.1:8080/api/v1/pending/$pid/$1"; }
   [ "$(api exception)" = 200 ] && [ "$(runs_db "SELECT status || ':' || decided_by FROM pending_items WHERE id = $pid")" = "exception:noc-chefe" ] \

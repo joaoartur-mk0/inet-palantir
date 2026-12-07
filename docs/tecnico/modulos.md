@@ -103,8 +103,8 @@ Os adaptadores de `internal/sources/` são escritos contra os contratos de [docs
 | --- | --- | --- |
 | `internal/reconcile` | Observado x NetBox, mudanças automáticas (R5) e pendências | 0.5 |
 | `internal/portal` | Páginas, mapas e assets embutidos | 0.5 |
-| `internal/collectors` (`routeros`, `huawei`, `zte`, `sshexec`) | Coleta direta opcional (R1, R11, R12, R13) | 0.6 |
-| `internal/vlanpath` | Caminhos de VLAN e inconsistências | 0.6 |
+| `internal/collectors` (`routeros`, `huawei`, `zte`, `sshexec`) | Coleta direta opcional (R1, R11, R12, R13) | depois da 1.0 (ADR 0008) |
+| `internal/vlanpath` | Caminhos de VLAN a partir da visão SNMP (M6.1): origens (gateway = IP numa interface `vlanN`/`Vlanif N`/`<if>.N`, origens das fontes e `vlanpath.origins`), busca em largura pelos links que carregam a VLAN e status `complete`, `partial`, `broken`, `multi_origin` ou `no_origin`. Determinístico e sem I/O | 0.6 |
 
 ## Dependências entre pacotes (0.1)
 

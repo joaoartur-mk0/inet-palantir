@@ -51,6 +51,8 @@ type importStore interface {
 	ListImportOverrides(ctx context.Context) ([]store.ImportOverride, error)
 	// ReplaceTopologySnapshot guarda a foto da topologia do ciclo (M4.4).
 	ReplaceTopologySnapshot(ctx context.Context, arg store.ReplaceTopologySnapshotParams) error
+	// ReplaceVLANPaths troca os caminhos de VLAN do ciclo (M6.1).
+	ReplaceVLANPaths(ctx context.Context, paths []byte) error
 	// Ausência das conexões do NetBox (M4.7).
 	MarkLinksAbsent(ctx context.Context, keys []string) error
 	ClearLinkAbsences(ctx context.Context, keys []string) (int64, error)
