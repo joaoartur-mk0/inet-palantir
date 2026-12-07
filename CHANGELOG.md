@@ -17,6 +17,10 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+## [0.5.3] - 2026-12-07
+
+Cadastro de devices e de perfis de credencial pelo portal.
+
 ### Funcionalidades
 
 - Perfis de credencial pelo portal (M4.8): a gerência lista os perfis
