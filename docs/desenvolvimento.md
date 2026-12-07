@@ -717,7 +717,9 @@ Cada tarefa abaixo é uma branch e um PR. A coluna de aceite é o que você conf
 | M4.8 | Cadastro de devices pelo portal: perfis de credencial (com Telnet) editados na gerência e devices que nenhuma fonte vê cadastrados em `/cadastro`, criados pelo ciclo da importação com perfil e tag `monitorar`, editados (só perfil, platform e descrição depois de criados) e retirados para `decommissioning` (0.5.3) | `TestR2_CadastroPeloPortalEmDryRunNaoGrava`; `TestR3_CadastroRepetidoNaoDuplica`; `TestR4_RetirarDeviceNaoApaga`; `TestR5_EdicaoNaoMudaNomeSiteRoleNemTags`; `TestR10_PerfilGravadoValidaAntesENaoVaza` |
 | M4.6 | Divergências da importação no PostgreSQL (ADR 0007): `import_runs` e `import_rows`, também em dry-run, retenção de 30 execuções, CSV exportado do banco | `TestR3_ReimportarCriaNovaExecucaoSemDuplicar`; `TestR9_` com as divergências no banco; CSV do banco igual ao gravado direto; dry-run não grava no NetBox (`TestR2_`) |
 
-### M5 · Coletores
+### M5 · Coletores (depois da 1.0)
+
+Adiadas para depois da 1.0 pela [ADR 0008](adr/0008-escopo-1.0-so-snmp.md): até lá, só o que o Netdisco e o LibreNMS coletam por SNMP.
 
 | ID | Tarefa | Aceite |
 | --- | --- | --- |
@@ -731,9 +733,9 @@ Cada tarefa abaixo é uma branch e um PR. A coluna de aceite é o que você conf
 
 | ID | Tarefa | Aceite |
 | --- | --- | --- |
-| M6.1 | `vlanpath`: origens (gateway, PPPoE, DHCP, declarada) e percurso em largura | Grafos de teste: completo, quebrado, sem origem, múltiplas origens, laço |
-| M6.2 | Findings da seção 6.4 da concepção | Um teste por tipo de inconsistência |
-| M6.3 | Páginas de VLAN e mapa de VLAN; exportação Graphviz e draw.io | Caminho de uma VLAN conhecida conferido pelo NOC |
+| M6.1 | `vlanpath` com dados SNMP: origens gateway (interface de VLAN com IP observada) e declarada na configuração (PPPoE, DHCP, upstream), percurso em largura pelos enlaces observados, `partial` com o motivo onde o SNMP não informa a VLAN (ADR 0008) | Grafos de teste: completo, quebrado, sem origem, múltiplas origens, laço |
+| M6.2 | Findings de VLAN detectáveis por SNMP: VLAN não permitida do outro lado do enlace, nativa diferente nas duas pontas, VLAN sem origem, múltiplas origens, laço | Um teste por tipo de inconsistência |
+| M6.3 | Páginas de VLAN, mapa de VLAN e da topologia L2 (conexões); exportação Graphviz e draw.io | Caminho de uma VLAN conhecida conferido pelo NOC |
 | M6.4 | Histórico observado exportado em YAML para repositório Git | Diff entre dois ciclos mostra a mudança de forma legível |
 | M6.5 | Endurecimento: retenção, backup, runbook de operação | Runbook revisado; restauração de backup testada |
 
