@@ -346,7 +346,10 @@ func TestBuildCasosDeIdentidade(t *testing.T) {
 	assert.Empty(t, changesOf(res, model.KindDevice, "SW-CENTRO-01"))
 	assert.Equal(t, "S3", changesOf(res, model.KindDevice, "SW-CENTRO-03")[model.FieldSerial].To)
 	assert.True(t, hasUnresolved(res, UnresolvedDuplicate, "SW-CENTRO-03"))
-	assert.True(t, hasUnresolved(res, UnresolvedMgmtIP, "RB-CENTRO-09"))
+	// IP de gerência sem interface: vai para a interface mgmt, como primário.
+	assert.False(t, hasUnresolved(res, UnresolvedMgmtIP, "RB-CENTRO-09"))
+	assert.Equal(t, "192.0.2.9/32", changesOf(res, model.KindDevice, "RB-CENTRO-09")[model.FieldPrimaryIP].To)
+	assert.Equal(t, "RB-CENTRO-09|mgmt", changesOf(res, model.KindIP, "192.0.2.9/32")[model.FieldInterface].To)
 	assert.True(t, hasUnresolved(res, UnresolvedUnknownSite, "X-CENTRO-01"))
 	assert.True(t, hasUnresolved(res, UnresolvedNoRole, "X-CENTRO-01"))
 	// Fabricante desconhecido e modelo ausente: cadastro base mínimo.

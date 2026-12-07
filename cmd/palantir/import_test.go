@@ -624,3 +624,31 @@ func TestCadastroPendenteVinculadoPorQualquerCiclo(t *testing.T) {
 	assert.Equal(t, []string{"10 Cadastrado por chefe no Palantir (cadastro #1 do portal), perfil p1."}, journals,
 		"só o device criado neste ciclo ganha o journal")
 }
+
+func TestDeclaradoVistoSemInterfaceGanhaMgmt(t *testing.T) {
+	env := ambienteImport(t, false)
+	env.db.portal = []store.PortalDevice{
+		// As fontes enxergam o device pelo IP do SNMP, mas não o informam em
+		// nenhuma interface: o cadastro não entra como fonte, e o importer
+		// põe o IP na interface mgmt, como primário.
+		{MgmtIp: netip.MustParseAddr("198.51.100.7"), CredentialProfile: "padrao-huawei", CreatedBy: "chefe"},
+	}
+	out := t.TempDir()
+	code, _, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", out)
+	require.Equal(t, 0, code, stderr)
+	ips, err := os.ReadFile(filepath.Join(out, "ips.csv"))
+	require.NoError(t, err)
+	assert.Contains(t, string(ips), "198.51.100.7/32")
+	assert.Contains(t, string(ips), "DEV-12|mgmt")
+	devs, err := os.ReadFile(filepath.Join(out, "devices.csv"))
+	require.NoError(t, err)
+	assert.Contains(t, string(devs), "primary_ip")
+	assert.NotContains(t, stderr, importer.UnresolvedMgmtIP)
+	entries, err := os.ReadDir(out)
+	require.NoError(t, err)
+	for _, e := range entries {
+		raw, err := os.ReadFile(filepath.Join(out, e.Name()))
+		require.NoError(t, err)
+		assert.NotContains(t, string(raw), "198.51.100.7 não aparece", e.Name())
+	}
+}
