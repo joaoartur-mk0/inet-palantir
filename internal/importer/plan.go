@@ -108,18 +108,31 @@ type Override struct {
 	By string
 }
 
+// Declared é o que um cadastro do portal declara para um device (M4.8),
+// usado só na criação: site e role valem antes das regras (e depois da
+// aprovação de uma pendência); perfil, descrição e a tag monitorar entram
+// no device novo. Num device existente nada muda (R5).
+type Declared struct {
+	Site, Role, Profile, Description string
+	// By é quem cadastrou; vai para a regra da linha (R9).
+	By string
+}
+
 // Options ajusta o Build.
 type Options struct {
 	// Partial: importação limitada a alguns devices (ver BuildPartial).
 	Partial bool
 	// Overrides por normalize.DeviceKey do nome na visão.
 	Overrides map[string]Override
+	// Declared por IP de gerência: os cadastros do portal.
+	Declared map[netip.Addr]Declared
 }
 
 // BuildWith é o Build com opções.
 func BuildWith(view *model.View, nb *model.Intended, rules *config.Import, opts Options) *Result {
 	p := newPlanner(view, nb, rules)
 	p.overrides = opts.Overrides
+	p.declared = opts.Declared
 	partial := opts.Partial
 	p.partial = partial
 	p.tags()
@@ -145,6 +158,7 @@ type planner struct {
 	res   *Result
 	// overrides: escolhas do portal para devices novos (M4.3).
 	overrides map[string]Override
+	declared  map[netip.Addr]Declared
 	// partial: importação limitada a alguns devices (BuildPartial).
 	partial bool
 
@@ -596,7 +610,17 @@ func (p *planner) createDevice(d *model.Device) {
 	key := normalize.DeviceKey(d.Name)
 	site, siteRule, okSite := p.rules.SiteFor(key, d.MgmtIP)
 	role, roleRule, okRole := p.rules.RoleFor(key, d.Platform, d.Model)
-	// A escolha de um approver vale antes das regras, só aqui, na criação.
+	// O cadastro do portal vale antes das regras; a escolha de um approver
+	// numa pendência vale antes dos dois. Só aqui, na criação.
+	decl, declared := p.declared[d.MgmtIP]
+	if declared && d.MgmtIP.IsValid() {
+		if decl.Site != "" {
+			site, siteRule, okSite = decl.Site, "cadastro de "+decl.By+" no portal", true
+		}
+		if decl.Role != "" {
+			role, roleRule, okRole = decl.Role, "cadastro de "+decl.By+" no portal", true
+		}
+	}
 	if o, ok := p.overrides[key]; ok {
 		if o.Site != "" {
 			site, siteRule, okSite = o.Site, "aprovação de "+o.By, true
@@ -663,7 +687,14 @@ func (p *planner) createDevice(d *model.Device) {
 	if d.IDs.NetdiscoIP.IsValid() {
 		c(model.FieldNetdiscoIP, "netdisco_ip", d.IDs.NetdiscoIP.String(), "vínculo com o Netdisco (M2.4)")
 	}
-	c(model.FieldTags, "", model.TagImported, "objeto criado pela importação")
+	if declared && d.MgmtIP.IsValid() {
+		by := "cadastro de " + decl.By + " no portal"
+		c(model.FieldCredentialProfile, "", decl.Profile, by)
+		c(model.FieldDescription, "", decl.Description, by)
+		c(model.FieldTags, "", model.TagImported+","+model.TagMonitor, "objeto criado pela importação; monitorar pelo "+by)
+	} else {
+		c(model.FieldTags, "", model.TagImported, "objeto criado pela importação")
+	}
 	if d.MgmtIP.IsValid() {
 		p.wantPrimary(d, name, "")
 	}

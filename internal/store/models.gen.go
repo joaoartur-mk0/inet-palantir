@@ -5,6 +5,8 @@
 package store
 
 import (
+	"net/netip"
+
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -99,6 +101,25 @@ type PendingItem struct {
 	LastSeen      pgtype.Timestamptz
 	DecidedBy     *string
 	DecidedAt     pgtype.Timestamptz
+}
+
+type PortalDevice struct {
+	ID                int64
+	MgmtIp            netip.Addr
+	Name              *string
+	Platform          *string
+	Model             *string
+	Site              *string
+	Role              *string
+	CredentialProfile string
+	Description       *string
+	NetboxID          *int32
+	CreatedBy         string
+	CreatedAt         pgtype.Timestamptz
+	UpdatedBy         string
+	UpdatedAt         pgtype.Timestamptz
+	RetiredBy         *string
+	RetiredAt         pgtype.Timestamptz
 }
 
 type ProvisioningLog struct {

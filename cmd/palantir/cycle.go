@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"net/netip"
 	"path/filepath"
 	"sync"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/normalize"
 	"github.com/joaoartur-mk0/inet-palantir/internal/sources"
+	portalsrc "github.com/joaoartur-mk0/inet-palantir/internal/sources/portal"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 	"github.com/joaoartur-mk0/inet-palantir/internal/topology"
 )
@@ -169,6 +171,12 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	if len(obs) == 0 {
 		return nil, o.err()
 	}
+	// Os cadastros do portal (M4.8) entram depois das fontes: só o que
+	// nenhuma delas enxerga vira device observado pela fonte portal.
+	declared, pobs := portalDevices(ctx, db, obs, scope, log)
+	if pobs != nil {
+		obs = append(obs, pobs)
+	}
 	view := normalize.Merge(obs...)
 
 	if nbErr != nil {
@@ -184,7 +192,7 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 		}
 		overrides[k] = o
 	}
-	res := importer.BuildWith(view, nb, &cfg.Import, importer.Options{Partial: !scope.All(), Overrides: overrides})
+	res := importer.BuildWith(view, nb, &cfg.Import, importer.Options{Partial: !scope.All(), Overrides: overrides, Declared: declared})
 
 	// Só uma leitura completa (todas as fontes, sem --device) pode fechar
 	// pendências e findings que sumiram, e contar ausência de conexões. A
@@ -248,6 +256,43 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	}
 	return &cycleResult{mode: opts.mode, dir: dir, files: files, res: res, applied: applied, failed: failed, runID: runID},
 		errors.Join(applyErr, dbErr, o.err())
+}
+
+// portalDevices lê os cadastros ativos do portal (M4.8) e devolve o que
+// eles declaram, por IP, e a observação da fonte portal com os que nenhuma
+// fonte enxerga (nil se nenhum). Falha na leitura só vai para o log: sem
+// os cadastros, o ciclo segue como antes (R11) e nada é apagado (R4).
+func portalDevices(ctx context.Context, db importStore, obs []*model.Observation, scope sources.Scope, log *slog.Logger) (map[netip.Addr]importer.Declared, *model.Observation) {
+	if db == nil {
+		return nil, nil
+	}
+	rows, err := db.ListActivePortalDevices(ctx)
+	if err != nil {
+		log.WarnContext(ctx, "devices do portal não lidos; o ciclo segue sem eles", "erro", err.Error())
+		return nil, nil
+	}
+	devs := make([]portalsrc.Device, 0, len(rows))
+	for _, r := range rows {
+		d := portalDevice(r)
+		if scope.Match(d.Name, d.IP) || scope.Match(portalsrc.DefaultName(d.IP), d.IP) {
+			devs = append(devs, d)
+		}
+	}
+	return portalsrc.Declared(devs), portalsrc.Observation(devs, obs, time.Now())
+}
+
+// portalDevice converte a linha do banco.
+func portalDevice(r store.PortalDevice) portalsrc.Device {
+	return portalsrc.Device{IP: r.MgmtIp, Name: str(r.Name), Platform: str(r.Platform), Model: str(r.Model),
+		Site: str(r.Site), Role: str(r.Role), Profile: r.CredentialProfile, Description: str(r.Description), By: r.CreatedBy}
+}
+
+// str devolve o texto de uma coluna que aceita NULL ("" para NULL).
+func str(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 // loadOverrides lê as escolhas de site e role feitas no portal (M4.3). Sem

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,6 +27,7 @@ import (
 	"github.com/joaoartur-mk0/inet-palantir/internal/fakes"
 	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+	"github.com/joaoartur-mk0/inet-palantir/internal/sources"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 	"github.com/joaoartur-mk0/inet-palantir/internal/topology"
 )
@@ -44,6 +46,13 @@ type fakeDB struct {
 	overrides []store.ImportOverride
 	topology  [][]byte
 	absent    map[string]time.Time
+	portal    []store.PortalDevice
+}
+
+func (f *fakeDB) ListActivePortalDevices(context.Context) ([]store.PortalDevice, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.portal, nil
 }
 
 func (f *fakeDB) MarkLinksAbsent(_ context.Context, keys []string) error {
@@ -522,4 +531,42 @@ func TestR11_FonteForaNaoContaAusenciaDeConexao(t *testing.T) {
 	code, _, _ := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--apply", "--out", t.TempDir())
 	assert.Equal(t, 1, code)
 	assert.Empty(t, env.db.absent, "com uma fonte fora nenhuma conexão conta ausência")
+}
+
+func TestDeviceDoPortalEntraNoCicloComPerfilETag(t *testing.T) {
+	env := ambienteImport(t, false)
+	env.db.portal = []store.PortalDevice{
+		// Nenhuma fonte enxerga: entra como device da fonte portal.
+		{MgmtIp: netip.MustParseAddr("192.0.2.77"), Platform: new("huawei-vrp"), CredentialProfile: "padrao-huawei", CreatedBy: "chefe"},
+	}
+	out := t.TempDir()
+	code, _, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", out)
+	require.Equal(t, 0, code, stderr)
+	raw, err := os.ReadFile(filepath.Join(out, "devices.csv"))
+	require.NoError(t, err)
+	txt := string(raw)
+	assert.Contains(t, txt, "DEV-192-0-2-77")
+	assert.Contains(t, txt, "padrao-huawei")
+	assert.Contains(t, txt, model.TagImported+","+model.TagMonitor)
+	assert.Contains(t, txt, "cadastro de chefe no portal")
+	ips, err := os.ReadFile(filepath.Join(out, "ips.csv"))
+	require.NoError(t, err)
+	assert.Contains(t, string(ips), "192.0.2.77/32", "o IP vai para a interface mgmt e vira primário")
+}
+
+func TestDevicesDoPortalForaDoEscopoFicamDeFora(t *testing.T) {
+	db := &fakeDB{portal: []store.PortalDevice{
+		{MgmtIp: netip.MustParseAddr("10.0.0.1"), CredentialProfile: "p", CreatedBy: "chefe"},
+		{MgmtIp: netip.MustParseAddr("10.0.0.2"), Name: new("SW-X"), CredentialProfile: "p", CreatedBy: "chefe"},
+	}}
+	log := slog.New(slog.DiscardHandler)
+	decl, obs := portalDevices(t.Context(), db, nil, sources.Scope{Devices: []string{"10.0.0.2"}}, log)
+	require.NotNil(t, obs)
+	require.Len(t, obs.Devices, 1)
+	assert.Equal(t, "SW-X", obs.Devices[0].Name)
+	assert.Len(t, decl, 1)
+
+	decl, obs = portalDevices(t.Context(), nil, nil, sources.Scope{}, log)
+	assert.Nil(t, decl)
+	assert.Nil(t, obs, "sem banco, sem cadastros")
 }
