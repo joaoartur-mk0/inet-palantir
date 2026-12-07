@@ -17,6 +17,15 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+### Correções
+
+- IP de gerência sem interface (M4.8): o IP do SNMP é sempre o primário.
+  Quando nenhuma fonte o informa numa interface (OLT com gerência fora de
+  banda, IP público), ele vai para a interface do device onde o NetBox já o
+  tem ou para a interface virtual `mgmt`, em vez de virar o não resolvido
+  `import_ip_gerencia_sem_interface`. Continua não resolvido só quando o
+  IP é de outro device (R5, R9).
+
 ## [0.5.3] - 2026-12-07
 
 Cadastro de devices e de perfis de credencial pelo portal.

@@ -19,9 +19,9 @@ import (
 )
 
 // MgmtInterface é a interface criada para o IP de gerência de um device
-// que só o portal conhece: o NetBox exige o IP numa interface para torná-lo
-// primário.
-const MgmtInterface = "mgmt"
+// que só o portal conhece: a mesma que o importer usa quando nenhuma fonte
+// informa o IP de gerência numa interface.
+const MgmtInterface = importer.MgmtInterface
 
 // Device é um cadastro ativo do portal.
 type Device struct {
@@ -70,7 +70,7 @@ func Observation(devs []Device, others []*model.Observation, at time.Time) *mode
 		obs.Devices = append(obs.Devices, model.Device{
 			Name: name, Platform: d.Platform, Model: d.Model, MgmtIP: d.IP, Origin: model.OriginPortal,
 		})
-		obs.Interfaces = append(obs.Interfaces, model.Interface{Device: name, Name: ifName, Type: "virtual"})
+		obs.Interfaces = append(obs.Interfaces, model.Interface{Device: name, Name: ifName, Type: "propVirtual", Description: importer.MgmtDescription})
 		obs.IPs = append(obs.IPs, model.IPAddr{
 			Device: name, Interface: ifName, Address: netip.PrefixFrom(d.IP, d.IP.BitLen()), Origin: model.OriginPortal,
 		})

@@ -48,6 +48,16 @@ const (
 	UnresolvedIPElsewhere   = "import_ip_em_outro_objeto"
 )
 
+// MgmtInterface é a interface virtual que recebe o IP de gerência quando
+// nenhuma fonte o informa numa interface do device: o NetBox exige o IP
+// numa interface para torná-lo primário. O IP de gerência (o do SNMP) é
+// sempre o primário. O nome passa por normalize.CanonicalIfName.
+const MgmtInterface = "mgmt"
+
+// MgmtDescription vai na interface MgmtInterface criada pelo Palantir e a
+// distingue de uma interface real com o mesmo nome.
+const MgmtDescription = "IP de gerência (SNMP), sem interface informada pelas fontes"
+
 // Row é uma linha das planilhas de divergências.
 type Row struct {
 	Sheet    string
@@ -130,7 +140,12 @@ type Options struct {
 
 // BuildWith é o Build com opções.
 func BuildWith(view *model.View, nb *model.Intended, rules *config.Import, opts Options) *Result {
-	p := newPlanner(view, nb, rules)
+	// A interface do IP de gerência (MgmtInterface) entra na visão durante
+	// o planejamento: cópia rasa, para não alterar a visão de quem chamou.
+	v := *view
+	v.Interfaces = slices.Clone(view.Interfaces)
+	v.IPs = slices.Clone(view.IPs)
+	p := newPlanner(&v, nb, rules)
 	p.overrides = opts.Overrides
 	p.declared = opts.Declared
 	partial := opts.Partial
@@ -569,8 +584,11 @@ func (p *planner) updateDevice(d, nb *model.Device) {
 	if d.IDs.NetdiscoIP.IsValid() {
 		upd(model.FieldNetdiscoIP, "netdisco_ip", addrStr(nb.IDs.NetdiscoIP), d.IDs.NetdiscoIP.String())
 	}
-	if d.MgmtIP.IsValid() && d.MgmtIP != nb.MgmtIP {
+	switch {
+	case d.MgmtIP.IsValid() && d.MgmtIP != nb.MgmtIP:
 		p.wantPrimary(d, nb.Name, addrStr(nb.MgmtIP))
+	case d.MgmtIP.IsValid():
+		p.mgmtOnInterface(d, nb.Name, addrStr(nb.MgmtIP), false)
 	}
 }
 
@@ -711,16 +729,84 @@ func (p *planner) createDevice(d *model.Device) {
 	}
 }
 
-// wantPrimary agenda o IP de gerência como primário do device. O IP precisa
-// estar numa interface do device; senão fica como não resolvido.
+// wantPrimary agenda o IP de gerência como primário do device. O IP
+// precisa estar numa interface do device: se nenhuma fonte o informa numa
+// interface, mgmtFallback o põe numa. Só fica como não resolvido quando o
+// IP é visto numa interface de outro device.
 func (p *planner) wantPrimary(d *model.Device, nbName, from string) {
+	if pfx, ok := p.mgmtOnInterface(d, nbName, from, true); ok {
+		p.mgmtIP[nbName] = pfx
+	}
+}
+
+// mgmtOnInterface devolve o IP de gerência do device numa interface: a
+// informada pelas fontes ou a de mgmtFallback. create diz se o IP ainda
+// não é o primário no NetBox: só então a interface MgmtInterface pode ser
+// criada e o IP visto em outro device vira não resolvido. Com create
+// false, o IP só entra na visão na interface onde o NetBox já o tem, para
+// ela seguir observada nas próximas execuções (R3).
+func (p *planner) mgmtOnInterface(d *model.Device, nbName, from string, create bool) (netip.Prefix, bool) {
 	for _, ip := range p.devIPs[d.Name] {
 		if ip.Address.Addr() == d.MgmtIP && ip.Interface != "" {
-			p.mgmtIP[nbName] = ip.Address
-			return
+			return ip.Address, true
 		}
 	}
-	p.unresolved(UnresolvedMgmtIP, nbName, fmt.Sprintf("IP de gerência %s não aparece em nenhuma interface do device (era %q no NetBox)", d.MgmtIP, from))
+	for _, ip := range p.view.IPs {
+		if ip.Address.Addr() == d.MgmtIP && ip.Interface != "" && ip.Device != d.Name {
+			if create {
+				p.unresolved(UnresolvedMgmtIP, nbName, fmt.Sprintf("IP de gerência %s não aparece em nenhuma interface do device, mas aparece em %s (era %q no NetBox)",
+					d.MgmtIP, model.InterfaceKey(ip.Device, ip.Interface), from))
+			}
+			return netip.Prefix{}, false
+		}
+	}
+	return p.mgmtFallback(d, nbName, create)
+}
+
+// mgmtFallback põe na visão o IP de gerência que nenhuma fonte informa
+// numa interface: na interface do mesmo device onde o NetBox já o tem (em
+// qualquer VRF) ou, se create, na interface virtual MgmtInterface, criada
+// se faltar. Daí em diante o IP segue o caminho de qualquer IP observado
+// (ips, primaryIPs).
+func (p *planner) mgmtFallback(d *model.Device, nbName string, create bool) (netip.Prefix, bool) {
+	origin := p.origin(d, "mgmt_ip")
+	if origin == "" {
+		origin = d.Origin
+	}
+	mgmtIf := p.mgmtIfName(nbName, d.Platform)
+	addr := netip.PrefixFrom(d.MgmtIP, d.MgmtIP.BitLen())
+	iface := ""
+	for _, ip := range p.nb.IPs {
+		if ip.Address.Addr() == d.MgmtIP && ip.Device == nbName && ip.Interface != "" {
+			iface, addr = ip.Interface, ip.Address
+			break
+		}
+	}
+	if iface == "" {
+		if !create {
+			return netip.Prefix{}, false
+		}
+		for _, ip := range p.nb.UnassignedIPs {
+			if ip.Address.Addr() == d.MgmtIP && ip.VRF == "" && ip.AssignedTo == "" {
+				addr = ip.Address // máscara do NetBox vale (R5)
+			}
+		}
+		iface = mgmtIf
+	}
+	if iface == mgmtIf && !slices.ContainsFunc(p.view.Interfaces, func(it model.Interface) bool { return it.Device == d.Name && it.Name == iface }) {
+		p.view.Interfaces = append(p.view.Interfaces, model.Interface{
+			Device: d.Name, Name: iface, Type: "propVirtual", Description: MgmtDescription, Origin: origin,
+		})
+	}
+	ip := model.IPAddr{Device: d.Name, Interface: iface, Address: addr, Origin: origin}
+	p.view.IPs = append(p.view.IPs, ip)
+	p.devIPs[d.Name] = append(p.devIPs[d.Name], ip)
+	return addr, true
+}
+
+// mgmtIfName é o nome da interface MgmtInterface do device.
+func (p *planner) mgmtIfName(nbName, platform string) string {
+	return normalize.CanonicalIfName(cmp.Or(platform, p.devPlat[nbName]), MgmtInterface)
 }
 
 func (p *planner) primaryIPs() {
@@ -1086,6 +1172,15 @@ func (p *planner) ips() {
 			p.unresolved(UnresolvedIPElsewhere, pfx, why+"; visto em "+ifKey)
 			continue
 		}
+		if exists && nb.Device == nbDev && nb.Interface != ip.Interface && p.isMgmtIP(ip.Device, nb) {
+			// O IP de gerência foi posto na interface MgmtInterface e agora
+			// uma fonte o informa noutra interface: mover é decisão de pessoa.
+			p.ipOK[pfx] = nbDev
+			p.res.Plan.Refs[model.RefKey(model.KindIP, pfx)] = nb.NetBoxID
+			p.unresolved(UnresolvedIPElsewhere, pfx, fmt.Sprintf("no NetBox o endereço está em %s (interface do IP de gerência); visto em %s: mova à mão se for o caso",
+				model.InterfaceKey(nbDev, nb.Interface), ifKey))
+			continue
+		}
 		if exists && nb.Device == "" && nb.AssignedTo != "" {
 			// IP de VM ou de FHRP no NetBox: mover para a interface do device
 			// tiraria o endereço de lá. Decisão de pessoa.
@@ -1117,6 +1212,17 @@ func (p *planner) ips() {
 		}
 		upd(model.FieldInterface, "interface", from, ifKey)
 	}
+}
+
+// isMgmtIP diz se o IP do NetBox é o IP de gerência do device (nome na
+// visão) na interface MgmtInterface que o Palantir criou para ele.
+func (p *planner) isMgmtIP(viewDev string, nb model.IPAddr) bool {
+	d := p.viewDevs[viewDev]
+	if d == nil || nb.Address.Addr() != d.MgmtIP || nb.Interface != p.mgmtIfName(nb.Device, "") {
+		return false
+	}
+	it := p.nbIfs[model.InterfaceKey(nb.Device, nb.Interface)]
+	return it != nil && it.Description == MgmtDescription
 }
 
 // pickIP escolhe, entre os IPs do NetBox com o mesmo endereço, o que a

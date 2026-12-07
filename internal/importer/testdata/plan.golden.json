@@ -17477,6 +17477,45 @@
         "reason": "objeto criado pela importação; porta-inativa pelo estado operacional"
       },
       {
+        "kind": "interface",
+        "op": "create",
+        "key": "DEV-12|mgmt",
+        "field": "device",
+        "to": "DEV-12"
+      },
+      {
+        "kind": "interface",
+        "op": "create",
+        "key": "DEV-12|mgmt",
+        "field": "name",
+        "to": "mgmt",
+        "reason": "nome canônico"
+      },
+      {
+        "kind": "interface",
+        "op": "create",
+        "key": "DEV-12|mgmt",
+        "field": "type",
+        "to": "virtual",
+        "reason": "deduzido do tipo IF-MIB e do nome"
+      },
+      {
+        "kind": "interface",
+        "op": "create",
+        "key": "DEV-12|mgmt",
+        "field": "description",
+        "to": "IP de gerência (SNMP), sem interface informada pelas fontes",
+        "reason": "observado"
+      },
+      {
+        "kind": "interface",
+        "op": "create",
+        "key": "DEV-12|mgmt",
+        "field": "tags",
+        "to": "importado-v1",
+        "reason": "objeto criado pela importação; porta-inativa pelo estado operacional"
+      },
+      {
         "kind": "vlan",
         "op": "create",
         "key": "1",
@@ -21209,11 +21248,56 @@
         "reason": "IP observado"
       },
       {
+        "kind": "ip",
+        "op": "create",
+        "key": "198.51.100.7/32",
+        "field": "address",
+        "to": "198.51.100.7/32",
+        "origin": "librenms",
+        "reason": "IP observado"
+      },
+      {
+        "kind": "ip",
+        "op": "create",
+        "key": "198.51.100.7/32",
+        "field": "interface",
+        "to": "DEV-12|mgmt",
+        "origin": "librenms",
+        "reason": "IP observado"
+      },
+      {
+        "kind": "ip",
+        "op": "create",
+        "key": "198.51.100.7/32",
+        "field": "status",
+        "to": "active",
+        "origin": "librenms",
+        "reason": "IP observado"
+      },
+      {
+        "kind": "ip",
+        "op": "create",
+        "key": "198.51.100.7/32",
+        "field": "tags",
+        "to": "importado-v1",
+        "origin": "librenms",
+        "reason": "IP observado"
+      },
+      {
         "kind": "device",
         "op": "update",
         "key": "DEV-06",
         "field": "primary_ip",
         "to": "198.51.100.1/32",
+        "origin": "librenms",
+        "reason": "IP de gerência observado"
+      },
+      {
+        "kind": "device",
+        "op": "update",
+        "key": "DEV-12",
+        "field": "primary_ip",
+        "to": "198.51.100.7/32",
         "origin": "librenms",
         "reason": "IP de gerência observado"
       },
@@ -21239,6 +21323,7 @@
       "interface:SW-CENTRO-01|GigabitEthernet0/0/1": 5,
       "interface:SW-CENTRO-01|Vlanif100": 2,
       "interface:SW-CENTRO-02|mgmt1": 4,
+      "ip:192.0.2.2/24": 2,
       "manufacturer:huawei": 2,
       "manufacturer:mikrotik": 1,
       "platform:huawei-vrp": 2,
@@ -21441,6 +21526,17 @@
       "Chosen": "datacom-dmos",
       "Reason": "observado",
       "Action": "criar"
+    },
+    {
+      "Sheet": "devices",
+      "Object": "DEV-12",
+      "Field": "primary_ip",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "198.51.100.7/32",
+      "Reason": "IP de gerência observado",
+      "Action": "atualizar"
     },
     {
       "Sheet": "devices",
@@ -35040,6 +35136,61 @@
     },
     {
       "Sheet": "interfaces",
+      "Object": "DEV-12|mgmt",
+      "Field": "description",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "IP de gerência (SNMP), sem interface informada pelas fontes",
+      "Reason": "observado",
+      "Action": "criar"
+    },
+    {
+      "Sheet": "interfaces",
+      "Object": "DEV-12|mgmt",
+      "Field": "device",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "DEV-12",
+      "Reason": "",
+      "Action": "criar"
+    },
+    {
+      "Sheet": "interfaces",
+      "Object": "DEV-12|mgmt",
+      "Field": "name",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "mgmt",
+      "Reason": "nome canônico",
+      "Action": "criar"
+    },
+    {
+      "Sheet": "interfaces",
+      "Object": "DEV-12|mgmt",
+      "Field": "tags",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "importado-v1",
+      "Reason": "objeto criado pela importação; porta-inativa pelo estado operacional",
+      "Action": "criar"
+    },
+    {
+      "Sheet": "interfaces",
+      "Object": "DEV-12|mgmt",
+      "Field": "type",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "virtual",
+      "Reason": "deduzido do tipo IF-MIB e do nome",
+      "Action": "criar"
+    },
+    {
+      "Sheet": "interfaces",
       "Object": "DEV-12|ten-gigabit-ethernet-1/1/1",
       "Field": "description",
       "NetBox": "",
@@ -44664,6 +44815,50 @@
       "Action": "criar"
     },
     {
+      "Sheet": "ips",
+      "Object": "198.51.100.7/32",
+      "Field": "address",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "198.51.100.7/32",
+      "Reason": "IP observado",
+      "Action": "criar"
+    },
+    {
+      "Sheet": "ips",
+      "Object": "198.51.100.7/32",
+      "Field": "interface",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "DEV-12|mgmt",
+      "Reason": "IP observado",
+      "Action": "criar"
+    },
+    {
+      "Sheet": "ips",
+      "Object": "198.51.100.7/32",
+      "Field": "status",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "active",
+      "Reason": "IP observado",
+      "Action": "criar"
+    },
+    {
+      "Sheet": "ips",
+      "Object": "198.51.100.7/32",
+      "Field": "tags",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "importado-v1",
+      "Reason": "IP observado",
+      "Action": "criar"
+    },
+    {
       "Sheet": "nao_resolvidos",
       "Object": "DEV-04",
       "Field": "import_sem_site",
@@ -44671,17 +44866,6 @@
       "Netdisco": "",
       "LibreNMS": "",
       "Chosen": "nenhuma regra de import.sites casa com o nome ou o IP 192.0.2.6",
-      "Reason": "",
-      "Action": "não resolvido"
-    },
-    {
-      "Sheet": "nao_resolvidos",
-      "Object": "DEV-12",
-      "Field": "import_ip_gerencia_sem_interface",
-      "NetBox": "",
-      "Netdisco": "",
-      "LibreNMS": "",
-      "Chosen": "IP de gerência 198.51.100.7 não aparece em nenhuma interface do device (era \"\" no NetBox)",
       "Reason": "",
       "Action": "não resolvido"
     },
@@ -48724,11 +48908,6 @@
     }
   ],
   "Unresolved": [
-    {
-      "Kind": "import_ip_gerencia_sem_interface",
-      "Key": "DEV-12",
-      "Detail": "IP de gerência 198.51.100.7 não aparece em nenhuma interface do device (era \"\" no NetBox)"
-    },
     {
       "Kind": "import_sem_site",
       "Key": "DEV-04",

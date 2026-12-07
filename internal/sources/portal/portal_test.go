@@ -38,7 +38,7 @@ func TestSoODeviceQueNinguemEnxergaEntraNaVisao(t *testing.T) {
 	assert.Equal(t, "SW-NOVO", d.Name)
 	assert.Equal(t, "huawei-vrp", d.Platform)
 	assert.Equal(t, netip.MustParseAddr("10.0.0.1"), d.MgmtIP)
-	assert.Equal(t, []model.Interface{{Device: "SW-NOVO", Name: MgmtInterface, Type: "virtual"}}, obs.Interfaces)
+	assert.Equal(t, []model.Interface{{Device: "SW-NOVO", Name: MgmtInterface, Type: "propVirtual", Description: importer.MgmtDescription}}, obs.Interfaces)
 	require.Len(t, obs.IPs, 1)
 	assert.Equal(t, netip.MustParsePrefix("10.0.0.1/32"), obs.IPs[0].Address, "o IP fica na interface mgmt, para virar primário")
 	assert.Equal(t, MgmtInterface, obs.IPs[0].Interface)
