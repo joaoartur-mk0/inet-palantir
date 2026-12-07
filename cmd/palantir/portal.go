@@ -18,6 +18,7 @@ import (
 	"github.com/joaoartur-mk0/inet-palantir/internal/jobs"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/portal"
+	portalsrc "github.com/joaoartur-mk0/inet-palantir/internal/sources/portal"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 )
 
@@ -110,6 +111,12 @@ func registerPortal(router *gin.Engine, cfg *config.Config, pool *pgxpool.Pool, 
 			skipCSV: true, waitLock: approvalLockWait, overrides: ov})
 	}
 	h.Decider = newDecisions(cfg.Modes.ApprovePending, db, d.clients.netbox, approve, d.jc.EnqueueProvision, log)
+	register := func(ctx context.Context, ip string, extra []portalsrc.Device, mode model.Mode) (*cycleResult, error) {
+		return importCycle(ctx, cfg, log.With("component", "cadastro-portal", "mode", string(mode)), d.clients, db, cycleOpts{
+			mode: mode, devices: []string{ip}, startedAt: time.Now(), trigger: triggerPortalDevice,
+			skipCSV: true, waitLock: approvalLockWait, portalExtra: extra})
+	}
+	h.Devices = newRegistry(cfg, db, d.clients.netbox, register, log)
 	h.Register(router.Group("/", api.Authenticate(portalAuth(cfg, log))))
 	return nil
 }

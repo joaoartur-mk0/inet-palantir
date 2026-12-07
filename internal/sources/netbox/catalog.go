@@ -164,6 +164,12 @@ func (s *Store) roles(ctx context.Context) ([]model.CatalogItem, error) {
 	})
 }
 
+// Catalog lê o cadastro base sem os device types, para o cadastro de
+// devices pelo portal (M4.8). Só lê.
+func (s *Store) Catalog(ctx context.Context) (model.Catalog, error) {
+	return s.catalog(ctx, false)
+}
+
 // SitesAndRoles lista só os sites e as roles de device do NetBox, por
 // slug, para a escolha do approver no portal (M4.3). Só lê.
 func (s *Store) SitesAndRoles(ctx context.Context) (sites, roles []model.CatalogItem, err error) {

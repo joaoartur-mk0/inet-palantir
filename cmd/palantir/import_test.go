@@ -28,6 +28,7 @@ import (
 	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/sources"
+	portalsrc "github.com/joaoartur-mk0/inet-palantir/internal/sources/portal"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 	"github.com/joaoartur-mk0/inet-palantir/internal/topology"
 )
@@ -560,13 +561,25 @@ func TestDevicesDoPortalForaDoEscopoFicamDeFora(t *testing.T) {
 		{MgmtIp: netip.MustParseAddr("10.0.0.2"), Name: new("SW-X"), CredentialProfile: "p", CreatedBy: "chefe"},
 	}}
 	log := slog.New(slog.DiscardHandler)
-	decl, obs := portalDevices(t.Context(), db, nil, sources.Scope{Devices: []string{"10.0.0.2"}}, log)
+	decl, obs := portalDevices(t.Context(), db, nil, nil, sources.Scope{Devices: []string{"10.0.0.2"}}, log)
 	require.NotNil(t, obs)
 	require.Len(t, obs.Devices, 1)
 	assert.Equal(t, "SW-X", obs.Devices[0].Name)
 	assert.Len(t, decl, 1)
 
-	decl, obs = portalDevices(t.Context(), nil, nil, sources.Scope{}, log)
+	decl, obs = portalDevices(t.Context(), nil, nil, nil, sources.Scope{}, log)
 	assert.Nil(t, decl)
 	assert.Nil(t, obs, "sem banco, sem cadastros")
+
+	// O cadastro em dry-run entra só na memória; o já criado fica de fora.
+	db.portal[1].NetboxID = new(int32(7))
+	extra := []portalsrc.Device{{IP: netip.MustParseAddr("10.0.0.3"), Profile: "p", By: "chefe"}}
+	decl, obs = portalDevices(t.Context(), db, extra, nil, sources.Scope{}, log)
+	require.NotNil(t, obs)
+	var ips []netip.Addr
+	for _, d := range obs.Devices {
+		ips = append(ips, d.MgmtIP)
+	}
+	assert.ElementsMatch(t, []netip.Addr{netip.MustParseAddr("10.0.0.1"), netip.MustParseAddr("10.0.0.3")}, ips)
+	assert.Len(t, decl, 2)
 }

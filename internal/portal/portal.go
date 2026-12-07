@@ -58,6 +58,9 @@ type Handler struct {
 	// Decider decide sobre pendências (M4.3); nil deixa os botões sem
 	// efeito. Só vale com Manage (token CSRF).
 	Decider Decider
+	// Devices cadastra devices pelo portal (M4.8); nil desliga. Só vale
+	// com Manage (token CSRF).
+	Devices DeviceManager
 	pages   map[string]*template.Template
 }
 
