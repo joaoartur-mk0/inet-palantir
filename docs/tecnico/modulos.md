@@ -104,7 +104,7 @@ Os adaptadores de `internal/sources/` são escritos contra os contratos de [docs
 | `internal/reconcile` | Observado x NetBox, mudanças automáticas (R5) e pendências | 0.5 |
 | `internal/portal` | Páginas, mapas e assets embutidos | 0.5 |
 | `internal/collectors` (`routeros`, `huawei`, `zte`, `sshexec`) | Coleta direta opcional (R1, R11, R12, R13) | depois da 1.0 (ADR 0008) |
-| `internal/vlanpath` | Caminhos de VLAN a partir da visão SNMP (M6.1): origens (gateway = IP numa interface `vlanN`/`Vlanif N`/`<if>.N`, origens das fontes e `vlanpath.origins`), busca em largura pelos links que carregam a VLAN e status `complete`, `partial`, `broken`, `multi_origin` ou `no_origin`. Determinístico e sem I/O | 0.6 |
+| `internal/vlanpath` | Caminhos de VLAN a partir da visão SNMP (M6.1): origens (gateway = IP numa interface `vlanN`/`Vlanif N`/`<if>.N`, origens das fontes e `vlanpath.origins`), busca em largura pelos links que carregam a VLAN e status `complete`, `partial`, `broken`, `multi_origin` ou `no_origin`; findings de VLAN (M6.2): `vlan_not_allowed` e `vlan_native_mismatch` (warning, por enlace), `vlan_no_origin` (info, só VLAN que passa por enlace), `vlan_multi_origin` (warning; por decisão de 2026-12-08, a VLAN de gerência aparece com várias origens, porque cada switch tem IP em `Vlanif<gerência>`) e `vlan_loop` (info, normal em anel com STP). Determinístico e sem I/O | 0.6 |
 
 ## Dependências entre pacotes (0.1)
 

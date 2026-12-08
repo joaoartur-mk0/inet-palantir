@@ -83,7 +83,9 @@ func carry(it *model.Interface, v uint16) (carries, known, tagged bool) {
 		return true, true, true
 	case native:
 		return true, true, false
-	case it.Mode == model.ModeAccess || it.Mode == model.ModeTagged || len(it.TaggedVLANs) > 0 || it.NativeVLAN != nil:
+	case it.Mode == model.ModeAccess || it.Mode == model.ModeTagged || len(it.TaggedVLANs) > 0:
+		// Só a PVID (NativeVLAN sem modo) não diz se a porta é trunk: o
+		// resto das VLANs fica desconhecido.
 		return false, true, false
 	}
 	return false, false, false

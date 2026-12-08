@@ -75,6 +75,8 @@ type Querier interface {
 	ListImportRows(ctx context.Context, runID int64) ([]ImportRow, error)
 	// As execuções mais recentes primeiro.
 	ListImportRuns(ctx context.Context, maxRuns int32) ([]ImportRun, error)
+	// Os mais graves primeiro: os findings de VLAN, regravados a cada ciclo, não
+	// empurram um collect_failed para fora do limite.
 	ListOpenFindings(ctx context.Context, maxItems int32) ([]Finding, error)
 	// Pendências por status (vazio: todas), as vistas mais recentemente primeiro.
 	ListPendingItems(ctx context.Context, arg ListPendingItemsParams) ([]PendingItem, error)

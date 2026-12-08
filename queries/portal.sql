@@ -14,7 +14,11 @@ ORDER BY last_seen DESC, id DESC
 LIMIT @max_items;
 
 -- name: ListOpenFindings :many
-SELECT * FROM findings WHERE resolved_at IS NULL ORDER BY last_seen DESC, id DESC LIMIT @max_items;
+-- Os mais graves primeiro: os findings de VLAN, regravados a cada ciclo, não
+-- empurram um collect_failed para fora do limite.
+SELECT * FROM findings WHERE resolved_at IS NULL
+ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END, kind, last_seen DESC, id DESC
+LIMIT @max_items;
 
 -- name: SearchImportRows :many
 -- Linhas de uma execução, filtradas por planilha (vazio: todas), por ação

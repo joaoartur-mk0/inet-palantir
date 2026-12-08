@@ -138,9 +138,13 @@ func (q *Queries) LatestJobs(ctx context.Context) ([]LatestJobsRow, error) {
 }
 
 const listOpenFindings = `-- name: ListOpenFindings :many
-SELECT id, kind, severity, object_key, detail, first_seen, last_seen, resolved_at FROM findings WHERE resolved_at IS NULL ORDER BY last_seen DESC, id DESC LIMIT $1
+SELECT id, kind, severity, object_key, detail, first_seen, last_seen, resolved_at FROM findings WHERE resolved_at IS NULL
+ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END, kind, last_seen DESC, id DESC
+LIMIT $1
 `
 
+// Os mais graves primeiro: os findings de VLAN, regravados a cada ciclo, não
+// empurram um collect_failed para fora do limite.
 func (q *Queries) ListOpenFindings(ctx context.Context, maxItems int32) ([]Finding, error) {
 	rows, err := q.db.Query(ctx, listOpenFindings, maxItems)
 	if err != nil {

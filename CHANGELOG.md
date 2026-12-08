@@ -25,6 +25,10 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   `multi_origin` ou `no_origin`. Todo ciclo completo grava os caminhos em
   `vlan_paths` (migração 00011) e o comando `palantir vlanpath` os imprime
   (M6.1).
+- Findings de VLAN detectáveis por SNMP: VLAN não permitida do outro lado do
+  enlace e nativa diferente nas duas pontas (warning), VLAN sem origem (info),
+  múltiplas origens (warning) e laço (info). Abertos e fechados a cada ciclo
+  completo, aparecem nas pendências do portal e no resumo diário (M6.2).
 
 ### Outros
 

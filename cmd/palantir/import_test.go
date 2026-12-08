@@ -49,8 +49,12 @@ type fakeDB struct {
 	topology  [][]byte
 	vlanPaths [][]byte
 	vlanErr   error
-	absent    map[string]time.Time
-	portal    []store.PortalDevice
+	// resolvedFindings: fechamentos de findings pedidos; vlanFindingErr
+	// faz falhar a gravação dos findings vlan_*.
+	resolvedFindings []store.ResolveStaleFindingsParams
+	vlanFindingErr   error
+	absent           map[string]time.Time
+	portal           []store.PortalDevice
 }
 
 func (f *fakeDB) ListActivePortalDevices(context.Context) ([]store.PortalDevice, error) {
@@ -190,11 +194,17 @@ func (f *fakeDB) ResolveStalePendingItems(context.Context, store.ResolveStalePen
 func (f *fakeDB) UpsertFinding(_ context.Context, a store.UpsertFindingParams) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.vlanFindingErr != nil && strings.HasPrefix(a.Kind, "vlan_") {
+		return f.vlanFindingErr
+	}
 	f.findings = append(f.findings, a)
 	return nil
 }
 
-func (f *fakeDB) ResolveStaleFindings(context.Context, store.ResolveStaleFindingsParams) (int64, error) {
+func (f *fakeDB) ResolveStaleFindings(_ context.Context, a store.ResolveStaleFindingsParams) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.resolvedFindings = append(f.resolvedFindings, a)
 	return 0, nil
 }
 
@@ -690,4 +700,95 @@ func TestR11_FalhaNosCaminhosDeVLANNaoDerrubaOCiclo(t *testing.T) {
 	assert.Len(t, env.db.topology, 1, "o resto do ciclo segue")
 	assert.Empty(t, env.db.vlanPaths)
 	assert.Len(t, env.db.runs, 1, "a execução é registrada")
+}
+
+// vlanFindings são os findings vlan_* gravados e os fechamentos pedidos
+// para eles.
+func vlanFindings(db *fakeDB) ([]store.UpsertFindingParams, []store.ResolveStaleFindingsParams) {
+	db.mu.Lock()
+	defer db.mu.Unlock()
+	var fs []store.UpsertFindingParams
+	for _, f := range db.findings {
+		if strings.HasPrefix(f.Kind, "vlan_") {
+			fs = append(fs, f)
+		}
+	}
+	var rs []store.ResolveStaleFindingsParams
+	for _, r := range db.resolvedFindings {
+		if r.Origin == vlanpath.FindingOrigin {
+			rs = append(rs, r)
+		}
+	}
+	return fs, rs
+}
+
+func TestCicloCompletoGravaFindingsDeVLAN(t *testing.T) {
+	env := ambienteImport(t, false)
+	code, _, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", t.TempDir())
+	require.Equal(t, 0, code, stderr)
+	fs, rs := vlanFindings(env.db)
+	require.NotEmpty(t, fs, "também em dry-run")
+	for _, f := range fs {
+		var d vlanpath.FindingDetail
+		require.NoError(t, json.Unmarshal(f.Detail, &d))
+		assert.Equal(t, vlanpath.FindingOrigin, d.Origem, f.ObjectKey)
+		assert.NotEmpty(t, d.Texto, f.ObjectKey)
+	}
+	kinds := make([]string, 0, len(rs))
+	for _, r := range rs {
+		kinds = append(kinds, r.Kind)
+		assert.NotNil(t, r.Seen, r.Kind)
+	}
+	assert.ElementsMatch(t, vlanpath.Kinds, kinds, "fecha os que sumiram, por tipo")
+
+	// O ciclo de um device não abre nem fecha findings de VLAN.
+	code, _, stderr = runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--device", "dev-06", "--out", t.TempDir())
+	require.Equal(t, 0, code, stderr)
+	fs2, rs2 := vlanFindings(env.db)
+	assert.Len(t, fs2, len(fs))
+	assert.Len(t, rs2, len(rs))
+}
+
+func TestR3_FindingsDeVLANNaoDuplicam(t *testing.T) {
+	env := ambienteImport(t, false)
+	for range 2 {
+		code, _, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", t.TempDir())
+		require.Equal(t, 0, code, stderr)
+	}
+	fs, rs := vlanFindings(env.db)
+	require.NotEmpty(t, fs)
+	require.Zero(t, len(fs)%2)
+	first, second := fs[:len(fs)/2], fs[len(fs)/2:]
+	// Mesmas chaves nos dois ciclos (o UpsertFinding atualiza o aberto) e
+	// nada visto no primeiro é fechado pelo segundo.
+	assert.Equal(t, first, second)
+	half := len(rs) / 2
+	for i := range half {
+		assert.Equal(t, rs[i].Seen, rs[half+i].Seen, rs[i].Kind)
+	}
+}
+
+func TestR11_FalhaNosFindingsDeVLANNaoDerrubaOCiclo(t *testing.T) {
+	env := ambienteImport(t, false)
+	env.db.vlanFindingErr = errors.New("banco fora")
+	code, _, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", t.TempDir())
+	require.Equal(t, 0, code, stderr)
+	assert.Len(t, env.db.vlanPaths, 1, "os caminhos são gravados")
+	assert.Len(t, env.db.runs, 1, "a execução é registrada")
+	_, rs := vlanFindings(env.db)
+	assert.Empty(t, rs, "sem gravar todos, nada é fechado")
+}
+
+func TestR11_FalhaDeLeituraNaoFechaFindingsDeVLAN(t *testing.T) {
+	db := &fakeDB{}
+	fs := []vlanpath.Finding{{Kind: vlanpath.KindNoOrigin, Severity: vlanpath.SeverityInfo, ObjectKey: "vlan:10"}}
+	require.NoError(t, saveVLANFindings(context.Background(), db, fs, false))
+	require.Len(t, db.findings, 1, "o que foi visto é gravado")
+	assert.Empty(t, db.resolvedFindings, "device sem leitura: os abertos ficam")
+
+	require.NoError(t, saveVLANFindings(context.Background(), db, nil, true))
+	require.Len(t, db.resolvedFindings, len(vlanpath.Kinds))
+	for _, r := range db.resolvedFindings {
+		assert.Equal(t, []string{}, r.Seen, "nenhum visto: fecha todos os abertos de origem vlanpath")
+	}
 }
