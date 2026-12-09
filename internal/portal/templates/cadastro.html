@@ -1,12 +1,12 @@
 {{define "content"}}{{$approver := .Approver}}{{with .Data}}
 <h2>Cadastro de devices</h2>
 <p class="muted">Devices que nenhuma fonte enxerga entram por aqui. O cadastro vira um device do NetBox no ciclo de importação, com o perfil de credencial e a tag <code>monitorar</code>; depois de criado, ele segue o NetBox e o observado (nome, site, role e tags não mudam pelo portal). Retirar passa o device a <code>decommissioning</code>: nada é apagado.</p>
-<table><tr><th>#</th><th>IP</th><th>Nome</th><th>Platform</th><th>Site</th><th>Role</th><th>Perfil</th><th>Estado</th><th>Por</th><th>Atualizado</th>{{if $approver}}<th>Ação</th>{{end}}</tr>
+<div class="rolar"><table><tr><th>#</th><th>IP</th><th>Nome</th><th>Platform</th><th>Site</th><th>Role</th><th>Perfil</th><th>Estado</th><th>Por</th><th>Atualizado</th>{{if $approver}}<th>Ação</th>{{end}}</tr>
 {{range .Rows}}<tr><td>{{.ID}}</td><td>{{.IP}}</td><td>{{if .Name}}{{.Name}}{{else}}<span class="muted">(pelo IP)</span>{{end}}</td><td>{{if .Platform}}{{.Platform}}{{else}}<span class="erro" title="sem platform o device não é provisionado (R7)">—</span>{{end}}</td><td>{{.Site}}</td><td>{{.Role}}</td><td>{{.Profile}}</td>
 <td>{{.State}}{{if .NetBoxID}} (NetBox {{.NetBoxID}}){{end}}</td><td>{{.UpdatedBy}}{{if .RetiredBy}}; retirado por {{.RetiredBy}}{{end}}</td><td>{{when .UpdatedAt}}</td>
 {{if $approver}}<td id="cadastro-{{.ID}}">{{if ne .State "retirado"}}<button hx-get="/cadastro/{{.ID}}/editar" hx-target="#cadastro-{{.ID}}">Editar</button><button hx-post="/cadastro/{{.ID}}/retirar" hx-target="#cadastro-{{.ID}}" hx-confirm="Retirar o cadastro #{{.ID}}? Um device já criado passa a decommissioning no NetBox.">Retirar</button>{{end}}</td>{{end}}</tr>
 {{else}}<tr><td colspan="11" class="muted">nenhum device cadastrado pelo portal</td></tr>{{end}}
-</table>
+</table></div>
 {{if $approver}}<h3>Novo device</h3>
 {{if .ChoicesErr}}<p class="erro">{{.ChoicesErr}}</p>{{end}}
 {{with .NewForm}}{{template "cadastro_form" .}}{{end}}{{end}}

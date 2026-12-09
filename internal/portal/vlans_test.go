@@ -87,6 +87,9 @@ func TestPaginasDeVLAN(t *testing.T) {
 	assert.Contains(t, body, "VLAN 10 · clientes")
 	assert.Contains(t, body, "RB-CENTRO-01")
 	assert.Contains(t, body, "/static/cytoscape-3.35.0.min.js")
+	assert.Contains(t, body, `<script src="/static/vlan.js"></script>`)
+	assert.Contains(t, body, `data-vlan="10"`)
+	assert.NotContains(t, body, "<script>", "nenhum script inline")
 	assert.Contains(t, body, "/export/vlan/10.drawio")
 
 	code, body = get(t, r, "/vlans/20")
@@ -153,7 +156,7 @@ func TestMapaComTodosOsPOPsEVLAN(t *testing.T) {
 	_, body = get(t, r, "/mapa?vlan=10")
 	assert.Contains(t, body, `<option value="*" selected>`, "VLAN sem POP: todos")
 	assert.Contains(t, body, `VLAN 10 (<a href="/vlans/10">caminho</a>)`)
-	assert.Contains(t, body, "var vlan =  10 ;")
+	assert.Contains(t, body, `data-vlan="10"`)
 
 	_, body = get(t, r, "/mapa?vlan=abc")
 	assert.NotContains(t, body, "VLAN abc")

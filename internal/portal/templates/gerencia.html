@@ -9,9 +9,9 @@
 {{else}}<p class="muted">reconcile desligado neste serviço</p>{{end}}
 <h3>Credenciais</h3>
 {{if .Keys}}{{if .SecretErr}}<p class="erro">{{.SecretErr}}</p>{{end}}
-<table><tr><th>Chave</th><th>Estado</th></tr>
+<div class="rolar"><table><tr><th>Chave</th><th>Estado</th></tr>
 {{$d := .Defined}}{{range .Keys}}<tr><td>{{.}}</td><td>{{if index $d .}}<span class="ok">definida</span>{{else}}<span class="muted">ausente</span>{{end}}</td></tr>{{end}}
-</table>
+</table></div>
 <form hx-post="/gerencia/credencial" hx-target="#credencial" hx-confirm="Gravar a credencial e reiniciar o Palantir?" autocomplete="off">
 <select name="chave">{{range .Keys}}<option>{{.}}</option>{{end}}</select>
 <input type="password" name="valor" autocomplete="new-password" required maxlength="4096">
@@ -22,23 +22,23 @@
 {{else}}<p class="muted">troca de credenciais desligada neste serviço</p>{{end}}
 <h3>Perfis de credencial</h3>
 {{if .ProfilesOn}}{{if .ProfileErr}}<p class="erro">{{.ProfileErr}}</p>{{end}}
-{{if .Profiles}}<table><tr><th>Perfil</th><th>SNMP</th><th>SSH</th><th>Telnet</th><th>RouterOS</th><th></th></tr>
+{{if .Profiles}}<div class="rolar"><table><tr><th>Perfil</th><th>SNMP</th><th>SSH</th><th>Telnet</th><th>RouterOS</th><th></th></tr>
 {{range .Profiles}}<tr><td>{{.Name}}</td>
 <td>{{with .SNMP}}{{.Option}}{{else}}<span class="muted">—</span>{{end}}</td>
 <td>{{with .SSH}}{{.User}}{{else}}<span class="muted">—</span>{{end}}</td>
 <td>{{with .Telnet}}{{.User}}{{else}}<span class="muted">—</span>{{end}}</td>
 <td>{{with .RouterOS}}{{.User}} ({{.Option}}){{else}}<span class="muted">—</span>{{end}}</td>
 <td><button hx-get="/gerencia/perfil?nome={{.Name}}" hx-target="#perfil-form">Editar</button></td></tr>{{end}}
-</table>{{else}}<p class="muted">nenhum perfil cadastrado</p>{{end}}
+</table></div>{{else}}<p class="muted">nenhum perfil cadastrado</p>{{end}}
 <div id="perfil-form">{{template "perfil_form" .NewProfile}}</div>
 <p id="perfil"></p>
 <p class="muted">Para editar, use o botão do perfil: o formulário vem com as formas de conexão que ele já tem. Cada forma marcada fica no perfil, a desmarcada sai dele; senha ou comunidade em branco mantém o valor atual. Nenhum segredo aparece aqui nem no log. O Telnet fica gravado para a coleta da 0.6; use um usuário só de leitura.</p>
 {{else}}<p class="muted">edição de perfis desligada neste serviço</p>{{end}}
 {{end}}{{end}}
 
-{{define "fontes"}}<table><tr><th>Fonte</th><th>Resultado</th></tr>
+{{define "fontes"}}<div class="rolar"><table><tr><th>Fonte</th><th>Resultado</th></tr>
 {{range .}}<tr><td>{{.Name}}</td><td class="{{if .OK}}ok{{else}}erro{{end}}">{{.Verdict}}</td></tr>{{end}}
-</table>{{end}}
+</table></div>{{end}}
 
 {{define "aprovar"}}<form hx-post="/pendencias/{{.ID}}/approve" hx-target="#acao-{{.ID}}" hx-disabled-elt="find button" hx-confirm="Criar o device no NetBox com este site e esta role?">
 <select name="site"><option value="">site…</option>{{range .Sites}}<option value="{{.Slug}}">{{.Name}} ({{.Slug}})</option>{{end}}</select>

@@ -161,7 +161,7 @@ fi
 portal() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 [ "$(portal http://127.0.0.1:8080/)" = 401 ] && ok "portal sem usuário: 401" || falha "portal sem usuário não deu 401"
 inicio=$(curl -s -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/)
-echo "$inicio" | grep -q "noc (viewer)" && ok "portal como viewer" || falha "portal como viewer: $(echo "$inicio" | head -c 300)"
+echo "$inicio" | grep -q "<span>noc</span><span class=\"papel\">viewer</span>" && ok "portal como viewer" || falha "portal como viewer: $(echo "$inicio" | head -c 300)"
 [ "$(portal -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/gerencia)" = 403 ] && ok "gerência recusada ao viewer" || falha "viewer abriu a gerência"
 [ "$(portal -H 'X-Forwarded-User: noc' -X POST -H 'Content-Type: application/json' http://127.0.0.1:8080/api/v1/run/reconcile)" = 403 ] \
   && ok "reconcile recusado ao viewer" || falha "viewer disparou o reconcile"
@@ -235,6 +235,10 @@ echo "$mapa" | grep -q '"source":"RB-CENTRO-01"' && echo "$mapa" | grep -q '"sta
 [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/mapa)" = 200 ] \
   && [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/static/cytoscape-3.35.0.min.js)" = 200 ] \
   && ok "página do mapa e Cytoscape.js embutido" || falha "página do mapa ou Cytoscape.js"
+for f in mapa.js tema.js palantir.css fonts/poppins-latin-400-normal.woff2; do
+  [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc' "http://127.0.0.1:8080/static/$f")" = 200 ] \
+    && ok "portal serve /static/$f" || falha "portal não serve /static/$f"
+done
 
 # VLANs e exportação (M6.3): páginas e API dos caminhos gravados pelo ciclo,
 # mapa de todos os POPs e arquivos DOT e draw.io (pelo portal e pela CLI).

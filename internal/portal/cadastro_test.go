@@ -62,7 +62,7 @@ func TestCadastroListaParaTodosFormularioSoParaApprover(t *testing.T) {
 	w := e.do(t, http.MethodGet, "/cadastro", "chefe", nil, nil)
 	require.Equal(t, http.StatusOK, w.Code)
 	body := w.Body.String()
-	assert.Contains(t, body, `<a href="/cadastro">Cadastro</a>`)
+	assert.Contains(t, body, `<a href="/cadastro" aria-current="page">Cadastro</a>`)
 	assert.Contains(t, body, "192.0.2.77")
 	assert.Contains(t, body, "&lt;b&gt;SW&lt;/b&gt;", "nome escapado")
 	assert.Contains(t, body, `hx-post="/cadastro"`)

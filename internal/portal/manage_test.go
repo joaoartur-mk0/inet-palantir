@@ -172,7 +172,7 @@ func TestGerenciaTestaAsFontes(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), "netbox")
 	assert.Contains(t, w.Body.String(), "401 recusado")
-	assert.NotContains(t, w.Body.String(), "<nav>", "trecho sem layout")
+	assert.NotContains(t, w.Body.String(), `class="topo"`, "trecho sem layout")
 }
 
 func TestGerenciaEnfileiraReconcile(t *testing.T) {
