@@ -107,6 +107,9 @@ type Device struct {
 	Version  string     `json:"version,omitempty"`
 	Model    string     `json:"model,omitempty"`
 	Vendor   string     `json:"vendor,omitempty"`
+	// MAC do chassi (base MAC), em minúsculas com dois-pontos; só o
+	// Netdisco informa. Não é gravado no NetBox: aparece no portal.
+	MAC string `json:"mac,omitempty"`
 	// Campos do NetBox (estado pretendido).
 	Status            string      `json:"status,omitempty"`
 	Tags              []string    `json:"tags,omitempty"`

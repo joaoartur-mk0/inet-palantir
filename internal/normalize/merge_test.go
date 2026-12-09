@@ -559,3 +559,24 @@ func TestNameKeySoTiraOSufixoGerado(t *testing.T) {
 	assert.Equal(t, "OLT#1", nameKey("OLT#1"), "# do nome real fica")
 	assert.Equal(t, "CPE@CLIENTE", nameKey("cpe@cliente"), "@ do nome real fica")
 }
+
+func TestR9_MACDoDeviceComOrigem(t *testing.T) {
+	nd := obs(model.OriginNetdisco, t0, []model.Device{{Name: "SW-01", MAC: "02:00:00:00:00:14"}}, nil)
+	ln := obs(model.OriginLibreNMS, t1, []model.Device{{Name: "SW-01", Vendor: "huawei"}}, nil)
+
+	v := Merge(nd, ln)
+
+	assert.Empty(t, v.Divergences, "só uma fonte informa o MAC: não é divergência")
+	require.Len(t, v.Devices, 1)
+	assert.Equal(t, "02:00:00:00:00:14", v.Devices[0].MAC)
+	assert.Equal(t, model.OriginNetdisco, v.Devices[0].FieldOrigins["mac"])
+}
+
+func TestR9_MACEmFormatosDiferentesNaoDiverge(t *testing.T) {
+	nd := obs(model.OriginNetdisco, t0, []model.Device{{Name: "SW-01", MAC: "02:00:00:00:00:14"}}, nil)
+	ln := obs(model.OriginLibreNMS, t1, []model.Device{{Name: "SW-01", MAC: "0200.0000.0014"}}, nil)
+	assert.Empty(t, Merge(nd, ln).Divergences, "o mesmo MAC escrito de outro jeito")
+
+	ln = obs(model.OriginLibreNMS, t1, []model.Device{{Name: "SW-01", MAC: "02:00:00:00:00:99"}}, nil)
+	assert.NotEmpty(t, Merge(nd, ln).Divergences, "MACs diferentes: divergência, nunca escolha silenciosa")
+}

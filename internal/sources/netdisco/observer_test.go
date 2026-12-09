@@ -241,3 +241,16 @@ func TestDevicesRepetidosEntrePaginasViramUm(t *testing.T) {
 	ds := dedupeByIP([]DeviceSummary{{IP: "192.0.2.1"}, {IP: "192.0.2.2"}, {IP: "192.0.2.1"}, {IP: ""}})
 	assert.Equal(t, []DeviceSummary{{IP: "192.0.2.1"}, {IP: "192.0.2.2"}}, ds)
 }
+
+func TestDeviceMACCanonico(t *testing.T) {
+	for in, want := range map[string]string{
+		"02:00:00:00:00:14": "02:00:00:00:00:14",
+		"02-00-00-AB-CD-EF": "02:00:00:ab:cd:ef",
+		" 0200.00ab.cdef ":  "02:00:00:ab:cd:ef",
+		"":                  "",
+		"null":              "",
+		"não é mac":         "",
+	} {
+		assert.Equal(t, want, deviceMAC(in), in)
+	}
+}

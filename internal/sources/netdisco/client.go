@@ -164,6 +164,7 @@ type Device struct {
 	OSVer       httpapi.Str `json:"os_ver"`
 	Serial      httpapi.Str `json:"serial"`
 	Location    httpapi.Str `json:"location"`
+	MAC         httpapi.Str `json:"mac"` // MAC do chassi; null em alguns devices
 }
 
 // Port é uma linha de object/device/{ip}/ports.

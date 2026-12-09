@@ -3,6 +3,7 @@ package normalize
 import (
 	"cmp"
 	"maps"
+	"net"
 	"net/netip"
 	"regexp"
 	"slices"
@@ -431,6 +432,7 @@ func (m *merger) device(g *devGroup) model.Device {
 	strNorm("version", state, func(d model.Device) string { return d.Version }, func(s string) { out.Version = s }, versionKey)
 	strNorm("model", state, func(d model.Device) string { return d.Model }, func(s string) { out.Model = s }, strings.ToLower)
 	strNorm("vendor", state, func(d model.Device) string { return d.Vendor }, func(s string) { out.Vendor = s }, strings.ToLower)
+	strNorm("mac", state, func(d model.Device) string { return d.MAC }, func(s string) { out.MAC = s }, macKey)
 
 	// Vínculos com as ferramentas: o mesmo device com dois ids numa fonte
 	// (cadastrado duas vezes) é divergência, não escolha silenciosa (R9).
@@ -993,4 +995,12 @@ func origins(obs []*model.Observation, idx *deviceIndex) []model.VLANOrigin {
 			cmp.Compare(a.Interface, b.Interface), cmp.Compare(a.Kind, b.Kind))
 	})
 	return slices.Compact(out)
+}
+
+// macKey compara MACs em qualquer formato (02-00-..., 0200.00..., maiúsculas).
+func macKey(s string) string {
+	if hw, err := net.ParseMAC(strings.TrimSpace(s)); err == nil {
+		return hw.String()
+	}
+	return strings.ToLower(s)
 }

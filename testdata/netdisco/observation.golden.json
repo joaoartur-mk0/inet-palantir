@@ -10,6 +10,7 @@
       "version": "V200R019C10SPC500",
       "model": "s6720-50L-HI-48S",
       "vendor": "huawei",
+      "mac": "02:00:00:00:00:14",
       "ids": {
         "netdisco_ip": "198.51.100.1"
       },
@@ -23,6 +24,7 @@
       "version": "7.12.1",
       "model": "RB3011UiAS",
       "vendor": "mikrotik",
+      "mac": "02:00:00:00:00:02",
       "ids": {
         "netdisco_ip": "198.51.100.5"
       },

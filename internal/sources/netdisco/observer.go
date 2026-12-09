@@ -130,6 +130,7 @@ func (o *Observer) convert(obs *model.Observation, r *deviceData, names, platfor
 		Version: string(d.OSVer),
 		Model:   string(d.Model),
 		Vendor:  string(d.Vendor),
+		MAC:     deviceMAC(string(d.MAC)),
 		Origin:  model.OriginNetdisco,
 		Platform: normalize.Platform(normalize.PlatformHint{
 			OS: string(d.OS), Version: string(d.OSVer), Vendor: string(d.Vendor),
@@ -268,6 +269,16 @@ func canonOrEmpty(canon func(string) string, n string) string {
 		return ""
 	}
 	return canon(n)
+}
+
+// deviceMAC devolve o MAC do chassi na forma canônica (minúsculas, com
+// dois-pontos), ou "" quando o Netdisco não o informa ou ele não é um MAC.
+func deviceMAC(s string) string {
+	hw, err := net.ParseMAC(strings.TrimSpace(s))
+	if err != nil {
+		return ""
+	}
+	return hw.String()
 }
 
 func isMAC(s string) bool {
