@@ -19,8 +19,6 @@ type Options struct {
 	Dir         string
 	AuthorName  string
 	AuthorEmail string
-	// Git é o binário do git (padrão: git no PATH).
-	Git string
 }
 
 // Result é o que Save fez.
@@ -122,13 +120,9 @@ func (o Options) prepare(ctx context.Context) error {
 }
 
 func (o Options) git(ctx context.Context, args ...string) (string, error) {
-	bin := o.Git
-	if bin == "" {
-		bin = "git"
-	}
 	full := append([]string{"-C", o.Dir,
 		"-c", "user.name=" + o.AuthorName, "-c", "user.email=" + o.AuthorEmail, "-c", "commit.gpgsign=false"}, args...)
-	cmd := exec.CommandContext(ctx, bin, full...) // #nosec G204 -- binário e argumentos fixos; só o diretório e o autor vêm da configuração
+	cmd := exec.CommandContext(ctx, "git", full...) // #nosec G204 -- subcomandos fixos; só o diretório e o autor vêm da configuração
 	cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_TERMINAL_PROMPT=0", "LC_ALL=C")
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr

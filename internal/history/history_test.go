@@ -215,7 +215,8 @@ func TestDeviceQueSumiuSaiEOComFalhaFica(t *testing.T) {
 func TestFalhaDoGitVoltaComoErro(t *testing.T) {
 	s, err := Build(cenario())
 	require.NoError(t, err)
-	_, err = Save(t.Context(), Options{Dir: filepath.Join(t.TempDir(), "h"), Git: "/nao/existe/git"}, s, 1)
+	t.Setenv("PATH", t.TempDir()) // sem git no PATH
+	_, err = Save(t.Context(), Options{Dir: filepath.Join(t.TempDir(), "h")}, s, 1)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "git init")
 }
