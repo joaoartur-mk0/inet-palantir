@@ -417,10 +417,10 @@ func saveTopology(ctx context.Context, db importStore, view *model.View, nb *mod
 	}
 }
 
-// saveVLANPaths calcula e guarda os caminhos de VLAN do ciclo (M6.1),
-// também em dry-run (é o banco do Palantir, como a foto da topologia).
-// Falha só vai para o log: ficam os caminhos do ciclo anterior e o ciclo
-// segue (R11).
+// saveVLANPaths calcula e guarda os caminhos de VLAN do ciclo (M6.1) e os
+// findings de VLAN (M6.2), também em dry-run (é o banco do Palantir, como
+// a foto da topologia). Falha só vai para o log: ficam os caminhos e os
+// findings do ciclo anterior e o ciclo segue (R11).
 func saveVLANPaths(ctx context.Context, db importStore, view *model.View, declared []model.VLANOrigin, log *slog.Logger) {
 	if db == nil {
 		return
@@ -432,9 +432,48 @@ func saveVLANPaths(ctx context.Context, db importStore, view *model.View, declar
 	}
 	if err != nil {
 		log.WarnContext(ctx, "caminhos de VLAN não gravados; ficam os do ciclo anterior", "erro", err.Error())
+	} else {
+		log.InfoContext(ctx, "caminhos de VLAN calculados", "vlans", len(paths))
+	}
+	findings := vlanpath.Findings(view, paths)
+	if err := saveVLANFindings(ctx, db, findings, len(view.Failures) == 0); err != nil {
+		log.WarnContext(ctx, "findings de VLAN não gravados por inteiro; os abertos não foram fechados", "erro", err.Error())
 		return
 	}
-	log.InfoContext(ctx, "caminhos de VLAN calculados", "vlans", len(paths))
+	log.InfoContext(ctx, "findings de VLAN conferidos", "abertos", len(findings))
+}
+
+// saveVLANFindings abre (ou atualiza) os findings de VLAN do ciclo e, com
+// todos gravados e nenhum device com falha de leitura (closeStale), fecha
+// os de origem vlanpath que não apareceram (R3). Com falha de leitura não
+// se sabe se o problema sumiu: nada é fechado.
+func saveVLANFindings(ctx context.Context, db importStore, findings []vlanpath.Finding, closeStale bool) error {
+	seen := map[string][]string{}
+	var errs []error
+	for _, f := range findings {
+		detail, err := json.Marshal(f.Detail)
+		if err == nil {
+			err = db.UpsertFinding(ctx, store.UpsertFindingParams{Kind: f.Kind, Severity: f.Severity, ObjectKey: f.ObjectKey, Detail: detail})
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("finding %s %s: %w", f.Kind, f.ObjectKey, err))
+			continue
+		}
+		seen[f.Kind] = append(seen[f.Kind], f.ObjectKey)
+	}
+	if len(errs) > 0 || !closeStale {
+		return errors.Join(errs...)
+	}
+	for _, kind := range vlanpath.Kinds {
+		keys := seen[kind]
+		if keys == nil {
+			keys = []string{}
+		}
+		if _, err := db.ResolveStaleFindings(ctx, store.ResolveStaleFindingsParams{Kind: kind, Origin: vlanpath.FindingOrigin, Seen: keys}); err != nil {
+			errs = append(errs, fmt.Errorf("fechar findings %s: %w", kind, err))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // trackLinkAbsence conta a ausência das conexões ativas do NetBox que a

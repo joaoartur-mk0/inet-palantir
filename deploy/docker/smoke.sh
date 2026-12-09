@@ -96,6 +96,9 @@ if [ -n "$v1" ] && [ "$v1" = "$v2" ]; then
 else
   falha "vlanpath falhou ou mudou entre duas leituras: $(echo "$v1" | head -3)"
 fi
+# Findings de VLAN (M6.2): o mesmo ciclo abre os vlan_* (origem vlanpath).
+fvlan=$(runs_db "SELECT count(*) FROM findings WHERE resolved_at IS NULL AND kind LIKE 'vlan\_%' AND detail->>'origem' = 'vlanpath'")
+[ "${fvlan:-0}" -gt 0 ] 2>/dev/null && ok "findings de VLAN abertos pelo ciclo: $fvlan" || falha "nenhum finding de VLAN aberto: '$fvlan'"
 
 # Provisionamento (0.4): o webhook real do NetBox local chega ao Palantir,
 # vira netbox_event e provision_device, e cada ação fica em
