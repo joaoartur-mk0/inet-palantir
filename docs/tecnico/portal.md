@@ -2,7 +2,13 @@
 
 > Especificação: desenvolvimento.md, seções 6.3 e 2. Código: `internal/portal/`, `internal/api/auth.go`, `cmd/palantir/portal.go`.
 
-O portal é servido pelo próprio `palantir serve`: páginas HTML montadas a cada acesso (`html/template`) com o htmx 2.0.11 (licença 0BSD) e o Cytoscape.js 3.35.0 (licença MIT, só na página do mapa) embutidos no binário (`internal/portal/static/`, com as licenças ao lado), sem CDN: a rede de gerência não tem internet. É feito para poucos usuários do NOC: funcional e leve, sem build de front-end. Tudo vem do banco do Palantir (o reconcile o mantém em dia a cada poucos minutos); nenhuma página consulta o NetBox ou as ferramentas a cada acesso, exceto o botão de teste de conexão da gerência.
+O portal é servido pelo próprio `palantir serve`: páginas HTML montadas a cada acesso (`html/template`) com o htmx 2.0.11 (licença 0BSD), o Cytoscape.js 3.35.0 (licença MIT, só nas páginas com mapa) e a fonte Poppins (SIL Open Font License, `static/fonts/`) embutidos no binário (`internal/portal/static/`, com as licenças ao lado), sem CDN: a rede de gerência não tem internet. É feito para poucos usuários do NOC: funcional e leve, sem build de front-end. Tudo vem do banco do Palantir (o reconcile o mantém em dia a cada poucos minutos); nenhuma página consulta o NetBox ou as ferramentas a cada acesso, exceto o botão de teste de conexão da gerência.
+
+## Identidade visual e tema
+
+O portal segue o manual da marca INET: a paleta institucional (`#03256C`, `#003F99`, `#0062EC`, `#007200`, `#38B000`, `#70E000`) e a Poppins, fonte livre sugerida pelo manual no lugar da Univia Pro. Todas as cores ficam em variáveis CSS em `static/palantir.css`; não há estilo solto nos templates. O cabeçalho traz a assinatura INET desenhada em SVG (provisória, até haver o arquivo oficial da marca), o menu com a página atual destacada, o usuário com o papel e o botão de tema.
+
+Há dois temas: **claro** e **anoitecer** (azul-marinho com detalhes em verde-limão). Sem escolha, vale o tema do sistema operacional; o botão grava a escolha no navegador (`localStorage`, chave `palantir-tema`) e vale para todas as páginas. `static/tema.js` aplica o tema no `<head>`, antes do corpo, para a página não piscar, e avisa os mapas (evento `palantir:tema`), que redesenham com as cores do tema. Nenhuma página tem script inline: o mapa e o caminho de VLAN ficam em `static/mapa.js` e `static/vlan.js`.
 
 ## Autenticação e papéis
 
@@ -76,7 +82,15 @@ O mapa de um POP mostra os devices dele e, esmaecidos, os de outros POPs ligados
 
 Wireless links aparecem com traço longo, sobre a cor do estado.
 
-Clicar num enlace mostra as portas, a origem, o cabo do NetBox e as VLANs que passam por ele; clicar num device abre `/equipamento`. O layout é o `cose` do próprio Cytoscape, sem extensões; o mapa mostra devices e enlaces, não cada porta.
+A tela de topologia tem:
+
+- **Barra:** título, selo com o POP e as contagens de devices e enlaces, horário da foto, seletor de POP, destaque de VLAN e exportação (Graphviz e draw.io).
+- **Filtros:** pílulas por role do NetBox e por estado do enlace, com a contagem de cada uma, e busca por nome, role, platform ou POP (Enter enquadra os resultados). O que não casa fica esmaecido; um enlace aparece quando uma das pontas casa com a role ou a busca.
+- **Agrupar por role:** os devices do POP ficam em caixas por role do NetBox (devices sem role em "sem role"; os de outros POPs ficam fora das caixas, tracejados). Clicar numa caixa filtra a role. A opção pode ser desligada e a escolha fica no navegador (`palantir-mapa-agrupar`).
+- **Tela:** fundo pontilhado, zoom (+, −, ajustar à tela e o percentual) e arrastar para mover.
+- **Painel de inspeção:** sem seleção, o resumo do POP e a legenda dos enlaces com a contagem por estado; num device, POP, role, platform, os vizinhos com as portas (clicar abre o enlace) e o botão para `/equipamento`; num enlace, as portas das duas pontas, o estado, a origem, as VLANs (e se a VLAN destacada passa) e o cabo ou wireless link do NetBox.
+
+As cores dos estados e das roles mudam com o tema. O layout é o `cose` do próprio Cytoscape, sem extensões; o mapa mostra devices e enlaces, não cada porta. Nomes vindos das fontes entram no painel só como texto (`textContent`).
 
 Topologia L2 (M6.3): o seletor de POP tem a opção "todos os POPs" (`site=*`), sem devices esmaecidos. Com `vlan=N`, o mapa destaca os enlaces por onde a VLAN passa (azul; tracejado quando só uma ponta informa VLANs), esmaece o resto e mostra em cinza os enlaces sem dado de VLAN; `vlan` sem `site` mostra todos os POPs. As VLANs de cada enlace vêm da foto, com as regras do cálculo de caminhos: passa a VLAN que as duas portas carregam (tagged ou nativa; tagged-all carrega todas); a que só uma carrega aparece tracejada quando a outra não informa as VLANs (porta só com a PVID carrega a nativa e não diz o resto); e quando uma ponta informa as VLANs e a VLAN não está nela, o enlace fica esmaecido como fora da VLAN.
 

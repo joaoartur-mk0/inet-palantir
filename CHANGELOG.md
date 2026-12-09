@@ -36,6 +36,12 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   VLANs de cada enlace na foto da topologia. Exportação da topologia e do
   caminho de uma VLAN em DOT (Graphviz) e draw.io, pelo portal
   (`/export/...`) e pelo novo comando `palantir export` (M6.3).
+- Identidade visual do portal pelo manual da marca INET: paleta institucional,
+  fonte Poppins embutida, cabeçalho com a assinatura INET e temas claro e
+  anoitecer (segue o sistema; a escolha fica no navegador). A tela de
+  topologia ganha filtros por role e por estado, busca, devices agrupados pela
+  role do NetBox, zoom flutuante e painel de inspeção de devices e enlaces;
+  as demais páginas ganham cartões, indicadores e selos de estado (M6.3).
 
 ### Outros
 

@@ -47,7 +47,7 @@ Checklist de todo PR:
 | Cliente LibreNMS | Escrito à mão, só com os endpoints da API v0 usados, contra `docs/apis/librenms/` | A API não publica OpenAPI; os campos vêm de `respostas.md` |
 | RouterOS | `go-routeros/routeros` (API-SSL) e `net/http` (REST v7) | Cobre v6 e v7 |
 | SSH (Huawei, ZTE) | `golang.org/x/crypto/ssh` com um executor de comandos em lista permitida | Controle total do que é enviado ao equipamento |
-| Portal | `html/template` + htmx; topologia com Cytoscape.js servido localmente | Sem build de frontend; funciona na rede de gerência sem internet |
+| Portal | `html/template` + htmx; topologia com Cytoscape.js servido localmente; identidade visual INET (Poppins embutida, temas claro e anoitecer em CSS puro) | Sem build de frontend; funciona na rede de gerência sem internet |
 | Exportação de mapas | Graphviz (`dot`) para SVG | Mapas estáticos para documentação e draw.io |
 | Notificação | Bot API do Telegram via HTTP | Sem dependência extra |
 | Logs | `log/slog` em JSON | Padrão da biblioteca, fácil de filtrar |

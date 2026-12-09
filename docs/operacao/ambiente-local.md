@@ -113,7 +113,7 @@ O `deploy/docker/netbox-token.sh` (também disponível como `make docker-token`)
 | Webhooks do usuário `palantir` | todos com `ignored` em `webhook_events` (R6) |
 | Device de teste `SW-PROV-01` (`seed/provision_device.py`, pelo ORM, sem evento) e um PATCH pela API com token de administrador de uso único | o webhook chega e é registrado; em até 90 s o `provision_device` conclui |
 | `provisioning_log` do device de teste | com `modes.provision: dry-run` (padrão): `ensure` e `discover` com `skipped`, nada gravado (R2). Com `apply` contra os fakes: `ok` e o `librenms_id` do fake no device |
-| Mapa físico (`/mapa`, `/api/v1/map?site=POP-CENTRO`) | página e Cytoscape.js servidos; o cabo RB-CENTRO-01 ↔ SW-CENTRO-01 do seed aparece como `sem-enlace` (nenhum fake vê esse enlace) |
+| Mapa físico (`/mapa`, `/api/v1/map?site=POP-CENTRO`) | página, Cytoscape.js, `mapa.js`, `tema.js`, `palantir.css` e a fonte Poppins servidos; o cabo RB-CENTRO-01 ↔ SW-CENTRO-01 do seed aparece como `sem-enlace` (nenhum fake vê esse enlace) |
 | `palantir summary --send` | resumo com pendências e ciclos; com `telegram.mode: log`, só no log; sem segredo (R10) |
 | Portal sem `X-Forwarded-User` | 401 |
 | Portal como `noc` (viewer) | página inicial com "noc (viewer)"; `/gerencia` e `POST /api/v1/run/reconcile` com 403 |
