@@ -4,7 +4,8 @@
 # do Netdisco, do LibreNMS e do NetBox e importação automática no NetBox
 # local (dry-run, apply e reaplicação sem mudanças), reconcile,
 # provisionamento, portal (viewer e approver), decisões sobre pendências,
-# cadastro de devices pelo portal, mapa físico e resumo diário.
+# cadastro de devices pelo portal, mapa físico, VLANs, exportação e resumo
+# diário.
 set -euo pipefail
 cd "$(dirname "$0")"
 compose=(docker compose -f docker-compose.yml)
@@ -234,6 +235,26 @@ echo "$mapa" | grep -q '"source":"RB-CENTRO-01"' && echo "$mapa" | grep -q '"sta
 [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/mapa)" = 200 ] \
   && [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/static/cytoscape-3.35.0.min.js)" = 200 ] \
   && ok "página do mapa e Cytoscape.js embutido" || falha "página do mapa ou Cytoscape.js"
+
+# VLANs e exportação (M6.3): páginas e API dos caminhos gravados pelo ciclo,
+# mapa de todos os POPs e arquivos DOT e draw.io (pelo portal e pela CLI).
+vid=$(runs_db "SELECT vlan_id FROM vlan_paths ORDER BY vlan_id LIMIT 1")
+viewer() { curl -s -H 'X-Forwarded-User: noc' "$@"; }
+if [[ "$vid" =~ ^[0-9]+$ ]]; then
+  [ "$(portal -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/vlans)" = 200 ] \
+    && viewer "http://127.0.0.1:8080/vlans/$vid" | grep -q "VLAN $vid" \
+    && viewer "http://127.0.0.1:8080/api/v1/vlans/global/$vid/path" | grep -q "\"vlan\":$vid" \
+    && ok "páginas e API da VLAN $vid" || falha "páginas ou API da VLAN $vid"
+  dot=$(viewer "http://127.0.0.1:8080/export/vlan/$vid.dot")
+  echo "$dot" | head -1 | grep -q '^digraph ' && ok "caminho da VLAN $vid em DOT" || falha "export DOT da VLAN: $(echo "$dot" | head -c 200)"
+  viewer "http://127.0.0.1:8080/export/topologia.drawio?site=*" | python3 -c 'import sys, xml.dom.minidom; xml.dom.minidom.parseString(sys.stdin.buffer.read())' \
+    && ok "topologia de todos os POPs em draw.io (XML bem formado)" || falha "export draw.io da topologia"
+  cli=$("${compose[@]}" exec -T palantir palantir export --format dot --site '*' --config /etc/inet-palantir/config.yaml --secrets /etc/inet-palantir/secrets.yaml 2>&1)
+  [ "$cli" = "$(viewer "http://127.0.0.1:8080/export/topologia.dot?site=*")" ] \
+    && ok "palantir export dá o mesmo DOT do portal" || falha "palantir export: $(echo "$cli" | head -c 200)"
+else
+  falha "sem VLAN gravada para conferir as páginas de VLAN (consulta: '$vid')"
+fi
 
 # Conexões (M4.7): com as permissões do seed, o Palantir lê wireless links
 # e cable bundles sem aviso de falta de acesso.

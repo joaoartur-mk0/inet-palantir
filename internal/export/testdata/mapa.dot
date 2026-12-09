@@ -1,0 +1,10 @@
+graph "Topologia pop-centro" {
+  graph [rankdir=LR, fontname="Helvetica", labelloc=t, label="Topologia pop-centro"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fontcolor=white];
+  edge [fontname="Helvetica", fontsize=8];
+  "RB-CENTRO-01" [label="RB-CENTRO-01\nrb", fillcolor="#446688"];
+  "SW-CENTRO-01" [label="SW-CENTRO-01\nsw", fillcolor="#446688"];
+  "RB-NORTE-01" [label="RB-NORTE-01\nrb", fillcolor="#99aabb"];
+  "RB-CENTRO-01" -- "RB-NORTE-01" [label="sfp1 — sfp1", color="#888888", style=dashed];
+  "RB-CENTRO-01" -- "SW-CENTRO-01" [label="ether1 — ge1\nVLANs: 10,20\numa ponta: 30", color="#22aa22"];
+}

@@ -5,6 +5,8 @@ package topology
 
 import (
 	"cmp"
+	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -43,10 +45,50 @@ type Link struct {
 	Retired  bool `json:"retired,omitempty"`
 }
 
-// Port é o estado observado de uma porta (nil: a fonte não informa).
+// Port é o estado observado de uma porta (nil: a fonte não informa) e, desde
+// a M6.3, as VLANs dela (modo, nativa e tagged). Fotos antigas não têm as
+// VLANs: o mapa só não as mostra.
 type Port struct {
-	OperUp  *bool `json:"oper_up,omitempty"`
-	AdminUp *bool `json:"admin_up,omitempty"`
+	OperUp  *bool          `json:"oper_up,omitempty"`
+	AdminUp *bool          `json:"admin_up,omitempty"`
+	Mode    model.PortMode `json:"mode,omitempty"`
+	Native  *uint16        `json:"native,omitempty"`
+	Tagged  []uint16       `json:"tagged,omitempty"`
+}
+
+// hasVLANs diz se a porta informa as VLANs que carrega (como o vlanpath:
+// só a PVID, sem modo nem tagged, não diz).
+func (p Port) hasVLANs() bool {
+	return p.Mode == model.ModeAccess || p.Mode == model.ModeTagged || p.Mode == model.ModeTaggedAll || len(p.Tagged) > 0
+}
+
+// portVLANs é o que uma ponta diz das VLANs, com as regras do
+// vlanpath.carry: set são as VLANs que a porta carrega com certeza; all,
+// tagged-all; complete, as fora de set com certeza não passam. Só a PVID
+// (nativa sem modo) carrega a nativa, mas o resto fica desconhecido.
+type portVLANs struct {
+	set           []uint16
+	all, complete bool
+}
+
+func (p Port) vlanInfo(ok bool) portVLANs {
+	if !ok {
+		return portVLANs{}
+	}
+	if p.Mode == model.ModeTaggedAll {
+		return portVLANs{all: true, complete: true}
+	}
+	set := slices.Clone(p.Tagged)
+	if p.Native != nil {
+		set = append(set, *p.Native)
+	}
+	slices.Sort(set)
+	return portVLANs{set: slices.Compact(set), complete: p.hasVLANs()}
+}
+
+func (v portVLANs) has(id uint16) bool {
+	_, found := slices.BinarySearch(v.set, id)
+	return v.all || found
 }
 
 // Snapshot é a foto da topologia de um ciclo.
@@ -142,8 +184,13 @@ func Build(view *model.View, nb *model.Intended, names map[string]string, applie
 		if !ok {
 			continue
 		}
-		if k := model.InterfaceKey(n, i.Name); ends[k] && (i.OperUp != nil || i.AdminUp != nil) {
-			s.Ports[k] = Port{OperUp: i.OperUp, AdminUp: i.AdminUp}
+		k := model.InterfaceKey(n, i.Name)
+		if !ends[k] {
+			continue
+		}
+		p := Port{OperUp: i.OperUp, AdminUp: i.AdminUp, Mode: i.Mode, Native: i.NativeVLAN, Tagged: slices.Clone(i.TaggedVLANs)}
+		if p.OperUp != nil || p.AdminUp != nil || p.hasVLANs() || p.Native != nil {
+			s.Ports[k] = p
 		}
 	}
 	return s
@@ -229,7 +276,52 @@ type Edge struct {
 	CableID int    `json:"cable_id,omitempty"`
 	// Wireless: wireless link (CableID é o id dele no NetBox).
 	Wireless bool `json:"wireless,omitempty"`
+	// VLANs do enlace (M6.3), com as regras do vlanpath.carry. VLANs:
+	// carregadas pelas duas pontas; VLANsOneSide: carregadas por uma ponta,
+	// com a outra sem dado. AllVLANs: as duas são tagged-all;
+	// AllVLANsOneSide: uma é tagged-all e a outra não diz as VLANs.
+	// VLANsComplete: as VLANs fora das listas com certeza não passam (sem
+	// ele, não se sabe).
+	VLANs           []uint16 `json:"vlans,omitempty"`
+	VLANsOneSide    []uint16 `json:"vlans_one_side,omitempty"`
+	AllVLANs        bool     `json:"all_vlans,omitempty"`
+	AllVLANsOneSide bool     `json:"all_vlans_one_side,omitempty"`
+	VLANsComplete   bool     `json:"vlans_complete,omitempty"`
 }
+
+// edgeVLANs preenche as VLANs de e a partir das portas das pontas.
+func edgeVLANs(e *Edge, a, b Port, okA, okB bool) {
+	pa, pb := a.vlanInfo(okA), b.vlanInfo(okB)
+	switch {
+	case pa.all && pb.all:
+		e.AllVLANs, e.VLANsComplete = true, true
+		return
+	case pa.all || pb.all:
+		other := pb
+		if pb.all {
+			other = pa
+		}
+		e.VLANs = other.set
+		e.VLANsComplete = other.complete
+		e.AllVLANsOneSide = !other.complete
+		return
+	}
+	union := append(slices.Clone(pa.set), pb.set...)
+	slices.Sort(union)
+	for _, v := range slices.Compact(union) {
+		inA, inB := pa.has(v), pb.has(v)
+		switch {
+		case inA && inB:
+			e.VLANs = append(e.VLANs, v)
+		case inA && !pb.complete, inB && !pa.complete:
+			e.VLANsOneSide = append(e.VLANsOneSide, v)
+		}
+	}
+	e.VLANsComplete = pa.complete || pb.complete
+}
+
+// AllSites pede o mapa de todos os POPs (BuildMap).
+const AllSites = "*"
 
 // Map é o mapa de um POP.
 type Map struct {
@@ -263,7 +355,9 @@ func state(l Link, ports map[string]Port) string {
 
 // BuildMap monta o mapa de um site: os devices dele, os enlaces que tocam
 // um deles e, como vizinhos, os devices de outros sites na outra ponta.
+// Com AllSites, todos os devices e enlaces da foto.
 func BuildMap(s Snapshot, site string) Map {
+	all := site == AllSites
 	m := Map{Site: site, TakenAt: s.TakenAt, Sites: []string{}, Nodes: []Node{}, Edges: []Edge{}}
 	bySite := map[string]Device{}
 	sites := map[string]bool{}
@@ -284,10 +378,10 @@ func BuildMap(s Snapshot, site string) Map {
 		}
 		seen[name] = true
 		d := bySite[name]
-		m.Nodes = append(m.Nodes, Node{ID: name, Site: d.Site, Role: d.Role, Platform: d.Platform, Foreign: d.Site != site})
+		m.Nodes = append(m.Nodes, Node{ID: name, Site: d.Site, Role: d.Role, Platform: d.Platform, Foreign: !all && d.Site != site})
 	}
 	for _, d := range s.Devices {
-		if d.Site == site {
+		if all || d.Site == site {
 			node(d.Name)
 		}
 	}
@@ -295,15 +389,34 @@ func BuildMap(s Snapshot, site string) Map {
 		a, b := l.A, l.B
 		da, okA := bySite[a.Device]
 		db, okB := bySite[b.Device]
-		if !okA || !okB || (da.Site != site && db.Site != site) {
+		if !okA || !okB || (!all && da.Site != site && db.Site != site) {
 			continue
 		}
 		node(a.Device)
 		node(b.Device)
-		m.Edges = append(m.Edges, Edge{
+		pa, hasA := s.Ports[model.InterfaceKey(a.Device, a.Interface)]
+		pb, hasB := s.Ports[model.InterfaceKey(b.Device, b.Interface)]
+		e := Edge{
 			ID: model.InterfaceKey(a.Device, a.Interface) + "~" + model.InterfaceKey(b.Device, b.Interface), Source: a.Device, Target: b.Device,
 			AIf: a.Interface, BIf: b.Interface, State: state(l, s.Ports), Origin: l.Source, CableID: l.CableID, Wireless: l.Wireless,
-		})
+		}
+		edgeVLANs(&e, pa, pb, hasA, hasB)
+		m.Edges = append(m.Edges, e)
 	}
 	return m
+}
+
+// MapFromSnapshot lê o payload de topology_snapshots e monta o mapa de site;
+// site vazio escolhe o primeiro POP (o padrão do portal e do export).
+func MapFromSnapshot(payload []byte, site string) (Map, error) {
+	var snap Snapshot
+	if err := json.Unmarshal(payload, &snap); err != nil {
+		return Map{}, fmt.Errorf("foto da topologia: %w", err)
+	}
+	if site == "" {
+		if sites := BuildMap(snap, "").Sites; len(sites) > 0 {
+			site = sites[0]
+		}
+	}
+	return BuildMap(snap, site), nil
 }

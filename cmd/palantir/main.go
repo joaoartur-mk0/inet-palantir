@@ -39,6 +39,7 @@ func commands() []command {
 		{name: "provision", summary: "provisiona um device no LibreNMS e no Netdisco", run: notImplemented("0.4")},
 		{name: "reconcile", summary: "um ciclo completo de reconciliação sob demanda", run: runReconcile},
 		{name: "netbox-init", summary: "cria no NetBox o cadastro base da importação: custom fields, tags, platforms e roles (dry-run por padrão)", run: runNetboxInit},
+		{name: "export", summary: "grava a topologia ou o caminho de uma VLAN em DOT ou draw.io (só leitura do banco)", run: runExport},
 		{name: "summary", summary: "mostra (e com --send envia) o resumo das últimas 24 horas", run: runSummary},
 		{name: "check", summary: "testa o acesso ao NetBox, ao Netdisco e ao LibreNMS com a configuração atual", run: runCheck},
 		{name: "secret", summary: "lista e troca os segredos do secrets.yaml sem exibir os valores", run: runSecret},

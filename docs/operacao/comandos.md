@@ -96,6 +96,7 @@ Os comandos que leem configuração aceitam `--config` (padrão `/etc/inet-palan
 | `provision` | Provisiona um device no LibreNMS e no Netdisco | Sim | 0.4 |
 | `reconcile` | Um ciclo de reconcile sob demanda: o mesmo ciclo do `import`, no modo `modes.reconcile` (dry-run por padrão); o `serve` roda o mesmo a cada `schedules.reconcile` e depois de eventos do NetBox | Só em apply (NetBox) | 0.5 |
 | `vlanpath` | Calcula e imprime os caminhos de VLAN a partir do Netdisco e do LibreNMS (`--vlan`, `--format json`). O ciclo completo grava os mesmos caminhos em `vlan_paths` | Não (só leitura) | 0.6 |
+| `export` | Grava a topologia (`--site`, `*` para todos) ou o caminho de uma VLAN (`--vlan`) em DOT ou draw.io (`--format`, `--out`), a partir do último ciclo completo | Não (só leitura do banco) | 0.6 |
 
 Comandos previstos respondem `não implementado: previsto para a versão X` e saem com código 1. Códigos de saída: 0 sucesso, 1 falha, 2 uso incorreto.
 

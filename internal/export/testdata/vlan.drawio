@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="palantir">
+  <diagram id="palantir" name="VLAN 10 clientes">
+    <mxGraphModel grid="1" gridSize="10" page="0">
+      <root>
+        <mxCell id="0"></mxCell>
+        <mxCell id="1" parent="0"></mxCell>
+        <mxCell id="n1" value="RB-CENTRO-01" style="rounded=1;whiteSpace=wrap;html=0;fontColor=#ffffff;strokeColor=none;fillColor=#3366cc;" vertex="1" parent="1">
+          <mxGeometry width="150" height="44" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="n2" value="SW-CENTRO-01" style="rounded=1;whiteSpace=wrap;html=0;fontColor=#ffffff;strokeColor=none;fillColor=#446688;" vertex="1" parent="1">
+          <mxGeometry x="260" width="150" height="44" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="n3" value="OLT-01" style="rounded=1;whiteSpace=wrap;html=0;fontColor=#ffffff;strokeColor=none;fillColor=#dd7700;" vertex="1" parent="1">
+          <mxGeometry x="520" width="150" height="44" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="n4" value="SW-CENTRO-09" style="rounded=1;whiteSpace=wrap;html=0;fontColor=#ffffff;strokeColor=none;fillColor=#cc0000;" vertex="1" parent="1">
+          <mxGeometry x="780" width="150" height="44" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e1" value="ether1 → ge1 (tagged)" style="html=0;fontSize=9;strokeWidth=2;strokeColor=#22aa22;endArrow=block;" edge="1" parent="1" source="n1" target="n2">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e2" value="ge2 → gei_1/3/1 (tagged)" style="html=0;fontSize=9;strokeWidth=2;strokeColor=#dd7700;endArrow=block;dashed=1;" edge="1" parent="1" source="n2" target="n3">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

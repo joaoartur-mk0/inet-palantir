@@ -2,6 +2,7 @@ package vlanpath
 
 import (
 	"cmp"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"regexp"
@@ -311,4 +312,20 @@ func (g *graph) walk(v uint16, name string, origins []model.VLANOrigin, carriers
 		p.Status = StatusComplete
 	}
 	return p
+}
+
+// DecodeStored remonta um Path lido de vlan_paths: detail traz o caminho e
+// hops, os passos (gravados à parte pelo ReplaceVLANPaths).
+func DecodeStored(hops, detail []byte) (Path, error) {
+	var p Path
+	if err := json.Unmarshal(detail, &p); err != nil {
+		return p, fmt.Errorf("detalhe do caminho: %w", err)
+	}
+	p.Hops = []Hop{}
+	if len(hops) > 0 {
+		if err := json.Unmarshal(hops, &p.Hops); err != nil {
+			return p, fmt.Errorf("passos do caminho: %w", err)
+		}
+	}
+	return p, nil
 }

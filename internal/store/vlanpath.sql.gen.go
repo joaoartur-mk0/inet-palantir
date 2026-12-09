@@ -11,6 +11,69 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const findingsByVLAN = `-- name: FindingsByVLAN :many
+SELECT id, kind, severity, object_key, detail, first_seen, last_seen, resolved_at FROM findings
+WHERE resolved_at IS NULL AND detail->>'origem' = 'vlanpath' AND detail->>'vlan' = $1::text
+ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END, kind, object_key
+`
+
+// Findings de VLAN abertos de uma VLAN (M6.2, detail.vlan), os mais graves
+// primeiro.
+func (q *Queries) FindingsByVLAN(ctx context.Context, vlan string) ([]Finding, error) {
+	rows, err := q.db.Query(ctx, findingsByVLAN, vlan)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Finding{}
+	for rows.Next() {
+		var i Finding
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Severity,
+			&i.ObjectKey,
+			&i.Detail,
+			&i.FirstSeen,
+			&i.LastSeen,
+			&i.ResolvedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getVLANPath = `-- name: GetVLANPath :one
+SELECT vlan_id, status, hops, detail, computed_at FROM vlan_paths
+WHERE vlan_group = 'global' AND vlan_id = $1
+`
+
+type GetVLANPathRow struct {
+	VlanID     int32
+	Status     string
+	Hops       []byte
+	Detail     []byte
+	ComputedAt pgtype.Timestamptz
+}
+
+func (q *Queries) GetVLANPath(ctx context.Context, vlanID int32) (GetVLANPathRow, error) {
+	row := q.db.QueryRow(ctx, getVLANPath, vlanID)
+	var i GetVLANPathRow
+	err := row.Scan(
+		&i.VlanID,
+		&i.Status,
+		&i.Hops,
+		&i.Detail,
+		&i.ComputedAt,
+	)
+	return i, err
+}
+
 const listVLANPaths = `-- name: ListVLANPaths :many
 SELECT vlan_id, status, hops, detail, computed_at FROM vlan_paths
 WHERE vlan_group = 'global'

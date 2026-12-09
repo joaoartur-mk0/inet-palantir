@@ -49,8 +49,11 @@ O Palantir:
 | `/execucoes/{id}` | Linhas de uma execução, com filtro por planilha, ação e objeto (htmx em `/execucoes/{id}/linhas`). Uma execução automática sem mudança mostra as linhas da execução de onde vieram | viewer |
 | `/pendencias?status=` | Pendências (`open`, `exception`, `resolved` ou `todas`) e findings abertos. As decisões (abaixo) aparecem só para approver | viewer |
 | `/mudancas` | Linhas da última execução | viewer |
-| `/equipamento?nome=` | Vínculos em `id_map`, provisionamento recente e pendências do equipamento | viewer |
-| `/mapa?site=` | Mapa físico de um POP (abaixo) | viewer |
+| `/equipamento?nome=` | Vínculos em `id_map`, provisionamento recente, pendências e VLANs do equipamento (papel em cada caminho: origem, no caminho, não verificado, não alcançado) | viewer |
+| `/mapa?site=&vlan=` | Mapa físico de um POP ou de todos (`*`), com destaque de uma VLAN (abaixo) | viewer |
+| `/vlans?status=&q=` | Caminhos de VLAN do último ciclo completo, com filtro por status e busca por VID ou nome (abaixo) | viewer |
+| `/vlans/{id}` | Caminho de uma VLAN: origens, mapa do caminho, saltos, não alcançados, motivos e findings abertos | viewer |
+| `/export/topologia.{dot,drawio}?site=` e `/export/vlan/{id}.{dot,drawio}` | Download da topologia ou do caminho de uma VLAN em Graphviz ou draw.io (abaixo) | viewer |
 | `/cadastro` | Devices cadastrados pelo portal (abaixo); o formulário e as ações só para approver | viewer |
 | `/gerencia` | Área de gerência (abaixo) | approver |
 
@@ -58,7 +61,7 @@ As listas têm limite de 500 itens e cada consulta, de 10 s. Todo texto vindo da
 
 ## Mapa físico
 
-Cada ciclo completo de importação ou reconcile (também em dry-run) grava, depois da gravação no NetBox, a foto da topologia em `observed_snapshots` (`source = topologia`, só a mais recente): devices do NetBox, cabos instalados (com os criados no próprio ciclo), enlaces observados (LLDP, CDP, MNDP) e o estado das portas desses enlaces. O ciclo de um device só (aprovação, `--device`) e o ciclo com uma fonte fora não substituem a foto: ela fica com a data do último ciclo completo com todas as fontes, mostrada na página. A página só lê essa foto; nada vai ao NetBox nem às ferramentas a cada acesso (R4).
+Cada ciclo completo de importação ou reconcile (também em dry-run) grava, depois da gravação no NetBox, a foto da topologia em `observed_snapshots` (`source = topologia`, só a mais recente): devices do NetBox, cabos instalados (com os criados no próprio ciclo), enlaces observados (LLDP, CDP, MNDP) e o estado, o modo e as VLANs das portas desses enlaces. O ciclo de um device só (aprovação, `--device`) e o ciclo com uma fonte fora não substituem a foto: ela fica com a data do último ciclo completo com todas as fontes, mostrada na página. A página só lê essa foto; nada vai ao NetBox nem às ferramentas a cada acesso (R4).
 
 O mapa de um POP mostra os devices dele e, esmaecidos, os de outros POPs ligados a eles. Cada enlace tem um estado:
 
@@ -73,7 +76,17 @@ O mapa de um POP mostra os devices dele e, esmaecidos, os de outros POPs ligados
 
 Wireless links aparecem com traço longo, sobre a cor do estado.
 
-Clicar num enlace mostra as portas, a origem e o cabo do NetBox; clicar num device abre `/equipamento`. O layout é o `cose` do próprio Cytoscape, sem extensões; o mapa mostra devices e enlaces, não cada porta.
+Clicar num enlace mostra as portas, a origem, o cabo do NetBox e as VLANs que passam por ele; clicar num device abre `/equipamento`. O layout é o `cose` do próprio Cytoscape, sem extensões; o mapa mostra devices e enlaces, não cada porta.
+
+Topologia L2 (M6.3): o seletor de POP tem a opção "todos os POPs" (`site=*`), sem devices esmaecidos. Com `vlan=N`, o mapa destaca os enlaces por onde a VLAN passa (azul; tracejado quando só uma ponta informa VLANs), esmaece o resto e mostra em cinza os enlaces sem dado de VLAN; `vlan` sem `site` mostra todos os POPs. As VLANs de cada enlace vêm da foto, com as regras do cálculo de caminhos: passa a VLAN que as duas portas carregam (tagged ou nativa; tagged-all carrega todas); a que só uma carrega aparece tracejada quando a outra não informa as VLANs (porta só com a PVID carrega a nativa e não diz o resto); e quando uma ponta informa as VLANs e a VLAN não está nela, o enlace fica esmaecido como fora da VLAN.
+
+## Caminhos de VLAN
+
+`/vlans` lista os caminhos gravados em `vlan_paths` pelo último ciclo completo (M6.1), com contagem por status (completo, parcial, quebrado, várias origens, sem origem), origens, número de saltos e de devices não alcançados. `/vlans/{id}` mostra o caminho de uma VLAN: origens, um mapa (Cytoscape, `breadthfirst` a partir das origens; tracejado onde o outro lado não informa VLANs), a tabela de saltos, os devices não alcançados, os motivos do status e os findings de VLAN abertos (M6.2). Tem links para o mapa físico com a VLAN em destaque e para a exportação. A página só lê o banco do Palantir.
+
+## Exportação
+
+`/export/topologia.dot|.drawio?site=` (mesmo `site` do mapa) e `/export/vlan/{id}.dot|.drawio` devolvem o arquivo como download (`Content-Disposition: attachment`, nome só com letras, números, `-` e `_`). DOT é para o Graphviz (`dot -Tsvg arquivo.dot`); `.drawio` abre no diagrams.net com os devices em colunas por papel (RB, switch, OLT, outros, outros POPs) ou, na VLAN, pela distância até a origem. Os rótulos são texto puro (`html=0`), com nomes vindos das fontes escapados. `404` sem foto, para POP fora da foto, VLAN sem caminho ou extensão diferente de `.dot` e `.drawio`. O mesmo arquivo sai pela CLI: `palantir export` ([cli.md](cli.md#export)).
 
 ## Gerência
 

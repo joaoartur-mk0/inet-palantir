@@ -1,0 +1,11 @@
+digraph "VLAN 10 clientes" {
+  graph [rankdir=LR, fontname="Helvetica", labelloc=t, label="VLAN 10 clientes"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fontcolor=white];
+  edge [fontname="Helvetica", fontsize=8];
+  "RB-CENTRO-01" [label="RB-CENTRO-01", fillcolor="#3366cc"];
+  "SW-CENTRO-01" [label="SW-CENTRO-01", fillcolor="#446688"];
+  "OLT-01" [label="OLT-01", fillcolor="#dd7700"];
+  "SW-CENTRO-09" [label="SW-CENTRO-09", fillcolor="#cc0000"];
+  "RB-CENTRO-01" -> "SW-CENTRO-01" [label="ether1 → ge1 (tagged)", color="#22aa22"];
+  "SW-CENTRO-01" -> "OLT-01" [label="ge2 → gei_1/3/1 (tagged)", color="#dd7700", style=dashed];
+}

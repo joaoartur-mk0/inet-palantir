@@ -1,9 +1,11 @@
 {{define "content"}}{{with .Data}}
 <h2>Mapa físico</h2>
 {{if not .Found}}<p class="muted">Ainda não há foto da topologia: ela é gravada a cada ciclo completo de importação ou reconcile.</p>
-{{else}}{{with .Map}}
-<form class="filtro" method="get" action="/mapa">POP: <select name="site" onchange="this.form.submit()">{{$cur := .Site}}{{range .Sites}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}</select>
-<span class="muted">foto do último ciclo completo com todas as fontes: {{.TakenAt.UTC.Format "2006-01-02 15:04:05"}} UTC · devices: {{len .Nodes}} · enlaces: {{len .Edges}}</span></form>
+{{else}}{{$vlan := .VLAN}}{{$all := .All}}{{with .Map}}
+<form class="filtro" method="get" action="/mapa">POP: <select name="site" onchange="this.form.submit()"><option value="*"{{if $all}} selected{{end}}>todos os POPs</option>{{$cur := .Site}}{{range .Sites}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}</select>
+VLAN: <input name="vlan" size="5" value="{{if $vlan}}{{$vlan}}{{end}}" placeholder="VID"> <button>Destacar</button>
+<span class="muted">exportar: <a href="/export/topologia.dot?site={{.Site}}">Graphviz</a>, <a href="/export/topologia.drawio?site={{.Site}}">draw.io</a> · foto do último ciclo completo com todas as fontes: {{.TakenAt.UTC.Format "2006-01-02 15:04:05"}} UTC · devices: {{len .Nodes}} · enlaces: {{len .Edges}}</span></form>
+{{if $vlan}}<p class="legenda">VLAN {{$vlan}} (<a href="/vlans/{{$vlan}}">caminho</a>): <span style="color:#36c">━ passa pelo enlace</span> · <span style="color:#36c">┅ só uma ponta informa</span> · demais esmaecidos (enlace sem dado de VLAN fica cinza)</p>{{end}}
 {{if not .Sites}}<p class="muted">Nenhum device da foto tem site no NetBox.</p>{{else}}
 <p class="legenda"><span style="color:#2a2">━ ok</span> · <span style="color:#888">┅ cabo sem enlace observado</span> · <span style="color:#c00">━ porta down</span> · <span style="color:#d70">┅ enlace sem cabo</span> · <span style="color:#a6c">┅ visto por um lado só</span> · <span style="color:#999">· retirado (decommissioning)</span> · <b>╍</b> sem fio · <span class="muted">nós esmaecidos: outros POPs</span></p>
 <div id="cy" style="height:70vh;border:1px solid #ccc"></div>
@@ -12,10 +14,30 @@
 <script>
 (function () {
   var site = document.querySelector('select[name=site]').value;
+  var vlan = {{$vlan}};
   fetch('/api/v1/map?site=' + encodeURIComponent(site), {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (m) {
-    var els = [];
-    (m.nodes || []).forEach(function (n) { els.push({data: {id: n.id, label: n.id, role: n.role || ''}, classes: n.foreign ? 'foreign' : ''}); });
-    (m.edges || []).forEach(function (e) { els.push({data: {id: e.id, source: e.source, target: e.target, a: e.a_if, b: e.b_if, origin: e.origin || '', cable: e.cable_id || 0}, classes: e.state + (e.wireless ? ' sem-fio' : '')}); });
+    var els = [], inVLAN = {};
+    function has(l) { return (l || []).indexOf(vlan) >= 0; }
+    function vstate(e) {
+      if (e.all_vlans || has(e.vlans)) { return 'na-vlan'; }
+      if (e.all_vlans_one_side || has(e.vlans_one_side)) { return 'na-vlan-parcial'; }
+      return e.vlans_complete ? 'fora-vlan' : 'sem-dado-vlan';
+    }
+    function carries(e) { return vstate(e).indexOf('na-vlan') === 0; }
+    function vtext(e) {
+      var t = e.all_vlans ? 'todas' : (e.vlans || []).join(',');
+      if (e.all_vlans_one_side) { t += (t ? ' + ' : '') + 'todas por uma ponta'; }
+      else if ((e.vlans_one_side || []).length) { t += (t ? ' + ' : '') + 'só uma ponta: ' + e.vlans_one_side.join(','); }
+      return t;
+    }
+    (m.edges || []).forEach(function (e) { if (vlan && carries(e)) { inVLAN[e.source] = inVLAN[e.target] = true; } });
+    (m.nodes || []).forEach(function (n) { els.push({data: {id: n.id, label: n.id, role: n.role || ''}, classes: (n.foreign ? 'foreign' : '') + (vlan && !inVLAN[n.id] ? ' fora-vlan' : '')}); });
+    (m.edges || []).forEach(function (e) {
+      var cls = e.state + (e.wireless ? ' sem-fio' : '');
+      if (vlan) { cls += ' ' + vstate(e); }
+      els.push({data: {id: e.id, source: e.source, target: e.target, a: e.a_if, b: e.b_if, origin: e.origin || '', cable: e.cable_id || 0,
+        vlans: vtext(e)}, classes: cls});
+    });
     var cy = cytoscape({
       container: document.getElementById('cy'), elements: els, layout: {name: 'cose', animate: false},
       style: [
@@ -28,7 +50,11 @@
         {selector: 'edge.sem-cabo', style: {'line-color': '#d70', 'line-style': 'dashed'}},
         {selector: 'edge.duvida', style: {'line-color': '#a6c', 'line-style': 'dotted'}},
         {selector: 'edge.retirado', style: {'line-color': '#999', 'line-style': 'dotted', 'width': 1, 'opacity': 0.6}},
-        {selector: 'edge.sem-fio', style: {'line-style': 'dashed', 'line-dash-pattern': [10, 4], 'width': 3}}
+        {selector: 'edge.sem-fio', style: {'line-style': 'dashed', 'line-dash-pattern': [10, 4], 'width': 3}},
+        {selector: '.fora-vlan', style: {'opacity': 0.2}},
+        {selector: 'edge.sem-dado-vlan', style: {'line-color': '#bbb', 'opacity': 0.5}},
+        {selector: 'edge.na-vlan', style: {'line-color': '#36c', 'width': 5, 'line-style': 'solid'}},
+        {selector: 'edge.na-vlan-parcial', style: {'line-color': '#36c', 'width': 4, 'line-style': 'dashed'}}
       ]
     });
     var detalhe = document.getElementById('detalhe');
@@ -36,7 +62,7 @@
       var d = ev.target.data();
       // textContent: nomes vindos dos equipamentos nunca viram HTML.
       detalhe.textContent = d.source + ' ' + d.a + ' ↔ ' + d.target + ' ' + d.b + ' · estado: ' + ev.target.classes().join(' ') +
-        (d.origin ? ' · origem: ' + d.origin : '') +
+        (d.origin ? ' · origem: ' + d.origin : '') + (d.vlans ? ' · VLANs: ' + d.vlans : '') +
         (d.cable ? (ev.target.hasClass('sem-fio') ? ' · wireless link #' : ' · cabo #') + d.cable + ' no NetBox' : ' · sem conexão no NetBox');
     });
     cy.on('tap', 'node', function (ev) { window.location = '/equipamento?nome=' + encodeURIComponent(ev.target.id()); });
