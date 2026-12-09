@@ -42,6 +42,12 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   topologia ganha filtros por role e por estado, busca, devices agrupados pela
   role do NetBox, zoom flutuante e painel de inspeção de devices e enlaces;
   as demais páginas ganham cartões, indicadores e selos de estado (M6.3).
+- Mapa: cada caixa mostra o nome e o IP de gerência do device, e a busca
+  também acha pelo IP. O painel de inspeção do device ganha IP, MAC do chassi
+  (do Netdisco), fabricante, role, modelo, as VLANs (com link para o caminho)
+  e a tabela de interfaces, servidos pela nova rota
+  `GET /api/v1/map/device`. A foto da topologia passa a guardar esses dados
+  (M6.3).
 
 ### Outros
 

@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -46,6 +47,7 @@ type Store interface {
 	ProvisioningLogByDevice(ctx context.Context, arg store.ProvisioningLogByDeviceParams) ([]store.ProvisioningLog, error)
 	PendingItemsByObject(ctx context.Context, keys []string) ([]store.PendingItem, error)
 	LatestTopologySnapshot(ctx context.Context) (store.LatestTopologySnapshotRow, error)
+	LatestTopologySnapshotID(ctx context.Context) (int64, error)
 	ListVLANPaths(ctx context.Context) ([]store.ListVLANPathsRow, error)
 	GetVLANPath(ctx context.Context, vlanID int32) (store.GetVLANPathRow, error)
 	FindingsByVLAN(ctx context.Context, vlan string) ([]store.Finding, error)
@@ -65,6 +67,13 @@ type Handler struct {
 	// com Manage (token CSRF).
 	Devices DeviceManager
 	pages   map[string]*template.Template
+
+	// Última foto da topologia já lida: o mapa e o detalhe de cada device
+	// a reusam até o id mudar, em vez de ler e decodificar o JSON a cada
+	// requisição.
+	snapMu sync.Mutex
+	snapID int64
+	snap   topology.Snapshot
 }
 
 // Limites das listas (o portal é para poucos usuários; nada de paginação
@@ -116,6 +125,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET("/api/v1/pending", h.apiPending)
 	g.GET("/mapa", h.mapa)
 	g.GET("/api/v1/map", h.apiMap)
+	g.GET("/api/v1/map/device", h.apiMapDevice)
 	g.GET("/vlans", h.vlans)
 	g.GET("/vlans/:id", h.vlan)
 	g.GET("/api/v1/vlans", h.apiVLANs)
@@ -526,18 +536,43 @@ func mapVLAN(c *gin.Context) int {
 // loadMap monta o mapa do site a partir da última foto da topologia (M4.4).
 // Sem site, o primeiro; topology.AllSites, todos. ok falso: ainda não há
 // foto (nenhum ciclo completo rodou).
-func (h *Handler) loadMap(c *gin.Context, site string) (topology.Map, bool, error) {
+// snapshot devolve a última foto da topologia; ok falso: ainda não há foto.
+func (h *Handler) snapshot(c *gin.Context) (topology.Snapshot, bool, error) {
 	ctx, cancel := queryCtx(c)
 	defer cancel()
-	row, err := h.Store.LatestTopologySnapshot(ctx)
+	h.snapMu.Lock()
+	defer h.snapMu.Unlock()
+	id, err := h.Store.LatestTopologySnapshotID(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return topology.Map{}, false, nil
+		return topology.Snapshot{}, false, nil
 	}
 	if err != nil {
+		return topology.Snapshot{}, false, err
+	}
+	if id == h.snapID {
+		return h.snap, true, nil
+	}
+	row, err := h.Store.LatestTopologySnapshot(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return topology.Snapshot{}, false, nil
+	}
+	if err != nil {
+		return topology.Snapshot{}, false, err
+	}
+	snap, err := topology.ParseSnapshot(row.Payload)
+	if err != nil {
+		return topology.Snapshot{}, false, err
+	}
+	h.snapID, h.snap = row.ID, snap
+	return snap, true, nil
+}
+
+func (h *Handler) loadMap(c *gin.Context, site string) (topology.Map, bool, error) {
+	snap, ok, err := h.snapshot(c)
+	if !ok || err != nil {
 		return topology.Map{}, false, err
 	}
-	m, err := topology.MapFromSnapshot(row.Payload, site)
-	return m, err == nil, err
+	return topology.MapOf(snap, site), true, nil
 }
 
 func (h *Handler) mapa(c *gin.Context) {
@@ -560,4 +595,39 @@ func (h *Handler) apiMap(c *gin.Context) {
 	default:
 		c.JSON(http.StatusOK, m)
 	}
+}
+
+// apiMapDevice devolve o detalhe de um device (IP, MAC, interfaces e VLANs)
+// a partir da última foto: é o que o inspetor do mapa mostra. Com foto=
+// (o taken_at do mapa aberto), responde 409 se a foto já mudou, para o
+// painel não misturar duas fotos.
+func (h *Handler) apiMapDevice(c *gin.Context) {
+	name := strings.TrimSpace(c.Query("nome"))
+	if name == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "informe o device em ?nome="})
+		return
+	}
+	snap, ok, err := h.snapshot(c)
+	if err != nil {
+		h.Log.ErrorContext(c.Request.Context(), "portal: detalhe do device", "erro", err.Error())
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "erro ao ler a topologia; veja o log do serviço"})
+		return
+	}
+	if !ok {
+		c.JSON(http.StatusNotFound, gin.H{"message": "ainda não há foto da topologia: aguarde o próximo reconcile"})
+		return
+	}
+	if f := c.Query("foto"); f != "" {
+		t, err := time.Parse(time.RFC3339Nano, f)
+		if err != nil || !t.Equal(snap.TakenAt) {
+			c.JSON(http.StatusConflict, gin.H{"message": "a topologia mudou desde que o mapa foi aberto: recarregue a página"})
+			return
+		}
+	}
+	d, ok := snap.Device(name)
+	if !ok {
+		c.JSON(http.StatusNotFound, gin.H{"message": "device fora da última foto da topologia"})
+		return
+	}
+	c.JSON(http.StatusOK, d)
 }

@@ -215,7 +215,9 @@ func TestAPIPendenciasTodas(t *testing.T) {
 func (fakeStore) LatestTopologySnapshot(context.Context) (store.LatestTopologySnapshotRow, error) {
 	snap := topology.Snapshot{
 		TakenAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
-		Devices: []topology.Device{{Name: "RB-CENTRO-01", Site: "pop-centro"}, {Name: "SW-<b>X</b>", Site: "pop-centro"}, {Name: "RB-NORTE-01", Site: "pop-norte"}},
+		Devices: []topology.Device{{Name: "RB-CENTRO-01", Site: "pop-centro", Role: "rb", IP: "10.0.0.1", MAC: "02:00:00:00:00:01",
+			Vendor: "MikroTik", Model: "CCR2004", VLANs: []topology.VLANRef{{ID: 10, Name: "gerencia"}},
+			Interfaces: []topology.Interface{{Name: "ether1", Mode: "tagged", Tagged: []uint16{10}}}}, {Name: "SW-<b>X</b>", Site: "pop-centro"}, {Name: "RB-NORTE-01", Site: "pop-norte"}},
 		Links: []topology.Link{
 			{A: topology.End{Device: "RB-CENTRO-01", Interface: "ether1"}, B: topology.End{Device: "SW-<b>X</b>", Interface: "ge1"}, Cable: true, Observed: true, BothSides: true},
 			{A: topology.End{Device: "RB-CENTRO-01", Interface: "sfp1"}, B: topology.End{Device: "RB-NORTE-01", Interface: "sfp1"}, Cable: true},
@@ -224,6 +226,8 @@ func (fakeStore) LatestTopologySnapshot(context.Context) (store.LatestTopologySn
 	raw, _ := json.Marshal(snap)
 	return store.LatestTopologySnapshotRow{Payload: raw}, nil
 }
+
+func (fakeStore) LatestTopologySnapshotID(context.Context) (int64, error) { return 1, nil }
 
 func TestMapaFisico(t *testing.T) {
 	r := portalRouter(t, false)
@@ -246,6 +250,13 @@ func TestMapaFisico(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	assert.Contains(t, js, "textContent", "nomes dos equipamentos só como texto")
 	assert.NotContains(t, js, "innerHTML")
+	// Caixa com nome e IP; o inspetor busca o detalhe do device.
+	assert.Contains(t, js, "/api/v1/map/device?nome=")
+	assert.Contains(t, js, "n.id + '\\n' + ip")
+	for _, campo := range []string{"'MAC'", "'Fabricante'", "'Modelo'", "'VLANs · '", "'Interfaces · '"} {
+		assert.Contains(t, js, campo)
+	}
+	assert.Contains(t, body, "Buscar device, IP,")
 
 	code, body = get(t, r, "/api/v1/map?site=pop-norte")
 	require.Equal(t, http.StatusOK, code)
@@ -276,4 +287,89 @@ func TestMapaSemDevicesComSite(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	assert.Contains(t, body, "Nenhum device da foto tem site no NetBox.")
 	assert.NotContains(t, body, "cytoscape-3.35.0.min.js")
+}
+
+func TestAPIDetalheDoDevice(t *testing.T) {
+	r := portalRouter(t, false)
+	code, body := get(t, r, "/api/v1/map/device?nome=RB-CENTRO-01")
+	require.Equal(t, http.StatusOK, code)
+	var d topology.Device
+	require.NoError(t, json.Unmarshal([]byte(body), &d))
+	assert.Equal(t, "10.0.0.1", d.IP)
+	assert.Equal(t, "02:00:00:00:00:01", d.MAC)
+	assert.Equal(t, "CCR2004", d.Model)
+	assert.Equal(t, []topology.VLANRef{{ID: 10, Name: "gerencia"}}, d.VLANs)
+	require.Len(t, d.Interfaces, 1)
+
+	code, body = get(t, r, "/api/v1/map/device?nome=NAO-EXISTE")
+	assert.Equal(t, http.StatusNotFound, code)
+	assert.Contains(t, body, "fora da última foto")
+	code, _ = get(t, r, "/api/v1/map/device")
+	assert.Equal(t, http.StatusBadRequest, code)
+
+	// Com a foto do mapa aberto: a mesma responde; outra, 409.
+	code, _ = get(t, r, "/api/v1/map/device?nome=RB-CENTRO-01&foto=2026-12-01T10:00:00Z")
+	assert.Equal(t, http.StatusOK, code)
+	code, body = get(t, r, "/api/v1/map/device?nome=RB-CENTRO-01&foto=2026-12-01T11:00:00Z")
+	assert.Equal(t, http.StatusConflict, code)
+	assert.Contains(t, body, "recarregue")
+	code, _ = get(t, r, "/api/v1/map/device?nome=RB-CENTRO-01&foto=lixo")
+	assert.Equal(t, http.StatusConflict, code)
+
+	code, body = get(t, r, "/api/v1/map?site=pop-centro")
+	require.Equal(t, http.StatusOK, code)
+	assert.Contains(t, body, `"ip":"10.0.0.1"`, "o nó do mapa leva o IP")
+}
+
+type semFotoStore struct{ fakeStore }
+
+func (semFotoStore) LatestTopologySnapshot(context.Context) (store.LatestTopologySnapshotRow, error) {
+	return store.LatestTopologySnapshotRow{}, pgx.ErrNoRows
+}
+
+func (semFotoStore) LatestTopologySnapshotID(context.Context) (int64, error) { return 0, pgx.ErrNoRows }
+
+func TestAPIDetalheSemFoto(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h, err := New(semFotoStore{}, "t", slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	r := gin.New()
+	h.Register(r.Group("/", api.Authenticate(api.AuthConfig{DevUser: "noc", UserHeader: "X-Forwarded-User", Log: slog.New(slog.DiscardHandler)})))
+	code, body := get(t, r, "/api/v1/map/device?nome=RB-CENTRO-01")
+	assert.Equal(t, http.StatusNotFound, code)
+	assert.Contains(t, body, "ainda não há foto")
+}
+
+// contaFotoStore conta quantas vezes a foto inteira é lida.
+type contaFotoStore struct {
+	fakeStore
+	id    *int64
+	lidas *int
+}
+
+func (s contaFotoStore) LatestTopologySnapshotID(context.Context) (int64, error) { return *s.id, nil }
+
+func (s contaFotoStore) LatestTopologySnapshot(ctx context.Context) (store.LatestTopologySnapshotRow, error) {
+	*s.lidas++
+	row, err := s.fakeStore.LatestTopologySnapshot(ctx)
+	row.ID = *s.id
+	return row, err
+}
+
+func TestFotoLidaUmaVezPorID(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	id, lidas := int64(7), 0
+	h, err := New(contaFotoStore{id: &id, lidas: &lidas}, "t", slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	r := gin.New()
+	h.Register(r.Group("/", api.Authenticate(api.AuthConfig{DevUser: "noc", UserHeader: "X-Forwarded-User", Log: slog.New(slog.DiscardHandler)})))
+	for _, u := range []string{"/api/v1/map", "/api/v1/map/device?nome=RB-CENTRO-01", "/mapa"} {
+		code, _ := get(t, r, u)
+		require.Equal(t, http.StatusOK, code, u)
+	}
+	assert.Equal(t, 1, lidas, "mesma foto: lida e decodificada uma vez")
+	id = 8
+	code, _ := get(t, r, "/api/v1/map/device?nome=RB-CENTRO-01")
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, 2, lidas, "foto nova: lida de novo")
 }

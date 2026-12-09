@@ -85,10 +85,11 @@ Wireless links aparecem com traço longo, sobre a cor do estado.
 A tela de topologia tem:
 
 - **Barra:** título, selo com o POP e as contagens de devices e enlaces, horário da foto, seletor de POP, destaque de VLAN e exportação (Graphviz e draw.io).
-- **Filtros:** pílulas por role do NetBox e por estado do enlace, com a contagem de cada uma, e busca por nome, role, platform ou POP (Enter enquadra os resultados). O que não casa fica esmaecido; um enlace aparece quando uma das pontas casa com a role ou a busca.
+- **Filtros:** pílulas por role do NetBox e por estado do enlace, com a contagem de cada uma, e busca por nome, IP, role, platform ou POP (Enter enquadra os resultados). O que não casa fica esmaecido; um enlace aparece quando uma das pontas casa com a role ou a busca.
 - **Agrupar por role:** os devices do POP ficam em caixas por role do NetBox (devices sem role em "sem role"; os de outros POPs ficam fora das caixas, tracejados). Clicar numa caixa filtra a role. A opção pode ser desligada e a escolha fica no navegador (`palantir-mapa-agrupar`).
+- **Caixas dos devices:** o nome e, embaixo, o IP de gerência (o primário do NetBox ou, sem ele, o observado).
 - **Tela:** fundo pontilhado, zoom (+, −, ajustar à tela e o percentual) e arrastar para mover.
-- **Painel de inspeção:** sem seleção, o resumo do POP e a legenda dos enlaces com a contagem por estado; num device, POP, role, platform, os vizinhos com as portas (clicar abre o enlace) e o botão para `/equipamento`; num enlace, as portas das duas pontas, o estado, a origem, as VLANs (e se a VLAN destacada passa) e o cabo ou wireless link do NetBox.
+- **Painel de inspeção:** sem seleção, o resumo do POP e a legenda dos enlaces com a contagem por estado; num device, IP, MAC do chassi (só o Netdisco informa), fabricante, role, modelo, POP, platform, as VLANs do device (cada uma leva a `/vlans/N`), a tabela de interfaces (nome, descrição, estado, velocidade, modo e VLANs; com mais de 12, um filtro), os vizinhos com as portas (clicar abre o enlace) e o botão para `/equipamento`. O detalhe vem de `GET /api/v1/map/device`, da mesma foto do mapa (se um ciclo trocar a foto, o painel pede para recarregar a página); o que nenhuma fonte informa aparece como "—"; num enlace, as portas das duas pontas, o estado, a origem, as VLANs (e se a VLAN destacada passa) e o cabo ou wireless link do NetBox.
 
 As cores dos estados e das roles mudam com o tema. O layout é o `cose` do próprio Cytoscape, sem extensões; o mapa mostra devices e enlaces, não cada porta. Nomes vindos das fontes entram no painel só como texto (`textContent`).
 

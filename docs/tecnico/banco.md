@@ -26,7 +26,7 @@ Um lock consultivo do PostgreSQL cobre as duas etapas: execuções simultâneas 
 
 | Tabela | Conteúdo | Chave natural | Migração |
 | --- | --- | --- | --- |
-| `observed_snapshots` | Fotografia de cada ciclo de observação, uma linha por fonte por ciclo. Hoje só a foto da topologia do mapa físico (`source = topologia`, M4.4; desde a M6.3, com o modo e as VLANs das portas dos enlaces), substituída a cada ciclo completo: fica só a mais recente | — | 00001 |
+| `observed_snapshots` | Fotografia de cada ciclo de observação, uma linha por fonte por ciclo. Hoje só a foto da topologia do mapa físico (`source = topologia`, M4.4; desde a M6.3, com o modo e as VLANs das portas dos enlaces e, por device, IP, MAC, fabricante, modelo, VLANs e interfaces), substituída a cada ciclo completo: fica só a mais recente | — | 00001 |
 | `id_map` | Mesmo objeto no NetBox, LibreNMS e Netdisco. A chave de device é a da linha com o mesmo `netbox_id`, senão o nome, ou `<nome>#<netbox_id>` quando o nome já é de outro device (`store.DeviceIDMapKey`, usada pela importação e pelo provisionamento) | `(kind, canonical_key)` | 00001 |
 | `pending_items` | Pendências da reconciliação (decisão humana) | `(kind, object_key)` só entre as abertas (status fora de `resolved`/`applied`) | 00001, 00002 |
 | `link_absences` | Conexões do NetBox (cabo ou wireless link) não vistas: primeira e última ausência; passada `reconcile.link_absence_grace`, a conexão vai para `decommissioning` (M4.7). A linha sai quando a conexão é vista de novo ou deixa de estar ativa | `link_key` (`cable:<id>` ou `wireless:<id>`) | 00009 |

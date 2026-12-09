@@ -70,6 +70,9 @@ type Querier interface {
 	// O job mais recente de cada tipo, para a página inicial e o /api/v1/status.
 	LatestJobs(ctx context.Context) ([]LatestJobsRow, error)
 	LatestTopologySnapshot(ctx context.Context) (LatestTopologySnapshotRow, error)
+	// Só o id da foto mais recente: o portal guarda a foto já lida e só a lê de
+	// novo quando o id muda.
+	LatestTopologySnapshotID(ctx context.Context) (int64, error)
 	// Conexões ausentes desde antes de @before (passaram do prazo).
 	LinksAbsentSince(ctx context.Context, before pgtype.Timestamptz) ([]string, error)
 	// Os cadastros entregues ao ciclo como a fonte "portal".

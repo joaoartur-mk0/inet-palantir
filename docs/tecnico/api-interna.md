@@ -13,6 +13,7 @@ O `palantir serve` expõe a API HTTP (Gin) em `listen` (padrão `127.0.0.1:8080`
 | `GET /api/v1/status` | Última execução de cada job e erros recentes | viewer | 0.5 |
 | `GET /api/v1/pending?status=open` | Lista de pendências | viewer | 0.5 |
 | `GET /api/v1/map?site=&vlan=` | Mapa físico de um POP (`*`: todos), com as VLANs de cada enlace | viewer | 0.5 |
+| `GET /api/v1/map/device?nome=&foto=` | Detalhe de um device da foto: IP, MAC, fabricante, modelo, VLANs e interfaces | viewer | 0.6 |
 | `GET /api/v1/vlans?status=&q=` | Caminhos de VLAN do último ciclo completo | viewer | 0.6 |
 | `POST /api/v1/pending/{id}/approve` | Aprova device novo sem site ou sem role: cria no NetBox com o site e a role escolhidos | approver | 0.5 |
 | `POST /api/v1/pending/{id}/exception` | Marca como exceção | approver |
@@ -77,15 +78,28 @@ Pendências com `status` (`open`, `exception`, `resolved`; vazio ou `todas`: tod
 
 ## GET /api/v1/map
 
-O mapa físico de um site (sem `site`, o primeiro; `site=*`, todos os POPs), montado da última foto da topologia ([portal.md](portal.md#mapa-físico)). Com `vlan=N` e sem `site`, mostra todos os POPs. Cada enlace traz as VLANs com as regras do cálculo de caminhos: `vlans` (carregadas pelas duas pontas), `vlans_one_side` (carregadas por uma ponta, com a outra sem dado, por exemplo só com a PVID), `all_vlans` (as duas pontas aceitam todas), `all_vlans_one_side` (uma aceita todas e a outra não diz) e `vlans_complete` (as VLANs fora das listas com certeza não passam; sem ele, não se sabe). Responde `404` enquanto não houver foto.
+O mapa físico de um site (sem `site`, o primeiro; `site=*`, todos os POPs), montado da última foto da topologia ([portal.md](portal.md#mapa-físico)). Com `vlan=N` e sem `site`, mostra todos os POPs. Cada enlace traz as VLANs com as regras do cálculo de caminhos: `vlans` (carregadas pelas duas pontas), `vlans_one_side` (carregadas por uma ponta, com a outra sem dado, por exemplo só com a PVID), `all_vlans` (as duas pontas aceitam todas), `all_vlans_one_side` (uma aceita todas e a outra não diz) e `vlans_complete` (as VLANs fora das listas com certeza não passam; sem ele, não se sabe). Cada nó traz o `ip` de gerência quando a foto tem. Responde `404` enquanto não houver foto.
 
 ```json
 {
   "site": "POP-CENTRO", "taken_at": "2026-12-01T16:41:00Z", "sites": ["POP-CENTRO", "POP-NORTE"],
-  "nodes": [{"id": "RB-CENTRO-01", "site": "POP-CENTRO", "role": "rb", "platform": "routeros-v7"},
+  "nodes": [{"id": "RB-CENTRO-01", "site": "POP-CENTRO", "role": "rb", "platform": "routeros-v7", "ip": "10.0.0.1"},
             {"id": "RB-NORTE-01", "site": "POP-NORTE", "foreign": true}],
   "edges": [{"id": "RB-CENTRO-01|sfp1~RB-NORTE-01|sfp1", "source": "RB-CENTRO-01", "target": "RB-NORTE-01",
              "a_if": "sfp1", "b_if": "sfp1", "state": "porta-down", "origin": "lldp", "cable_id": 12}]
+}
+```
+
+## GET /api/v1/map/device
+
+O detalhe de um device (`nome`, como no NetBox) na última foto da topologia, para o painel de inspeção do mapa: `ip` (o primário do NetBox ou, sem ele, o observado), `mac` (MAC do chassi, só do Netdisco), `vendor`, `model`, `vlans` (a tabela de VLANs do device ou, sem ela, as VLANs que as portas carregam) e `interfaces` (todas as observadas, em ordem natural, com `description`, `admin_up`, `oper_up`, `speed_mbps`, `mac`, `mode`, `native`, `tagged` e `parent`). `all_vlans` indica que, sem tabela de VLANs, alguma porta aceita todas (`tagged-all`). Campos sem dado são omitidos; fotos anteriores a esta versão não têm nenhum deles. Com `foto=` (o `taken_at` do mapa aberto), responde `409` se a foto já mudou, para o painel não misturar duas fotos. `400` sem `nome`; `404` sem foto ou com o device fora dela. O portal guarda a última foto já decodificada e só a lê de novo quando ela muda.
+
+```json
+{
+  "name": "RB-CENTRO-01", "site": "POP-CENTRO", "role": "rb", "platform": "routeros-v7", "netbox_id": 1,
+  "ip": "10.0.0.1", "mac": "02:00:00:00:00:01", "vendor": "MikroTik", "model": "CCR2004",
+  "vlans": [{"id": 10, "name": "clientes"}],
+  "interfaces": [{"name": "ether1", "oper_up": true, "speed_mbps": 1000, "mode": "tagged", "native": 1, "tagged": [10]}]
 }
 ```
 
