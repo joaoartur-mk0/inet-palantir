@@ -1,0 +1,127 @@
+/* Identidade visual do portal (manual da marca INET): paleta institucional,
+   Poppins como fonte livre sugerida pelo manual e dois temas, claro e
+   anoitecer. Toda cor passa pelas variáveis abaixo. */
+
+@font-face{font-family:'Poppins';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/poppins-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Poppins';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/poppins-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Poppins';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/poppins-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Poppins';font-style:normal;font-weight:800;font-display:swap;src:url(fonts/poppins-latin-800-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Poppins';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/poppins-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Poppins';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/poppins-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Poppins';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/poppins-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+
+:root{
+  /* paleta oficial INET */
+  --inet-navy:#03256C;--inet-royal:#003F99;--inet-electric:#0062EC;
+  --inet-forest:#007200;--inet-green:#38B000;--inet-lime:#70E000;
+  /* tema claro */
+  --bg:#F7F9FC;--dot:#D6E0F0;--surface:#FFFFFF;--surface-2:#F4F7FC;--surface-3:#EAF0FA;
+  --border:#D6E0F0;--border-strong:#B8C7E0;
+  --text:#03256C;--text-2:#334155;--muted:#64748B;
+  --link:#0062EC;--accent:#0062EC;--accent-hover:#003F99;--on-accent:#FFFFFF;
+  --brand:#03256C;--brand-hover:#003F99;--mark:#03256C;--mark-sub:#64748B;
+  --ok:#007200;--ok-bg:#E6F4E6;--erro:#B42318;--erro-bg:#FDECEA;--aviso:#9A5B00;--aviso-bg:#FFF4E0;
+  --info-bg:#E8F0FD;--header-bg:rgba(255,255,255,.95);--shadow:0 1px 2px rgba(3,37,108,.06),0 4px 16px rgba(3,37,108,.06);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;
+  --sans:'Poppins',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:light;
+}
+/* tema anoitecer: escolhido no botão ou, sem escolha, pelo sistema */
+html[data-theme=dark]{
+  --bg:#02153D;--dot:#0E2B6B;--surface:#03256C;--surface-2:#061D4F;--surface-3:#0A286B;
+  --border:#12337A;--border-strong:#1B4296;
+  --text:#FFFFFF;--text-2:#DBE7FF;--muted:#9DB8E8;
+  --link:#7FB2FF;--accent:#0062EC;--accent-hover:#2F7DF0;--on-accent:#FFFFFF;
+  --brand:#0062EC;--brand-hover:#2F7DF0;--mark:#FFFFFF;--mark-sub:#BFDBFE;
+  --ok:#70E000;--ok-bg:rgba(112,224,0,.14);--erro:#FF8A80;--erro-bg:rgba(255,138,128,.14);--aviso:#FFC266;--aviso-bg:rgba(255,194,102,.14);
+  --info-bg:rgba(0,98,236,.22);--header-bg:rgba(3,37,108,.95);--shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--sans);font-size:14px;line-height:1.5;color:var(--text-2);background:var(--bg);min-height:100vh;display:flex;flex-direction:column;transition:background-color .2s,color .2s}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
+h1,h2,h3,h4{color:var(--text);line-height:1.25;letter-spacing:-.01em}
+h2{font-size:1.35rem;font-weight:700;margin:0 0 .75rem}
+h3{font-size:1.05rem;font-weight:600;margin:1.5rem 0 .5rem}
+code,kbd,samp,pre,.mono{font-family:var(--mono);font-size:.92em}
+.muted{color:var(--muted)}.erro{color:var(--erro)}.ok{color:var(--ok)}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:99px}::-webkit-scrollbar-track{background:transparent}
+
+/* cabeçalho institucional */
+.topo{position:sticky;top:0;z-index:30;background:var(--header-bg);backdrop-filter:blur(6px);border-bottom:1px solid var(--border);box-shadow:var(--shadow)}
+.topo-in{max-width:1920px;margin:0 auto;padding:.5rem 1rem;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem}
+.assinatura{display:flex;align-items:center;gap:.75rem;padding-right:1rem;border-right:1px solid var(--border);color:inherit}
+.assinatura:hover{text-decoration:none}
+.assinatura svg{display:block}
+.assinatura .mk{fill:var(--mark)}.assinatura .mk-sub{fill:var(--mark-sub)}
+.produto{display:flex;flex-direction:column;line-height:1.15}
+.produto b{color:var(--text);font-size:1rem;font-weight:700}
+.produto small{color:var(--muted);font-size:.7rem}
+.nav{display:flex;flex-wrap:wrap;gap:.15rem;flex:1}
+.nav a{padding:.35rem .7rem;border-radius:.6rem;color:var(--text);font-weight:500;font-size:.85rem}
+.nav a:hover{background:var(--surface-3);text-decoration:none}
+.nav a[aria-current=page]{background:var(--brand);color:var(--on-accent)}
+.usuario{display:flex;align-items:center;gap:.6rem;font-size:.75rem;color:var(--muted)}
+.papel{font-family:var(--mono);font-size:.7rem;font-weight:600;padding:.1rem .5rem;border-radius:99px;background:var(--info-bg);color:var(--text);border:1px solid var(--border)}
+
+/* conteúdo */
+main{flex:1;width:100%;max-width:1600px;margin:0 auto;padding:1.25rem 1rem 2rem}
+.cartao{background:var(--surface);border:1px solid var(--border);border-radius:1rem;padding:1rem 1.25rem;box-shadow:var(--shadow);margin:0 0 1rem}
+.cartao>h3:first-child{margin-top:0}
+.indicadores{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.75rem;margin:0 0 1rem}
+.indicador{background:var(--surface);border:1px solid var(--border);border-radius:1rem;padding:.8rem 1rem;box-shadow:var(--shadow)}
+.indicador span{display:block;font-size:.75rem;color:var(--muted)}
+.indicador b{display:block;font-size:1.6rem;font-weight:700;color:var(--text);line-height:1.2}
+.indicador.destaque{border-left:4px solid var(--inet-lime)}
+
+/* tabelas */
+.tabela,table{width:100%;border-collapse:separate;border-spacing:0;margin:.5rem 0 1.5rem;background:var(--surface);border:1px solid var(--border);border-radius:.8rem;overflow:hidden;font-size:.85rem}
+th,td{padding:.45rem .7rem;text-align:left;vertical-align:top;border-bottom:1px solid var(--border)}
+tr:last-child>td{border-bottom:0}
+th{background:var(--surface-2);color:var(--text);font-weight:600;font-size:.78rem;text-transform:none;white-space:nowrap}
+tbody tr:hover td,table tr:hover>td{background:var(--surface-2)}
+td.erro{color:var(--erro)}
+.rolar{overflow-x:auto}
+
+/* formulários e botões */
+input,select,textarea{font:inherit;font-size:.85rem;color:var(--text);background:var(--surface-2);border:1px solid var(--border-strong);border-radius:.6rem;padding:.35rem .6rem}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent)}
+input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
+button,.botao{font:inherit;font-size:.82rem;font-weight:600;cursor:pointer;padding:.38rem .8rem;border-radius:.6rem;border:1px solid transparent;background:var(--brand);color:var(--on-accent);margin-right:.3rem;display:inline-flex;align-items:center;gap:.35rem}
+button:hover,.botao:hover{background:var(--brand-hover);text-decoration:none}
+button.sec,.botao.sec{background:var(--surface-2);color:var(--text);border-color:var(--border-strong)}
+button.sec:hover,.botao.sec:hover{background:var(--surface-3)}
+button.perigo{background:var(--erro);color:#fff}
+button:disabled{opacity:.5;cursor:not-allowed}
+form.filtro{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:0 0 1rem}
+form.filtro *{margin-right:0}
+fieldset{border:1px solid var(--border);border-radius:.8rem;padding:.75rem 1rem;margin:0 0 1rem;background:var(--surface)}
+legend{color:var(--text);font-weight:600;padding:0 .3rem}
+label{color:var(--text-2)}
+
+/* selos de estado */
+.selo{display:inline-block;font-size:.72rem;font-weight:600;padding:.05rem .55rem;border-radius:99px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);white-space:nowrap}
+.selo.ok{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.selo.erro{background:var(--erro-bg);color:var(--erro);border-color:transparent}
+.selo.aviso{background:var(--aviso-bg);color:var(--aviso);border-color:transparent}
+.aviso-caixa{padding:.6rem .9rem;border-radius:.8rem;background:var(--info-bg);border:1px solid var(--border);margin:0 0 1rem;color:var(--text)}
+.legenda{font-size:.8rem;color:var(--muted)}
+
+/* rodapé */
+.rodape{border-top:1px solid var(--border);background:var(--surface);padding:.45rem 1rem;font-size:.72rem;color:var(--muted);display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem}
+.rodape .ponto,.ponto{display:inline-block;width:.5rem;height:.5rem;border-radius:99px;background:var(--inet-lime);margin-right:.4rem;vertical-align:middle}
+
+/* alternador de tema */
+.tema{background:var(--surface-2);color:var(--text);border-color:var(--border-strong);margin:0}
+.tema:hover{background:var(--surface-3)}
+.tema .lua{display:inline}.tema .sol{display:none}
+html[data-theme=dark] .tema .lua{display:none}html[data-theme=dark] .tema .sol{display:inline}
+
+@media (max-width:720px){
+  .assinatura{border-right:0;padding-right:0}
+  .nav{order:3;flex-basis:100%}
+  main{padding:1rem .75rem}
+}
+
