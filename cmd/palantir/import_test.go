@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -791,4 +792,51 @@ func TestR11_FalhaDeLeituraNaoFechaFindingsDeVLAN(t *testing.T) {
 	for _, r := range db.resolvedFindings {
 		assert.Equal(t, []string{}, r.Seen, "nenhum visto: fecha todos os abertos de origem vlanpath")
 	}
+}
+
+// historyEnv liga o histórico (M6.4) na configuração do ambiente de teste.
+func historyEnv(t *testing.T, env importEnv, dir string) {
+	t.Helper()
+	raw, err := os.ReadFile(env.cfg)
+	require.NoError(t, err)
+	raw = append(raw, []byte("history: { enabled: true, dir: \""+dir+"\" }\n")...)
+	require.NoError(t, os.WriteFile(env.cfg, raw, 0o600))
+}
+
+func TestCicloCompletoGravaOHistorico(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git fora do PATH")
+	}
+	env := ambienteImport(t, false)
+	dir := filepath.Join(t.TempDir(), "historico")
+	historyEnv(t, env, dir)
+	commits := func() string {
+		out, err := exec.CommandContext(t.Context(), "git", "-C", dir, "rev-list", "--count", "HEAD").CombinedOutput() // #nosec G204 -- teste
+		require.NoError(t, err, string(out))
+		return strings.TrimSpace(string(out))
+	}
+	for range 2 {
+		code, _, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", t.TempDir())
+		require.Equal(t, 0, code, stderr)
+	}
+	assert.Equal(t, "1", commits(), "dois ciclos iguais: um commit (R3)")
+	assert.FileExists(t, filepath.Join(dir, "links.yaml"))
+	assert.FileExists(t, filepath.Join(dir, "vlans.yaml"))
+
+	// O ciclo de um device não grava o histórico.
+	code, _, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--device", "dev-06", "--out", t.TempDir())
+	require.Equal(t, 0, code, stderr)
+	assert.Equal(t, "1", commits())
+}
+
+func TestR11_FalhaNoHistoricoNaoDerrubaOCiclo(t *testing.T) {
+	env := ambienteImport(t, false)
+	// Um arquivo no lugar do diretório: o histórico não consegue gravar.
+	blocked := filepath.Join(t.TempDir(), "arquivo")
+	require.NoError(t, os.WriteFile(blocked, nil, 0o600))
+	historyEnv(t, env, filepath.Join(blocked, "historico"))
+	code, _, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", t.TempDir())
+	require.Equal(t, 0, code, stderr)
+	assert.Len(t, env.db.runs, 1, "a execução é registrada")
+	assert.Len(t, env.db.topology, 1)
 }

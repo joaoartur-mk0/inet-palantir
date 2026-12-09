@@ -36,6 +36,11 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   VLANs de cada enlace na foto da topologia. Exportação da topologia e do
   caminho de uma VLAN em DOT (Graphviz) e draw.io, pelo portal
   (`/export/...`) e pelo novo comando `palantir export` (M6.3).
+- Histórico observado em Git (`history.enabled`, desligado por padrão): cada
+  ciclo completo grava devices, interfaces, enlaces e caminhos de VLAN em YAML
+  estável num repositório local e faz um commit só quando algo muda, para ver
+  as mudanças com `git log -p`. O `git` entra na imagem e no `install.sh`
+  (M6.4).
 
 ### Outros
 

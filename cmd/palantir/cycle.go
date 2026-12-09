@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
+	"github.com/joaoartur-mk0/inet-palantir/internal/history"
 	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/normalize"
@@ -236,7 +237,9 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 		// os não resolvidos e as falhas de leitura continuam valendo.
 		applyErr = fmt.Errorf("plano recusado pela validação, nada gravado no netbox: %w", applyErr)
 	}
+	var paths []vlanpath.Path
 	if complete {
+		paths = vlanpath.Compute(view, cfg.VLANPath.Declared())
 		// Só o ciclo completo, com todas as fontes: o de um device
 		// (aprovação, --device) ou com uma fonte fora não substitui a foto
 		// da rede inteira, que fica com a data do último ciclo bom.
@@ -244,7 +247,7 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 		saveTopology(topoCtx, db, view, nb, res.Devices, applied.Applied, log)
 		topoCancel()
 		vlanCtx, vlanCancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-		saveVLANPaths(vlanCtx, db, view, cfg.VLANPath.Declared(), log)
+		saveVLANPaths(vlanCtx, db, view, paths, log)
 		vlanCancel()
 	}
 	if opts.mode == model.Apply && db != nil && len(pending) > 0 {
@@ -270,6 +273,11 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 			keep: cfg.Import.RetentionRuns, persistFailed: dbErr != nil, trigger: opts.trigger, dedupe: opts.dedupe})
 		recCancel()
 		dbErr = errors.Join(dbErr, recErr)
+	}
+	if complete && cfg.History.Enabled {
+		histCtx, histCancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+		saveHistory(histCtx, cfg.History, history.Input{View: view, Paths: paths, Names: res.Devices, Sites: netboxSites(nb)}, runID, log)
+		histCancel()
 	}
 	return &cycleResult{mode: opts.mode, dir: dir, files: files, res: res, applied: applied, failed: failed, runID: runID, view: view, nb: nb},
 		errors.Join(applyErr, dbErr, o.err())
@@ -421,11 +429,10 @@ func saveTopology(ctx context.Context, db importStore, view *model.View, nb *mod
 // findings de VLAN (M6.2), também em dry-run (é o banco do Palantir, como
 // a foto da topologia). Falha só vai para o log: ficam os caminhos e os
 // findings do ciclo anterior e o ciclo segue (R11).
-func saveVLANPaths(ctx context.Context, db importStore, view *model.View, declared []model.VLANOrigin, log *slog.Logger) {
+func saveVLANPaths(ctx context.Context, db importStore, view *model.View, paths []vlanpath.Path, log *slog.Logger) {
 	if db == nil {
 		return
 	}
-	paths := vlanpath.Compute(view, declared)
 	raw, err := json.Marshal(paths)
 	if err == nil {
 		err = db.ReplaceVLANPaths(ctx, raw)
@@ -523,4 +530,36 @@ func trackLinkAbsence(ctx context.Context, db importStore, res *importer.Result,
 		log.InfoContext(ctx, "conexões ausentes além da carência: retiradas (decommissioning, sem apagar)", "quantidade", retired, "carencia", grace.String())
 	}
 	return nil
+}
+
+// saveHistory grava o estado observado do ciclo completo no repositório
+// Git do histórico (M6.4), também em dry-run: é dado local do Palantir. Uma
+// falha só vai para o log (R11).
+func saveHistory(ctx context.Context, cfg config.History, in history.Input, runID int64, log *slog.Logger) {
+	snap, err := history.Build(in)
+	if err == nil {
+		var r history.Result
+		r, err = history.Save(ctx, history.Options{Dir: cfg.Dir, AuthorName: cfg.AuthorName(), AuthorEmail: cfg.AuthorEmail()}, snap, runID)
+		if err == nil {
+			if r.Committed {
+				log.InfoContext(ctx, "histórico gravado", "devices", r.Summary.Devices, "enlaces", r.Summary.Links, "vlans", r.Summary.VLANs)
+			} else {
+				log.InfoContext(ctx, "histórico sem mudança; nenhum commit")
+			}
+			return
+		}
+	}
+	log.WarnContext(ctx, "histórico não gravado neste ciclo", "dir", cfg.Dir, "erro", err.Error())
+}
+
+// netboxSites: site de cada device do NetBox, pelo nome.
+func netboxSites(nb *model.Intended) map[string]string {
+	out := map[string]string{}
+	if nb == nil {
+		return out
+	}
+	for _, d := range nb.Devices {
+		out[d.Name] = d.Site
+	}
+	return out
 }

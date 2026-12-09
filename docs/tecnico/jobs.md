@@ -33,6 +33,7 @@ Os jobs rodam no River, com a fila guardada no próprio PostgreSQL do Palantir (
 | `render_portal` | Periódico e após eventos | `default` | 0.6 (o portal da 0.5 é dinâmico) |
 | `collect_device` | Periódico por platform | `collect` | 0.6 |
 | `compute_vlan_paths` | Não é job: é um passo do ciclo de importação/reconcile (M6.1, M6.2). Todo ciclo completo (todas as fontes, sem `--device`) calcula os caminhos de VLAN da visão mesclada e troca a tabela `vlan_paths`, e abre os findings de VLAN (`vlan_*`, origem `vlanpath`), também em dry-run. Os findings de VLAN que sumiram são fechados só se todos foram gravados e nenhum device falhou na leitura. Uma falha só é registrada no log e fica o estado do ciclo anterior (R11) | — | 0.6 |
+| `save_history` | Não é job: é um passo do ciclo de importação/reconcile (M6.4). Com `history.enabled`, todo ciclo completo grava o estado observado em YAML no repositório Git de `history.dir`, com commit só se algo mudou (R3), também em dry-run. Falha só vai para o log (R11) | — | 0.6 |
 | `retention_cleanup` | Diário, 03:00 | `default` | 1.0 |
 
 Regras gerais: no máximo 5 tentativas com backoff; falha num equipamento vira finding `collect_failed` sem interromper o ciclo (R11).

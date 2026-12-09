@@ -53,6 +53,9 @@ O Palantir lê dois arquivos na inicialização:
 | `import.sites` | `[]` | regras de site, ver abaixo; `site` obrigatório e `name` ou `subnets` |
 | `import.roles` | `[]` | regras de role, ver abaixo; `role` obrigatório e `platforms`, `model` ou `name` |
 | `vlanpath.origins` | `[]` | origens de VLAN que o SNMP não mostra (PPPoE, DHCP), ver abaixo; `vlan` (1–4094) e `device` obrigatórios |
+| `history.enabled` | `false` | grava o estado observado de cada ciclo completo num repositório Git local (M6.4), ver abaixo |
+| `history.dir` | `/var/lib/inet-palantir/historico` | caminho absoluto do repositório; criado no primeiro ciclo |
+| `history.author` | `palantir <palantir@localhost>` | autor dos commits, no formato `nome <email>` |
 
 Todos os padrões são os mais seguros: simulação em todos os fluxos (inclusive `approve_pending`, que precisa ser ligado explicitamente com `apply`), coleta direta desligada e Telegram só no log.
 
@@ -87,6 +90,27 @@ vlanpath:
 ```
 
 `vlan` de 1 a 4094 e `device` são obrigatórios; `kind` é `pppoe`, `dhcp` ou `declarada`. A mesma origem repetida é erro na carga. O padrão é `origins: []`. O `device` é comparado como entre as fontes (sem caixa e sem domínio) e a `interface` passa pelo nome canônico da platform; um device que não está entre os observados aparece como motivo no caminho da VLAN.
+
+### Histórico em Git (M6.4)
+
+Com `history.enabled: true`, cada ciclo completo de importação ou reconcile (todas as fontes, sem `--device`, também em dry-run) grava o estado observado em YAML no repositório de `history.dir` e faz um commit só se algo mudou (R3). Precisa do `git` instalado (o `install.sh` e a imagem já instalam). O repositório é local: não há push para remoto.
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| `devices/<site>/<DEVICE>.yaml` | device (nome e site do NetBox quando ele existe lá, role, platform, fabricante, modelo, serial, versão, IP de gerência) e interfaces (descrição, admin, modo, VLAN nativa, VLANs tagged, interface pai, MTU, MAC, IPs) |
+| `links.yaml` | enlaces observados (pontas, origem, visto pelos dois lados) |
+| `vlans.yaml` | caminho de cada VLAN (status, origens, saltos, não alcançados, laço, motivos) |
+
+Ficam de fora o que muda sem mudança real na rede (estado operacional, velocidade, ifIndex, horários, origem de cada campo) e qualquer credencial ou tag (R10). A mensagem do commit diz o ciclo e quantos devices, enlaces e VLANs mudaram (`ciclo 42: 1 devices, 0 enlaces e 0 VLANs alterados`). Device que falhou na leitura (R11) fica com o arquivo do ciclo anterior; device que sumiu da visão sai do repositório. Falha ao gravar o histórico só vai para o log: o ciclo segue.
+
+`history.dir` precisa ser um diretório só do histórico: um diretório que já tem outros arquivos e não é o repositório é recusado, e o `.gitignore` do repositório deixa de fora qualquer arquivo que não seja do histórico (R10). Um `index.lock` deixado por um `git` interrompido é apagado no ciclo seguinte, e uma gravação que parou antes do commit é desfeita e refeita a partir do último commit. Rode os comandos que fazem ciclo (`import`, `reconcile`) como o usuário `palantir` (`runuser -u palantir -- ...`): rodados como `root`, deixam arquivos que o serviço não consegue gravar e o `git` dele recusa o repositório. Device criado no NetBox no próprio ciclo aparece em `devices/sem-site/` até o ciclo seguinte, que o move para o site dele. Para consultar:
+
+```bash
+git -C /var/lib/inet-palantir/historico log --stat
+git -C /var/lib/inet-palantir/historico log -p -- devices/pop-centro/SW-CENTRO-01.yaml
+```
+
+A retenção do repositório fica para a M6.5.
 
 ### Netdisco
 

@@ -1,0 +1,48 @@
+# devices/pop-centro/RB-CENTRO-01.yaml
+name: RB-CENTRO-01
+site: pop-centro
+role: RB
+platform: routeros-v7
+mgmt_ip: 10.0.0.1
+interfaces:
+  - name: ether1
+    admin: up
+    mtu: 1500
+    mac: aa:bb:cc:00:00:01
+  - name: vlan10
+    type: vlan
+    parent: ether1
+    ips: [192.0.2.1/24]
+# devices/pop-centro/SW-CENTRO-01.yaml
+name: SW-CENTRO-01
+site: pop-centro
+role: SW
+platform: huawei-vrp
+vendor: Huawei
+model: S5735
+serial: SN-SW
+version: V200R022
+mgmt_ip: 10.0.0.2
+interfaces:
+  - name: GigabitEthernet0/0/1
+    description: uplink RB
+    admin: up
+    mode: tagged
+    native_vlan: 1
+    tagged_vlans: [10, 20]
+# links.yaml
+- a: RB-CENTRO-01 ether1
+  b: SW-CENTRO-01 GigabitEthernet0/0/1
+  source: lldp
+  both_sides: true
+# vlans.yaml
+- vlan: 10
+  name: clientes
+  status: complete
+  origins:
+    - RB-CENTRO-01 vlan10 (gateway)
+  hops:
+    - RB-CENTRO-01 ether1 -> SW-CENTRO-01 GigabitEthernet0/0/1 (tagged)
+- vlan: 20
+  status: no_origin
+  unreached: [SW-CENTRO-01]

@@ -4,8 +4,8 @@
 # do Netdisco, do LibreNMS e do NetBox e importação automática no NetBox
 # local (dry-run, apply e reaplicação sem mudanças), reconcile,
 # provisionamento, portal (viewer e approver), decisões sobre pendências,
-# cadastro de devices pelo portal, mapa físico, VLANs, exportação e resumo
-# diário.
+# cadastro de devices pelo portal, mapa físico, VLANs, exportação, histórico
+# em Git e resumo diário.
 set -euo pipefail
 cd "$(dirname "$0")"
 compose=(docker compose -f docker-compose.yml)
@@ -84,6 +84,19 @@ rec_id=$(echo "$rec" | sed -n 's/^Execução registrada: #\([0-9]*\)$/\1/p')
 gatilho=$(runs_db "SELECT trigger FROM import_runs WHERE id = ${rec_id:-0}")
 echo "$rec" | grep -q "nada a mudar" && [ "$gatilho" = "reconcile-manual" ] \
   && ok "reconcile dry-run: nada a mudar, execução #$rec_id ($gatilho)" || falha "reconcile: '$gatilho' $(echo "$rec" | sed -n '1,12p')"
+
+# Histórico em Git (M6.4): cada ciclo completo grava o estado observado em
+# YAML num repositório local; um ciclo sem mudança não gera commit (R3).
+hgit=("${compose[@]}" exec -T palantir git -C /var/lib/inet-palantir/historico)
+c1=$("${hgit[@]}" rev-list --count HEAD 2>/dev/null)
+"${compose[@]}" exec -T palantir palantir reconcile --dry-run --config /etc/inet-palantir/config.yaml --secrets /etc/inet-palantir/secrets.yaml >/dev/null 2>&1
+c2=$("${hgit[@]}" rev-list --count HEAD 2>/dev/null)
+ultimo=$("${hgit[@]}" log -1 --format=%s 2>/dev/null)
+if [[ "$c1" =~ ^[0-9]+$ ]] && [ "$c1" -gt 0 ] && [ "$c1" = "$c2" ] && "${hgit[@]}" ls-files | grep -q '^devices/.*\.yaml$'; then
+  ok "histórico em Git: $c1 commits, ciclo sem mudança não gera commit; último: $ultimo"
+else
+  falha "histórico em Git: commits antes '$c1', depois '$c2'; último: '$ultimo'"
+fi
 
 # Caminhos de VLAN (M6.1): o ciclo completo grava vlan_paths (também em
 # dry-run, é o banco do Palantir), e o palantir vlanpath dá a mesma saída

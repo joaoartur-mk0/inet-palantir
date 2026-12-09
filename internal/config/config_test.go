@@ -261,6 +261,9 @@ func TestValidate(t *testing.T) {
 		{"origem de VLAN com tipo gateway", "vlanpath: { origins: [{ vlan: 10, device: RB, kind: gateway }] }\n", "vlanpath.origins[0].kind"},
 		{"origem de VLAN repetida", "vlanpath: { origins: [{ vlan: 10, device: RB }, { vlan: 10, device: RB }] }\n", "vlanpath.origins[1]: repetida"},
 		{"origem de VLAN repetida com espaços e tipo padrão", "vlanpath: { origins: [{ vlan: 10, device: RB }, { vlan: 10, device: \" RB \", kind: declarada }] }\n", "vlanpath.origins[1]: repetida"},
+		{"histórico em caminho relativo", "history: { enabled: true, dir: historico }\n", "history.dir"},
+		{"autor do histórico sem nome", "history: { author: \"palantir@localhost\" }\n", "history.author"},
+		{"autor do histórico inválido", "history: { author: \"palantir\" }\n", "history.author"},
 		{"basic sem usuários", "portal: { output_dir: /tmp/p, auth: { mode: basic } }\n", "portal_users: pelo menos um usuário"},
 	}
 	for _, c := range casos {
@@ -533,4 +536,13 @@ func TestOrigensDeVLANDeclaradas(t *testing.T) {
 	c, err = carregar(t, configMinima, segredosMinimos)
 	require.NoError(t, err)
 	assert.Empty(t, c.VLANPath.Declared(), "sem origens por padrão")
+}
+
+func TestHistoricoDesligadoPorPadrao(t *testing.T) {
+	cfg, err := carregar(t, configMinima, segredosMinimos)
+	require.NoError(t, err)
+	assert.False(t, cfg.History.Enabled)
+	assert.Equal(t, "/var/lib/inet-palantir/historico", cfg.History.Dir)
+	assert.Equal(t, "palantir", cfg.History.AuthorName())
+	assert.Equal(t, "palantir@localhost", cfg.History.AuthorEmail())
 }

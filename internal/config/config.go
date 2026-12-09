@@ -8,8 +8,10 @@ import (
 	"io"
 	"maps"
 	"math"
+	"net/mail"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -55,6 +57,7 @@ type Config struct {
 	Import         Import      `yaml:"import"`
 	Collectors     Collectors  `yaml:"collectors"`
 	VLANPath       VLANPath    `yaml:"vlanpath"`
+	History        History     `yaml:"history"`
 	Schedules      Schedules   `yaml:"schedules"`
 	Concurrency    Concurrency `yaml:"concurrency"`
 	Telegram       Telegram    `yaml:"telegram"`
@@ -153,6 +156,19 @@ type VLANPath struct {
 	// somam-se aos gateways observados (interface de VLAN com IP).
 	Origins []VLANOrigin `yaml:"origins"`
 }
+
+// History configura o histórico observado em Git (M6.4): a cada ciclo
+// completo, a visão vai em YAML para um repositório Git local.
+type History struct {
+	Enabled bool   `yaml:"enabled"`
+	Dir     string `yaml:"dir"`
+	// Author dos commits, no formato "nome <email>".
+	Author string `yaml:"author"`
+}
+
+// AuthorName e AuthorEmail separam history.author (validado em Validate).
+func (h History) AuthorName() string  { a, _ := mail.ParseAddress(h.Author); return a.Name }
+func (h History) AuthorEmail() string { a, _ := mail.ParseAddress(h.Author); return a.Address }
 
 // VLANOrigin é uma origem de VLAN declarada.
 type VLANOrigin struct {
@@ -382,6 +398,7 @@ func Defaults() Config {
 		Portal:    Portal{OutputDir: "/var/lib/inet-palantir/portal", Auth: PortalAuth{Mode: PortalAuthProxy, UserHeader: "X-Forwarded-User"}},
 		Import:    Import{OutputDir: "/var/lib/inet-palantir/import", RetentionRuns: 30},
 		Reconcile: Reconcile{JobTimeout: 10 * time.Minute, LinkAbsenceGrace: 24 * time.Hour},
+		History:   History{Dir: "/var/lib/inet-palantir/historico", Author: "palantir <palantir@localhost>"},
 	}
 }
 
@@ -682,6 +699,13 @@ func (c *Config) Validate() error {
 			}
 			seenOrigin[declared[i]] = true
 		}
+	}
+
+	if !filepath.IsAbs(c.History.Dir) {
+		add("history.dir: %q deve ser um caminho absoluto", c.History.Dir)
+	}
+	if a, err := mail.ParseAddress(c.History.Author); err != nil || a.Name == "" {
+		add("history.author: %q inválido (use \"nome <email>\")", c.History.Author)
 	}
 
 	errs = append(errs, c.Secrets.validate()...)

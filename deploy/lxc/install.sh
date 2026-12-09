@@ -11,14 +11,14 @@ cd "$(dirname "$0")"
 
 [ "$(id -u)" = 0 ] || { echo "rode como root"; exit 1; }
 
-if ! command -v psql >/dev/null || ! command -v curl >/dev/null; then
-  log "instalando PostgreSQL e curl"
-  apt-get update -q && apt-get install -y -q postgresql curl
+if ! command -v psql >/dev/null || ! command -v curl >/dev/null || ! command -v git >/dev/null; then
+  log "instalando PostgreSQL, curl e git (histórico, M6.4)"
+  apt-get update -q && apt-get install -y -q postgresql curl git
 fi
 
 id palantir >/dev/null 2>&1 || useradd --system --home-dir "$VAR" --shell /usr/sbin/nologin palantir
 install -d -o root -g palantir -m 0750 "$ETC"
-install -d -o palantir -g palantir -m 0750 "$VAR" "$VAR/import" "$VAR/portal"
+install -d -o palantir -g palantir -m 0750 "$VAR" "$VAR/import" "$VAR/portal" "$VAR/historico"
 
 if ! runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='palantir'" | grep -q 1; then
   log "criando o papel e o banco palantir no PostgreSQL"

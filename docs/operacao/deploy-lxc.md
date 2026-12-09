@@ -89,6 +89,7 @@ Abra `http://<ip-do-lxc>:8080/` e entre com o usuário. Sem TLS, a senha trafega
 | `/var/lib/inet-palantir/secrets/secrets.yaml` | tokens (R10); gravável pelo serviço para a troca pelo portal | `palantir:palantir`, 0600 (diretório 0700) |
 | `/var/lib/inet-palantir/import/` | planilhas de cada importação | `palantir`, 0750 |
 | `/var/lib/inet-palantir/portal/` | reservado ao portal (as páginas são servidas pelo `serve`) | `palantir`, 0750 |
+| `/var/lib/inet-palantir/historico/` | repositório Git do histórico observado, com `history.enabled: true` (M6.4) | `palantir`, 0750 |
 | `/etc/systemd/system/inet-palantir.service` | unit | `root`, 0644 |
 
 O banco é o PostgreSQL local, banco e papel `palantir`, com autenticação `peer` pelo socket: `database_url: "postgres:///palantir?host=/var/run/postgresql"`, sem senha em arquivo nenhum.
@@ -111,7 +112,7 @@ cd /tmp && tar xzf inet-palantir-<versão>.tar.gz && cd inet-palantir-<versão>
 
 O `install.sh` é idempotente e:
 
-1. instala o PostgreSQL e o `curl` se faltarem;
+1. instala o PostgreSQL, o `curl` e o `git` (histórico) se faltarem;
 2. cria o usuário de sistema `palantir`, os diretórios e o papel e o banco `palantir`;
 3. instala o binário e a unit;
 4. sem `config.yaml`, roda o instalador interativo `palantir setup`, que pergunta o perfil (produção ou testes), os endereços do NetBox, do Netdisco e do LibreNMS e os tokens, sem eco na tela;
@@ -158,6 +159,14 @@ runuser -u palantir -- palantir summary
 ```
 
 Com `telegram.mode: send`, `chat_id` e `telegram_bot_token`, o resumo vai ao Telegram; `palantir summary --send` testa o envio na hora.
+
+## Histórico em Git (0.6)
+
+Com `history.enabled: true` no `config.yaml`, cada ciclo completo grava o estado observado em YAML em `/var/lib/inet-palantir/historico` e faz um commit quando algo muda ([configuracao.md](../tecnico/configuracao.md#histórico-em-git-m64)). Para ver o que mudou:
+
+```bash
+runuser -u palantir -- git -C /var/lib/inet-palantir/historico log -p -3
+```
 
 ## Provisionamento (0.4)
 
