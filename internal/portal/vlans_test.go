@@ -153,7 +153,7 @@ func TestMapaComTodosOsPOPsEVLAN(t *testing.T) {
 	_, body = get(t, r, "/mapa?vlan=10")
 	assert.Contains(t, body, `<option value="*" selected>`, "VLAN sem POP: todos")
 	assert.Contains(t, body, `VLAN 10 (<a href="/vlans/10">caminho</a>)`)
-	assert.Contains(t, body, "var vlan =  10 ;")
+	assert.Contains(t, body, `data-vlan="10"`)
 
 	_, body = get(t, r, "/mapa?vlan=abc")
 	assert.NotContains(t, body, "VLAN abc")

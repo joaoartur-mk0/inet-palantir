@@ -232,6 +232,21 @@ func TestMapaFisico(t *testing.T) {
 	assert.Contains(t, body, `<option value="pop-centro" selected>`, "sem site, o primeiro")
 	assert.Contains(t, body, "/static/cytoscape-3.35.0.min.js")
 	assert.Contains(t, body, "devices: 3 · enlaces: 2")
+	// Tela de topologia: script estático, filtros, inspeção e só as
+	// exportações que o Palantir já gera.
+	assert.Contains(t, body, `<script src="/static/mapa.js"></script>`)
+	assert.Contains(t, body, `data-site="pop-centro" data-vlan=""`)
+	for _, id := range []string{`id="filtro-role"`, `id="filtro-estado"`, `id="agrupar"`, `id="busca"`, `id="inspetor"`, `data-zoom="fit"`} {
+		assert.Contains(t, body, id)
+	}
+	assert.Contains(t, body, `href="/export/topologia.dot?site=pop-centro"`)
+	assert.Contains(t, body, `href="/export/topologia.drawio?site=pop-centro"`)
+	assert.NotContains(t, body, "<script>", "nenhum script inline")
+	code, js := get(t, r, "/static/mapa.js")
+	require.Equal(t, http.StatusOK, code)
+	assert.Contains(t, js, "textContent", "nomes dos equipamentos só como texto")
+	assert.NotContains(t, js, "innerHTML")
+
 	code, body = get(t, r, "/api/v1/map?site=pop-norte")
 	require.Equal(t, http.StatusOK, code)
 	var m topology.Map

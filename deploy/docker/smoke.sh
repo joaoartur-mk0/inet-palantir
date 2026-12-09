@@ -235,6 +235,10 @@ echo "$mapa" | grep -q '"source":"RB-CENTRO-01"' && echo "$mapa" | grep -q '"sta
 [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/mapa)" = 200 ] \
   && [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/static/cytoscape-3.35.0.min.js)" = 200 ] \
   && ok "página do mapa e Cytoscape.js embutido" || falha "página do mapa ou Cytoscape.js"
+for f in mapa.js tema.js palantir.css fonts/poppins-latin-400-normal.woff2; do
+  [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc' "http://127.0.0.1:8080/static/$f")" = 200 ] \
+    && ok "portal serve /static/$f" || falha "portal não serve /static/$f"
+done
 
 # VLANs e exportação (M6.3): páginas e API dos caminhos gravados pelo ciclo,
 # mapa de todos os POPs e arquivos DOT e draw.io (pelo portal e pela CLI).
