@@ -2,57 +2,26 @@
 <h2>VLAN {{.VLAN}}{{if .Name}} · {{.Name}}{{end}}</h2>
 <p>Status: <b>{{vlanstatus .Status}}</b>{{if .Loop}} · <span class="erro">laço entre os devices da VLAN</span>{{end}} <span class="muted">· último ciclo completo: {{.ComputedAt.Format "2006-01-02 15:04:05"}} UTC · <a href="/mapa?vlan={{.VLAN}}">ver no mapa</a> · exportar: <a href="/export/vlan/{{.VLAN}}.dot">Graphviz</a>, <a href="/export/vlan/{{.VLAN}}.drawio">draw.io</a></span></p>
 <h3>Origens</h3>
-<table><tr><th>Device</th><th>Interface</th><th>Tipo</th></tr>
+<div class="rolar"><table><tr><th>Device</th><th>Interface</th><th>Tipo</th></tr>
 {{range .Origins}}<tr><td><a href="/equipamento?nome={{.Device}}">{{.Device}}</a></td><td>{{.Interface}}</td><td>{{.Kind}}</td></tr>{{else}}<tr><td colspan="3" class="muted">nenhuma: declare em vlanpath.origins se o SNMP não mostra o gateway</td></tr>{{end}}
-</table>
+</table></div>
 {{if .Hops}}
-<div id="cy" style="height:55vh;border:1px solid #ccc"></div>
-<p class="legenda"><span style="color:#36c">● origem</span> · <span style="color:#468">● no caminho</span> · <span style="color:#d70">┅ não verificado</span> · <span style="color:#c00">● não alcançado</span></p>
+<div class="cartao cy-vlan"><div id="cy-vlan" data-vlan="{{.VLAN}}"></div></div>
+<p class="legenda"><span class="tr" style="color:var(--vp-origem)">● origem</span> · <span class="tr" style="color:var(--vp-caminho)">● no caminho</span> · <span class="tr" style="color:var(--st-sem-cabo)">┅ não verificado</span> · <span class="tr" style="color:var(--st-porta-down)">● não alcançado</span></p>
 {{end}}
 <h3>Passos</h3>
-<table><tr><th>De</th><th>Porta</th><th>Para</th><th>Porta</th><th>Tag</th><th></th></tr>
+<div class="rolar"><table><tr><th>De</th><th>Porta</th><th>Para</th><th>Porta</th><th>Tag</th><th></th></tr>
 {{range .Hops}}<tr><td>{{.From}}</td><td>{{.OutIf}}</td><td><a href="/equipamento?nome={{.Device}}">{{.Device}}</a></td><td>{{.InIf}}</td><td>{{if .Tagged}}tagged{{else}}sem tag{{end}}</td><td>{{if .Unverified}}<span class="muted">não verificado: a porta não informa VLANs</span>{{end}}</td></tr>{{else}}<tr><td colspan="6" class="muted">nenhum passo</td></tr>{{end}}
-</table>
+</table></div>
 {{if .Unreached}}<h3>Não alcançados</h3><p>{{range $i, $d := .Unreached}}{{if $i}}, {{end}}<a href="/equipamento?nome={{$d}}">{{$d}}</a>{{end}}</p>{{end}}
 {{if .Reasons}}<h3>Por que é parcial</h3><ul>{{range .Reasons}}<li>{{.}}</li>{{end}}</ul>{{end}}
 {{end}}
 <h3>Findings abertos</h3>
-<table><tr><th>Tipo</th><th>Severidade</th><th>Detalhe</th><th>Última vez</th></tr>
-{{range .Findings}}<tr><td>{{.Kind}}</td><td>{{.Severity}}</td><td>{{.Text}}</td><td>{{.LastSeen.Format "2006-01-02 15:04:05"}}</td></tr>{{else}}<tr><td colspan="4" class="muted">nenhum</td></tr>{{end}}
-</table>
+<div class="rolar"><table><tr><th>Tipo</th><th>Severidade</th><th>Detalhe</th><th>Última vez</th></tr>
+{{range .Findings}}<tr><td>{{.Kind}}</td><td><span class="selo{{if eq .Severity "critical"}} erro{{else if eq .Severity "warning"}} aviso{{end}}">{{.Severity}}</span></td><td>{{.Text}}</td><td>{{.LastSeen.Format "2006-01-02 15:04:05"}}</td></tr>{{else}}<tr><td colspan="4" class="muted">nenhum</td></tr>{{end}}
+</table></div>
 {{with .Path}}{{if .Hops}}
 <script src="/static/cytoscape-3.35.0.min.js"></script>
-<script>
-(function () {
-  fetch('/api/v1/vlans/global/{{.VLAN}}/path', {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (p) {
-    var els = [], seen = {}, roots = [];
-    function node(id, cls) {
-      if (seen[id]) { if (cls === 'origem') { seen[id].classes = 'origem'; } return; }
-      seen[id] = {data: {id: id, label: id}, classes: cls};
-      els.push(seen[id]);
-    }
-    (p.origins || []).forEach(function (o) { node(o.device, 'origem'); if (roots.indexOf(o.device) < 0) { roots.push(o.device); } });
-    (p.hops || []).forEach(function (h, i) {
-      node(h.from, 'caminho');
-      node(h.device, h.unverified ? 'nao-verificado' : 'caminho');
-      els.push({data: {id: 'h' + i, source: h.from, target: h.device, a: h.out_if, b: h.in_if, tagged: h.tagged}, classes: h.unverified ? 'nao-verificado' : ''});
-    });
-    (p.unreached || []).forEach(function (d) { node(d, 'nao-alcancado'); });
-    var cy = cytoscape({
-      container: document.getElementById('cy'), elements: els,
-      layout: {name: 'breadthfirst', directed: true, roots: roots, spacingFactor: 1.2, animate: false},
-      style: [
-        {selector: 'node', style: {'label': 'data(label)', 'font-size': 10, 'background-color': '#468', 'text-valign': 'bottom'}},
-        {selector: 'node.origem', style: {'background-color': '#36c', 'width': 34, 'height': 34}},
-        {selector: 'node.nao-verificado', style: {'background-color': '#d70'}},
-        {selector: 'node.nao-alcancado', style: {'background-color': '#c00'}},
-        {selector: 'edge', style: {'width': 2, 'curve-style': 'bezier', 'target-arrow-shape': 'triangle', 'line-color': '#2a2', 'target-arrow-color': '#2a2'}},
-        {selector: 'edge.nao-verificado', style: {'line-color': '#d70', 'target-arrow-color': '#d70', 'line-style': 'dashed'}}
-      ]
-    });
-    cy.on('tap', 'node', function (ev) { window.location = '/equipamento?nome=' + encodeURIComponent(ev.target.id()); });
-  });
-})();
-</script>
+<script src="/static/vlan.js"></script>
 {{end}}{{end}}
 {{end}}{{end}}

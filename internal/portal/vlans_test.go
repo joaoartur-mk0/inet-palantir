@@ -87,6 +87,9 @@ func TestPaginasDeVLAN(t *testing.T) {
 	assert.Contains(t, body, "VLAN 10 · clientes")
 	assert.Contains(t, body, "RB-CENTRO-01")
 	assert.Contains(t, body, "/static/cytoscape-3.35.0.min.js")
+	assert.Contains(t, body, `<script src="/static/vlan.js"></script>`)
+	assert.Contains(t, body, `data-vlan="10"`)
+	assert.NotContains(t, body, "<script>", "nenhum script inline")
 	assert.Contains(t, body, "/export/vlan/10.drawio")
 
 	code, body = get(t, r, "/vlans/20")

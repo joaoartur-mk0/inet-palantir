@@ -1,5 +1,5 @@
-{{define "linhas"}}{{with .Data}}<table><tr><th>Planilha</th><th>Objeto</th><th>Campo</th><th>NetBox</th><th>Netdisco</th><th>LibreNMS</th><th>Escolhido</th><th>Regra</th><th>Ação</th></tr>
+{{define "linhas"}}{{with .Data}}<div class="rolar"><table><tr><th>Planilha</th><th>Objeto</th><th>Campo</th><th>NetBox</th><th>Netdisco</th><th>LibreNMS</th><th>Escolhido</th><th>Regra</th><th>Ação</th></tr>
 {{range .Rows}}<tr><td>{{.Sheet}}</td><td>{{.Object}}</td><td>{{.Field}}</td><td>{{.Netbox}}</td><td>{{.Netdisco}}</td><td>{{.Librenms}}</td><td>{{.Chosen}}</td><td>{{.Rule}}</td><td>{{.Action}}</td></tr>
 {{else}}<tr><td colspan="9" class="muted">nenhuma linha com esses filtros</td></tr>{{end}}
-</table>
+</table></div>
 {{if eq (len .Rows) .Max}}<p class="muted">Mostrando {{.Max}} linhas a partir da {{.Filter.Skip}}; refine os filtros ou use o CSV.</p>{{end}}{{end}}{{end}}

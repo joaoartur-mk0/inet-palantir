@@ -1,8 +1,8 @@
 {{define "content"}}{{with .Data}}
 <h2>Mudanças</h2>
 {{if .Run}}<p>Execução mais recente: <a href="/execucoes/{{.Run.ID}}">#{{.Run.ID}}</a> ({{.Run.Trigger}}, {{.Run.Mode}}{{if eq .Run.Mode "dry-run"}}: o que seria gravado{{end}}), {{when .Run.StartedAt}}.</p>
-<table><tr><th>Planilha</th><th>Objeto</th><th>Campo</th><th>NetBox</th><th>Escolhido</th><th>Regra</th><th>Ação</th></tr>
+<div class="rolar"><table><tr><th>Planilha</th><th>Objeto</th><th>Campo</th><th>NetBox</th><th>Escolhido</th><th>Regra</th><th>Ação</th></tr>
 {{range .Rows}}<tr><td>{{.Sheet}}</td><td>{{.Object}}</td><td>{{.Field}}</td><td>{{.Netbox}}</td><td>{{.Chosen}}</td><td>{{.Rule}}</td><td>{{.Action}}</td></tr>
 {{else}}<tr><td colspan="7" class="muted">nada a mudar: o NetBox reflete o observado</td></tr>{{end}}
-</table>{{else}}<p class="muted">nenhuma execução ainda</p>{{end}}
+</table></div>{{else}}<p class="muted">nenhuma execução ainda</p>{{end}}
 {{end}}{{end}}

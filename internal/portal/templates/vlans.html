@@ -7,9 +7,9 @@ Status: <select name="status"><option value="">todos ({{.Total}})</option>{{$cur
 VID ou nome: <input name="q" value="{{.Q}}"> <button>Filtrar</button>
 <span class="muted">último ciclo completo: {{.ComputedAt.Format "2006-01-02 15:04:05"}} UTC</span>
 </form>
-<table><tr><th>VLAN</th><th>Nome</th><th>Status</th><th>Origens</th><th>Passos</th><th>Não alcançados</th></tr>
+<div class="rolar"><table><tr><th>VLAN</th><th>Nome</th><th>Status</th><th>Origens</th><th>Passos</th><th>Não alcançados</th></tr>
 {{range .VLANs}}<tr><td><a href="/vlans/{{.VLAN}}">{{.VLAN}}</a></td><td>{{.Name}}</td><td>{{vlanstatus .Status}}</td><td>{{range $i, $o := .Origins}}{{if $i}}, {{end}}{{$o}}{{else}}<span class="muted">—</span>{{end}}</td><td>{{.Hops}}</td><td>{{.Unreached}}</td></tr>
 {{else}}<tr><td colspan="6" class="muted">nenhuma VLAN com esse filtro</td></tr>{{end}}
-</table>
+</table></div>
 {{end}}
 {{end}}{{end}}

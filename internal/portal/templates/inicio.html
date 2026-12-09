@@ -1,15 +1,24 @@
 {{define "content"}}{{with .Data}}
 <h2>Início</h2>
-<p>Pendências abertas: <a href="/pendencias">{{.Open}}</a></p>
+<div class="indicadores">
+<a class="indicador destaque" href="/pendencias"><span>Pendências abertas</span><b>{{.Open}}</b></a>
+<div class="indicador"><span>Jobs acompanhados</span><b>{{len .Jobs}}</b></div>
+<a class="indicador" href="/execucoes"><span>Últimas execuções</span><b>{{len .Runs}}</b></a>
+<a class="indicador" href="/mapa"><span>Topologia</span><b>Mapa L2 →</b></a>
+</div>
+<div class="cartao">
 <h3>Jobs</h3>
-<table><tr><th>Job</th><th>Estado</th><th>Último fim</th><th>Último erro</th></tr>
-{{range .Jobs}}<tr><td>{{.Kind}}</td><td>{{.State}}</td><td>{{when .FinalizedAt}}</td><td class="erro">{{.LastError}}</td></tr>
+<div class="rolar"><table><tr><th>Job</th><th>Estado</th><th>Último fim</th><th>Último erro</th></tr>
+{{range .Jobs}}<tr><td>{{.Kind}}</td><td><span class="selo{{if eq .State "completed"}} ok{{else if or (eq .State "discarded") (eq .State "cancelled")}} erro{{else if eq .State "retryable"}} aviso{{end}}">{{.State}}</span></td><td>{{when .FinalizedAt}}</td><td class="erro">{{.LastError}}</td></tr>
 {{else}}<tr><td colspan="4" class="muted">nenhum job ainda</td></tr>{{end}}
-</table>
+</table></div>
+</div>
+<div class="cartao">
 <h3>Últimas execuções</h3>
 {{template "runs" .Runs}}
+</div>
 {{end}}{{end}}
-{{define "runs"}}<table><tr><th>#</th><th>Gatilho</th><th>Modo</th><th>Início</th><th>Resumo</th></tr>
-{{range .}}<tr><td><a href="/execucoes/{{.ID}}">{{.ID}}</a></td><td>{{.Trigger}}</td><td>{{.Mode}}</td><td>{{when .StartedAt}}</td><td>{{summary .Summary}}{{if .RowsFrom}} <span class="muted">(linhas iguais às da #{{.RowsFrom}})</span>{{end}}</td></tr>
+{{define "runs"}}<div class="rolar"><table><tr><th>#</th><th>Gatilho</th><th>Modo</th><th>Início</th><th>Resumo</th></tr>
+{{range .}}<tr><td><a href="/execucoes/{{.ID}}">{{.ID}}</a></td><td>{{.Trigger}}</td><td><span class="selo{{if eq .Mode "dry-run"}} aviso{{end}}">{{.Mode}}</span></td><td>{{when .StartedAt}}</td><td>{{summary .Summary}}{{if .RowsFrom}} <span class="muted">(linhas iguais às da #{{.RowsFrom}})</span>{{end}}</td></tr>
 {{else}}<tr><td colspan="5" class="muted">nenhuma execução ainda</td></tr>{{end}}
-</table>{{end}}
+</table></div>{{end}}
