@@ -89,7 +89,7 @@ Abra `http://<ip-do-lxc>:8080/` e entre com o usuário. Sem TLS, a senha trafega
 | `/var/lib/inet-palantir/secrets/secrets.yaml` | tokens (R10); gravável pelo serviço para a troca pelo portal | `palantir:palantir`, 0600 (diretório 0700) |
 | `/var/lib/inet-palantir/import/` | planilhas de cada importação | `palantir`, 0750 |
 | `/var/lib/inet-palantir/portal/` | reservado ao portal (as páginas são servidas pelo `serve`) | `palantir`, 0750 |
-| `/var/lib/inet-palantir/historico/` | repositório Git do histórico observado, com `history.enabled: true` (M6.4) | `palantir`, 0750 |
+| `/var/lib/inet-palantir/historico/` | repositório Git do histórico observado, com `history.enabled: true` (M6.4) | `palantir`, 0700 |
 | `/etc/systemd/system/inet-palantir.service` | unit | `root`, 0644 |
 
 O banco é o PostgreSQL local, banco e papel `palantir`, com autenticação `peer` pelo socket: `database_url: "postgres:///palantir?host=/var/run/postgresql"`, sem senha em arquivo nenhum.

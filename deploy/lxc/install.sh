@@ -18,7 +18,8 @@ fi
 
 id palantir >/dev/null 2>&1 || useradd --system --home-dir "$VAR" --shell /usr/sbin/nologin palantir
 install -d -o root -g palantir -m 0750 "$ETC"
-install -d -o palantir -g palantir -m 0750 "$VAR" "$VAR/import" "$VAR/portal" "$VAR/historico"
+install -d -o palantir -g palantir -m 0750 "$VAR" "$VAR/import" "$VAR/portal"
+install -d -o palantir -g palantir -m 0700 "$VAR/historico"
 
 if ! runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='palantir'" | grep -q 1; then
   log "criando o papel e o banco palantir no PostgreSQL"

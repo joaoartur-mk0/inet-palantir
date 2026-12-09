@@ -77,7 +77,7 @@ const staleLock = 2 * time.Minute
 // abandonado e volta a árvore ao último commit, para um ciclo que falhou no
 // meio não deixar mudança fora do resumo.
 func (o Options) prepare(ctx context.Context) error {
-	if err := os.MkdirAll(o.Dir, 0o750); err != nil {
+	if err := os.MkdirAll(o.Dir, 0o700); err != nil {
 		return fmt.Errorf("criar %s: %w", o.Dir, err)
 	}
 	gitDir := filepath.Join(o.Dir, ".git")
@@ -190,7 +190,7 @@ func writeTree(ctx context.Context, root *os.Root, old map[string][]byte, snap S
 		if bytes.Equal(old[p], raw) {
 			continue
 		}
-		if err := root.MkdirAll(path.Dir(p), 0o750); err != nil {
+		if err := root.MkdirAll(path.Dir(p), 0o700); err != nil {
 			return fmt.Errorf("criar %s: %w", path.Dir(p), err)
 		}
 		if err := root.WriteFile(p, raw, 0o600); err != nil {
