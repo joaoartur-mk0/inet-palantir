@@ -46,6 +46,9 @@ type Store interface {
 	ProvisioningLogByDevice(ctx context.Context, arg store.ProvisioningLogByDeviceParams) ([]store.ProvisioningLog, error)
 	PendingItemsByObject(ctx context.Context, keys []string) ([]store.PendingItem, error)
 	LatestTopologySnapshot(ctx context.Context) (store.LatestTopologySnapshotRow, error)
+	ListVLANPaths(ctx context.Context) ([]store.ListVLANPathsRow, error)
+	GetVLANPath(ctx context.Context, vlanID int32) (store.GetVLANPathRow, error)
+	FindingsByVLAN(ctx context.Context, vlan string) ([]store.Finding, error)
 }
 
 // Handler serve as páginas e a API JSON do portal.
@@ -77,7 +80,7 @@ const (
 func New(s Store, version string, log *slog.Logger) (*Handler, error) {
 	h := &Handler{Store: s, Version: version, Log: log, pages: map[string]*template.Template{}}
 	funcs := h.funcs()
-	for _, p := range []string{"inicio", "execucoes", "execucao", "linhas", "pendencias", "mudancas", "equipamento", "mapa", "cadastro"} {
+	for _, p := range []string{"inicio", "execucoes", "execucao", "linhas", "pendencias", "mudancas", "equipamento", "mapa", "cadastro", "vlans", "vlan"} {
 		files := []string{"templates/layout.html", "templates/" + p + ".html"}
 		switch p {
 		case "linhas":
@@ -95,7 +98,7 @@ func New(s Store, version string, log *slog.Logger) (*Handler, error) {
 }
 
 func (h *Handler) funcs() template.FuncMap {
-	return template.FuncMap{"when": formatTime, "json": prettyJSON, "summary": summaryText, "approvable": approvable, "retryable": retryable}
+	return template.FuncMap{"when": formatTime, "json": prettyJSON, "summary": summaryText, "approvable": approvable, "retryable": retryable, "vlanstatus": vlanStatusLabel}
 }
 
 // Register registra as páginas e a API JSON no grupo já autenticado.
@@ -113,6 +116,12 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET("/api/v1/pending", h.apiPending)
 	g.GET("/mapa", h.mapa)
 	g.GET("/api/v1/map", h.apiMap)
+	g.GET("/vlans", h.vlans)
+	g.GET("/vlans/:id", h.vlan)
+	g.GET("/api/v1/vlans", h.apiVLANs)
+	g.GET("/api/v1/vlans/:group/:id/path", h.apiVLANPath)
+	g.GET("/export/:file", h.exportTopology)
+	g.GET("/export/vlan/:file", h.exportVLAN)
 	if h.Manage != nil {
 		h.Manage.register(g, h)
 		if h.Devices != nil {
@@ -329,6 +338,7 @@ type device struct {
 	Log     []store.ProvisioningLog
 	Pending []store.PendingItem
 	Rows    []store.ImportRow
+	VLANs   []deviceVLAN
 }
 
 func (h *Handler) equipamento(c *gin.Context) {
@@ -350,12 +360,17 @@ func (h *Handler) equipamento(c *gin.Context) {
 		h.fail(c, "as execuções", err)
 		return
 	}
+	// As VLANs são um complemento da página: sem elas, o resto aparece.
+	paths, err := h.loadPaths(c)
+	if err != nil {
+		h.Log.ErrorContext(c.Request.Context(), "portal: os caminhos de VLAN do equipamento", "erro", err.Error())
+	}
 	var devices []device
 	for i, m := range maps {
 		if i == 10 {
 			break // muitos parecidos: refine a busca
 		}
-		d := device{Map: m}
+		d := device{Map: m, VLANs: deviceVLANs(paths, m.CanonicalKey)}
 		keys := []string{m.CanonicalKey}
 		if m.NetboxID != nil {
 			keys = append(keys, fmt.Sprintf("netbox-device:%d", *m.NetboxID))
@@ -489,9 +504,28 @@ func summaryText(b []byte) string {
 	return fmt.Sprintf("%v mudanças, %v gravadas, %v não gravadas, %v não resolvidos", m["mudancas"], m["gravadas"], m["nao_gravadas"], m["nao_resolvidos"])
 }
 
+// mapSite é o site pedido ao mapa: sem site, todos os POPs quando se pede
+// uma VLAN (ela passa por vários) e, senão, o primeiro (loadMap).
+func mapSite(c *gin.Context) string {
+	site := c.Query("site")
+	if site == "" && mapVLAN(c) > 0 {
+		return topology.AllSites
+	}
+	return site
+}
+
+// mapVLAN é a VLAN a destacar no mapa (?vlan=N); 0 sem VLAN ou inválida.
+func mapVLAN(c *gin.Context) int {
+	v, err := strconv.Atoi(c.Query("vlan"))
+	if err != nil || v < 1 || v > 4094 {
+		return 0
+	}
+	return v
+}
+
 // loadMap monta o mapa do site a partir da última foto da topologia (M4.4).
-// Sem site, o primeiro. ok falso: ainda não há foto (nenhum ciclo
-// completo rodou).
+// Sem site, o primeiro; topology.AllSites, todos. ok falso: ainda não há
+// foto (nenhum ciclo completo rodou).
 func (h *Handler) loadMap(c *gin.Context, site string) (topology.Map, bool, error) {
 	ctx, cancel := queryCtx(c)
 	defer cancel()
@@ -502,29 +536,21 @@ func (h *Handler) loadMap(c *gin.Context, site string) (topology.Map, bool, erro
 	if err != nil {
 		return topology.Map{}, false, err
 	}
-	var snap topology.Snapshot
-	if err := json.Unmarshal(row.Payload, &snap); err != nil {
-		return topology.Map{}, false, fmt.Errorf("foto da topologia: %w", err)
-	}
-	if site == "" {
-		if sites := topology.BuildMap(snap, "").Sites; len(sites) > 0 {
-			site = sites[0]
-		}
-	}
-	return topology.BuildMap(snap, site), true, nil
+	m, err := topology.MapFromSnapshot(row.Payload, site)
+	return m, err == nil, err
 }
 
 func (h *Handler) mapa(c *gin.Context) {
-	m, ok, err := h.loadMap(c, c.Query("site"))
+	m, ok, err := h.loadMap(c, mapSite(c))
 	if err != nil {
 		h.fail(c, "a topologia", err)
 		return
 	}
-	h.render(c, "mapa", map[string]any{"Map": m, "Found": ok})
+	h.render(c, "mapa", map[string]any{"Map": m, "Found": ok, "VLAN": mapVLAN(c), "All": m.Site == topology.AllSites})
 }
 
 func (h *Handler) apiMap(c *gin.Context) {
-	m, ok, err := h.loadMap(c, c.Query("site"))
+	m, ok, err := h.loadMap(c, mapSite(c))
 	switch {
 	case err != nil:
 		h.Log.ErrorContext(c.Request.Context(), "portal: a topologia", "erro", err.Error())

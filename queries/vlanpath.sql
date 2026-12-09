@@ -21,3 +21,14 @@ SET status = EXCLUDED.status, hops = EXCLUDED.hops, detail = EXCLUDED.detail, co
 SELECT vlan_id, status, hops, detail, computed_at FROM vlan_paths
 WHERE vlan_group = 'global'
 ORDER BY vlan_id;
+
+-- name: GetVLANPath :one
+SELECT vlan_id, status, hops, detail, computed_at FROM vlan_paths
+WHERE vlan_group = 'global' AND vlan_id = @vlan_id;
+
+-- name: FindingsByVLAN :many
+-- Findings de VLAN abertos de uma VLAN (M6.2, detail.vlan), os mais graves
+-- primeiro.
+SELECT * FROM findings
+WHERE resolved_at IS NULL AND detail->>'origem' = 'vlanpath' AND detail->>'vlan' = @vlan::text
+ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END, kind, object_key;

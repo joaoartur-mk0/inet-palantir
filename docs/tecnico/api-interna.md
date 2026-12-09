@@ -12,7 +12,8 @@ O `palantir serve` expõe a API HTTP (Gin) em `listen` (padrão `127.0.0.1:8080`
 | `GET /readyz` | Banco e ferramentas integradas acessíveis | — | 0.1 |
 | `GET /api/v1/status` | Última execução de cada job e erros recentes | viewer | 0.5 |
 | `GET /api/v1/pending?status=open` | Lista de pendências | viewer | 0.5 |
-| `GET /api/v1/map?site=` | Mapa físico de um POP | viewer | 0.5 |
+| `GET /api/v1/map?site=&vlan=` | Mapa físico de um POP (`*`: todos), com as VLANs de cada enlace | viewer | 0.5 |
+| `GET /api/v1/vlans?status=&q=` | Caminhos de VLAN do último ciclo completo | viewer | 0.6 |
 | `POST /api/v1/pending/{id}/approve` | Aprova device novo sem site ou sem role: cria no NetBox com o site e a role escolhidos | approver | 0.5 |
 | `POST /api/v1/pending/{id}/exception` | Marca como exceção | approver |
 | `POST /api/v1/pending/{id}/reopen` | Reabre uma exceção | approver | 0.5 |
@@ -76,7 +77,7 @@ Pendências com `status` (`open`, `exception`, `resolved`; vazio ou `todas`: tod
 
 ## GET /api/v1/map
 
-O mapa físico de um site (sem `site`, o primeiro), montado da última foto da topologia ([portal.md](portal.md#mapa-físico)). Responde `404` enquanto não houver foto.
+O mapa físico de um site (sem `site`, o primeiro; `site=*`, todos os POPs), montado da última foto da topologia ([portal.md](portal.md#mapa-físico)). Com `vlan=N` e sem `site`, mostra todos os POPs. Cada enlace traz as VLANs com as regras do cálculo de caminhos: `vlans` (carregadas pelas duas pontas), `vlans_one_side` (carregadas por uma ponta, com a outra sem dado, por exemplo só com a PVID), `all_vlans` (as duas pontas aceitam todas), `all_vlans_one_side` (uma aceita todas e a outra não diz) e `vlans_complete` (as VLANs fora das listas com certeza não passam; sem ele, não se sabe). Responde `404` enquanto não houver foto.
 
 ```json
 {
@@ -87,6 +88,14 @@ O mapa físico de um site (sem `site`, o primeiro), montado da última foto da t
              "a_if": "sfp1", "b_if": "sfp1", "state": "porta-down", "origin": "lldp", "cable_id": 12}]
 }
 ```
+
+## GET /api/v1/vlans
+
+Lista os caminhos de VLAN gravados pelo último ciclo completo (M6.3), filtrados por `status` (`complete`, `partial`, `broken`, `multi_origin`, `no_origin`) e `q` (VID ou parte do nome): `[{"vlan": 10, "name": "clientes", "status": "complete", "origins": ["RB-CENTRO-01"], "hops": 3, "unreached": 0, "computed_at": "..."}]`.
+
+## GET /api/v1/vlans/{group}/{id}/path
+
+O caminho completo de uma VLAN (`group` é sempre `global`): os campos de `vlan_paths` (origens, saltos, não alcançados, motivos), `computed_at` e `findings`, os findings de VLAN abertos dela. `404` para grupo ou VID inválido ou VLAN sem caminho gravado.
 
 ## POST /api/v1/run/reconcile
 

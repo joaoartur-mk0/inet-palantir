@@ -34,6 +34,9 @@ type Querier interface {
 	// A execução mais recente, de um dos @triggers, com as mesmas linhas
 	// (rows_hash); devolve a que guarda as linhas.
 	FindRunWithSameRows(ctx context.Context, arg FindRunWithSameRowsParams) (int64, error)
+	// Findings de VLAN abertos de uma VLAN (M6.2, detail.vlan), os mais graves
+	// primeiro.
+	FindingsByVLAN(ctx context.Context, vlan string) ([]Finding, error)
 	// Vínculo de um device pelo id do NetBox, para desprovisionar um device já
 	// excluído de lá.
 	GetDeviceIDMapByNetBoxID(ctx context.Context, netboxID *int32) (IDMap, error)
@@ -41,6 +44,7 @@ type Querier interface {
 	GetImportRun(ctx context.Context, id int64) (ImportRun, error)
 	GetPendingItem(ctx context.Context, id int64) (PendingItem, error)
 	GetPortalDevice(ctx context.Context, id int64) (PortalDevice, error)
+	GetVLANPath(ctx context.Context, vlanID int32) (GetVLANPathRow, error)
 	// Vale a linha mais recente de cada versão: o provider do goose apaga a linha
 	// ao reverter, mas a API antiga registra a reversão com is_applied = false.
 	// A versão 0 é a linha inicial que o goose cria junto com a tabela.

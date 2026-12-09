@@ -29,6 +29,13 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   enlace e nativa diferente nas duas pontas (warning), VLAN sem origem (info),
   múltiplas origens (warning) e laço (info). Abertos e fechados a cada ciclo
   completo, aparecem nas pendências do portal e no resumo diário (M6.2).
+- Portal de VLANs: `/vlans` com filtro por status e busca, `/vlans/{id}` com
+  origens, mapa do caminho, saltos e findings, VLANs na página do equipamento
+  e API `GET /api/v1/vlans` e `/api/v1/vlans/{group}/{id}/path`. O mapa físico
+  ganha "todos os POPs" e o destaque de uma VLAN (`/mapa?vlan=N`), com as
+  VLANs de cada enlace na foto da topologia. Exportação da topologia e do
+  caminho de uma VLAN em DOT (Graphviz) e draw.io, pelo portal
+  (`/export/...`) e pelo novo comando `palantir export` (M6.3).
 
 ### Outros
 

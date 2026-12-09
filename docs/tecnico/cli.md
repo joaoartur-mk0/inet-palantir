@@ -30,6 +30,7 @@ Referência rápida de todos os comandos, com os alvos do `make`, em [comandos.m
 | `summary` | Mostra o resumo das últimas 24 horas; com `--send`, envia como o job `daily_summary` | 0.5 (disponível) |
 | `reconcile` | Um ciclo de reconcile sob demanda: o mesmo ciclo da importação, no modo `modes.reconcile` (dry-run por padrão) | 0.5 (disponível) |
 | `vlanpath` | Calcula e imprime os caminhos de VLAN a partir do Netdisco e do LibreNMS (só leitura) | 0.6 (disponível) |
+| `export` | Grava a topologia ou o caminho de uma VLAN em DOT (Graphviz) ou draw.io (só leitura do banco) | 0.6 (disponível) |
 
 Comandos previstos e ainda não entregues respondem `não implementado: previsto para a versão X` e saem com código 1.
 
@@ -196,6 +197,14 @@ palantir vlanpath [--vlan N]... [--format text|json] [--timeout 10m] [--config .
 ```
 
 Lê o Netdisco e o LibreNMS, mescla como o ciclo (R9) e imprime os caminhos de VLAN calculados pelo `internal/vlanpath` (M6.1), com as origens de `vlanpath.origins` ([configuracao.md](configuracao.md#origens-de-vlan-m61)). Por VLAN: status (`complete`, `partial`, `broken`, `multi_origin`, `no_origin`), origens, saltos (device, interface de entrada e de saída, `tagged` ou `sem tag`; "não informa VLANs" quando o outro lado não informa), devices não alcançados e motivos. `--vlan` (repetível) filtra; `--format json` imprime os mesmos campos gravados em `vlan_paths`. A saída é estável: duas leituras das mesmas fontes dão o mesmo texto. Não grava nada, nem no banco do Palantir; os caminhos gravados são os do último ciclo completo. Fonte que falha: imprime o que conseguiu e sai com código 1.
+
+## export
+
+```
+palantir export [--format dot|drawio] [--site S | --vlan N] [--out arquivo] [--config ...] [--secrets ...]
+```
+
+Grava a topologia de um POP (sem `--site`, o primeiro; `--site '*'`, todos) ou, com `--vlan`, o caminho de uma VLAN (M6.3), como gravados pelo último ciclo completo: a mesma foto do mapa físico e os mesmos caminhos de `vlan_paths`. Só lê o banco do Palantir. `--format dot` (padrão) gera um arquivo para o Graphviz (`dot -Tsvg`); `drawio` gera um `.drawio` que abre no diagrams.net, já com os devices em colunas por papel (RB, switch, OLT) ou, na VLAN, pela distância até a origem. Sem `--out` (ou com `-`), escreve na saída padrão. A saída é estável: a mesma foto dá o mesmo arquivo. Sem foto da topologia, VLAN sem caminho gravado ou POP fora da foto: código 1. `--format` inválido, `--vlan` fora de 1–4094 ou `--site` junto com `--vlan`: código 2.
 
 ## summary
 

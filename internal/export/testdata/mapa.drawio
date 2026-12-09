@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="palantir">
+  <diagram id="palantir" name="Topologia pop-centro">
+    <mxGraphModel grid="1" gridSize="10" page="0">
+      <root>
+        <mxCell id="0"></mxCell>
+        <mxCell id="1" parent="0"></mxCell>
+        <mxCell id="n1" value="RB-CENTRO-01&#xA;rb" style="rounded=1;whiteSpace=wrap;html=0;fontColor=#ffffff;strokeColor=none;fillColor=#446688;" vertex="1" parent="1">
+          <mxGeometry width="150" height="44" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="n2" value="SW-CENTRO-01&#xA;sw" style="rounded=1;whiteSpace=wrap;html=0;fontColor=#ffffff;strokeColor=none;fillColor=#446688;" vertex="1" parent="1">
+          <mxGeometry x="260" width="150" height="44" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="n3" value="RB-NORTE-01&#xA;rb" style="rounded=1;whiteSpace=wrap;html=0;fontColor=#ffffff;strokeColor=none;fillColor=#99aabb;" vertex="1" parent="1">
+          <mxGeometry x="780" width="150" height="44" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e1" value="sfp1 — sfp1" style="html=0;fontSize=9;strokeWidth=2;strokeColor=#888888;endArrow=none;dashed=1;" edge="1" parent="1" source="n1" target="n3">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e2" value="ether1 — ge1&#xA;VLANs: 10,20&#xA;uma ponta: 30" style="html=0;fontSize=9;strokeWidth=2;strokeColor=#22aa22;endArrow=none;" edge="1" parent="1" source="n1" target="n2">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

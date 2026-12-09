@@ -4,6 +4,10 @@
 {{range .Devices}}
 <h3>{{.Map.CanonicalKey}}</h3>
 <p>NetBox: {{if .Map.NetboxID}}{{.Map.NetboxID}}{{else}}—{{end}} · LibreNMS: {{if .Map.LibrenmsID}}{{.Map.LibrenmsID}}{{else}}—{{end}} · Netdisco: {{if .Map.NetdiscoKey}}{{.Map.NetdiscoKey}}{{else}}—{{end}}</p>
+<h4>VLANs</h4>
+<table><tr><th>VLAN</th><th>Nome</th><th>Papel</th><th>Status do caminho</th></tr>
+{{range .VLANs}}<tr><td><a href="/vlans/{{.VLAN}}">{{.VLAN}}</a></td><td>{{.Name}}</td><td>{{.Role}}</td><td>{{vlanstatus .Status}}</td></tr>{{else}}<tr><td colspan="4" class="muted">em nenhum caminho de VLAN do último ciclo completo</td></tr>{{end}}
+</table>
 <h4>Pendências</h4>
 <table><tr><th>Tipo</th><th>Detalhe</th><th>Status</th><th>Última vez</th></tr>
 {{range .Pending}}<tr><td>{{.Kind}}</td><td>{{json .ObservedValue}}</td><td>{{.Status}}</td><td>{{when .LastSeen}}</td></tr>{{else}}<tr><td colspan="4" class="muted">nenhuma</td></tr>{{end}}

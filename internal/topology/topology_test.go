@@ -171,3 +171,88 @@ func TestMapaMostraSemFioERetirados(t *testing.T) {
 	assert.Equal(t, StateRetired, byIf["GigabitEthernet0/0/2~GigabitEthernet0/0/2"].State, "retirada neste ciclo")
 	assert.True(t, byIf["wlan2~wlan2"].Wireless, "wireless link criado neste ciclo")
 }
+
+func vid(v uint16) *uint16 { return &v }
+
+// edgeByIfs acha a aresta pelas portas (em qualquer ordem).
+func edgeByIfs(t *testing.T, m Map, a, b string) Edge {
+	t.Helper()
+	for _, e := range m.Edges {
+		if (e.AIf == a && e.BIf == b) || (e.AIf == b && e.BIf == a) {
+			return e
+		}
+	}
+	require.Failf(t, "aresta ausente", "%s~%s", a, b)
+	return Edge{}
+}
+
+func TestFotoGuardaAsVLANsDasPortasEOMapaMostraAsDoEnlace(t *testing.T) {
+	view, nb, names := cenario()
+	view.Interfaces[0] = model.Interface{Device: "rb-centro-01", Name: "ether1", OperUp: up(true), Mode: model.ModeTagged, TaggedVLANs: []uint16{10, 20, 30}}
+	view.Interfaces = append(view.Interfaces,
+		model.Interface{Device: "sw-centro-01", Name: "GigabitEthernet0/0/1", Mode: model.ModeTagged, NativeVLAN: vid(1), TaggedVLANs: []uint16{20, 10}},
+		// Só a PVID: não diz as VLANs.
+		model.Interface{Device: "sw-centro-02", Name: "GigabitEthernet0/0/9", NativeVLAN: vid(1)},
+		model.Interface{Device: "sw-centro-01", Name: "GigabitEthernet0/0/9", Mode: model.ModeTaggedAll},
+	)
+	s := Build(view, nb, names, nil, time.Now())
+	p := s.Ports[model.InterfaceKey("SW-CENTRO-01", "GigabitEthernet0/0/1")]
+	assert.Equal(t, model.ModeTagged, p.Mode)
+	assert.Equal(t, []uint16{20, 10}, p.Tagged)
+
+	m := BuildMap(s, "pop-centro")
+	e := edgeByIfs(t, m, "ether1", "GigabitEthernet0/0/1")
+	assert.Equal(t, []uint16{10, 20}, e.VLANs, "as comuns às duas pontas")
+	assert.Empty(t, e.VLANsOneSide, "30 e 1: um lado diz que não passam")
+	assert.True(t, e.VLANsComplete)
+	e = edgeByIfs(t, m, "GigabitEthernet0/0/9", "GigabitEthernet0/0/9")
+	assert.Equal(t, []uint16{1}, e.VLANs, "a PVID passa pelas duas pontas")
+	assert.True(t, e.AllVLANsOneSide, "tagged-all de um lado, o outro só com a PVID")
+	assert.False(t, e.VLANsComplete)
+}
+
+func TestVLANsDoEnlace(t *testing.T) {
+	trunk := Port{Mode: model.ModeTagged, Native: vid(1), Tagged: []uint16{10, 20}}
+	all := Port{Mode: model.ModeTaggedAll}
+	access := Port{Mode: model.ModeAccess, Native: vid(20)}
+	noPVID := Port{Mode: model.ModeAccess}
+	pvid := Port{Native: vid(1)}
+	vlans := func(a, b Port, okA, okB bool) Edge {
+		var e Edge
+		edgeVLANs(&e, a, b, okA, okB)
+		return e
+	}
+
+	assert.Equal(t, Edge{VLANs: []uint16{20}, VLANsComplete: true}, vlans(trunk, access, true, true))
+	assert.Equal(t, Edge{VLANs: []uint16{1, 10, 20}, VLANsComplete: true}, vlans(all, trunk, true, true))
+	assert.Equal(t, Edge{AllVLANs: true, VLANsComplete: true}, vlans(all, all, true, true))
+	assert.Equal(t, Edge{VLANsComplete: true}, vlans(trunk, noPVID, true, true),
+		"as duas pontas informam e não há VLAN em comum: fora, não sem dado")
+	assert.Equal(t, Edge{VLANs: []uint16{1}, VLANsOneSide: []uint16{10, 20}, VLANsComplete: true}, vlans(pvid, trunk, true, true),
+		"só a PVID: a nativa passa pelas duas, o resto só por uma (como o vlanpath)")
+	assert.Equal(t, Edge{VLANsOneSide: []uint16{1, 10, 20}, VLANsComplete: true}, vlans(trunk, Port{}, true, false))
+	assert.Equal(t, Edge{AllVLANsOneSide: true}, vlans(all, Port{}, true, false))
+	assert.Equal(t, Edge{}, vlans(Port{}, Port{}, false, false))
+}
+
+func TestMapaDeTodosOsPOPs(t *testing.T) {
+	view, nb, names := cenario()
+	m := BuildMap(Build(view, nb, names, nil, time.Now()), AllSites)
+	assert.Len(t, m.Nodes, 4)
+	for _, n := range m.Nodes {
+		assert.False(t, n.Foreign, n.ID)
+	}
+	assert.Equal(t, []string{"pop-centro", "pop-norte"}, m.Sites)
+}
+
+func TestFotoAntigaSemVLANsAbreNoMapa(t *testing.T) {
+	old := `{"taken_at":"2026-12-01T10:00:00Z","devices":[{"name":"A","site":"s"},{"name":"B","site":"s"}],
+		"links":[{"a":{"device":"A","interface":"1"},"b":{"device":"B","interface":"2"},"cable":true,"observed":true,"both_sides":true}],
+		"ports":{"A|1":{"oper_up":true}}}`
+	var s Snapshot
+	require.NoError(t, json.Unmarshal([]byte(old), &s))
+	m := BuildMap(s, "s")
+	require.Len(t, m.Edges, 1)
+	assert.Equal(t, StateOK, m.Edges[0].State)
+	assert.Empty(t, m.Edges[0].VLANs)
+}
