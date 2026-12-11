@@ -457,3 +457,33 @@ func (c *Client) EnqueueProvision(ctx context.Context, netboxID int) (bool, erro
 	}
 	return res.Job.State != rivertype.JobStateRunning, nil
 }
+
+// QueueProvisions põe na fila o provision_device de cada device, de dentro
+// de um job (a varredura do reconcile, M4.9). Device que já tem um na fila
+// ou rodando não ganha outro (R3); a fila provision limita quantos rodam
+// ao mesmo tempo (R12). Devolve quantos entraram.
+func QueueProvisions(ctx context.Context, ids []int) (int, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	client, err := river.ClientFromContextSafely[pgx.Tx](ctx)
+	if err != nil {
+		return 0, fmt.Errorf("enfileirar provision_device fora de um job: %w", err)
+	}
+	return queueProvisions(ctx, client, ids)
+}
+
+func queueProvisions(ctx context.Context, client *river.Client[pgx.Tx], ids []int) (int, error) {
+	n := 0
+	for _, id := range ids {
+		res, err := client.Insert(ctx, ProvisionDeviceArgs{NetBoxID: id},
+			&river.InsertOpts{UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}})
+		if err != nil {
+			return n, fmt.Errorf("enfileirar provision_device %d: %w", id, err)
+		}
+		if !res.UniqueSkippedAsDuplicate {
+			n++
+		}
+	}
+	return n, nil
+}

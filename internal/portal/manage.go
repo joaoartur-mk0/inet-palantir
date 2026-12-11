@@ -81,6 +81,10 @@ type Manage struct {
 	// Reconcile põe um reconcile na fila; false se já havia um na fila ou
 	// rodando. nil desliga o botão.
 	Reconcile func(context.Context) (bool, error)
+	// Sync põe na fila o ciclo do Sincronizar (M4.9): importa o que as
+	// fontes veem e leva ao LibreNMS e ao Netdisco o que falta numa delas.
+	// false se já havia um na fila ou rodando. nil desliga o botão.
+	Sync func(context.Context) (bool, error)
 	// Secrets nil desliga a troca de credenciais.
 	Secrets SecretStore
 	// Profiles nil desliga a edição de perfis de credencial.
@@ -163,6 +167,8 @@ func (m *Manage) register(g *gin.RouterGroup, h *Handler) {
 	a.POST("/gerencia/perfil", m.requireCSRF(false), m.setProfile)
 	a.GET("/gerencia/perfil", func(c *gin.Context) { m.profileForm(c, h) })
 	a.POST("/api/v1/run/reconcile", m.requireCSRF(true), m.reconcileAPI)
+	a.POST("/gerencia/sincronizar", m.requireCSRF(false), m.syncForm)
+	a.POST("/api/v1/run/sync", m.requireCSRF(true), m.syncAPI)
 	if h.Decider != nil {
 		m.registerDecisions(a, h)
 	}
@@ -171,6 +177,7 @@ func (m *Manage) register(g *gin.RouterGroup, h *Handler) {
 type managePage struct {
 	Sources    []string
 	Reconcile  bool
+	Sync       bool
 	Keys       []string
 	Defined    map[string]bool
 	SecretErr  string
@@ -181,7 +188,7 @@ type managePage struct {
 }
 
 func (m *Manage) page(c *gin.Context, h *Handler) {
-	p := managePage{Reconcile: m.Reconcile != nil}
+	p := managePage{Reconcile: m.Reconcile != nil, Sync: m.Sync != nil}
 	for _, s := range m.Sources {
 		p.Sources = append(p.Sources, s.Name)
 	}
@@ -245,6 +252,34 @@ func (m *Manage) enqueue(c *gin.Context) (string, int) {
 	}
 	m.Log.InfoContext(c.Request.Context(), "reconcile pedido pelo portal", "usuario", user)
 	return "reconcile enfileirado; o resultado aparece em Execuções", http.StatusOK
+}
+
+// sync põe na fila o ciclo do Sincronizar (M4.9).
+func (m *Manage) sync(c *gin.Context) (string, int) {
+	if m.Sync == nil {
+		return "sincronização desligada neste serviço", http.StatusServiceUnavailable
+	}
+	user, _ := api.CurrentUser(c)
+	queued, err := m.Sync(c.Request.Context())
+	if err != nil {
+		m.Log.ErrorContext(c.Request.Context(), "portal: enfileirar sincronização", "usuario", user, "erro", err.Error())
+		return "não foi possível enfileirar a sincronização; veja o log do serviço", http.StatusInternalServerError
+	}
+	if !queued {
+		return "já há uma sincronização na fila ou rodando; o resultado aparece em Execuções", http.StatusOK
+	}
+	m.Log.InfoContext(c.Request.Context(), "sincronização pedida pelo portal", "usuario", user)
+	return "sincronização enfileirada; o resultado aparece em Execuções", http.StatusOK
+}
+
+func (m *Manage) syncForm(c *gin.Context) {
+	msg, code := m.sync(c)
+	message(c, code, msg)
+}
+
+func (m *Manage) syncAPI(c *gin.Context) {
+	msg, code := m.sync(c)
+	c.JSON(code, gin.H{"message": msg})
 }
 
 func (m *Manage) reconcileForm(c *gin.Context) {

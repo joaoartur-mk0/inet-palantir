@@ -73,6 +73,7 @@ type manageEnv struct {
 	logs     *bytes.Buffer
 	restarts chan struct{}
 	queued   bool
+	synced   int
 	decider  *fakeDecider
 	devices  *fakeDevices
 }
@@ -90,10 +91,14 @@ func newManageEnv(t *testing.T, approver bool) *manageEnv {
 			{Name: "librenms", Ping: func(context.Context) error { return errors.New("401 recusado") }},
 		},
 		Reconcile: func(context.Context) (bool, error) { return e.queued, nil },
-		Secrets:   e.secrets,
-		Profiles:  e.profiles,
-		Restart:   func() { e.restarts <- struct{}{} },
-		Log:       log,
+		Sync: func(context.Context) (bool, error) {
+			e.synced++
+			return e.queued, nil
+		},
+		Secrets:  e.secrets,
+		Profiles: e.profiles,
+		Restart:  func() { e.restarts <- struct{}{} },
+		Log:      log,
 	}
 	require.NoError(t, h.EnableManage(e.m))
 	e.decider = &fakeDecider{}
@@ -291,4 +296,39 @@ func TestFormularioDoPerfilVemPreenchido(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, e.do(t, http.MethodGet, "/gerencia/perfil?nome=padrao-rb", "fulano", nil, nil).Code)
 	page := e.do(t, http.MethodGet, "/gerencia", "chefe", nil, nil).Body.String()
 	assert.Contains(t, page, `hx-get="/gerencia/perfil?nome=padrao-rb"`)
+}
+
+func TestSincronizarSoParaApproverComCSRF(t *testing.T) {
+	e := newManageEnv(t, true)
+	assert.Equal(t, http.StatusForbidden, e.do(t, http.MethodPost, "/gerencia/sincronizar", "fulano", nil, e.csrf("fulano")).Code, "viewer não sincroniza")
+	assert.Equal(t, http.StatusForbidden, e.do(t, http.MethodPost, "/gerencia/sincronizar", "chefe", nil, nil).Code, "sem token CSRF")
+	assert.Zero(t, e.synced)
+	w := e.do(t, http.MethodPost, "/gerencia/sincronizar", "chefe", nil, e.csrf("chefe"))
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), "sincronização enfileirada")
+	assert.Contains(t, e.logs.String(), `"usuario":"chefe"`, "auditoria: quem pediu")
+	e.queued = false
+	w = e.do(t, http.MethodPost, "/api/v1/run/sync", "chefe", nil, map[string]string{"Content-Type": "application/json"})
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), "já há uma sincronização")
+	assert.Equal(t, 2, e.synced)
+}
+
+func TestBotaoSincronizarNoInicioENaGerencia(t *testing.T) {
+	e := newManageEnv(t, true)
+	w := e.do(t, http.MethodGet, "/", "chefe", nil, nil)
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `hx-post="/gerencia/sincronizar"`)
+	w = e.do(t, http.MethodGet, "/gerencia", "chefe", nil, nil)
+	assert.Contains(t, w.Body.String(), "Sincronizar agora")
+	w = e.do(t, http.MethodGet, "/", "fulano", nil, nil)
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.NotContains(t, w.Body.String(), "/gerencia/sincronizar", "viewer não vê o botão")
+}
+
+func TestResumoDaExecucaoComSincronizacao(t *testing.T) {
+	base := `"mudancas":1,"gravadas":1,"nao_gravadas":0,"nao_resolvidos":2`
+	assert.Equal(t, "1 mudanças, 1 gravadas, 0 não gravadas, 2 não resolvidos", summaryText([]byte("{"+base+"}")))
+	got := summaryText([]byte("{" + base + `,"sincronizacao":{"criados":1,"so_librenms":3,"so_netdisco":0,"em_nenhuma":0,"enfileirados":4,"erro":"banco fora"}}`))
+	assert.Equal(t, "1 mudanças, 1 gravadas, 0 não gravadas, 2 não resolvidos; sincronização: 1 criados, 3 só no LibreNMS, 0 só no Netdisco, 0 em nenhuma, 4 enfileirados (falha: banco fora)", got)
 }

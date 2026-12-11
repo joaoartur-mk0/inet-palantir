@@ -372,3 +372,45 @@ func TestTentarDeNovoAntecipaOJobAdiado(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, queued)
 }
+
+func TestR3_SyncRepetidoNaoDuplica(t *testing.T) {
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: &fakeProvisioner{}, RemovalGrace: time.Hour})
+	// Um evento do device 7 já deixou o job na fila (adiado pelo debounce).
+	_, err := c.River.Insert(ctx, ProvisionDeviceArgs{NetBoxID: 7}, &river.InsertOpts{ScheduledAt: time.Now().Add(time.Minute),
+		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}})
+	require.NoError(t, err)
+	n, err := queueProvisions(ctx, c.River, []int{5, 6, 7})
+	require.NoError(t, err)
+	assert.Equal(t, 2, n, "o 7 já estava na fila")
+	n, err = queueProvisions(ctx, c.River, []int{5, 6, 7})
+	require.NoError(t, err)
+	assert.Zero(t, n, "a varredura seguinte não duplica")
+	var total int
+	require.NoError(t, c.pool.QueryRow(ctx, `SELECT count(*) FROM river_job WHERE kind = 'provision_device'`).Scan(&total))
+	assert.Equal(t, 3, total)
+}
+
+func TestR12_SyncRespeitaConcorrencia(t *testing.T) {
+	ctx, c := clienteComProvisionamento(t, &Provisioning{Service: &fakeProvisioner{}, RemovalGrace: time.Hour, Concurrency: 2})
+	_, err := queueProvisions(ctx, c.River, []int{1, 2, 3})
+	require.NoError(t, err)
+	var queues []string
+	rows, err := c.pool.Query(ctx, `SELECT DISTINCT queue FROM river_job WHERE kind = 'provision_device'`)
+	require.NoError(t, err)
+	for rows.Next() {
+		var q string
+		require.NoError(t, rows.Scan(&q))
+		queues = append(queues, q)
+	}
+	require.NoError(t, rows.Err())
+	assert.Equal(t, []string{QueueProvision}, queues, "a fila provision limita quantos rodam juntos (provision.concurrency)")
+}
+
+func TestQueueProvisionsForaDeUmJob(t *testing.T) {
+	n, err := QueueProvisions(t.Context(), []int{1})
+	require.Error(t, err)
+	assert.Zero(t, n)
+	n, err = QueueProvisions(t.Context(), nil)
+	require.NoError(t, err, "sem devices não precisa de cliente")
+	assert.Zero(t, n)
+}

@@ -213,3 +213,33 @@ func TestRetencaoPorGatilhoNaoApagaImportNemLinhasEmUso(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, runs, 4, "import + 2 últimas do reconcile + a que guarda as linhas delas")
 }
+
+func TestR12_VarreduraAutomaticaPulaPendenciaEProvisionamentoRecente(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	db, closeDB, err := openImportStore(ctx, storetest.NewDB(t))
+	require.NoError(t, err)
+	defer closeDB()
+	pg := db.(pgImportStore)
+	_, err = store.Migrate(ctx, pg.pool)
+	require.NoError(t, err)
+	exec := func(sql string) {
+		t.Helper()
+		_, err := pg.pool.Exec(ctx, sql)
+		require.NoError(t, err)
+	}
+	// 1: cadastro recusado (pendência aberta); 2: exceção; 3: resolvida;
+	// 4: discover pedido há 1 h; 5: há 2 dias; 6: só uma remoção recente.
+	exec(`INSERT INTO pending_items (kind, object_key, source, status) VALUES
+		('provision_blocked', 'netbox-device:1', 'provision', 'open'),
+		('provision_failed', 'netbox-device:2', 'provision', 'exception'),
+		('provision_blocked', 'netbox-device:3', 'provision', 'resolved'),
+		('import_vizinho_desconhecido', 'netbox-device:7', 'import', 'open')`)
+	exec(`INSERT INTO provisioning_log (netbox_id, target, action, mode, result, created_at) VALUES
+		(4, 'netdisco', 'discover', 'apply', 'ok', now() - interval '1 hour'),
+		(5, 'librenms', 'ensure', 'dry-run', 'skipped', now() - interval '2 days'),
+		(6, 'librenms', 'remove', 'apply', 'ok', now())`)
+	skip, err := provisionSkips(pg.Queries)(ctx)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []int32{1, 2, 4}, skip)
+}

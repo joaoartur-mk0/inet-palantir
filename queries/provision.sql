@@ -63,3 +63,22 @@ WHERE l.netbox_id = @netbox_id AND l.target = 'netbox' AND l.action = 'removed' 
   AND l.id > coalesce((SELECT max(p.id) FROM provisioning_log p
                        WHERE p.netbox_id = @netbox_id AND p.target = 'netbox'
                          AND p.action = 'decommission' AND p.mode = @mode), 0);
+
+-- name: DevicesWithProvisionPending :many
+-- Devices (netbox_id) com pendência de provisionamento aberta ou marcada
+-- como exceção: a varredura do reconcile agendado não os põe na fila de
+-- novo (M4.9), para não sondar a cada ciclo um device que o LibreNMS
+-- recusou; o Sincronizar do portal e o próximo evento do device tentam.
+SELECT DISTINCT substring(object_key FROM 'netbox-device:([0-9]+)')::int AS netbox_id
+FROM pending_items
+WHERE kind = ANY (@kinds::text[]) AND status IN ('open', 'exception')
+  AND object_key ~ '^netbox-device:[0-9]+$';
+
+-- name: DevicesProvisionedSince :many
+-- Devices com cadastro, reativação ou descoberta pedidos (ou simulados, em
+-- dry-run) desde @since: a varredura do reconcile agendado espera antes de
+-- pedir de novo (M4.9), para um device que a ferramenta não consegue
+-- cadastrar não ser sondado, nem anunciado no Telegram, a cada ciclo.
+SELECT DISTINCT netbox_id FROM provisioning_log
+WHERE target IN ('librenms', 'netdisco') AND action IN ('ensure', 'enable', 'discover')
+  AND created_at >= @since;

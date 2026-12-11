@@ -51,6 +51,67 @@ func (q *Queries) CountRemovedSinceExit(ctx context.Context, arg CountRemovedSin
 	return count, err
 }
 
+const devicesProvisionedSince = `-- name: DevicesProvisionedSince :many
+SELECT DISTINCT netbox_id FROM provisioning_log
+WHERE target IN ('librenms', 'netdisco') AND action IN ('ensure', 'enable', 'discover')
+  AND created_at >= $1
+`
+
+// Devices com cadastro, reativação ou descoberta pedidos (ou simulados, em
+// dry-run) desde @since: a varredura do reconcile agendado espera antes de
+// pedir de novo (M4.9), para um device que a ferramenta não consegue
+// cadastrar não ser sondado, nem anunciado no Telegram, a cada ciclo.
+func (q *Queries) DevicesProvisionedSince(ctx context.Context, since pgtype.Timestamptz) ([]int32, error) {
+	rows, err := q.db.Query(ctx, devicesProvisionedSince, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int32{}
+	for rows.Next() {
+		var netbox_id int32
+		if err := rows.Scan(&netbox_id); err != nil {
+			return nil, err
+		}
+		items = append(items, netbox_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const devicesWithProvisionPending = `-- name: DevicesWithProvisionPending :many
+SELECT DISTINCT substring(object_key FROM 'netbox-device:([0-9]+)')::int AS netbox_id
+FROM pending_items
+WHERE kind = ANY ($1::text[]) AND status IN ('open', 'exception')
+  AND object_key ~ '^netbox-device:[0-9]+$'
+`
+
+// Devices (netbox_id) com pendência de provisionamento aberta ou marcada
+// como exceção: a varredura do reconcile agendado não os põe na fila de
+// novo (M4.9), para não sondar a cada ciclo um device que o LibreNMS
+// recusou; o Sincronizar do portal e o próximo evento do device tentam.
+func (q *Queries) DevicesWithProvisionPending(ctx context.Context, kinds []string) ([]int32, error) {
+	rows, err := q.db.Query(ctx, devicesWithProvisionPending, kinds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int32{}
+	for rows.Next() {
+		var netbox_id int32
+		if err := rows.Scan(&netbox_id); err != nil {
+			return nil, err
+		}
+		items = append(items, netbox_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getDeviceIDMapByNetBoxID = `-- name: GetDeviceIDMapByNetBoxID :one
 SELECT id, kind, canonical_key, netbox_id, librenms_id, netdisco_key, updated_at FROM id_map
 WHERE kind = 'device' AND netbox_id = $1

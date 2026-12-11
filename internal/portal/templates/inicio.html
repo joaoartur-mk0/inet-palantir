@@ -1,5 +1,6 @@
 {{define "content"}}{{with .Data}}
 <h2>Início</h2>
+{{if and $.Approver .Sync}}<p><button hx-post="/gerencia/sincronizar" hx-target="#sincronizar">Sincronizar</button> <span id="sincronizar" class="muted">importa o que as fontes veem e cadastra no LibreNMS e no Netdisco o que falta</span></p>{{end}}
 <div class="indicadores">
 <a class="indicador destaque" href="/pendencias"><span>Pendências abertas</span><b>{{.Open}}</b></a>
 <div class="indicador"><span>Jobs acompanhados</span><b>{{len .Jobs}}</b></div>

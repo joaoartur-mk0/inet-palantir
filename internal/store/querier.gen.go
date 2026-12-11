@@ -31,6 +31,16 @@ type Querier interface {
 	// Linhas de um device numa execução: o próprio device (objeto igual à
 	// chave) e os objetos dele (chave seguida de "|", como interfaces).
 	DeviceImportRows(ctx context.Context, arg DeviceImportRowsParams) ([]ImportRow, error)
+	// Devices com cadastro, reativação ou descoberta pedidos (ou simulados, em
+	// dry-run) desde @since: a varredura do reconcile agendado espera antes de
+	// pedir de novo (M4.9), para um device que a ferramenta não consegue
+	// cadastrar não ser sondado, nem anunciado no Telegram, a cada ciclo.
+	DevicesProvisionedSince(ctx context.Context, since pgtype.Timestamptz) ([]int32, error)
+	// Devices (netbox_id) com pendência de provisionamento aberta ou marcada
+	// como exceção: a varredura do reconcile agendado não os põe na fila de
+	// novo (M4.9), para não sondar a cada ciclo um device que o LibreNMS
+	// recusou; o Sincronizar do portal e o próximo evento do device tentam.
+	DevicesWithProvisionPending(ctx context.Context, kinds []string) ([]int32, error)
 	// A execução mais recente, de um dos @triggers, com as mesmas linhas
 	// (rows_hash); devolve a que guarda as linhas.
 	FindRunWithSameRows(ctx context.Context, arg FindRunWithSameRowsParams) (int64, error)

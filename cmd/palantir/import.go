@@ -237,6 +237,8 @@ type importRun struct {
 	// persistFailed: vínculos, pendências ou findings não foram todos
 	// gravados (apply); fica no resumo da execução.
 	persistFailed bool
+	// sync: o que a varredura do ciclo fez (M4.9); nil sem varredura.
+	sync *syncSummary
 }
 
 // rowsHash identifica o conteúdo das linhas de uma execução (na ordem), para
@@ -268,10 +270,14 @@ func recordRun(ctx context.Context, db importStore, r importRun) (int64, error) 
 	for _, e := range r.failed {
 		failed = append(failed, e.Error())
 	}
-	summary, err := json.Marshal(map[string]any{
+	sum := map[string]any{
 		"mudancas": len(r.res.Plan.Changes), "gravadas": len(r.applied.Applied), "nao_gravadas": len(r.applied.Failed),
 		"nao_resolvidos": len(r.res.Unresolved), "linhas": len(r.res.Rows), "falha_no_banco": r.persistFailed,
-	})
+	}
+	if r.sync != nil {
+		sum["sincronizacao"] = r.sync
+	}
+	summary, err := json.Marshal(sum)
 	if err != nil {
 		return 0, fmt.Errorf("resumo da execução: %w", err)
 	}

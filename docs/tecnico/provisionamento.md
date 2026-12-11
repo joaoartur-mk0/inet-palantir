@@ -4,6 +4,8 @@
 
 O NetBox comanda o LibreNMS e o Netdisco: cada evento de device recebido pelo [webhook](webhook.md) vira um `provision_device`, que lê o estado atual do device no NetBox e nas duas ferramentas, decide pela tabela abaixo e executa. Tudo respeita `modes.provision` (R2): em `dry-run`, nada é enviado, e cada ação fica registrada em `provisioning_log` com `result = skipped`.
 
+Além do webhook, a varredura do fim de cada reconcile (M4.9, [jobs.md](jobs.md#reconcile-05)) põe na fila o `provision_device` dos devices que o Palantir criou no NetBox (o webhook deles é ignorado, R6) e dos devices prontos (R7) que faltam no LibreNMS ou no Netdisco; o botão **Sincronizar** do portal faz o mesmo na hora, inclusive para os devices com pendência de provisionamento.
+
 ## Tabela 3.3
 
 A `docs/concepcao.md` ainda não foi exportada; esta tabela foi aprovada em 2026-11-23 e é a que o código segue (`provision.Decide`, `TestDecideTabela33`, um caso por linha).

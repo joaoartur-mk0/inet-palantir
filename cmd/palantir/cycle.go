@@ -50,6 +50,10 @@ type cycleOpts struct {
 	// portalExtra: cadastro do portal ainda não gravado no banco (o
 	// cadastro em dry-run), somado aos do banco.
 	portalExtra []portalsrc.Device
+	// provision: a varredura do fim do ciclo (M4.9) põe o provision_device
+	// do que falta nas ferramentas na fila; nil sem varredura (comandos
+	// manuais, aprovação).
+	provision queueProvisions
 }
 
 // automaticTriggers são os gatilhos do reconcile do serve: execuções
@@ -252,6 +256,12 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 		linkPortalDevices(linkCtx, db, pending, &cycleResult{res: res, applied: applied, view: view, nb: nb}, clients.netbox.Journal, log)
 		linkCancel()
 	}
+	var synced *syncSummary
+	if opts.provision != nil {
+		syncCtx, syncCancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+		synced = syncDevices(syncCtx, opts.provision, obs, nb, applied, complete, log)
+		syncCancel()
+	}
 	var dbErr error
 	var runID int64
 	if db != nil {
@@ -267,7 +277,7 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 		recCtx, recCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
 		var recErr error
 		runID, recErr = recordRun(recCtx, db, importRun{startedAt: opts.startedAt, mode: opts.mode, devices: opts.devices, failed: failed, res: res, applied: applied,
-			keep: cfg.Import.RetentionRuns, persistFailed: dbErr != nil, trigger: opts.trigger, dedupe: opts.dedupe})
+			keep: cfg.Import.RetentionRuns, persistFailed: dbErr != nil, trigger: opts.trigger, dedupe: opts.dedupe, sync: synced})
 		recCancel()
 		dbErr = errors.Join(dbErr, recErr)
 	}

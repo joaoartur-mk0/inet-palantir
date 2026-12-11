@@ -7,6 +7,10 @@
 <h3>Reconcile</h3>
 {{if .Reconcile}}<p><button hx-post="/gerencia/reconcile" hx-target="#reconcile">Rodar reconcile agora</button> <span id="reconcile"></span></p>
 {{else}}<p class="muted">reconcile desligado neste serviço</p>{{end}}
+<h3>Sincronizar</h3>
+{{if .Sync}}<p class="muted">Importa o que o LibreNMS e o Netdisco veem e leva às duas ferramentas os devices do NetBox que estão em só uma delas (ou em nenhuma), inclusive os que têm pendência de provisionamento. Segue os modos de reconcile e de provisionamento.</p>
+<p><button hx-post="/gerencia/sincronizar" hx-target="#sincronizar">Sincronizar agora</button> <span id="sincronizar"></span></p>
+{{else}}<p class="muted">sincronização desligada neste serviço</p>{{end}}
 <h3>Credenciais</h3>
 {{if .Keys}}{{if .SecretErr}}<p class="erro">{{.SecretErr}}</p>{{end}}
 <div class="rolar"><table><tr><th>Chave</th><th>Estado</th></tr>
