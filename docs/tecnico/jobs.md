@@ -58,7 +58,8 @@ Registrado pelo `serve` (M4.1). Roda o mesmo ciclo do `palantir import` ([cli.md
 | --- | --- | --- |
 | Agendado | a cada `schedules.reconcile` (padrão 2 min, decisão de 2026-11-30), job periódico do River | `reconcile-agendado` |
 | Evento | todo `netbox_event` aceito agenda um ciclo para 2 min depois | `reconcile-evento` |
-| Manual | `palantir reconcile` | `reconcile-manual` |
+| Manual | `palantir reconcile`, ou **Rodar reconcile agora** no portal | `reconcile-manual` |
+| Sincronizar | botão **Sincronizar** do portal (M4.9) | `sincronizar` |
 
 - Um reconcile por vez, ainda por rodar ou rodando (unicidade por estado, sem os argumentos): o agendado e os de evento se juntam, e um ciclo demorado não acumula outros atrás dele.
 - Um evento que chega com um reconcile **rodando** (que pode ter lido o NetBox antes da mudança) ganha um ciclo de acompanhamento (`after` = id desse job), um por ciclo em execução.
@@ -67,6 +68,7 @@ Registrado pelo `serve` (M4.1). Roda o mesmo ciclo do `palantir import` ([cli.md
 - Prazo por ciclo: `reconcile.job_timeout` (padrão 10 min, máximo 1 h, R12).
 - `import`, `reconcile` manual e o job pegam a mesma trava consultiva (classe `IMP`, conexão fora do pool). O job que encontra outro ciclo rodando se adia 30 s (`JobSnooze`, sem gastar tentativa); os comandos manuais esperam a trava até 5 min, conferindo a cada 2 s.
 - As gravações do ciclo no NetBox são do usuário `palantir`: os webhooks que elas geram são ignorados (R6) e não disparam outro reconcile.
+- **Sincronização (M4.9):** ao fim de cada ciclo do job, a varredura põe na fila (`provision`, mesma unicidade do webhook, R3 e R12) o `provision_device` dos devices criados pelo próprio ciclo (o webhook deles é ignorado, R6) e, num ciclo completo (as duas fontes lidas, R11), dos devices do NetBox `active` com os pré-requisitos (R7) que faltam no LibreNMS (pelo `librenms_id` ou, sem ele, pelo IP primário como IP de gerência) ou no Netdisco (pelo `netdisco_ip` ou pelo IP primário, entre os IPs de gerência e de interface). O `provision_device` decide o resto pela tabela 3.3 em `modes.provision` (R2): cadastra no LibreNMS, só grava o `librenms_id` de quem já estava lá, ou pede a descoberta ao Netdisco. O agendado e o de evento pulam os devices com pendência de provisionamento aberta ou em exceção (`provision_blocked`, `provision_failed`...) e os que tiveram cadastro, reativação ou descoberta pedidos (ou simulados, em dry-run) nas últimas 24 h (`provisioning_log`), para não sondar nem anunciar no Telegram a cada ciclo um device que a ferramenta recusou ou não consegue descobrir (R12); o **Sincronizar** do portal inclui todos. Quem grava nas ferramentas é o `provision_device`, no modo `modes.provision`, mesmo com `modes.reconcile` em dry-run: é o modo do provisionamento que decide se o cadastro sai de fato. Um IP primário que o Netdisco vê como IP de interface de outro device (VIP, IP duplicado) conta como presente no Netdisco, como na busca do próprio provisionamento. O gatilho `sincronizar` fica na unicidade do job (`sync`): um reconcile agendado na fila não absorve o pedido. O resumo da execução (`import_runs.summary`, chave `sincronizacao`) traz quantos foram criados, quantos estavam só no LibreNMS, só no Netdisco ou em nenhuma das duas, quantos entraram na fila e a falha ao enfileirar, se houve (o ciclo segue). O `palantir import` e o `palantir reconcile` da linha de comando não varrem.
 
 ## Resumo diário (0.5)
 

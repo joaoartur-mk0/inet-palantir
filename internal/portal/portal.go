@@ -198,7 +198,7 @@ func (h *Handler) inicio(c *gin.Context) {
 		h.fail(c, "as pendências", err)
 		return
 	}
-	h.render(c, "inicio", map[string]any{"Jobs": jobs, "Runs": runs, "Open": len(open)})
+	h.render(c, "inicio", map[string]any{"Jobs": jobs, "Runs": runs, "Open": len(open), "Sync": h.Manage != nil && h.Manage.Sync != nil})
 }
 
 func (h *Handler) execucoes(c *gin.Context) {
@@ -511,7 +511,15 @@ func summaryText(b []byte) string {
 	if json.Unmarshal(b, &m) != nil {
 		return ""
 	}
-	return fmt.Sprintf("%v mudanças, %v gravadas, %v não gravadas, %v não resolvidos", m["mudancas"], m["gravadas"], m["nao_gravadas"], m["nao_resolvidos"])
+	out := fmt.Sprintf("%v mudanças, %v gravadas, %v não gravadas, %v não resolvidos", m["mudancas"], m["gravadas"], m["nao_gravadas"], m["nao_resolvidos"])
+	if sy, ok := m["sincronizacao"].(map[string]any); ok {
+		out += fmt.Sprintf("; sincronização: %v criados, %v só no LibreNMS, %v só no Netdisco, %v em nenhuma, %v enfileirados",
+			sy["criados"], sy["so_librenms"], sy["so_netdisco"], sy["em_nenhuma"], sy["enfileirados"])
+		if e, ok := sy["erro"].(string); ok && e != "" {
+			out += " (falha: " + e + ")"
+		}
+	}
+	return out
 }
 
 // mapSite é o site pedido ao mapa: sem site, todos os POPs quando se pede

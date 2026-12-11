@@ -173,6 +173,23 @@ echo "$run" | grep -Eq "enfileirado|já há um reconcile" && ok "reconcile pelo 
 status=$(curl -s -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/api/v1/status)
 echo "$status" | grep -q '"kind":"reconcile"' && ok "/api/v1/status com o job reconcile" || falha "/api/v1/status: $(echo "$status" | head -c 300)"
 
+# Sincronizar (M4.9): o approver pede pelo portal; o ciclo roda com o
+# gatilho sincronizar e o resumo da execução traz a varredura (o que falta
+# no LibreNMS ou no Netdisco vai para o provision_device, que segue
+# modes.provision). Viewer não sincroniza.
+[ "$(portal -H 'X-Forwarded-User: noc' -X POST -H 'Content-Type: application/json' http://127.0.0.1:8080/api/v1/run/sync)" = 403 ] \
+  && ok "sincronizar recusado ao viewer" || falha "viewer disparou a sincronização"
+sync_ini=$("${psql[@]}" "SELECT now()" 2>/dev/null)
+sync=$(curl -s -H 'X-Forwarded-User: noc-chefe' -X POST -H 'Content-Type: application/json' http://127.0.0.1:8080/api/v1/run/sync)
+echo "$sync" | grep -Eq "enfileirada|já há uma sincronização" && ok "sincronizar pelo portal: $sync" || falha "sincronizar pelo portal: $sync"
+sync_res=""
+for _ in $(seq 1 60); do
+  sync_res=$("${psql[@]}" "SELECT summary->'sincronizacao' FROM import_runs WHERE trigger = 'sincronizar' AND started_at >= '$sync_ini' ORDER BY id DESC LIMIT 1" 2>/dev/null || true)
+  [ -n "$sync_res" ] && break
+  sleep 3
+done
+echo "$sync_res" | grep -q '"enfileirados"' && ok "sincronização concluída: $sync_res" || falha "sincronização sem resumo em 180 s: '$sync_res'"
+
 # Decisões (M4.3): exceção e reabertura de uma pendência; aprovar e
 # tentar de novo só valem para os tipos certos; o formulário lê sites e
 # roles do NetBox local. A aprovação que cria device é coberta pelos

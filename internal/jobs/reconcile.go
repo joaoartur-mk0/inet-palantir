@@ -62,6 +62,10 @@ type ReconcileArgs struct {
 	// pode ter lido o NetBox antes da mudança, então um ciclo de
 	// acompanhamento roda depois (um por ciclo em execução).
 	After int64 `json:"after,omitempty" river:"unique"`
+	// Sync: o ciclo pedido pelo Sincronizar do portal (M4.9), que também
+	// põe na fila os devices com pendência de provisionamento. Fica na
+	// unicidade: um agendado na fila não absorve o pedido.
+	Sync bool `json:"sync,omitempty" river:"unique"`
 }
 
 // Kind é o nome do job no River.
@@ -129,6 +133,21 @@ func (c *Client) EnqueueReconcile(ctx context.Context) (bool, error) {
 	res, err := c.River.Insert(ctx, ReconcileArgs{Trigger: ReconcileManual}, nil)
 	if err != nil {
 		return false, fmt.Errorf("enfileirar reconcile: %w", err)
+	}
+	return !res.UniqueSkippedAsDuplicate, nil
+}
+
+// ReconcileSync é o gatilho do Sincronizar do portal (M4.9).
+const ReconcileSync = "sincronizar"
+
+// EnqueueSync põe na fila o ciclo do Sincronizar do portal (M4.9): o
+// reconcile com a varredura de provisionamento, inclusive dos devices com
+// pendência de provisionamento. Devolve false se já havia um na fila ou
+// rodando.
+func (c *Client) EnqueueSync(ctx context.Context) (bool, error) {
+	res, err := c.River.Insert(ctx, ReconcileArgs{Trigger: ReconcileSync, Sync: true}, nil)
+	if err != nil {
+		return false, fmt.Errorf("enfileirar sincronização: %w", err)
 	}
 	return !res.UniqueSkippedAsDuplicate, nil
 }

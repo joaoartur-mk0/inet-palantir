@@ -117,3 +117,21 @@ func TestEventoComReconcileRodandoGanhaAcompanhamento(t *testing.T) {
 	}, 20*time.Second, 100*time.Millisecond)
 	assert.Equal(t, res.Job.ID, after, "ciclo de acompanhamento depois do que está rodando")
 }
+
+func TestSincronizarNaoEAbsorvidoPeloAgendado(t *testing.T) {
+	rec := &fakeReconciler{}
+	ctx, c := clienteComReconcile(t, &Reconciling{Service: rec})
+	// Um reconcile agendado já está na fila.
+	_, err := c.River.Insert(ctx, ReconcileArgs{Trigger: ReconcileScheduled}, &river.InsertOpts{ScheduledAt: time.Now().Add(time.Hour)})
+	require.NoError(t, err)
+	queued, err := c.EnqueueSync(ctx)
+	require.NoError(t, err)
+	assert.True(t, queued, "o pedido do portal não se perde no agendado")
+	queued, err = c.EnqueueSync(ctx)
+	require.NoError(t, err)
+	assert.False(t, queued, "uma sincronização por vez")
+	require.NoError(t, c.Start(ctx))
+	t.Cleanup(func() { _ = c.Stop(context.WithoutCancel(ctx)) })
+	require.Eventually(t, func() bool { return len(rec.calls()) == 1 }, 20*time.Second, 100*time.Millisecond)
+	assert.Equal(t, []string{ReconcileSync}, rec.calls())
+}

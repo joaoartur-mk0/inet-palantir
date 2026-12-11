@@ -19,6 +19,14 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ### Funcionalidades
 
+- Sincronizar (M4.9): todo ciclo do reconcile leva ao LibreNMS e ao Netdisco
+  os devices do NetBox prontos (R7) que faltam numa das ferramentas e os que
+  o próprio ciclo criou, cujo webhook é ignorado (R6) e que antes nunca eram
+  provisionados. Botão Sincronizar no portal (início e gerência, approver)
+  roda o ciclo na hora e tenta de novo também os devices com pendência de
+  provisionamento. O resumo da execução mostra o que faltava e o que entrou
+  na fila.
+
 - Caminhos de VLAN a partir dos dados SNMP (`internal/vlanpath`): origem pelo
   IP em interface de VLAN ou declarada em `vlanpath.origins`, saltos pelos
   links que carregam a VLAN e status `complete`, `partial`, `broken`,
