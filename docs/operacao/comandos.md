@@ -11,7 +11,7 @@ Duas famílias de comando:
 
 ## Make
 
-Pré-requisito: Go 1.26 no `PATH` (o `go.mod` fixa `toolchain go1.26.11`; com `GOTOOLCHAIN=auto` o Go baixa essa versão sozinho). Os alvos de Docker exigem Docker ou Podman com `docker compose`.
+Pré-requisito: Go 1.26 no `PATH` (o `go.mod` fixa `toolchain go1.26.12`; com `GOTOOLCHAIN=auto` o Go baixa essa versão sozinho). Os alvos de Docker exigem Docker ou Podman com `docker compose`.
 
 ### Build, testes e qualidade
 

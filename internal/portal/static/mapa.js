@@ -1,7 +1,7 @@
 // Tela de topologia L2 do portal. Lê /api/v1/map e desenha com Cytoscape:
 // devices agrupados pela role do NetBox, enlaces coloridos pelo estado,
-// filtros por role e por estado, busca, painel de inspeção e destaque de
-// VLAN. Nomes vindos dos equipamentos entram só por textContent, nunca como
+// filtros por role e por estado, busca, painel de inspeção (com o detalhe
+// do device de /api/v1/map/device) e destaque de VLAN. Nomes vindos dos equipamentos entram só por textContent, nunca como
 // HTML.
 (function () {
   'use strict';
@@ -19,7 +19,11 @@
   var KEY_GROUP = 'palantir-mapa-agrupar';
   var inspetor = document.getElementById('inspetor');
   var filter = {role: null, state: null, q: ''};
+  var NODE_H = 44;
   var cy, roles = [], roleColor = {}, mapData = null;
+  // Detalhe dos devices já buscados (a foto não muda enquanto a página
+  // está aberta) e o device que o painel mostra agora.
+  var details = {}, shown = null;
 
   // ---------- utilidades ----------
   function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
@@ -56,8 +60,9 @@
     var font = 'Poppins, system-ui, sans-serif';
     var s = [
       {selector: 'node', style: {
-        'shape': 'round-rectangle', 'width': 'data(w)', 'height': 34, 'label': 'data(label)',
+        'shape': 'round-rectangle', 'width': 'data(w)', 'height': NODE_H, 'label': 'data(label)',
         'font-family': font, 'font-size': 11, 'font-weight': 600, 'color': css('--text'),
+        'text-wrap': 'wrap', 'line-height': 1.3,
         'text-valign': 'center', 'text-halign': 'center', 'background-color': css('--no-bg'),
         'border-width': 2, 'border-color': 'data(color)', 'corner-radius': 9}},
       {selector: 'node:parent', style: {
@@ -102,8 +107,11 @@
     if (grouped) { els = groupNodes(); }
     mapData.edges.forEach(function (e) { if (vlan && carries(e)) { inVLAN[e.source] = inVLAN[e.target] = true; } });
     mapData.nodes.forEach(function (n) {
-      var d = {id: n.id, label: n.id, role: n.role || '', site: n.site || '', platform: n.platform || '',
-        foreign: !!n.foreign, color: colorOf(n.role || ''), w: Math.max(96, n.id.length * 7 + 28)};
+      // Caixa com o nome e, embaixo, o IP de gerência.
+      var ip = n.ip || '';
+      var d = {id: n.id, label: ip ? n.id + '\n' + ip : n.id, ip: ip, role: n.role || '', site: n.site || '',
+        platform: n.platform || '', foreign: !!n.foreign, color: colorOf(n.role || ''),
+        w: Math.max(96, Math.max(n.id.length, ip.length) * 7 + 28)};
       if (grouped && !n.foreign) { d.parent = GROUP + (n.role || ''); }
       els.push({group: 'nodes', data: d, classes: (n.foreign ? 'foreign' : '') + (vlan && !inVLAN[n.id] ? ' fora-vlan' : '')});
     });
@@ -122,7 +130,7 @@
   // outros POPs ficam numa fileira própria embaixo. O cose embaralha blocos
   // compostos e os sobrepõe.
   function gridPositions() {
-    var GAP_X = 14, GAP_Y = 22, CELL_H = 34, PAD = 22, HEAD = 26, BLOCK_GAP = 56, ROW_MAX = 1500;
+    var GAP_X = 14, GAP_Y = 22, CELL_H = NODE_H, PAD = 22, HEAD = 26, BLOCK_GAP = 56, ROW_MAX = 1500;
     var pos = {}, blocks = [];
     var byRole = {};
     var foreign = [];
@@ -195,7 +203,7 @@
   function nodeMatch(n) {
     if (filter.role !== null && n.data('role') !== filter.role) { return false; }
     if (filter.q) {
-      var hay = [n.id(), n.data('role'), n.data('platform'), n.data('site')].join(' ').toLowerCase();
+      var hay = [n.id(), n.data('ip'), n.data('role'), n.data('platform'), n.data('site')].join(' ').toLowerCase();
       if (hay.indexOf(filter.q) < 0) { return false; }
     }
     return true;
@@ -310,6 +318,7 @@
 
   function showSummary() {
     clear(inspetor);
+    shown = null;
     inspetor.appendChild(el('h3', '', 'Resumo'));
     inspetor.appendChild(dl([
       ['POP', site === '*' ? 'todos os POPs' : site],
@@ -338,21 +347,154 @@
     inspetor.appendChild(el('p', 'muted', 'Nós tracejados e esmaecidos são de outros POPs. Clique num device ou enlace para ver os detalhes.'));
   }
 
+  var DASH = '—';
+  function orDash(v) { return v === '' || v === null || v === undefined ? DASH : v; }
+  // dlAll mostra todas as linhas: o que falta aparece como "—".
+  function dlAll(rows) {
+    var d = el('dl');
+    rows.forEach(function (r) {
+      d.appendChild(el('dt', '', r[0]));
+      var v = orDash(r[1]);
+      d.appendChild(el('dd', v === DASH ? 'muted' : (r[2] || ''), v));
+    });
+    return d;
+  }
+  function speed(mbps) {
+    if (!mbps) { return ''; }
+    if (mbps >= 1000) { return (mbps / 1000) + 'G'; }
+    return mbps + 'M';
+  }
+  function portStatus(p) {
+    if (p.admin_up === false) { return el('span', 'selo', 'desativada'); }
+    if (p.oper_up === true) { return el('span', 'selo ok', 'up'); }
+    if (p.oper_up === false) { return el('span', 'selo erro', 'down'); }
+    return el('span', 'selo', '?');
+  }
+  function portVLANs(p) {
+    var parts = [];
+    if (p.mode) { parts.push(p.mode); }
+    if (p.native) { parts.push('nativa ' + p.native); }
+    if ((p.tagged || []).length) { parts.push('tag ' + p.tagged.join(',')); }
+    return parts.join(' · ');
+  }
+
+  function vlanChips(list) {
+    var box = el('div', 'chips');
+    list.forEach(function (v) {
+      var a = el('a', 'chip', v.id);
+      a.href = '/vlans/' + encodeURIComponent(v.id);
+      if (v.name) { a.title = v.name; a.appendChild(el('small', '', v.name)); }
+      box.appendChild(a);
+    });
+    return box;
+  }
+
+  function interfacesTable(list) {
+    var wrap = el('div', 'interfaces');
+    var input = null;
+    if (list.length > 12) {
+      input = el('input', 'filtro-if');
+      input.type = 'search';
+      input.placeholder = 'Filtrar interfaces…';
+      input.setAttribute('aria-label', 'Filtrar interfaces');
+      wrap.appendChild(input);
+    }
+    var t = el('table', 'tabela-if'), head = el('tr');
+    ['Interface', 'Estado', 'Vel.', 'Modo / VLANs'].forEach(function (h) { head.appendChild(el('th', '', h)); });
+    var thead = el('thead');
+    thead.appendChild(head);
+    t.appendChild(thead);
+    var body = el('tbody');
+    list.forEach(function (p) {
+      var tr = el('tr');
+      var name = el('td', 'porta', p.name);
+      if (p.description) { name.appendChild(el('small', 'desc', p.description)); }
+      tr.appendChild(name);
+      var st = el('td');
+      st.appendChild(portStatus(p));
+      tr.appendChild(st);
+      tr.appendChild(el('td', 'porta', speed(p.speed_mbps)));
+      tr.appendChild(el('td', 'porta', portVLANs(p)));
+      tr.dataset.busca = [p.name, p.description, p.mode, p.native, (p.tagged || []).join(' ')].join(' ').toLowerCase();
+      body.appendChild(tr);
+    });
+    t.appendChild(body);
+    wrap.appendChild(t);
+    if (input) {
+      input.addEventListener('input', function () {
+        var q = input.value.trim().toLowerCase();
+        body.querySelectorAll('tr').forEach(function (tr) { tr.hidden = q !== '' && tr.dataset.busca.indexOf(q) < 0; });
+      });
+    }
+    return wrap;
+  }
+
+  // fillDetail completa o painel com o que a foto guarda do device.
+  function fillDetail(n, slot, d) {
+    clear(slot);
+    slot.appendChild(dlAll([
+      ['IP', d.ip || n.data('ip'), 'porta'],
+      ['MAC', d.mac, 'porta'],
+      ['Fabricante', d.vendor],
+      ['Role', n.data('role')],
+      ['Modelo', d.model],
+      ['POP', n.data('site') + (n.data('foreign') ? ' (outro POP)' : '')],
+      ['Platform', n.data('platform')],
+      ['Enlaces', n.connectedEdges().length]
+    ]));
+    var vlans = d.vlans || [];
+    slot.appendChild(el('h4', '', 'VLANs · ' + (d.all_vlans ? 'todas' : vlans.length)));
+    if (d.all_vlans) {
+      // Porta que aceita todas: a lista mostra só as que as portas citam.
+      slot.appendChild(el('p', 'muted', 'Uma porta aceita todas as VLANs (tagged-all).'));
+    }
+    if (vlans.length) { slot.appendChild(vlanChips(vlans)); }
+    else if (!d.all_vlans) { slot.appendChild(el('p', 'muted', 'nenhuma VLAN observada')); }
+    var ifs = d.interfaces || [];
+    slot.appendChild(el('h4', '', 'Interfaces · ' + ifs.length));
+    slot.appendChild(ifs.length ? interfacesTable(ifs) : el('p', 'muted', 'nenhuma interface observada'));
+  }
+
+  // loadDetail busca o detalhe na mesma foto do mapa aberto (foto=): se a
+  // foto mudou, o servidor responde 409 e o painel pede para recarregar.
+  // Só o detalhe encontrado fica guardado.
+  function loadDetail(name) {
+    if (details[name]) { return Promise.resolve(details[name]); }
+    var url = '/api/v1/map/device?nome=' + encodeURIComponent(name);
+    if (mapData.takenAt) { url += '&foto=' + encodeURIComponent(mapData.takenAt); }
+    return fetch(url, {credentials: 'same-origin'})
+      .then(function (r) {
+        if (r.status === 404) { return {}; }
+        if (r.status === 409) {
+          return r.json().then(function (b) { throw new Error(b.message || 'a topologia mudou: recarregue a página'); });
+        }
+        if (!r.ok) { throw new Error('HTTP ' + r.status); }
+        return r.json().then(function (d) { details[name] = d; return d; });
+      });
+  }
+
   function showNode(n) {
     clear(inspetor);
+    shown = n.id();
     var cab = el('div', 'cab'), ic = el('span', 'icone', roleName(n.data('role')).slice(0, 2).toUpperCase());
     ic.style.background = n.data('color');
     cab.appendChild(ic);
     var t = el('div');
     t.appendChild(el('h3', '', n.id()));
-    t.appendChild(el('span', 'muted', roleName(n.data('role'))));
+    t.appendChild(el('span', 'muted porta', n.data('ip') || roleName(n.data('role'))));
     cab.appendChild(t);
     inspetor.appendChild(cab);
-    inspetor.appendChild(dl([
+    var slot = el('div', 'detalhe');
+    // Enquanto o detalhe não chega, o que o mapa já sabe.
+    slot.appendChild(dl([
+      ['IP', n.data('ip'), 'porta'],
+      ['Role', n.data('role')],
       ['POP', n.data('site') + (n.data('foreign') ? ' (outro POP)' : '')],
       ['Platform', n.data('platform')],
       ['Enlaces', n.connectedEdges().length]
     ]));
+    slot.appendChild(el('p', 'muted', 'Carregando o detalhe…'));
+    inspetor.appendChild(slot);
     var acoes = el('div', 'acoes'), a = el('a', 'botao', 'Abrir página do equipamento');
     a.href = '/equipamento?nome=' + encodeURIComponent(n.id());
     acoes.appendChild(a);
@@ -373,10 +515,18 @@
       });
       inspetor.appendChild(ul);
     }
+    loadDetail(n.id())
+      .then(function (d) { if (shown === n.id()) { fillDetail(n, slot, d); } })
+      .catch(function (err) {
+        if (shown !== n.id()) { return; }
+        var p = slot.querySelector('p.muted');
+        if (p) { p.className = 'erro'; p.textContent = 'Não foi possível carregar o detalhe: ' + err.message; }
+      });
   }
 
   function showEdge(e) {
     clear(inspetor);
+    shown = null;
     inspetor.appendChild(el('h3', '', e.data('wireless') ? 'Enlace sem fio' : 'Enlace'));
     inspetor.appendChild(stateSelo(e.data('state')));
     var cable = e.data('cable') ? (e.data('wireless') ? 'wireless link #' : 'cabo #') + e.data('cable') + ' no NetBox' : 'sem conexão no NetBox';
@@ -413,7 +563,7 @@
 
   // ---------- início ----------
   function start(m) {
-    mapData = {nodes: m.nodes || [], edges: m.edges || []};
+    mapData = {nodes: m.nodes || [], edges: m.edges || [], takenAt: m.taken_at || ''};
     var seen = {};
     mapData.nodes.forEach(function (n) { seen[n.role || ''] = true; });
     roles = Object.keys(seen).sort(function (a, b) { return (a === '') - (b === '') || a.localeCompare(b); });

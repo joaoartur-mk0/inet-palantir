@@ -744,3 +744,95 @@ func TestJoinReasons(t *testing.T) {
 	assert.Equal(t, "b", joinReasons("", "b"))
 	assert.Equal(t, "a", joinReasons("a", " "))
 }
+
+func TestR9_VizinhoDesconhecidoVaiParaPendencias(t *testing.T) {
+	view, nb := scenario()
+	view.Interfaces = append(view.Interfaces, model.Interface{Device: "dev-06", Name: "GigabitEthernet0/0/48", Type: "ethernetCsmacd"})
+	view.Links = append(view.Links,
+		// A OLT anuncia o sysName padrão e nenhuma fonte a resolveu.
+		model.Link{A: model.IfRef{Device: "ZXAN", Interface: "xgei_1/20/1"}, B: model.IfRef{Device: "dev-06", Interface: "GigabitEthernet0/0/48"},
+			Source: model.LinkLLDP, RemoteIDs: []string{"02:00:00:00:00:33", "10.0.100.3"}},
+		// Vizinho observado, mas sem site (já tem a própria pendência).
+		model.Link{A: model.IfRef{Device: "DEV-99", Interface: "GigabitEthernet0/0/1"}, B: model.IfRef{Device: "RB-CENTRO-01", Interface: "ether1"}})
+
+	res := Build(view, nb, testRules(t))
+
+	key := "SW-NORTE-01|GigabitEthernet0/0/48~ZXAN|xgei_1/20/1"
+	require.True(t, hasUnresolved(res, UnresolvedUnknownNeighbor, key), "%+v", res.Unresolved)
+	i := slices.IndexFunc(res.Unresolved, func(u Unresolved) bool { return u.Key == key })
+	for _, want := range []string{"ZXAN", "xgei_1/20/1", "02:00:00:00:00:33", "10.0.100.3", "lldp"} {
+		assert.Contains(t, res.Unresolved[i].Detail, want)
+	}
+	assert.True(t, slices.ContainsFunc(res.Rows, func(r Row) bool { return r.Sheet == SheetUnresolved && r.Object == key }))
+	for _, u := range res.Unresolved {
+		assert.NotContains(t, u.Key, "DEV-99|GigabitEthernet0/0/1~", "device observado não é vizinho desconhecido")
+	}
+}
+
+func TestR9_PortaDoVizinhoInexistenteVaiParaPendencias(t *testing.T) {
+	view, nb := scenario()
+	view.Interfaces = append(view.Interfaces, model.Interface{Device: "RB-CENTRO-01", Name: "ether2", Type: "ethernetCsmacd"})
+	// O switch existe, mas a porta anunciada não (nome LLDP diferente).
+	view.Links = append(view.Links, model.Link{A: model.IfRef{Device: "RB-CENTRO-01", Interface: "ether2"},
+		B: model.IfRef{Device: "dev-06", Interface: "XGigabitEthernet0/0/9"}, Source: model.LinkLLDP})
+
+	res := Build(view, nb, testRules(t))
+
+	key := "RB-CENTRO-01|ether2~SW-NORTE-01|XGigabitEthernet0/0/9"
+	require.True(t, hasUnresolved(res, UnresolvedNeighborPort, key), "%+v", res.Unresolved)
+	for _, c := range res.Plan.Changes {
+		assert.False(t, c.Kind == model.KindCable && c.Key == key, "porta inexistente não vira cabo")
+	}
+}
+
+func TestR3_PendenciaDeVizinhoNaoDuplica(t *testing.T) {
+	build := func() *Result {
+		view, nb := scenario()
+		view.Interfaces = append(view.Interfaces, model.Interface{Device: "dev-06", Name: "GigabitEthernet0/0/48"})
+		// Rodar de novo dá a mesma pendência, uma só, com a mesma chave.
+		view.Links = append(view.Links,
+			model.Link{A: model.IfRef{Device: "dev-06", Interface: "GigabitEthernet0/0/48"}, B: model.IfRef{Device: "ZXAN", Interface: "xgei_1/20/1"},
+				RemoteIDs: []string{"10.0.100.3"}})
+		return Build(view, nb, testRules(t))
+	}
+	a, b := build(), build()
+	assert.Equal(t, a.Unresolved, b.Unresolved)
+	n := 0
+	for _, u := range a.Unresolved {
+		if u.Kind == UnresolvedUnknownNeighbor {
+			n++
+		}
+	}
+	assert.Equal(t, 1, n)
+}
+
+func TestVizinhoSemPendenciaFalsa(t *testing.T) {
+	view, nb := scenario()
+	nb.Devices = append(nb.Devices, model.Device{Name: "SW-ACESSO-09", Site: "POP-NORTE", Role: "SW", IDs: model.ExternalIDs{NetBox: 9}})
+	nb.Interfaces = append(nb.Interfaces, model.Interface{Device: "SW-NORTE-01", Name: "GigabitEthernet0/0/47", NetBoxID: 75})
+	view.Interfaces = append(view.Interfaces,
+		model.Interface{Device: "dev-06", Name: "GigabitEthernet0/0/48"},
+		model.Interface{Device: "RB-CENTRO-01", Name: "ether3"},
+		model.Interface{Device: "RB-CENTRO-01", Name: "ether4"})
+	view.Links = append(view.Links,
+		// Device do NetBox que nenhuma fonte observa: não é desconhecido.
+		model.Link{A: model.IfRef{Device: "dev-06", Interface: "GigabitEthernet0/0/48"}, B: model.IfRef{Device: "sw-acesso-09", Interface: "ge1"}},
+		// Vizinho conhecido sem porta anunciada: nada a conferir.
+		model.Link{A: model.IfRef{Device: "RB-CENTRO-01", Interface: "ether3"}, B: model.IfRef{Device: "dev-06"}},
+		// Porta cadastrada no NetBox, só não observada.
+		model.Link{A: model.IfRef{Device: "RB-CENTRO-01", Interface: "ether4"}, B: model.IfRef{Device: "dev-06", Interface: "GigabitEthernet0/0/47"}})
+
+	for name, res := range map[string]*Result{"completa": Build(view, nb, testRules(t)), "parcial": BuildPartial(view, nb, testRules(t))} {
+		for _, u := range res.Unresolved {
+			assert.NotContains(t, []string{UnresolvedUnknownNeighbor, UnresolvedNeighborPort}, u.Kind, "%s: %+v", name, u)
+		}
+	}
+
+	// Na importação parcial, o vizinho fora do escopo não vira pendência.
+	view2, nb2 := scenario()
+	view2.Interfaces = append(view2.Interfaces, model.Interface{Device: "dev-06", Name: "GigabitEthernet0/0/48"})
+	view2.Links = append(view2.Links, model.Link{A: model.IfRef{Device: "dev-06", Interface: "GigabitEthernet0/0/48"}, B: model.IfRef{Device: "ZXAN", Interface: "x"}})
+	for _, u := range BuildPartial(view2, nb2, testRules(t)).Unresolved {
+		assert.NotEqual(t, UnresolvedUnknownNeighbor, u.Kind)
+	}
+}

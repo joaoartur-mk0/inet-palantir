@@ -12,13 +12,14 @@ import (
 )
 
 const latestTopologySnapshot = `-- name: LatestTopologySnapshot :one
-SELECT taken_at, payload FROM observed_snapshots
+SELECT id, taken_at, payload FROM observed_snapshots
 WHERE source = 'topologia'
 ORDER BY taken_at DESC, id DESC
 LIMIT 1
 `
 
 type LatestTopologySnapshotRow struct {
+	ID      int64
 	TakenAt pgtype.Timestamptz
 	Payload []byte
 }
@@ -26,8 +27,24 @@ type LatestTopologySnapshotRow struct {
 func (q *Queries) LatestTopologySnapshot(ctx context.Context) (LatestTopologySnapshotRow, error) {
 	row := q.db.QueryRow(ctx, latestTopologySnapshot)
 	var i LatestTopologySnapshotRow
-	err := row.Scan(&i.TakenAt, &i.Payload)
+	err := row.Scan(&i.ID, &i.TakenAt, &i.Payload)
 	return i, err
+}
+
+const latestTopologySnapshotID = `-- name: LatestTopologySnapshotID :one
+SELECT id FROM observed_snapshots
+WHERE source = 'topologia'
+ORDER BY taken_at DESC, id DESC
+LIMIT 1
+`
+
+// Só o id da foto mais recente: o portal guarda a foto já lida e só a lê de
+// novo quando o id muda.
+func (q *Queries) LatestTopologySnapshotID(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, latestTopologySnapshotID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const replaceTopologySnapshot = `-- name: ReplaceTopologySnapshot :exec

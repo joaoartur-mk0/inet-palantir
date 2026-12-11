@@ -20,6 +20,9 @@ func TestFotoDaTopologiaGuardaSoAUltima(t *testing.T) {
 	got, err := q.LatestTopologySnapshot(ctx)
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"devices":[{"name":"B"}]}`, string(got.Payload))
+	id, err := q.LatestTopologySnapshotID(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, got.ID, id)
 	var n int
 	require.NoError(t, pool.QueryRow(ctx, "SELECT count(*) FROM observed_snapshots WHERE source = 'topologia'").Scan(&n))
 	assert.Equal(t, 1, n, "o banco não cresce a cada ciclo")

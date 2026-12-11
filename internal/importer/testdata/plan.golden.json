@@ -44870,6 +44870,116 @@
       "Action": "não resolvido"
     },
     {
+      "Sheet": "nao_resolvidos",
+      "Object": "DEV-12|gigabit-ethernet-1/1/1~DEV-22|GigabitEthernet0/0/1",
+      "Field": "import_vizinho_desconhecido",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "a porta gigabit-ethernet-1/1/1 de DEV-12 vê o vizinho DEV-22 (porta GigabitEthernet0/0/1) via lldp, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo",
+      "Reason": "",
+      "Action": "não resolvido"
+    },
+    {
+      "Sheet": "nao_resolvidos",
+      "Object": "DEV-12|gigabit-ethernet-1/1/2~DEV-22|GigabitEthernet0/0/23",
+      "Field": "import_vizinho_desconhecido",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "a porta gigabit-ethernet-1/1/2 de DEV-12 vê o vizinho DEV-22 (porta GigabitEthernet0/0/23) via lldp, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo",
+      "Reason": "",
+      "Action": "não resolvido"
+    },
+    {
+      "Sheet": "nao_resolvidos",
+      "Object": "DEV-12|gigabit-ethernet-1/1/5~DEV-22|GigabitEthernet0/0/25",
+      "Field": "import_vizinho_desconhecido",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "a porta gigabit-ethernet-1/1/5 de DEV-12 vê o vizinho DEV-22 (porta GigabitEthernet0/0/25) via lldp, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo",
+      "Reason": "",
+      "Action": "não resolvido"
+    },
+    {
+      "Sheet": "nao_resolvidos",
+      "Object": "DEV-12|ten-gigabit-ethernet-1/1/1~DEV-20|XGigabitEthernet0/0/3",
+      "Field": "import_vizinho_desconhecido",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "a porta ten-gigabit-ethernet-1/1/1 de DEV-12 vê o vizinho DEV-20 (porta XGigabitEthernet0/0/3) via lldp, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo",
+      "Reason": "",
+      "Action": "não resolvido"
+    },
+    {
+      "Sheet": "nao_resolvidos",
+      "Object": "DEV-12|ten-gigabit-ethernet-1/1/4~DEV-21|xgei_1/20/1",
+      "Field": "import_vizinho_desconhecido",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "a porta ten-gigabit-ethernet-1/1/4 de DEV-12 vê o vizinho DEV-21 (porta xgei_1/20/1) via lldp, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo",
+      "Reason": "",
+      "Action": "não resolvido"
+    },
+    {
+      "Sheet": "nao_resolvidos",
+      "Object": "DEV-23|ether10~198.18.3.1|ether4",
+      "Field": "import_vizinho_desconhecido",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "a porta ether10 de DEV-23 vê o vizinho 198.18.3.1 (porta ether4) via LLDP/CDP; também anunciou 02:00:00:00:00:0c, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo",
+      "Reason": "",
+      "Action": "não resolvido"
+    },
+    {
+      "Sheet": "nao_resolvidos",
+      "Object": "DEV-23|ether1~198.18.2.1|",
+      "Field": "import_vizinho_desconhecido",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "a porta ether1 de DEV-23 vê o vizinho 198.18.2.1 (porta -) via LLDP/CDP; também anunciou 02:00:00:00:00:12, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo",
+      "Reason": "",
+      "Action": "não resolvido"
+    },
+    {
+      "Sheet": "nao_resolvidos",
+      "Object": "DEV-23|sfp1~198.18.4.132|XGigabitEthernet0/0/3",
+      "Field": "import_vizinho_desconhecido",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "a porta sfp1 de DEV-23 vê o vizinho 198.18.4.132 (porta XGigabitEthernet0/0/3) via LLDP/CDP; também anunciou 02:00:00:00:00:13, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo",
+      "Reason": "",
+      "Action": "não resolvido"
+    },
+    {
+      "Sheet": "nao_resolvidos",
+      "Object": "DEV-23|vlan-300~198.18.1.90|if-1",
+      "Field": "import_vizinho_desconhecido",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "a porta vlan-300 de DEV-23 vê o vizinho 198.18.1.90 (porta if-1) via LLDP/CDP; também anunciou 02:00:00:00:00:0c, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo",
+      "Reason": "",
+      "Action": "não resolvido"
+    },
+    {
+      "Sheet": "nao_resolvidos",
+      "Object": "DEV-23|vpls-300~198.18.1.89|if-1",
+      "Field": "import_vizinho_desconhecido",
+      "NetBox": "",
+      "Netdisco": "",
+      "LibreNMS": "",
+      "Chosen": "a porta vpls-300 de DEV-23 vê o vizinho 198.18.1.89 (porta if-1) via LLDP/CDP; também anunciou 02:00:00:00:00:0e, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo",
+      "Reason": "",
+      "Action": "não resolvido"
+    },
+    {
       "Sheet": "vlans",
       "Object": "1",
       "Field": "name",
@@ -48912,6 +49022,56 @@
       "Kind": "import_sem_site",
       "Key": "DEV-04",
       "Detail": "nenhuma regra de import.sites casa com o nome ou o IP 192.0.2.6"
+    },
+    {
+      "Kind": "import_vizinho_desconhecido",
+      "Key": "DEV-12|gigabit-ethernet-1/1/1~DEV-22|GigabitEthernet0/0/1",
+      "Detail": "a porta gigabit-ethernet-1/1/1 de DEV-12 vê o vizinho DEV-22 (porta GigabitEthernet0/0/1) via lldp, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo"
+    },
+    {
+      "Kind": "import_vizinho_desconhecido",
+      "Key": "DEV-12|gigabit-ethernet-1/1/2~DEV-22|GigabitEthernet0/0/23",
+      "Detail": "a porta gigabit-ethernet-1/1/2 de DEV-12 vê o vizinho DEV-22 (porta GigabitEthernet0/0/23) via lldp, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo"
+    },
+    {
+      "Kind": "import_vizinho_desconhecido",
+      "Key": "DEV-12|gigabit-ethernet-1/1/5~DEV-22|GigabitEthernet0/0/25",
+      "Detail": "a porta gigabit-ethernet-1/1/5 de DEV-12 vê o vizinho DEV-22 (porta GigabitEthernet0/0/25) via lldp, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo"
+    },
+    {
+      "Kind": "import_vizinho_desconhecido",
+      "Key": "DEV-12|ten-gigabit-ethernet-1/1/1~DEV-20|XGigabitEthernet0/0/3",
+      "Detail": "a porta ten-gigabit-ethernet-1/1/1 de DEV-12 vê o vizinho DEV-20 (porta XGigabitEthernet0/0/3) via lldp, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo"
+    },
+    {
+      "Kind": "import_vizinho_desconhecido",
+      "Key": "DEV-12|ten-gigabit-ethernet-1/1/4~DEV-21|xgei_1/20/1",
+      "Detail": "a porta ten-gigabit-ethernet-1/1/4 de DEV-12 vê o vizinho DEV-21 (porta xgei_1/20/1) via lldp, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo"
+    },
+    {
+      "Kind": "import_vizinho_desconhecido",
+      "Key": "DEV-23|ether10~198.18.3.1|ether4",
+      "Detail": "a porta ether10 de DEV-23 vê o vizinho 198.18.3.1 (porta ether4) via LLDP/CDP; também anunciou 02:00:00:00:00:0c, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo"
+    },
+    {
+      "Kind": "import_vizinho_desconhecido",
+      "Key": "DEV-23|ether1~198.18.2.1|",
+      "Detail": "a porta ether1 de DEV-23 vê o vizinho 198.18.2.1 (porta -) via LLDP/CDP; também anunciou 02:00:00:00:00:12, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo"
+    },
+    {
+      "Kind": "import_vizinho_desconhecido",
+      "Key": "DEV-23|sfp1~198.18.4.132|XGigabitEthernet0/0/3",
+      "Detail": "a porta sfp1 de DEV-23 vê o vizinho 198.18.4.132 (porta XGigabitEthernet0/0/3) via LLDP/CDP; também anunciou 02:00:00:00:00:13, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo"
+    },
+    {
+      "Kind": "import_vizinho_desconhecido",
+      "Key": "DEV-23|vlan-300~198.18.1.90|if-1",
+      "Detail": "a porta vlan-300 de DEV-23 vê o vizinho 198.18.1.90 (porta if-1) via LLDP/CDP; também anunciou 02:00:00:00:00:0c, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo"
+    },
+    {
+      "Kind": "import_vizinho_desconhecido",
+      "Key": "DEV-23|vpls-300~198.18.1.89|if-1",
+      "Detail": "a porta vpls-300 de DEV-23 vê o vizinho 198.18.1.89 (porta if-1) via LLDP/CDP; também anunciou 02:00:00:00:00:0e, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo"
     }
   ],
   "Devices": {

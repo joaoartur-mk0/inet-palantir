@@ -22,6 +22,40 @@ type Device struct {
 	Platform string `json:"platform,omitempty"`
 	Status   string `json:"status,omitempty"`
 	NetBoxID int    `json:"netbox_id,omitempty"`
+	// Detalhe para o painel do portal (fotos antigas não têm): IP de
+	// gerência, modelo e fabricante do NetBox (o observado quando o NetBox
+	// não informa), MAC do chassi, VLANs e interfaces observadas.
+	IP     string    `json:"ip,omitempty"`
+	MAC    string    `json:"mac,omitempty"`
+	Vendor string    `json:"vendor,omitempty"`
+	Model  string    `json:"model,omitempty"`
+	VLANs  []VLANRef `json:"vlans,omitempty"`
+	// AllVLANs: sem tabela de VLANs do device, alguma porta aceita todas
+	// (tagged-all); VLANs lista só as que as portas citam.
+	AllVLANs   bool        `json:"all_vlans,omitempty"`
+	Interfaces []Interface `json:"interfaces,omitempty"`
+}
+
+// VLANRef é uma VLAN do device (VID e, quando o device informa, o nome).
+type VLANRef struct {
+	ID   uint16 `json:"id"`
+	Name string `json:"name,omitempty"`
+}
+
+// Interface é uma porta observada do device, com o nome canônico da visão
+// mesclada (pode diferir do nome da interface no NetBox).
+type Interface struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description,omitempty"`
+	Type        string         `json:"type,omitempty"`
+	AdminUp     *bool          `json:"admin_up,omitempty"`
+	OperUp      *bool          `json:"oper_up,omitempty"`
+	SpeedMbps   int64          `json:"speed_mbps,omitempty"`
+	MAC         string         `json:"mac,omitempty"`
+	Mode        model.PortMode `json:"mode,omitempty"`
+	Native      *uint16        `json:"native,omitempty"`
+	Tagged      []uint16       `json:"tagged,omitempty"`
+	Parent      string         `json:"parent,omitempty"`
 }
 
 // End é uma ponta de enlace, com o nome do device no NetBox.
@@ -117,7 +151,12 @@ func Build(view *model.View, nb *model.Intended, names map[string]string, applie
 	known := map[string]bool{}
 	for _, d := range nb.Devices {
 		known[d.Name] = true
-		s.Devices = append(s.Devices, Device{Name: d.Name, Site: d.Site, Role: d.Role, Platform: d.Platform, Status: d.Status, NetBoxID: d.IDs.NetBox})
+		dev := Device{Name: d.Name, Site: d.Site, Role: d.Role, Platform: d.Platform, Status: d.Status, NetBoxID: d.IDs.NetBox,
+			Vendor: d.Vendor, Model: d.Model}
+		if d.MgmtIP.IsValid() {
+			dev.IP = d.MgmtIP.String()
+		}
+		s.Devices = append(s.Devices, dev)
 	}
 	s.Devices = append(s.Devices, createdDevices(applied, nb.Catalog, known)...)
 	links := map[string]*Link{}
@@ -193,7 +232,124 @@ func Build(view *model.View, nb *model.Intended, names map[string]string, applie
 			s.Ports[k] = p
 		}
 	}
+	addDetails(s.Devices, view, inNB)
 	return s
+}
+
+// addDetails completa os devices da foto com o que foi observado: MAC do
+// chassi, IP, modelo e fabricante quando o NetBox não os tem, VLANs e
+// interfaces. inNB leva o nome na visão ao nome no NetBox.
+func addDetails(devs []Device, view *model.View, inNB func(string) (string, bool)) {
+	idx := map[string]int{}
+	for i, d := range devs {
+		idx[d.Name] = i
+	}
+	at := func(viewName string) (*Device, bool) {
+		n, ok := inNB(viewName)
+		if !ok {
+			return nil, false
+		}
+		i, ok := idx[n]
+		if !ok {
+			return nil, false
+		}
+		return &devs[i], true
+	}
+	for _, o := range view.Devices {
+		d, ok := at(o.Name)
+		if !ok {
+			continue
+		}
+		d.MAC = cmp.Or(d.MAC, o.MAC)
+		d.Vendor = cmp.Or(d.Vendor, o.Vendor)
+		d.Model = cmp.Or(d.Model, o.Model)
+		if d.IP == "" && o.MgmtIP.IsValid() {
+			d.IP = o.MgmtIP.String()
+		}
+	}
+	// Dois nomes da visão podem levar ao mesmo device do NetBox: a porta
+	// entra uma vez só.
+	seen := map[string]bool{}
+	for _, i := range view.Interfaces {
+		d, ok := at(i.Device)
+		if !ok || seen[d.Name+"\x00"+i.Name] {
+			continue
+		}
+		seen[d.Name+"\x00"+i.Name] = true
+		d.Interfaces = append(d.Interfaces, Interface{Name: i.Name, Description: i.Description, Type: i.Type,
+			AdminUp: i.AdminUp, OperUp: i.OperUp, SpeedMbps: i.SpeedMbps, MAC: i.MAC, Mode: i.Mode,
+			Native: i.NativeVLAN, Tagged: slices.Clone(i.TaggedVLANs), Parent: i.Parent})
+	}
+	vlans := map[string]map[uint16]string{}
+	for _, v := range view.VLANs {
+		d, ok := at(v.Device)
+		if !ok {
+			continue
+		}
+		if vlans[d.Name] == nil {
+			vlans[d.Name] = map[uint16]string{}
+		}
+		vlans[d.Name][v.ID] = cmp.Or(vlans[d.Name][v.ID], v.Name)
+	}
+	for i := range devs {
+		d := &devs[i]
+		slices.SortFunc(d.Interfaces, func(a, b Interface) int { return naturalCmp(a.Name, b.Name) })
+		set := vlans[d.Name]
+		if set == nil {
+			// Sem tabela de VLANs do device: as que as portas carregam.
+			set = map[uint16]string{}
+			for _, p := range d.Interfaces {
+				if p.Mode == model.ModeTaggedAll {
+					d.AllVLANs = true
+				}
+				if p.Native != nil {
+					set[*p.Native] = ""
+				}
+				for _, t := range p.Tagged {
+					set[t] = ""
+				}
+			}
+		}
+		for id, name := range set {
+			d.VLANs = append(d.VLANs, VLANRef{ID: id, Name: name})
+		}
+		slices.SortFunc(d.VLANs, func(a, b VLANRef) int { return cmp.Compare(a.ID, b.ID) })
+	}
+}
+
+// naturalCmp ordena nomes de interface com os números pelo valor
+// (ether2 antes de ether10, 0/0/2 antes de 0/0/10).
+func naturalCmp(a, b string) int {
+	for a != "" && b != "" {
+		da, db := isDigit(a[0]), isDigit(b[0])
+		if da && db {
+			na, ra := splitNum(a)
+			nb, rb := splitNum(b)
+			if c := cmp.Compare(len(strings.TrimLeft(na, "0")), len(strings.TrimLeft(nb, "0"))); c != 0 {
+				return c
+			}
+			if c := strings.Compare(strings.TrimLeft(na, "0"), strings.TrimLeft(nb, "0")); c != 0 {
+				return c
+			}
+			a, b = ra, rb
+			continue
+		}
+		if a[0] != b[0] {
+			return cmp.Compare(a[0], b[0])
+		}
+		a, b = a[1:], b[1:]
+	}
+	return cmp.Compare(len(a), len(b))
+}
+
+func isDigit(c byte) bool { return c >= '0' && c <= '9' }
+
+func splitNum(s string) (string, string) {
+	i := 0
+	for i < len(s) && isDigit(s[i]) {
+		i++
+	}
+	return s[:i], s[i:]
 }
 
 // cableEnds lê as pontas da chave de um cabo planejado
@@ -258,6 +414,7 @@ const (
 // Node é um device no mapa; Foreign: de outro POP, vizinho de um do POP.
 type Node struct {
 	ID       string `json:"id"`
+	IP       string `json:"ip,omitempty"`
 	Site     string `json:"site,omitempty"`
 	Role     string `json:"role,omitempty"`
 	Platform string `json:"platform,omitempty"`
@@ -378,7 +535,7 @@ func BuildMap(s Snapshot, site string) Map {
 		}
 		seen[name] = true
 		d := bySite[name]
-		m.Nodes = append(m.Nodes, Node{ID: name, Site: d.Site, Role: d.Role, Platform: d.Platform, Foreign: !all && d.Site != site})
+		m.Nodes = append(m.Nodes, Node{ID: name, IP: d.IP, Site: d.Site, Role: d.Role, Platform: d.Platform, Foreign: !all && d.Site != site})
 	}
 	for _, d := range s.Devices {
 		if all || d.Site == site {
@@ -406,17 +563,43 @@ func BuildMap(s Snapshot, site string) Map {
 	return m
 }
 
-// MapFromSnapshot lê o payload de topology_snapshots e monta o mapa de site;
-// site vazio escolhe o primeiro POP (o padrão do portal e do export).
-func MapFromSnapshot(payload []byte, site string) (Map, error) {
+// ParseSnapshot lê o payload de topology_snapshots.
+func ParseSnapshot(payload []byte) (Snapshot, error) {
 	var snap Snapshot
 	if err := json.Unmarshal(payload, &snap); err != nil {
-		return Map{}, fmt.Errorf("foto da topologia: %w", err)
+		return Snapshot{}, fmt.Errorf("foto da topologia: %w", err)
 	}
+	return snap, nil
+}
+
+// Device devolve o device pelo nome do NetBox, com o detalhe do painel. ok
+// falso: o device não está na foto.
+func (s Snapshot) Device(name string) (Device, bool) {
+	for _, d := range s.Devices {
+		if d.Name == name {
+			return d, true
+		}
+	}
+	return Device{}, false
+}
+
+// MapOf monta o mapa de site; site vazio escolhe o primeiro POP (o padrão
+// do portal e do export).
+func MapOf(snap Snapshot, site string) Map {
 	if site == "" {
 		if sites := BuildMap(snap, "").Sites; len(sites) > 0 {
 			site = sites[0]
 		}
 	}
-	return BuildMap(snap, site), nil
+	return BuildMap(snap, site)
+}
+
+// MapFromSnapshot lê o payload de topology_snapshots e monta o mapa de site
+// (ver MapOf).
+func MapFromSnapshot(payload []byte, site string) (Map, error) {
+	snap, err := ParseSnapshot(payload)
+	if err != nil {
+		return Map{}, err
+	}
+	return MapOf(snap, site), nil
 }

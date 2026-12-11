@@ -42,6 +42,23 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   topologia ganha filtros por role e por estado, busca, devices agrupados pela
   role do NetBox, zoom flutuante e painel de inspeção de devices e enlaces;
   as demais páginas ganham cartões, indicadores e selos de estado (M6.3).
+- Mapa: cada caixa mostra o nome e o IP de gerência do device, e a busca
+  também acha pelo IP. O painel de inspeção do device ganha IP, MAC do chassi
+  (do Netdisco), fabricante, role, modelo, as VLANs (com link para o caminho)
+  e a tabela de interfaces, servidos pela nova rota
+  `GET /api/v1/map/device`. A foto da topologia passa a guardar esses dados
+  (M6.3).
+
+### Correções
+
+- Enlaces: o vizinho LLDP passa a ser achado também pelo IP (de gerência ou
+  de interface) e pelo MAC do chassi anunciados, e não só pelo nome: resolve
+  OLTs que anunciam o sysName padrão. O vizinho que mesmo assim não leva a
+  nenhum device, ou cuja porta anunciada não existe, vira pendência
+  (`import_vizinho_desconhecido`, `import_porta_do_vizinho_inexistente`) em
+  vez de sumir do mapa e da planilha sem aviso (M2.3, M4.4).
+- Toolchain fixado em go1.26.12 e `golang.org/x/net` em v0.64.0 (correção
+  da GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051 e GO-2026-7052).
 
 ### Outros
 

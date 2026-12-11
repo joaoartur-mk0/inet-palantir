@@ -2,6 +2,7 @@ package topology
 
 import (
 	"encoding/json"
+	"net/netip"
 	"testing"
 	"time"
 
@@ -255,4 +256,110 @@ func TestFotoAntigaSemVLANsAbreNoMapa(t *testing.T) {
 	require.Len(t, m.Edges, 1)
 	assert.Equal(t, StateOK, m.Edges[0].State)
 	assert.Empty(t, m.Edges[0].VLANs)
+}
+
+func TestFotoGuardaDetalhesDoDevice(t *testing.T) {
+	view, nb, names := cenario()
+	nb.Devices[0].MgmtIP = netip.MustParseAddr("10.0.0.1")
+	nb.Devices[0].Vendor = "MikroTik"
+	nb.Devices[0].Model = "CCR2004"
+	view.Devices = []model.Device{
+		{Name: "rb-centro-01", MAC: "02:00:00:00:00:01", Vendor: "Outro", MgmtIP: netip.MustParseAddr("10.9.9.9")},
+		{Name: "sw-centro-01", Vendor: "Huawei", Model: "S5720", MgmtIP: netip.MustParseAddr("10.0.0.2")},
+		{Name: "desconhecido", MAC: "02:00:00:00:00:99"},
+	}
+	view.Interfaces = append(view.Interfaces,
+		model.Interface{Device: "rb-centro-01", Name: "ether10", NativeVLAN: vid(30)},
+		model.Interface{Device: "rb-centro-01", Name: "ether2", Mode: model.ModeTagged, TaggedVLANs: []uint16{20, 10}},
+		model.Interface{Device: "sw-centro-01", Name: "GigabitEthernet0/0/1"},
+		model.Interface{Device: "desconhecido", Name: "eth0"},
+	)
+	view.VLANs = []model.VLAN{{Device: "sw-centro-01", ID: 100, Name: "gerencia"}, {Device: "sw-centro-01", ID: 5}}
+
+	s := Build(view, nb, names, nil, time.Now())
+	by := map[string]Device{}
+	for _, d := range s.Devices {
+		by[d.Name] = d
+	}
+
+	rb := by["RB-CENTRO-01"]
+	// NetBox vence IP, fabricante e modelo; MAC só vem da observação.
+	assert.Equal(t, "10.0.0.1", rb.IP)
+	assert.Equal(t, "MikroTik", rb.Vendor)
+	assert.Equal(t, "CCR2004", rb.Model)
+	assert.Equal(t, "02:00:00:00:00:01", rb.MAC)
+	var ifs []string
+	for _, i := range rb.Interfaces {
+		ifs = append(ifs, i.Name)
+	}
+	assert.Equal(t, []string{"ether1", "ether2", "ether10", "sfp1"}, ifs, "ordem natural")
+	// Sem tabela de VLANs: união das portas.
+	assert.Equal(t, []VLANRef{{ID: 10}, {ID: 20}, {ID: 30}}, rb.VLANs)
+
+	sw := by["SW-CENTRO-01"]
+	assert.Equal(t, "10.0.0.2", sw.IP, "sem IP no NetBox, usa o observado")
+	assert.Equal(t, "Huawei", sw.Vendor)
+	assert.Equal(t, "S5720", sw.Model)
+	assert.Equal(t, []VLANRef{{ID: 5}, {ID: 100, Name: "gerencia"}}, sw.VLANs)
+	assert.Len(t, sw.Interfaces, 1)
+
+	assert.Empty(t, by["RB-NORTE-01"].Interfaces)
+	assert.Empty(t, by["RB-NORTE-01"].VLANs)
+
+	m := BuildMap(s, "pop-centro")
+	ips := map[string]string{}
+	for _, n := range m.Nodes {
+		ips[n.ID] = n.IP
+	}
+	assert.Equal(t, "10.0.0.1", ips["RB-CENTRO-01"])
+	assert.Empty(t, ips["SW-CENTRO-02"])
+}
+
+func TestOrdemNaturalDasInterfaces(t *testing.T) {
+	assert.Negative(t, naturalCmp("ether2", "ether10"))
+	assert.Negative(t, naturalCmp("GigabitEthernet0/0/9", "GigabitEthernet0/0/10"))
+	assert.Negative(t, naturalCmp("ether9", "sfp1"))
+	assert.Zero(t, naturalCmp("gpon-olt_1/1/1", "gpon-olt_1/1/1"))
+	assert.Positive(t, naturalCmp("ether10", "ether02"))
+}
+
+func TestDeviceDaFoto(t *testing.T) {
+	view, nb, names := cenario()
+	// Dois nomes da visão para o mesmo device: a porta entra uma vez.
+	names["rb-centro-01.inet"] = "RB-CENTRO-01"
+	view.Interfaces = append(view.Interfaces, model.Interface{Device: "rb-centro-01.inet", Name: "ether1"},
+		model.Interface{Device: "sw-centro-01", Name: "ge1", Mode: model.ModeTaggedAll})
+	raw, err := json.Marshal(Build(view, nb, names, nil, time.Now()))
+	require.NoError(t, err)
+	snap, err := ParseSnapshot(raw)
+	require.NoError(t, err)
+
+	d, ok := snap.Device("RB-CENTRO-01")
+	require.True(t, ok)
+	assert.Equal(t, "rb", d.Role)
+	assert.Len(t, d.Interfaces, 2)
+	assert.False(t, d.AllVLANs)
+	sw, _ := snap.Device("SW-CENTRO-01")
+	assert.True(t, sw.AllVLANs, "porta tagged-all sem tabela de VLANs")
+
+	_, ok = snap.Device("NAO-EXISTE")
+	assert.False(t, ok)
+
+	_, err = ParseSnapshot([]byte("{"))
+	assert.Error(t, err)
+}
+
+func TestFotoAntigaSemDetalhes(t *testing.T) {
+	// Foto gravada antes dos campos novos: tudo vazio, sem erro.
+	raw := []byte(`{"sites":["pop-centro"],"devices":[{"name":"RB-CENTRO-01","site":"pop-centro","role":"rb"}]}`)
+	snap, err := ParseSnapshot(raw)
+	require.NoError(t, err)
+	d, ok := snap.Device("RB-CENTRO-01")
+	require.True(t, ok)
+	assert.Empty(t, d.IP)
+	assert.Empty(t, d.Interfaces)
+	m, err := MapFromSnapshot(raw, "")
+	require.NoError(t, err)
+	require.Len(t, m.Nodes, 1)
+	assert.Empty(t, m.Nodes[0].IP)
 }
