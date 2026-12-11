@@ -230,11 +230,12 @@ func (o *Observer) convert(obs *model.Observation, r *deviceData, names, platfor
 
 // neighbor monta o enlace a partir dos campos remote_* da porta. O vizinho
 // recebe o nome que o Netdisco conhece para o IP; senão o identificador
-// LLDP (se não for um MAC) ou o IP. O Netdisco não informa o protocolo, então
-// Source fica vazio.
+// LLDP (se não for um MAC) ou o IP. Fora do Netdisco, o IP, o MAC do chassi e
+// o DNS anunciados vão em RemoteIDs, para a mescla achar o device. O
+// Netdisco não informa o protocolo, então Source fica vazio.
 func neighbor(local, localPort string, p Port, names, platforms map[string]string) (model.Link, bool) {
 	rip, rport := string(p.RemoteIP), string(p.RemotePort)
-	if rip == "" && rport == "" {
+	if rip == "" && rport == "" && deviceMAC(string(p.RemoteID)) == "" {
 		return model.Link{}, false
 	}
 	remote := names[rip]
@@ -243,14 +244,25 @@ func neighbor(local, localPort string, p Port, names, platforms map[string]strin
 			remote = id
 		}
 	}
-	remote = cmp.Or(remote, string(p.RemoteDNS), rip)
+	// Sem nome, DNS nem IP, o MAC do chassi ainda identifica o vizinho (OLT
+	// que não anuncia o endereço de gerência no LLDP).
+	remote = cmp.Or(remote, string(p.RemoteDNS), rip, deviceMAC(string(p.RemoteID)))
 	if remote == "" {
 		return model.Link{}, false
 	}
+	var ids []string
+	if names[rip] == "" {
+		for _, id := range []string{rip, deviceMAC(string(p.RemoteID)), strings.TrimSpace(string(p.RemoteDNS))} {
+			if id != "" && !slices.Contains(ids, id) {
+				ids = append(ids, id)
+			}
+		}
+	}
 	return model.Link{
-		A:       model.IfRef{Device: local, Interface: localPort},
-		B:       model.IfRef{Device: remote, Interface: canonOrEmpty(func(n string) string { return normalize.CanonicalIfName(platforms[rip], n) }, rport)},
-		Origins: []model.Origin{model.OriginNetdisco},
+		A:         model.IfRef{Device: local, Interface: localPort},
+		B:         model.IfRef{Device: remote, Interface: canonOrEmpty(func(n string) string { return normalize.CanonicalIfName(platforms[rip], n) }, rport)},
+		Origins:   []model.Origin{model.OriginNetdisco},
+		RemoteIDs: ids,
 	}, true
 }
 

@@ -254,3 +254,31 @@ func TestDeviceMACCanonico(t *testing.T) {
 		assert.Equal(t, want, deviceMAC(in), in)
 	}
 }
+
+func TestNeighborGuardaChassisEIP(t *testing.T) {
+	names := map[string]string{"192.0.2.2": "SW-02"}
+	// Vizinho desconhecido: nome LLDP como device; IP, MAC do chassi
+	// (canônico) e DNS como identificadores para a mescla.
+	l, ok := neighbor("SW-01", "GE0/0/1", Port{RemoteIP: "10.0.100.3", RemotePort: "xgei_1/20/1",
+		RemoteID: "02-00-00-00-00-33", RemoteDNS: "olt-01.inet"}, names, nil)
+	require.True(t, ok)
+	assert.Equal(t, "olt-01.inet", l.B.Device)
+	assert.Equal(t, []string{"10.0.100.3", "02:00:00:00:00:33", "olt-01.inet"}, l.RemoteIDs)
+
+	// Vizinho conhecido pelo IP: nada a resolver depois.
+	l, ok = neighbor("SW-01", "GE0/0/2", Port{RemoteIP: "192.0.2.2", RemotePort: "GE0/0/9", RemoteID: "02:00:00:00:00:02"}, names, nil)
+	require.True(t, ok)
+	assert.Equal(t, "SW-02", l.B.Device)
+	assert.Empty(t, l.RemoteIDs)
+}
+
+func TestNeighborSoComMACDoChassi(t *testing.T) {
+	// OLT que não anuncia endereço de gerência: o MAC ainda identifica.
+	l, ok := neighbor("SW-01", "GE0/0/3", Port{RemoteID: "02-00-00-00-00-33"}, nil, nil)
+	require.True(t, ok)
+	assert.Equal(t, "02:00:00:00:00:33", l.B.Device)
+	assert.Equal(t, []string{"02:00:00:00:00:33"}, l.RemoteIDs)
+
+	_, ok = neighbor("SW-01", "GE0/0/4", Port{RemoteID: "não é mac"}, nil, nil)
+	assert.False(t, ok, "sem IP, porta nem MAC: não há enlace")
+}

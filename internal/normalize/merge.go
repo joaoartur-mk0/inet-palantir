@@ -229,6 +229,13 @@ type deviceIndex struct {
 	byIP    map[netip.Addr]*devGroup                    // IP de gerência -> grupo
 	shared  map[string]bool                             // nameKey de mais de um grupo (nome ambíguo)
 	ifIndex map[*devGroup]map[int]string                // ifIndex -> nome canônico, por device
+	// Outros identificadores de um device, para achar o vizinho que o LLDP
+	// anuncia sem o nome conhecido: MAC do chassi, IP de interface, MAC de
+	// interface. Identificador de mais de um device fica com nil (não
+	// decide nada).
+	byChassis map[string]*devGroup
+	byIfIP    map[netip.Addr]*devGroup
+	byIfMAC   map[string]*devGroup
 }
 
 // groupDevices junta o mesmo device visto por fontes diferentes: mesmo IP de
@@ -497,7 +504,63 @@ func newIndex(obs []*model.Observation, groups []*devGroup) *deviceIndex {
 			}
 		}
 	}
+	idx.learnAliases(obs, groups)
 	return idx
+}
+
+// learnAliases indexa o MAC do chassi e o IP e o MAC das interfaces de cada
+// device. O que aparece em mais de um device fica marcado com nil.
+func (idx *deviceIndex) learnAliases(obs []*model.Observation, groups []*devGroup) {
+	idx.byChassis = map[string]*devGroup{}
+	idx.byIfIP = map[netip.Addr]*devGroup{}
+	idx.byIfMAC = map[string]*devGroup{}
+	for _, g := range groups {
+		for _, mb := range g.members {
+			if mac := macKey(mb.v.MAC); mac != "" {
+				addAlias(idx.byChassis, mac, g)
+			}
+		}
+	}
+	for _, o := range obs {
+		for _, ip := range o.IPs {
+			if g := idx.byObs[o][DeviceKey(ip.Device)]; g != nil && ip.Address.IsValid() {
+				addAlias(idx.byIfIP, ip.Address.Addr(), g)
+			}
+		}
+		for _, i := range o.Interfaces {
+			if g := idx.byObs[o][DeviceKey(i.Device)]; g != nil && macKey(i.MAC) != "" {
+				addAlias(idx.byIfMAC, macKey(i.MAC), g)
+			}
+		}
+	}
+}
+
+func addAlias[K comparable](m map[K]*devGroup, k K, g *devGroup) {
+	if prev, ok := m[k]; ok && prev != g {
+		m[k] = nil
+		return
+	}
+	m[k] = g
+}
+
+// byID acha o device por um identificador anunciado: IP (de gerência, depois
+// de interface) ou MAC (do chassi, depois de interface). nil: nenhum device
+// ou mais de um.
+func (idx *deviceIndex) byID(id string) *devGroup {
+	id = strings.TrimSpace(id)
+	if a, err := netip.ParseAddr(id); err == nil {
+		if g := idx.byIP[a]; g != nil {
+			return g
+		}
+		return idx.byIfIP[a]
+	}
+	if hw, err := net.ParseMAC(id); err == nil {
+		if g, ok := idx.byChassis[hw.String()]; ok {
+			return g
+		}
+		return idx.byIfMAC[hw.String()]
+	}
+	return nil
 }
 
 // resolve devolve o grupo do device citado pela observação o; para vizinhos
@@ -512,17 +575,32 @@ func (idx *deviceIndex) resolve(o *model.Observation, name string) *devGroup {
 	if g, ok := idx.byName[k]; ok && (!idx.shared[nameKey(k)] || k != nameKey(k)) {
 		return g
 	}
-	// Vizinho citado pelo IP (Netdisco sem nome do vizinho): o device que
-	// tem esse IP de gerência.
-	if a, err := netip.ParseAddr(strings.TrimSpace(name)); err == nil {
-		return idx.byIP[a]
+	// Vizinho citado pelo IP ou MAC (Netdisco sem nome do vizinho).
+	return idx.byID(name)
+}
+
+// resolveRemote acha o vizinho de um enlace: pelo nome anunciado e, se não
+// der, pelos outros identificadores (IP, MAC do chassi, DNS).
+func (idx *deviceIndex) resolveRemote(o *model.Observation, l model.Link) *devGroup {
+	if g := idx.resolve(o, l.B.Device); g != nil {
+		return g
+	}
+	for _, id := range l.RemoteIDs {
+		if g := idx.resolve(o, id); g != nil {
+			return g
+		}
 	}
 	return nil
 }
 
 // ref normaliza uma IfRef: nome final do device e nome canônico da interface.
 func (idx *deviceIndex) ref(o *model.Observation, r model.IfRef) model.IfRef {
-	if g := idx.resolve(o, r.Device); g != nil {
+	return idx.refIn(idx.resolve(o, r.Device), r)
+}
+
+// refIn normaliza r como interface do device g (nil: device desconhecido).
+func (idx *deviceIndex) refIn(g *devGroup, r model.IfRef) model.IfRef {
+	if g != nil {
 		return model.IfRef{Device: g.name, Interface: idx.ifName(g, r.Interface)}
 	}
 	return model.IfRef{Device: DeviceKey(r.Device), Interface: strings.TrimSpace(r.Interface)}
@@ -733,6 +811,7 @@ type linkReport struct {
 	both          bool
 	origin        model.Origin
 	at            time.Time
+	remoteIDs     []string // só quando o vizinho não foi resolvido
 }
 
 func refKey(r model.IfRef) string { return r.Device + "|" + r.Interface }
@@ -749,9 +828,13 @@ func (m *merger) links(obs []*model.Observation, idx *deviceIndex) []model.Link 
 			if at.IsZero() {
 				at = o.At
 			}
+			rg := idx.resolveRemote(o, l)
 			r := linkReport{
-				local: idx.ref(o, l.A), remote: idx.ref(o, l.B), source: l.Source, both: l.BothSides,
+				local: idx.ref(o, l.A), remote: idx.refIn(rg, l.B), source: l.Source, both: l.BothSides,
 				origin: cmp.Or(firstOrigin(l.Origins), o.Source), at: at,
+			}
+			if rg == nil {
+				r.remoteIDs = l.RemoteIDs
 			}
 			byLocal[refKey(r.local)] = append(byLocal[refKey(r.local)], r)
 		}
@@ -831,6 +914,11 @@ func (m *merger) links(obs []*model.Observation, idx *deviceIndex) []model.Link 
 			if !slices.Contains(l.Origins, r.origin) {
 				l.Origins = append(l.Origins, r.origin)
 			}
+			for _, id := range r.remoteIDs {
+				if !slices.Contains(l.RemoteIDs, id) {
+					l.RemoteIDs = append(l.RemoteIDs, id)
+				}
+			}
 			if r.source != "" {
 				cs = append(cs, cand{origin: r.origin, at: r.at, key: string(r.source), idx: i})
 			}
@@ -840,6 +928,7 @@ func (m *merger) links(obs []*model.Observation, idx *deviceIndex) []model.Link 
 			l.Source = model.LinkSource(c.key)
 		}
 		slices.Sort(l.Origins)
+		slices.Sort(l.RemoteIDs)
 		out = append(out, l)
 	}
 	slices.SortFunc(out, func(x, y model.Link) int {

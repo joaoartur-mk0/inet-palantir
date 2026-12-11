@@ -49,6 +49,15 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   `GET /api/v1/map/device`. A foto da topologia passa a guardar esses dados
   (M6.3).
 
+### Correções
+
+- Enlaces: o vizinho LLDP passa a ser achado também pelo IP (de gerência ou
+  de interface) e pelo MAC do chassi anunciados, e não só pelo nome: resolve
+  OLTs que anunciam o sysName padrão. O vizinho que mesmo assim não leva a
+  nenhum device, ou cuja porta anunciada não existe, vira pendência
+  (`import_vizinho_desconhecido`, `import_porta_do_vizinho_inexistente`) em
+  vez de sumir do mapa e da planilha sem aviso (M2.3, M4.4).
+
 ### Outros
 
 - Escopo até a 1.0 só com SNMP (ADR 0008): a 0.6 passa a ser "Topologia e

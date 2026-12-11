@@ -420,6 +420,8 @@ A platform é deduzida do que a fonte informa (`normalize.Platform`): `os` do Li
 
 Quando as fontes discordam, o valor escolhido entra na visão e a divergência é registrada (`Divergence`: campo, candidatos de cada fonte, escolhido e motivo). Vizinho divergente numa porta: fica o enlace da fonte vencedora, e o outro só aparece na divergência.
 
+O vizinho anunciado numa porta é procurado pelo nome e, se não houver device com esse nome, pelos outros identificadores que a fonte informa (o Netdisco dá o IP, o MAC do chassi e o DNS anunciados pelo LLDP): IP de gerência, MAC do chassi, IP de interface e MAC de interface, nessa ordem. Identificador que aparece em mais de um device (VRRP, IP padrão repetido) não decide nada. Vizinho que não leva a nenhum device vira a pendência `import_vizinho_desconhecido`, e porta anunciada que não existe no device, `import_porta_do_vizinho_inexistente`; nenhum dos dois some em silêncio (R9).
+
 ## 5. Modelo de dados do Palantir
 
 O modelo da rede fica no NetBox. O banco do Palantir guarda observações, vínculos entre ferramentas, pendências e resultados de cálculo. As tabelas do River são criadas pelo próprio River (`river migrate-up`); as abaixo ficam em `migrations/`.

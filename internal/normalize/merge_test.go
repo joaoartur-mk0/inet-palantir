@@ -580,3 +580,60 @@ func TestR9_MACEmFormatosDiferentesNaoDiverge(t *testing.T) {
 	ln = obs(model.OriginLibreNMS, t1, []model.Device{{Name: "SW-01", MAC: "02:00:00:00:00:99"}}, nil)
 	assert.NotEmpty(t, Merge(nd, ln).Divergences, "MACs diferentes: divergência, nunca escolha silenciosa")
 }
+
+func olt(name, ip, mac string) model.Device {
+	return model.Device{Name: name, Platform: model.PlatformZTEZXAN, MgmtIP: netip.MustParseAddr(ip), MAC: mac}
+}
+
+func TestR9_VizinhoResolvidoPeloMACDoChassi(t *testing.T) {
+	// A OLT anuncia o sysName padrão ("ZXAN"): só o MAC do chassi a identifica.
+	nd := &model.Observation{Source: model.OriginNetdisco, At: t0,
+		Devices: []model.Device{swDevice("SW-01", "192.0.2.1"), olt("OLT-01", "192.0.2.3", "02:00:00:00:00:33")},
+		Links: []model.Link{{A: model.IfRef{Device: "SW-01", Interface: "GE0/0/1"}, B: model.IfRef{Device: "ZXAN", Interface: "xgei_1/20/1"},
+			RemoteIDs: []string{"02-00-00-00-00-33"}}}}
+
+	v := Merge(nd)
+
+	require.Len(t, v.Links, 1)
+	ends := []string{v.Links[0].A.Device, v.Links[0].B.Device}
+	assert.ElementsMatch(t, []string{"SW-01", "OLT-01"}, ends)
+	assert.Empty(t, v.Links[0].RemoteIDs, "vizinho resolvido não carrega os identificadores")
+}
+
+func TestR9_VizinhoResolvidoPorIPDeInterface(t *testing.T) {
+	// O LLDP anuncia o IP do uplink da OLT, não o de gerência.
+	ln := obs(model.OriginLibreNMS, t0, []model.Device{olt("OLT-01", "192.0.2.3", "")}, nil)
+	ln.IPs = []model.IPAddr{{Device: "OLT-01", Interface: "vlan100", Address: netip.MustParsePrefix("10.0.100.3/24")}}
+	nd := &model.Observation{Source: model.OriginNetdisco, At: t1, Devices: []model.Device{swDevice("SW-01", "192.0.2.1")},
+		Links: []model.Link{{A: model.IfRef{Device: "SW-01", Interface: "GE0/0/1"}, B: model.IfRef{Device: "10.0.100.3", Interface: "xgei_1/20/1"},
+			RemoteIDs: []string{"10.0.100.3"}}}}
+
+	v := Merge(ln, nd)
+
+	require.Len(t, v.Links, 1)
+	assert.ElementsMatch(t, []string{"SW-01", "OLT-01"}, []string{v.Links[0].A.Device, v.Links[0].B.Device})
+}
+
+func TestR9_IPOuMACCompartilhadoNaoResolve(t *testing.T) {
+	// Dois devices com o mesmo MAC de interface e o mesmo IP de interface
+	// (VRRP, por exemplo): nenhum dos dois é escolhido.
+	nd := &model.Observation{Source: model.OriginNetdisco, At: t0,
+		Devices: []model.Device{swDevice("SW-01", "192.0.2.1"), swDevice("RB-A", "192.0.2.10"), swDevice("RB-B", "192.0.2.11")},
+		Interfaces: []model.Interface{
+			{Device: "RB-A", Name: "vrrp1", MAC: "00:00:5e:00:01:01"},
+			{Device: "RB-B", Name: "vrrp1", MAC: "00:00:5e:00:01:01"},
+		},
+		IPs: []model.IPAddr{
+			{Device: "RB-A", Interface: "vrrp1", Address: netip.MustParsePrefix("10.0.0.1/24")},
+			{Device: "RB-B", Interface: "vrrp1", Address: netip.MustParsePrefix("10.0.0.1/24")},
+		},
+		Links: []model.Link{{A: model.IfRef{Device: "SW-01", Interface: "GE0/0/1"}, B: model.IfRef{Device: "gw", Interface: "ether1"},
+			RemoteIDs: []string{"10.0.0.1", "00:00:5e:00:01:01"}}}}
+
+	v := Merge(nd)
+
+	require.Len(t, v.Links, 1)
+	l := v.Links[0]
+	assert.ElementsMatch(t, []string{"SW-01", "GW"}, []string{l.A.Device, l.B.Device}, "fica o nome anunciado")
+	assert.Equal(t, []string{"00:00:5e:00:01:01", "10.0.0.1"}, l.RemoteIDs, "identificadores guardados para a pendência")
+}

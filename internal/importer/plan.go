@@ -46,6 +46,12 @@ const (
 	UnresolvedCableConflict = "import_cabo_divergente"
 	UnresolvedDuplicate     = "import_duplicado"
 	UnresolvedIPElsewhere   = "import_ip_em_outro_objeto"
+	// Enlace observado com uma ponta que não leva a nenhum device (nem do
+	// NetBox, nem das fontes) ou com a porta anunciada inexistente no
+	// device: não vira cabo nem entra no mapa, mas também não some em
+	// silêncio (R9).
+	UnresolvedUnknownNeighbor = "import_vizinho_desconhecido"
+	UnresolvedNeighborPort    = "import_porta_do_vizinho_inexistente"
 )
 
 // MgmtInterface é a interface virtual que recebe o IP de gerência quando
@@ -1281,18 +1287,30 @@ func (p *planner) cables() {
 		k := linkKey(a, b)
 		cabled[a], cabled[b] = k, k
 	}
+	// Devices que o vizinho pode ser sem estar resolvido aqui: observados
+	// (com pendência própria, como sem site) e os do NetBox que nenhuma
+	// fonte observa.
+	known := map[string]bool{}
+	for _, d := range p.view.Devices {
+		known[normalize.DeviceKey(d.Name)] = true
+	}
+	for _, d := range p.nb.Devices {
+		known[normalize.DeviceKey(d.Name)] = true
+	}
 	for _, l := range p.view.Links {
-		if !l.BothSides {
-			continue // enlace visto de um lado só não vira cabo
-		}
 		da, okA := p.devName[l.A.Device]
 		db, okB := p.devName[l.B.Device]
 		if !okA || !okB {
+			p.unknownNeighbor(l, da, okA, db, okB, known)
 			continue
 		}
 		a, b := model.InterfaceKey(da, l.A.Interface), model.InterfaceKey(db, l.B.Interface)
 		if !p.ifPlan[a] || !p.ifPlan[b] {
+			p.neighborPortMissing(l, a, b)
 			continue
+		}
+		if !l.BothSides {
+			continue // enlace visto de um lado só não vira cabo
 		}
 		k := linkKey(a, b)
 		if cabled[a] == k && cabled[b] == k {
@@ -1335,6 +1353,57 @@ func (p *planner) cables() {
 		cabled[a], cabled[b] = k, k
 		p.newCables = append(p.newCables, newCable{a: da, b: db, key: k})
 	}
+}
+
+// unknownNeighbor registra o enlace cuja outra ponta não leva a nenhum
+// device. Não há o que dizer quando as duas pontas faltam, quando a que
+// falta é um device conhecido (observado com pendência própria, ou do
+// NetBox sem fonte que o observe) ou numa importação parcial, em que a
+// visão só tem os devices do escopo.
+func (p *planner) unknownNeighbor(l model.Link, da string, okA bool, db string, okB bool, known map[string]bool) {
+	local, localDev, remote := l.A, da, l.B
+	if !okA {
+		local, localDev, remote = l.B, db, l.A
+	}
+	if okA == okB || p.partial || known[normalize.DeviceKey(remote.Device)] {
+		return
+	}
+	key := model.InterfaceKey(localDev, local.Interface) + "~" + model.InterfaceKey(remote.Device, remote.Interface)
+	var others []string
+	for _, id := range l.RemoteIDs {
+		if !strings.EqualFold(id, remote.Device) {
+			others = append(others, id)
+		}
+	}
+	ids := ""
+	if len(others) > 0 {
+		ids = "; também anunciou " + strings.Join(others, ", ")
+	}
+	p.unresolved(UnresolvedUnknownNeighbor, key, fmt.Sprintf(
+		"a porta %s de %s vê o vizinho %s (porta %s) via %s%s, que não corresponde a nenhum device do NetBox nem das fontes: cadastre o device ou confira o nome anunciado; o enlace não entra no mapa nem vira cabo",
+		local.Interface, localDev, remote.Device, cmp.Or(remote.Interface, "-"), cmp.Or(string(l.Source), "LLDP/CDP"), ids))
+}
+
+// neighborPortMissing registra o enlace entre devices conhecidos cuja porta
+// anunciada não existe no device (nome LLDP diferente do da interface): nem
+// observada, nem cadastrada no NetBox. Porta não anunciada (vazia) não tem o
+// que conferir, e a importação parcial não vê todas as portas.
+func (p *planner) neighborPortMissing(l model.Link, a, b string) {
+	if p.partial || l.A.Interface == "" || l.B.Interface == "" {
+		return
+	}
+	var missing []string
+	for _, k := range []string{a, b} {
+		if _, inNB := p.nbIfs[k]; !p.ifPlan[k] && !inNB {
+			missing = append(missing, k)
+		}
+	}
+	if len(missing) == 0 {
+		return // cadastrada no NetBox, só não observada: não vira cabo, mas existe
+	}
+	p.unresolved(UnresolvedNeighborPort, linkKey(a, b), fmt.Sprintf(
+		"enlace %s via %s com porta que não existe no device (%s): confira o nome da porta anunciado pelo vizinho; o enlace não vira cabo",
+		linkKey(a, b), cmp.Or(string(l.Source), "LLDP/CDP"), strings.Join(missing, ", ")))
 }
 
 // cableable diz se o NetBox aceita cabo numa interface do tipo.

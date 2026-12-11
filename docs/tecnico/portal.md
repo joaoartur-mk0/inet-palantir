@@ -123,7 +123,7 @@ Só approver, com o token CSRF. Toda decisão grava quem decidiu e quando (`deci
 | --- | --- |
 | `import_sem_site`, `import_sem_role` (device novo) | **Aprovar** e **Exceção** |
 | `provision_failed` | **Tentar de novo** e **Exceção** |
-| Qualquer outra aberta (cabo divergente, duplicado, site ou role inexistente, IP sem interface, IP em outro objeto, device bloqueado pela R7, órfão no LibreNMS, falha de remoção ou desativação) | **Exceção**: a correção é feita no NetBox e o reconcile fecha a pendência |
+| Qualquer outra aberta (cabo divergente, vizinho desconhecido, porta do vizinho inexistente, duplicado, site ou role inexistente, IP sem interface, IP em outro objeto, device bloqueado pela R7, órfão no LibreNMS, falha de remoção ou desativação) | **Exceção**: a correção é feita no NetBox e o reconcile fecha a pendência |
 | Exceção | **Reabrir** |
 
 - **Aprovar:** o approver escolhe o site e a role na lista do NetBox (só o que faltava é obrigatório; o resto vem das regras). O Palantir roda um ciclo da importação só daquele device, no modo `modes.approve_pending`, esperando até 60 s se outro ciclo estiver rodando:

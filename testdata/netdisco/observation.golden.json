@@ -2547,6 +2547,10 @@
       "both_sides": false,
       "origins": [
         "netdisco"
+      ],
+      "remote_ids": [
+        "198.18.2.1",
+        "02:00:00:00:00:12"
       ]
     },
     {
@@ -2561,6 +2565,10 @@
       "both_sides": false,
       "origins": [
         "netdisco"
+      ],
+      "remote_ids": [
+        "198.18.3.1",
+        "02:00:00:00:00:0c"
       ]
     },
     {
@@ -2575,6 +2583,10 @@
       "both_sides": false,
       "origins": [
         "netdisco"
+      ],
+      "remote_ids": [
+        "198.18.4.132",
+        "02:00:00:00:00:13"
       ]
     },
     {
@@ -2589,6 +2601,10 @@
       "both_sides": false,
       "origins": [
         "netdisco"
+      ],
+      "remote_ids": [
+        "198.18.1.90",
+        "02:00:00:00:00:0c"
       ]
     },
     {
@@ -2603,6 +2619,10 @@
       "both_sides": false,
       "origins": [
         "netdisco"
+      ],
+      "remote_ids": [
+        "198.18.1.89",
+        "02:00:00:00:00:0e"
       ]
     }
   ],

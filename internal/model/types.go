@@ -188,7 +188,12 @@ type Link struct {
 	BothSides bool       `json:"both_sides"`
 	LastSeen  time.Time  `json:"last_seen,omitzero"`
 	Origins   []Origin   `json:"origins,omitempty"`
-	NetBoxID  int        `json:"netbox_id,omitempty"` // id do cabo, só no NetBox
+	// RemoteIDs são outros identificadores que o vizinho (B) anunciou: IP,
+	// MAC do chassi, nome DNS. A mescla os usa para achar o device quando o
+	// nome não basta; na visão mesclada, só ficam quando o vizinho não foi
+	// resolvido (vão para a pendência de vizinho desconhecido).
+	RemoteIDs []string `json:"remote_ids,omitempty"`
+	NetBoxID  int      `json:"netbox_id,omitempty"` // id do cabo, só no NetBox
 	// Só no NetBox (M4.7): status da conexão (connected ou
 	// decommissioning), se é um wireless link em vez de cabo e o bundle
 	// do cabo (nome), se houver.
