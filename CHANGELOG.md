@@ -57,6 +57,8 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   nenhum device, ou cuja porta anunciada não existe, vira pendência
   (`import_vizinho_desconhecido`, `import_porta_do_vizinho_inexistente`) em
   vez de sumir do mapa e da planilha sem aviso (M2.3, M4.4).
+- Toolchain fixado em go1.26.12 e `golang.org/x/net` em v0.64.0 (correção
+  da GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051 e GO-2026-7052).
 
 ### Outros
 
