@@ -113,6 +113,8 @@ inet-palantir/
 env: prod                     # prod | lab | local
 listen: "127.0.0.1:8080"       # atrás de proxy reverso com TLS
 database_url: "postgres://palantir@localhost/palantir"
+config_storage: file          # file | database (ADR 0009, M4.10): com database, os grupos
+                              # sem segredo vêm da tabela settings e os segredos, cifrados, de secrets
 
 netbox:
   url: "https://netbox.inet.local"
@@ -126,6 +128,9 @@ modes:                        # simulação por padrão
   import: dry-run             # dry-run | apply
   provision: dry-run
   approve_pending: apply      # aprovação manual no portal grava no NetBox
+
+provision:
+  retry_max: 6h               # teto do intervalo entre novas tentativas (5m, 15m, 1h, ... até aqui; M4.11)
 
 collectors:                   # coleta direta: tudo desligado por padrão (seção 3.7)
   enabled: false              # chave geral; false = apenas SNMP via Netdisco e LibreNMS
@@ -516,6 +521,8 @@ CREATE TABLE webhook_events (
 );
 ```
 
+Além dessas, a M4.10 e a M4.11 trouxeram `settings` e `settings_history` (grupos de configuração sem segredo, com `config_storage: database`), `secrets` e `secrets_history` (segredos cifrados em AES-256-GCM, R10) e `device_inventory` (estado de provisionamento de cada device do NetBox: `provisionado`, `aguardando`, `dry_run`, `falhou`, `bloqueado`, `nao_monitorado`, `inativo`, `saindo` ou `excluido`, com motivos, tentativas e a próxima tentativa). O esquema completo de cada uma está em [banco.md](tecnico/banco.md) e nas migrações 00012 a 00015.
+
 Retenção: `observed_snapshots` 90 dias, `webhook_events` e `provisioning_log` 180 dias, aplicada por um job diário. Pendências e findings resolvidos ficam como histórico.
 
 ## 6. Jobs, webhook e API interna
@@ -528,6 +535,7 @@ Retenção: `observed_snapshots` 90 dias, `webhook_events` e `provisioning_log` 
 | `provision_device` | `netbox_event` ou reconciliação | `default` | device, enquanto não roda (espera de 30 s junta eventos) | Aplica a tabela 3.3 ([provisionamento.md](tecnico/provisionamento.md)) no LibreNMS e no Netdisco |
 | `remove_device` | `provision_device` (decommissioning ou exclusão) | `default` | device, enquanto não roda | Remove do LibreNMS e do Netdisco após `provision.removal_grace`, se o device continua saindo (R8) |
 | `post_provision_check` | Agendado 30 min após `provision_device` | `default` | device | Confere a primeira descoberta, grava no journal e avisa no Telegram |
+| `provision_retry` | Periódico, 5 min | `provision` | um por vez | Põe na fila o `provision_device` dos devices do inventário cuja próxima tentativa venceu (M4.11) |
 | `observe_netdisco` | Periódico, 1 h | `observe` | período | Lê devices, portas, VLANs e topologia |
 | `observe_librenms` | Periódico, 1 h | `observe` | período | Lê disponibilidade, inventário e estado das portas |
 | `collect_device` | Periódico por platform | `collect` | device, período | Roda o coletor da platform (RouterOS, Huawei, ZTE), só para devices com coleta direta habilitada (3.7) |
@@ -562,6 +570,9 @@ Regras gerais: no máximo 5 tentativas com backoff; a fila `collect` tem concorr
 | `POST /api/v1/pending/{id}/reopen` | Reabre uma exceção | approver |
 | `POST /api/v1/pending/{id}/retry` | Repete o provisionamento que falhou | approver |
 | `GET /api/v1/vlans/{group}/{id}/path` | Caminho de uma VLAN | viewer |
+| `GET /api/v1/provisioning?state=` | Inventário de provisionamento (M4.11) | viewer |
+| `POST /api/v1/provisioning/{id}/retry` | Tenta provisionar o device agora | approver |
+| `GET /api/v1/settings`, `PUT /api/v1/settings/{key}` | Configurações guardadas no banco (M4.10) | approver |
 | `POST /api/v1/run/reconcile` | Dispara reconciliação manual | approver |
 | `POST /api/v1/run/collect/{device}` | Coleta um equipamento agora | approver |
 | `GET /` e páginas do portal | Equipamento, VLAN, POP, pendências, mudanças, mapas | viewer |
@@ -598,7 +609,7 @@ Estas regras valem para todo o código e são repetidas no guia do repositório 
 | R4 | O Palantir nunca apaga objeto do NetBox | Exclusão só por decisão humana no próprio NetBox. Uma conexão que some é retirada mudando o status para `decommissioning` (M4.7), nunca apagada |
 | R5 | O observado vence no NetBox, exceto nos campos protegidos (ADR 0006) | Lista fechada de campos protegidos num objeto existente: nome principal, tags (exceto `porta-inativa`, gerida pelo Palantir) e agrupamentos (site, location, região, tenant, role e grupos); o resto segue a visão mesclada. O que não for resolvido vai para o registro de divergências (planilhas CSV e `import_rows`, ADR 0007) |
 | R6 | Sem laço de sincronização | Webhook com `username` do Palantir é ignorado; teste de ponta a ponta com fake do NetBox |
-| R7 | Só provisiona device ativo, com IP primário, platform e tag `monitorar` | Validação antes de chamar LibreNMS ou Netdisco; falha vira pendência, não erro silencioso |
+| R7 | Só provisiona device ativo, com IP primário, platform e tag `monitorar` | Validação antes de chamar LibreNMS ou Netdisco; falha vira pendência, não erro silencioso. No cadastro pelo portal, platform é obrigatória e Monitorar é declarado (M4.11); o device bloqueado fica `bloqueado` no inventário com o motivo |
 | R8 | Remoção do LibreNMS e Netdisco só após carência | `decommissioning` desativa na hora e remove após 7 dias (configurável) |
 | R9 | Ordem de desempate entre observadores | Leitura direta > especialista do assunto (Netdisco: topologia e VLAN; LibreNMS: estado) > mais recente |
 | R10 | Segredos nunca em log, fixture, teste ou Git; no banco, só cifrados (ADR 0009) | Tipo `Secret` redigido; `credential_profile` guarda só o nome; com `config_storage: database`, AES-256-GCM com a chave mestra fora do banco (`/etc/inet-palantir/master.key`), o nome do segredo como dado autenticado, e o valor nunca volta ao portal nem à API |
@@ -719,6 +730,8 @@ Cada tarefa abaixo é uma branch e um PR. A coluna de aceite é o que você conf
 | M4.8 | Cadastro de devices pelo portal: perfis de credencial (com Telnet) editados na gerência e devices que nenhuma fonte vê cadastrados em `/cadastro`, criados pelo ciclo da importação com perfil e tag `monitorar`, editados (só perfil, platform e descrição depois de criados) e retirados para `decommissioning` (0.5.3) | `TestR2_CadastroPeloPortalEmDryRunNaoGrava`; `TestR3_CadastroRepetidoNaoDuplica`; `TestR4_RetirarDeviceNaoApaga`; `TestR5_EdicaoNaoMudaNomeSiteRoleNemTags`; `TestR10_PerfilGravadoValidaAntesENaoVaza` |
 | M4.9 | Sincronizar: ao fim de cada ciclo completo do reconcile, os devices do NetBox prontos (R7) que faltam no LibreNMS ou no Netdisco, e os que o próprio ciclo criou (cujo webhook é ignorado, R6), ganham o `provision_device`; botão Sincronizar no portal (início e gerência, só approver) que roda o ciclo na hora e inclui os devices com pendência de provisionamento | `TestR2_SyncEmDryRunNaoEnvia`; `TestR3_SyncRepetidoNaoDuplica`; `TestR6_SyncProvisionaDeviceCriadoPeloPalantir`; `TestR7_SyncIgnoraDeviceSemPreRequisito`; `TestR11_SyncComFonteForaNaoProvisiona`; `TestR12_SyncRespeitaConcorrencia`; `TestR12_VarreduraAutomaticaPulaPendenciaEProvisionamentoRecente` |
 | M4.6 | Divergências da importação no PostgreSQL (ADR 0007): `import_runs` e `import_rows`, também em dry-run, retenção de 30 execuções, CSV exportado do banco | `TestR3_ReimportarCriaNovaExecucaoSemDuplicar`; `TestR9_` com as divergências no banco; CSV do banco igual ao gravado direto; dry-run não grava no NetBox (`TestR2_`) |
+| M4.10 | Configurações no banco (ADR 0009): com `config_storage: database`, os grupos sem segredo em `settings` (com histórico), relidos a cada ciclo, e os segredos em `secrets`, cifrados em AES-256-GCM com a chave mestra fora do banco; tela Gerência → Configurações e `GET`/`PUT /api/v1/settings` | `TestR10_ConfiguracaoESegredosDoBanco`; `TestR10_SemChaveMestraNaoInicia`; `TestR10_GruposDoBancoNaoTemSegredo`; `TestR10_ValorTrocadoEntreLinhasFalha`; `TestR2_ModoMudadoNoBancoValeNoProximoCiclo`; `TestR11_ReleituraComFalhaMantemAUltimaValida` |
+| M4.11 | Todo device cadastrado chega ao LibreNMS e ao Netdisco: inventário de estado (`device_inventory`), novas tentativas com intervalo crescente até `provision.retry_max` (`provision_retry`), conferência do discover do Netdisco, aviso no Telegram na troca de estado, cadastro com platform obrigatória e Monitorar, página Provisionamento com "Tentar agora" | `TestR7_CadastroExigePlatform`; `TestR7_InventarioMostraOBloqueado`; `TestR12_TentativaAgendadaComIntervalo`; `TestR12_VarreduraAutomaticaPulaExcecaoETentativaAgendada`; `TestProvisionRetryEnfileiraAsVencidas`; `TestInventarioDeProvisionamento` |
 
 ### M5 · Coletores (depois da 1.0)
 

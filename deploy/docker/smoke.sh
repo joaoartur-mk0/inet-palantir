@@ -4,8 +4,8 @@
 # do Netdisco, do LibreNMS e do NetBox e importação automática no NetBox
 # local (dry-run, apply e reaplicação sem mudanças), reconcile,
 # provisionamento, portal (viewer e approver), decisões sobre pendências,
-# cadastro de devices pelo portal, mapa físico, VLANs, exportação e resumo
-# diário.
+# cadastro de devices pelo portal, inventário de provisionamento, mapa
+# físico, VLANs, exportação e resumo diário.
 set -euo pipefail
 cd "$(dirname "$0")"
 compose=(docker compose -f docker-compose.yml)
@@ -156,6 +156,28 @@ else
   falha "device de teste do provisionamento não foi criado: $dev"
 fi
 
+# Inventário de provisionamento (M4.11): o provision_device e o reconcile
+# gravam o estado de cada device em device_inventory; a página
+# Provisionamento mostra-o a todos e o "Tentar agora" (approver, CSRF)
+# enfileira um provision_device, que segue modes.provision (R2).
+if [[ "$dev" =~ ^[0-9]+$ ]]; then
+  estado=$("${psql[@]}" "SELECT state FROM device_inventory WHERE netbox_id = $dev" 2>/dev/null || true)
+  [ -n "$estado" ] && ok "device $dev no inventário de provisionamento: $estado" || falha "device $dev fora de device_inventory"
+  [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/provisionamento)" = 200 ] \
+    && ok "página Provisionamento visível ao viewer" || falha "página Provisionamento para o viewer"
+  prov=$(curl -s -H 'X-Forwarded-User: noc-chefe' http://127.0.0.1:8080/provisionamento)
+  pcsrf=$(echo "$prov" | sed -n 's/.*"X-CSRF-Token": "\([0-9a-f]*\)".*/\1/p' | head -1)
+  [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc' -X POST -H 'Content-Type: application/json' "http://127.0.0.1:8080/api/v1/provisioning/$dev/retry")" = 403 ] \
+    && ok "Tentar agora recusado ao viewer" || falha "viewer pediu provisionamento"
+  [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc-chefe' -X POST "http://127.0.0.1:8080/provisionamento/$dev/tentar")" = 403 ] \
+    && ok "Tentar agora sem token CSRF recusado (403)" || falha "Tentar agora sem CSRF não deu 403"
+  tent_ini=$("${psql[@]}" "SELECT now()")
+  tent=$(curl -s -H 'X-Forwarded-User: noc-chefe' -H "X-CSRF-Token: $pcsrf" -X POST "http://127.0.0.1:8080/provisionamento/$dev/tentar")
+  na_fila=$("${psql[@]}" "SELECT count(*) FROM river_job WHERE kind = 'provision_device' AND (args->>'netbox_id')::int = $dev AND (created_at >= '$tent_ini' OR state IN ('available','scheduled','running','retryable','pending'))" 2>/dev/null || echo 0)
+  echo "$tent" | grep -Eq "pedido|já há um provisionamento" && [ "${na_fila:-0}" -ge 1 ] \
+    && ok "Tentar agora pelo portal: $tent" || falha "Tentar agora: '$tent' (jobs: $na_fila)"
+fi
+
 # Portal (M4.2): o usuário vem em X-Forwarded-User (como do Caddy); sem
 # ele, 401. Viewer consulta; gerência e reconcile só para approver.
 portal() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
@@ -231,8 +253,14 @@ cad=$(curl -s -H 'X-Forwarded-User: noc-chefe' http://127.0.0.1:8080/cadastro)
 csrf=$(echo "$cad" | sed -n 's/.*"X-CSRF-Token": "\([0-9a-f]*\)".*/\1/p' | head -1)
 perfil=$(echo "$cad" | tr '\n' ' ' | sed -n 's/.*name="perfil"[^>]*><option value="">perfil…<\/option><option>\([^<]*\)<\/option>.*/\1/p')
 role=$(echo "$cad" | tr '\n' ' ' | sed -n 's/.*name="role"><option value="">[^<]*<\/option><option value="\([^"]*\)".*/\1/p')
+platform=$(echo "$cad" | tr '\n' ' ' | sed -n 's/.*name="platform" required><option value="">platform…<\/option><option>\([^<]*\)<\/option>.*/\1/p')
 cadastra() { curl -s -w '\n%{http_code}' -H 'X-Forwarded-User: noc-chefe' "$@" http://127.0.0.1:8080/cadastro \
-  --data-urlencode ip=192.0.2.200 --data-urlencode site=pop-centro --data-urlencode "role=$role" --data-urlencode "perfil=${perfil:-nenhum}"; }
+  --data-urlencode ip=192.0.2.200 --data-urlencode site=pop-centro --data-urlencode "role=$role" --data-urlencode "perfil=${perfil:-nenhum}" \
+  --data-urlencode "platform=${platform:-nenhuma}" --data-urlencode monitorar=1; }
+# Platform é obrigatória (R7, M4.11): sem ela, 400 antes de qualquer ciclo.
+sem_platform=$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc-chefe' -H "X-CSRF-Token: $csrf" http://127.0.0.1:8080/cadastro \
+  --data-urlencode ip=192.0.2.201 --data-urlencode "perfil=${perfil:-nenhum}" --data-urlencode monitorar=1)
+[ "$sem_platform" = 400 ] && ok "cadastro sem platform recusado (400, R7)" || falha "cadastro sem platform: HTTP $sem_platform"
 [ "$(cadastra | tail -1)" = 403 ] && ok "cadastro sem token CSRF recusado (403)" || falha "cadastro sem token CSRF não deu 403"
 resp=$(cadastra -H "X-CSRF-Token: $csrf")
 gravados=$(runs_db "SELECT count(*) FROM portal_devices")
