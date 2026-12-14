@@ -79,6 +79,9 @@ type portalDeps struct {
 	// credenciais (testes).
 	files   *configFlags
 	restart func()
+	// live é a configuração que acompanha o banco (M4.10); nil usa a da
+	// subida.
+	live *liveConfig
 }
 
 // registerPortal liga páginas, API interna e gerência ao roteador, atrás
@@ -117,17 +120,22 @@ func registerPortal(router *gin.Engine, cfg *config.Config, pool *pgxpool.Pool, 
 	}
 	db := pgImportStore{Queries: store.New(pool), pool: pool}
 	approve := func(ctx context.Context, device string, ov map[string]importer.Override, mode model.Mode) (*cycleResult, error) {
-		return importCycle(ctx, cfg, log.With("component", "aprovacao", "mode", string(mode)), d.clients, db, cycleOpts{
+		return importCycle(ctx, d.live.Current(), log.With("component", "aprovacao", "mode", string(mode)), d.clients, db, cycleOpts{
 			mode: mode, devices: []string{device}, startedAt: time.Now(), trigger: triggerApproval,
 			skipCSV: true, waitLock: approvalLockWait, overrides: ov})
 	}
-	h.Decider = newDecisions(cfg.Modes.ApprovePending, db, d.clients.netbox, approve, d.jc.EnqueueProvision, log)
+	if d.live == nil {
+		d.live = newLiveConfig(cfg, nil, log)
+	}
+	h.Decider = newDecisions(d.live.approveMode, db, d.clients.netbox, approve, d.jc.EnqueueProvision, log)
 	register := func(ctx context.Context, ip string, extra []portalsrc.Device, mode model.Mode) (*cycleResult, error) {
-		return importCycle(ctx, cfg, log.With("component", "cadastro-portal", "mode", string(mode)), d.clients, db, cycleOpts{
+		return importCycle(ctx, d.live.Current(), log.With("component", "cadastro-portal", "mode", string(mode)), d.clients, db, cycleOpts{
 			mode: mode, devices: []string{ip}, startedAt: time.Now(), trigger: triggerPortalDevice,
 			skipCSV: true, waitLock: approvalLockWait, portalExtra: extra})
 	}
-	h.Devices = newRegistry(cfg, db, d.clients.netbox, register, log)
+	reg := newRegistry(cfg, db, d.clients.netbox, register, log)
+	reg.modeFn = d.live.approveMode
+	h.Devices = reg
 	h.Register(router.Group("/", api.Authenticate(portalAuth(cfg, log))))
 	return nil
 }

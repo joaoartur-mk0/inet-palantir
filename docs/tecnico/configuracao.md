@@ -20,6 +20,7 @@ Com `config_storage: database` no `config.yaml`, os grupos `modes`, `schedules`,
 - **Validação igual à do arquivo:** um grupo é gravado inteiro, validado com a configuração toda; campo desconhecido é erro, e um campo ausente vale o padrão (o mais seguro).
 - **Ficam sempre no `config.yaml`:** `env`, `listen`, `config_storage`, `database_url`, `trusted_proxies`, `netbox`, `netdisco`, `librenms`, `portal` e `collectors` (a coleta direta pede habilitação fora do portal, R13).
 - Todo subcomando que lê a configuração precisa do banco migrado (`palantir migrate`); sem ele, a carga falha com a causa.
+- **Quando vale:** o `serve` relê os grupos do banco no começo de cada ciclo do reconcile, de cada job de provisionamento e de cada conferência, e a cada aprovação ou cadastro pelo portal. Um modo, uma regra de site ou role, uma origem de VLAN ou uma carência trocados valem no ciclo seguinte, **sem reiniciar**. Só mudam ao reiniciar: `schedules` (intervalos e horário do resumo), `concurrency`, `provision.concurrency`, `provision.job_timeout`, `reconcile.job_timeout` e `telegram`. Se a releitura falhar (banco fora ou valor que a validação recusa), segue a última configuração válida, com o aviso `segue a última válida` no log (R11).
 
 ## config.yaml
 

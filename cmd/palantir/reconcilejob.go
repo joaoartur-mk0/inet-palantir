@@ -21,7 +21,10 @@ import (
 // no modo modes.reconcile, sem planilhas em disco (ficam no banco, ADR
 // 0007), e registra a execução com o gatilho do job.
 type reconcileService struct {
-	cfg     *config.Config
+	cfg *config.Config
+	// live, se não for nil, relê a configuração do banco a cada ciclo
+	// (M4.10); senão vale cfg.
+	live    *liveConfig
 	clients *sourceClients
 	db      importStore
 	log     *slog.Logger
@@ -84,9 +87,13 @@ func (s reconcileService) syncQueue(trigger string) queueProvisions {
 var _ jobs.Reconciler = reconcileService{}
 
 func (s reconcileService) Reconcile(ctx context.Context, trigger string) error {
-	mode := s.cfg.Modes.Reconcile
+	cfg := s.cfg
+	if s.live != nil {
+		cfg = s.live.Refresh(ctx)
+	}
+	mode := cfg.Modes.Reconcile
 	log := s.log.With("component", "reconcile", "mode", string(mode), "trigger", trigger)
-	r, err := importCycle(ctx, s.cfg, log, s.clients, s.db, cycleOpts{mode: mode, startedAt: time.Now(), trigger: trigger, skipCSV: true, dedupe: automaticTriggers, provision: s.syncQueue(trigger)})
+	r, err := importCycle(ctx, cfg, log, s.clients, s.db, cycleOpts{mode: mode, startedAt: time.Now(), trigger: trigger, skipCSV: true, dedupe: automaticTriggers, provision: s.syncQueue(trigger)})
 	if errors.Is(err, errCycleBusy) {
 		return jobs.ErrReconcileBusy
 	}
@@ -99,10 +106,11 @@ func (s reconcileService) Reconcile(ctx context.Context, trigger string) error {
 
 // reconciling liga o job reconcile do serve (M4.1): a cada
 // schedules.reconcile e 2 minutos depois de cada evento do NetBox.
-func reconciling(cfg *config.Config, pool *pgxpool.Pool, clients *sourceClients, log *slog.Logger) *jobs.Reconciling {
+func reconciling(live *liveConfig, pool *pgxpool.Pool, clients *sourceClients, log *slog.Logger) *jobs.Reconciling {
 	q := store.New(pool)
+	cfg := live.Current()
 	return &jobs.Reconciling{
-		Service: reconcileService{cfg: cfg, clients: clients, db: pgImportStore{Queries: q, pool: pool}, log: log,
+		Service: reconcileService{cfg: cfg, live: live, clients: clients, db: pgImportStore{Queries: q, pool: pool}, log: log,
 			queue: jobs.QueueProvisions, skip: provisionSkips(q)},
 		Interval:   cfg.Schedules.Reconcile,
 		EventDelay: jobs.DefaultReconcileEventDelay,

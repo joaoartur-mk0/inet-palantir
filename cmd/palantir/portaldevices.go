@@ -49,8 +49,11 @@ type registryStore interface {
 // registry é o portal.DeviceManager do serve (M4.8). Toda gravação fora do
 // Palantir usa modes.approve_pending (R2); nada é apagado (R4).
 type registry struct {
-	db       registryStore
-	mode     model.Mode
+	db   registryStore
+	mode model.Mode
+	// modeFn, se não for nil, lê modes.approve_pending a cada operação
+	// (configuração no banco, M4.10).
+	modeFn   func() model.Mode
 	log      *slog.Logger
 	profiles []string // perfis de credencial carregados pelo serve
 	// catalog lê sites, roles e platforms do NetBox.
@@ -70,6 +73,17 @@ type registry struct {
 }
 
 var _ portal.DeviceManager = (*registry)(nil)
+
+// live devolve uma cópia com o modo vigente: a operação inteira usa o mesmo
+// modo, mesmo que ele mude no meio.
+func (g *registry) live() *registry {
+	if g.modeFn == nil {
+		return g
+	}
+	c := *g
+	c.mode = g.modeFn()
+	return &c
+}
 
 func (g *registry) List(ctx context.Context) ([]portal.DeviceRow, error) {
 	rows, err := g.db.ListPortalDevices(ctx)
@@ -249,6 +263,7 @@ func uniqueViolation(err error) bool {
 // Em dry-run, nada é gravado: o ciclo roda com o cadastro em memória e a
 // resposta diz o que seria criado (R2).
 func (g *registry) Create(ctx context.Context, in portal.DeviceInput, user string) (string, error) {
+	g = g.live()
 	// Prazo da ação inteira, da validação à gravação; ela não é cancelada
 	// se o navegador fechar no meio (o ciclo pararia no meio da gravação).
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), approvalTimeout)
@@ -429,6 +444,7 @@ func netboxIDOf(nb *model.Intended, name string) int {
 // criado: só perfil, platform e descrição, gravados direto no device do
 // NetBox; nome, site, role, IP e modelo seguem o NetBox e o observado (R5).
 func (g *registry) Update(ctx context.Context, id int64, in portal.DeviceInput, user string) (string, error) {
+	g = g.live()
 	// Prazo da ação inteira, da validação à gravação; ela não é cancelada
 	// se o navegador fechar no meio (o ciclo pararia no meio da gravação).
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), approvalTimeout)
@@ -560,6 +576,7 @@ func (g *registry) updateCreated(ctx context.Context, row store.PortalDevice, in
 // Retire encerra o cadastro. Device já criado passa a decommissioning no
 // NetBox (nunca é apagado, R4) e assim fica, mesmo se continuar observado.
 func (g *registry) Retire(ctx context.Context, id int64, user string) (string, error) {
+	g = g.live()
 	// Prazo da ação inteira, da validação à gravação; ela não é cancelada
 	// se o navegador fechar no meio (o ciclo pararia no meio da gravação).
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), approvalTimeout)

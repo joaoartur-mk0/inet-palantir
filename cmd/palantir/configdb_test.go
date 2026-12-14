@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"log/slog"
 	neturl "net/url"
 	"os"
 	"path/filepath"
@@ -13,8 +14,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/joaoartur-mk0/inet-palantir/internal/config"
+	"github.com/joaoartur-mk0/inet-palantir/internal/confstore"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/portal"
+	"github.com/joaoartur-mk0/inet-palantir/internal/provision"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store/storetest"
 )
@@ -45,7 +49,7 @@ func ambienteDB(t *testing.T) (ctx context.Context, cf configFlags, url string) 
 	cf = configFlags{config: filepath.Join(dir, "config.yaml"), secrets: filepath.Join(dir, "secrets.yaml"), masterKey: filepath.Join(dir, "master.key")}
 	cfg := "env: local\nconfig_storage: database\ndatabase_url: \"" + u.String() + "\"\n" +
 		"netbox: { url: \"http://127.0.0.1:1\", service_username: palantir }\n" +
-		"netdisco: { url: \"http://127.0.0.1:1\" }\nlibrenms: { url: \"http://127.0.0.1:1\" }\n" +
+		"netdisco: { url: \"http://fakes:9000\" }\nlibrenms: { url: \"http://fakes:9001\" }\n" +
 		"modes: { import: apply }\n"
 	sec := "netbox_token: \"" + sentinelaDB + "-nb\"\nnetbox_webhook_secret: \"x\"\nnetdisco_token: \"x\"\nlibrenms_token: \"x\"\n" +
 		"credential_profiles:\n  padrao-rb:\n    snmp: { version: v2c, community: \"" + sentinelaDB + "-snmp\" }\n"
@@ -160,4 +164,63 @@ func TestR10_ConfiguracaoESegredosDoBanco(t *testing.T) {
 	_, err = cf2.load(ctx)
 	require.Error(t, err)
 	assert.True(t, strings.Contains(err.Error(), "cifrado com a chave"), err.Error())
+}
+
+func TestR2_ModoMudadoNoBancoValeNoProximoCiclo(t *testing.T) {
+	ctx, cf, url := ambienteDB(t)
+	code, _, errOut := runArgs(t, append([]string{"secret", "init-key"}, flagsDB(cf)...)...)
+	require.Equal(t, 0, code, errOut)
+	cfg, err := cf.load(ctx)
+	require.NoError(t, err)
+	pool, err := store.Connect(ctx, url)
+	require.NoError(t, err)
+	defer pool.Close()
+
+	var logs bytes.Buffer
+	live := newLiveConfig(cfg, pool, slog.New(slog.NewJSONHandler(&logs, nil)))
+	prov := liveProvisioner{live: live, base: &provision.Service{Mode: model.DryRun}}
+	assert.Equal(t, model.DryRun, prov.svc(ctx).Mode)
+	assert.Equal(t, model.DryRun, live.approveMode())
+
+	_, err = confstore.SaveSetting(ctx, pool, cfg, "modes", "import: apply\nprovision: apply\napprove_pending: apply\n", "chefe")
+	require.NoError(t, err)
+	assert.Equal(t, model.DryRun, live.Current().Modes.Provision, "o ciclo em andamento não muda")
+	assert.Equal(t, model.Apply, prov.svc(ctx).Mode, "o próximo job lê o modo novo, sem reiniciar")
+	assert.Equal(t, model.Apply, live.approveMode())
+	assert.Contains(t, logs.String(), "modos trocados")
+
+	reg := &registry{mode: model.DryRun, modeFn: live.approveMode}
+	assert.Equal(t, model.Apply, reg.live().mode)
+	dec := &decisions{mode: model.DryRun, modeFn: live.approveMode}
+	assert.Equal(t, model.Apply, dec.live().mode)
+	assert.Equal(t, model.DryRun, (&registry{mode: model.DryRun}).live().mode, "sem modeFn, o da subida")
+}
+
+func TestR11_ReleituraComFalhaMantemAUltimaValida(t *testing.T) {
+	ctx, cf, url := ambienteDB(t)
+	code, _, errOut := runArgs(t, append([]string{"secret", "init-key"}, flagsDB(cf)...)...)
+	require.Equal(t, 0, code, errOut)
+	cfg, err := cf.load(ctx)
+	require.NoError(t, err)
+	pool, err := store.Connect(ctx, url)
+	require.NoError(t, err)
+	var logs bytes.Buffer
+	live := newLiveConfig(cfg, pool, slog.New(slog.NewJSONHandler(&logs, nil)))
+	before := live.Refresh(ctx)
+
+	// Valor gravado por fora, que a validação recusa: segue a última válida.
+	_, err = pool.Exec(ctx, "UPDATE settings SET value = $1 WHERE key = 'modes'", "import: talvez\n")
+	require.NoError(t, err)
+	assert.Same(t, before, live.Refresh(ctx))
+	assert.Contains(t, logs.String(), "segue a última válida")
+
+	// Banco fora: idem.
+	pool.Close()
+	assert.Same(t, before, live.Refresh(ctx))
+
+	// Com config_storage: file, nada é relido.
+	fileCfg := *cfg
+	fileCfg.Storage = config.StorageFile
+	fl := newLiveConfig(&fileCfg, nil, slog.New(slog.DiscardHandler))
+	assert.Same(t, &fileCfg, fl.Refresh(ctx))
 }

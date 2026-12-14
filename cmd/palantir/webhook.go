@@ -74,7 +74,8 @@ func objectID32(id int) (int32, error) {
 
 // provisioning liga o provisionamento (0.4) aos jobs do serve, com
 // modes.provision (R2).
-func provisioning(cfg *config.Config, pool *pgxpool.Pool, c *sourceClients, log *slog.Logger) *jobs.Provisioning {
+func provisioning(live *liveConfig, pool *pgxpool.Pool, c *sourceClients, log *slog.Logger) *jobs.Provisioning {
+	cfg := live.Current()
 	svc := &provision.Service{
 		NetBox:   c.netbox,
 		Monitor:  provision.LibreNMSRegistry{C: c.librenms},
@@ -94,9 +95,11 @@ func provisioning(cfg *config.Config, pool *pgxpool.Pool, c *sourceClients, log 
 		Mode:      cfg.Modes.Provision,
 		Log:       log.With("component", "post_provision_check"),
 	}
+	// O modo e a carência são relidos a cada job (configuração no banco,
+	// M4.10); a concorrência e o prazo da fila só mudam ao reiniciar.
 	return &jobs.Provisioning{
-		Service: svc, RemovalGrace: cfg.Provision.RemovalGrace, Debounce: jobs.DefaultDebounce,
-		PostCheck: pc, PostCheckDelay: jobs.DefaultPostCheckDelay,
+		Service: liveProvisioner{live: live, base: svc}, RemovalGrace: cfg.Provision.RemovalGrace, Debounce: jobs.DefaultDebounce,
+		PostCheck: livePostCheck{live: live, base: pc}, PostCheckDelay: jobs.DefaultPostCheckDelay,
 		Concurrency: cfg.Provision.Concurrency, JobTimeout: cfg.Provision.JobTimeout,
 	}
 }

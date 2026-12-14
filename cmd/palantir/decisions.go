@@ -44,7 +44,10 @@ type decisionStore interface {
 type decisions struct {
 	db   decisionStore
 	mode model.Mode // modes.approve_pending
-	log  *slog.Logger
+	// modeFn, se não for nil, lê modes.approve_pending a cada aprovação
+	// (configuração no banco, M4.10).
+	modeFn func() model.Mode
+	log    *slog.Logger
 	// catalog lista sites e roles do NetBox.
 	catalog func(ctx context.Context) (sites, roles []model.CatalogItem, err error)
 	// cycle roda o ciclo da importação só do device, com o override.
@@ -56,6 +59,17 @@ type decisions struct {
 }
 
 var _ portal.Decider = (*decisions)(nil)
+
+// live devolve uma cópia com o modo vigente: a operação inteira usa o mesmo
+// modo, mesmo que ele mude no meio.
+func (d *decisions) live() *decisions {
+	if d.modeFn == nil {
+		return d
+	}
+	c := *d
+	c.mode = d.modeFn()
+	return &c
+}
 
 // approvable são os kinds que a aprovação resolve: device novo sem site
 // ou sem role.
@@ -155,6 +169,7 @@ func (d *decisions) Retry(ctx context.Context, id int64, user string) (string, e
 // existir) e o device ganha um registro no journal com quem aprovou; em
 // dry-run, nada é gravado (R2) e a resposta diz o que seria criado.
 func (d *decisions) Approve(ctx context.Context, id int64, user, site, role string) (string, error) {
+	d = d.live()
 	p, err := d.pending(ctx, id)
 	if err != nil {
 		return "", err
@@ -327,10 +342,10 @@ func nonEmpty(s string) *string {
 }
 
 // newDecisions monta as decisões do serve.
-func newDecisions(cfgMode model.Mode, db pgImportStore, nb *netbox.Store, run func(ctx context.Context, device string, ov map[string]importer.Override, mode model.Mode) (*cycleResult, error),
+func newDecisions(cfgMode func() model.Mode, db pgImportStore, nb *netbox.Store, run func(ctx context.Context, device string, ov map[string]importer.Override, mode model.Mode) (*cycleResult, error),
 	enqueue func(ctx context.Context, netboxID int) (bool, error), log *slog.Logger) *decisions {
 	return &decisions{
-		db: db, mode: cfgMode, log: log.With("component", "decisoes"),
+		db: db, mode: cfgMode(), modeFn: cfgMode, log: log.With("component", "decisoes"),
 		catalog: nb.SitesAndRoles,
 		cycle:   run,
 		journal: func(ctx context.Context, id int, msg string, mode model.Mode) error {

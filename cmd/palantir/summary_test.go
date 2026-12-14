@@ -87,7 +87,7 @@ func TestR10_ResumoSemSegredo(t *testing.T) {
 func TestSummarizingUsaOHorarioDaConfig(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.Schedules.DailySummary = "07:45"
-	s := summarizing(&cfg, nil, slog.New(slog.DiscardHandler))
+	s := summarizing(newLiveConfig(&cfg, nil, slog.New(slog.DiscardHandler)), nil, slog.New(slog.DiscardHandler))
 	require.NotNil(t, s)
 	assert.Equal(t, 7, s.Hour)
 	assert.Equal(t, 45, s.Minute)
