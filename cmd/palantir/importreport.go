@@ -46,7 +46,7 @@ func runImportReport(ctx context.Context, args []string, stdout io.Writer) error
 	if *run < 0 {
 		return usageError{fmt.Errorf("--run %d inválido", *run)}
 	}
-	cfg, err := cf.load()
+	cfg, err := cf.load(ctx)
 	if err != nil {
 		return err
 	}

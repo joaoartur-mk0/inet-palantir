@@ -178,7 +178,7 @@ func runImport(ctx context.Context, args []string, stdout io.Writer) error {
 	if *apply && *dryRun {
 		return usageError{errors.New("--apply e --dry-run juntos: escolha um")}
 	}
-	cfg, err := cf.load()
+	cfg, err := cf.load(ctx)
 	if err != nil {
 		return err
 	}

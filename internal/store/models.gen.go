@@ -151,6 +151,21 @@ type RiverMigration struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type Setting struct {
+	Key       string
+	Value     string
+	UpdatedBy string
+	UpdatedAt pgtype.Timestamptz
+}
+
+type SettingsHistory struct {
+	ID        int64
+	Key       string
+	Value     string
+	ChangedBy string
+	ChangedAt pgtype.Timestamptz
+}
+
 type VlanPath struct {
 	VlanID     int32
 	VlanGroup  string

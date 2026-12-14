@@ -38,6 +38,8 @@ Um lock consultivo do PostgreSQL cobre as duas etapas: execuções simultâneas 
 | `webhook_events` | Webhooks recebidos (deduplicação e auditoria) | `(request_id, model, object_id, event)` | 00001, 00003 |
 | `import_runs` | Cada execução do ciclo de importação (ADR 0007): início, fim, modo, escopo, fontes que falharam, resumo, `trigger` (`import`, `reconcile-agendado`, `reconcile-evento`, `reconcile-manual`, `aprovacao`, `cadastro-portal`), `rows_hash` (conteúdo das linhas) e `rows_from` (a execução que guarda as linhas, quando o reconcile automático repetiu as de uma anterior) | `id` | 00005, 00006, 00007 |
 | `import_rows` | As linhas das planilhas de cada execução, com as colunas dos CSVs e `seq` (a ordem em que foram geradas); apagadas junto com a execução | `(run_id, seq)` | 00005 |
+| `settings` | Grupos de configuração sem segredo com `config_storage: database` (M4.10, ADR 0009): o trecho YAML de cada grupo (`modes`, `schedules`, `concurrency`, `provision`, `reconcile`, `import`, `vlanpath`, `telegram`), quem gravou e quando | `key` | 00012 |
+| `settings_history` | Cada gravação de `settings`, com o valor, quem e quando (inclusive a semeadura, autor `semeadura`) | `id` | 00012 |
 
 Índices: `observed_snapshots (source, taken_at DESC)` e `pending_items (status)`. O esquema completo, com comentários de cada coluna, está em `migrations/00001_inicial.sql`.
 

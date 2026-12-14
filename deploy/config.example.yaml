@@ -6,6 +6,11 @@ listen: "127.0.0.1:8080"        # atrás de proxy reverso com TLS
 trusted_proxies: ["127.0.0.1", "::1"]  # proxy cujo X-Forwarded-For vale como origem
 # Sem senha na URL: use PGPASSWORD ou ~/.pgpass (R10).
 database_url: "postgres://palantir@localhost/palantir"
+# Onde ficam modes, schedules, concurrency, provision, reconcile, import,
+# vlanpath, telegram e os segredos: file (estes arquivos) ou database
+# (PostgreSQL, editados no portal; ADR 0009). Com database, os grupos abaixo
+# só semeiam o banco na primeira carga.
+config_storage: file
 
 netbox:
   url: "https://netbox.inet.local"

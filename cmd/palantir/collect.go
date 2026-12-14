@@ -67,7 +67,7 @@ func runCollect(ctx context.Context, args []string, stdout io.Writer) error {
 	if *format != "text" && *format != "json" {
 		return usageError{fmt.Errorf("--format %q inválido: use text ou json", *format)}
 	}
-	cfg, err := cf.load()
+	cfg, err := cf.load(ctx)
 	if err != nil {
 		return err
 	}

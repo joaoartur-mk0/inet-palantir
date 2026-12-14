@@ -41,6 +41,9 @@ const minSchedule = time.Minute
 type Config struct {
 	Env    string `yaml:"env"`
 	Listen string `yaml:"listen"`
+	// Storage diz onde ficam os grupos de SettingKeys e os segredos: file
+	// (config.yaml e secrets.yaml, padrão) ou database (ADR 0009).
+	Storage string `yaml:"config_storage"`
 	// TrustedProxies são os proxies reversos (o Caddy do LXC) cujo
 	// X-Forwarded-For vale como origem da requisição. Requisição de outro
 	// endereço usa o IP da conexão.
@@ -356,6 +359,7 @@ type TelnetCredential struct {
 func Defaults() Config {
 	return Config{
 		Listen:         "127.0.0.1:8080",
+		Storage:        StorageFile,
 		TrustedProxies: []string{"127.0.0.1", "::1"},
 		Modes: Modes{
 			Import:         model.DryRun,
@@ -389,34 +393,14 @@ func Defaults() Config {
 // desconhecidos são erro, para que um erro de digitação não desligue uma
 // proteção em silêncio. Mensagens de erro nunca contêm valores de segredos.
 func Load(configPath, secretsPath string) (*Config, error) {
-	cfg := Defaults()
-
-	raw, err := os.ReadFile(configPath) // #nosec G304 -- caminho informado pelo operador (--config)
+	cfg, _, err := LoadFiles(configPath, secretsPath)
 	if err != nil {
-		return nil, fmt.Errorf("ler configuração: %w", err)
-	}
-	if err := decodeStrict(raw, &cfg); err != nil {
-		return nil, fmt.Errorf("configuração %s: %w", configPath, err)
-	}
-
-	if err := checkSecretsPermission(secretsPath); err != nil {
 		return nil, err
 	}
-	raw, err = os.ReadFile(secretsPath) // #nosec G304 -- caminho informado pelo operador (--secrets), permissão conferida acima
-	if err != nil {
-		return nil, fmt.Errorf("ler segredos: %w", err)
-	}
-	if err := decodeStrict(raw, &cfg.Secrets); err != nil {
-		return nil, fmt.Errorf("segredos %s: %w", secretsPath, sanitizeYAMLError(err))
-	}
-
-	// O usuário do Netdisco vai no HTTP Basic: sem espaços nas pontas.
-	cfg.Secrets.NetdiscoUsername = NewSecret(strings.TrimSpace(cfg.Secrets.NetdiscoUsername.Reveal()))
-	cfg.Secrets.NetdiscoCLIUsername = NewSecret(strings.TrimSpace(cfg.Secrets.NetdiscoCLIUsername.Reveal()))
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	return &cfg, nil
+	return cfg, nil
 }
 
 func decodeStrict(raw []byte, out any) error {
@@ -508,6 +492,9 @@ func (c *Config) Validate() error {
 
 	if c.Listen == "" {
 		add("listen: obrigatório")
+	}
+	if err := c.validateStorage(); err != nil {
+		errs = append(errs, err)
 	}
 	if err := validateDatabaseURL(c.DatabaseURL); err != nil {
 		add("database_url: %w", err)

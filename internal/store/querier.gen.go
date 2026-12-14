@@ -67,6 +67,7 @@ type Querier interface {
 	// Uma ação de provisionamento no LibreNMS ou no Netdisco, inclusive em
 	// dry-run (result skipped), para auditoria.
 	InsertProvisioningLog(ctx context.Context, arg InsertProvisioningLogParams) error
+	InsertSettingHistory(ctx context.Context, arg InsertSettingHistoryParams) error
 	// Registra um webhook do NetBox. O mesmo evento (request_id, model,
 	// object_id, event) repetido não grava nada (0 linhas): o NetBox reenviou e
 	// ele não é reprocessado (R3, migração 00003).
@@ -99,6 +100,10 @@ type Querier interface {
 	ListPendingItems(ctx context.Context, arg ListPendingItemsParams) ([]PendingItem, error)
 	// Todos os cadastros do portal, ativos primeiro.
 	ListPortalDevices(ctx context.Context) ([]PortalDevice, error)
+	// As últimas trocas de configuração, mais recentes primeiro.
+	ListSettingHistory(ctx context.Context, maxRows int32) ([]SettingsHistory, error)
+	// Os grupos de configuração gravados no banco (M4.10).
+	ListSettings(ctx context.Context) ([]Setting, error)
 	ListVLANPaths(ctx context.Context) ([]ListVLANPathsRow, error)
 	// Registra as conexões não vistas neste ciclo; a primeira ausência fica.
 	MarkLinksAbsent(ctx context.Context, keys []string) error
@@ -138,6 +143,8 @@ type Querier interface {
 	// Linhas de uma execução, filtradas por planilha (vazio: todas), por ação
 	// (vazio: todas) e por objeto (trecho, sem diferenciar caixa).
 	SearchImportRows(ctx context.Context, arg SearchImportRowsParams) ([]ImportRow, error)
+	// Semeia um grupo a partir do config.yaml; nunca sobrescreve o do banco.
+	SeedSetting(ctx context.Context, arg SeedSettingParams) (int64, error)
 	// Marca uma pendência aberta como exceção aceita. O reconcile não a fecha
 	// nem a reabre (só itens open são fechados sozinhos).
 	SetPendingException(ctx context.Context, arg SetPendingExceptionParams) (int64, error)
@@ -180,6 +187,7 @@ type Querier interface {
 	// observado; um item já resolvido vira histórico e o novo abre outra linha
 	// (migração 00002).
 	UpsertPendingItem(ctx context.Context, arg UpsertPendingItemParams) error
+	UpsertSetting(ctx context.Context, arg UpsertSettingParams) error
 }
 
 var _ Querier = (*Queries)(nil)

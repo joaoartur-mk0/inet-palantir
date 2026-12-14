@@ -11,12 +11,23 @@ O Palantir lê dois arquivos na inicialização:
 
 `config.Load` lê os dois, aplica os padrões e valida tudo de uma vez, listando todos os problemas encontrados. **Campos desconhecidos são erro**: um erro de digitação (`colectors:`) não pode desligar uma proteção em silêncio. Pelo mesmo motivo, cada arquivo tem um único documento YAML: um segundo documento depois de `---` é erro, em vez de ser ignorado.
 
+## Configurações no banco (`config_storage`, ADR 0009)
+
+Com `config_storage: database` no `config.yaml`, os grupos `modes`, `schedules`, `concurrency`, `provision`, `reconcile`, `import`, `vlanpath` e `telegram` passam a valer da tabela `settings` do PostgreSQL, editada pela gerência do portal, com histórico de quem mudou e quando (`settings_history`). O padrão é `file`: tudo continua vindo dos arquivos.
+
+- **Semeadura:** na primeira carga com `database`, cada um desses grupos que o `config.yaml` define e o banco ainda não tem é copiado para o banco (autor `semeadura`). Rodar de novo não muda nada (R3).
+- **Depois disso, vale o banco.** Um grupo que continuar no `config.yaml` com outro valor é ignorado, com o aviso `grupo do config.yaml ignorado` no log. Remova-o do arquivo para não confundir.
+- **Validação igual à do arquivo:** um grupo é gravado inteiro, validado com a configuração toda; campo desconhecido é erro, e um campo ausente vale o padrão (o mais seguro).
+- **Ficam sempre no `config.yaml`:** `env`, `listen`, `config_storage`, `database_url`, `trusted_proxies`, `netbox`, `netdisco`, `librenms`, `portal` e `collectors` (a coleta direta pede habilitação fora do portal, R13).
+- Todo subcomando que lê a configuração precisa do banco migrado (`palantir migrate`); sem ele, a carga falha com a causa.
+
 ## config.yaml
 
 | Campo | Padrão | Validação |
 | --- | --- | --- |
 | `env` | — (obrigatório) | `prod`, `lab` ou `local` |
 | `listen` | `127.0.0.1:8080` | obrigatório |
+| `config_storage` | `file` | `file` (tudo nos arquivos) ou `database` (grupos de configuração e segredos no banco; [acima](#configurações-no-banco-config_storage-adr-0009)) |
 | `trusted_proxies` | `["127.0.0.1", "::1"]` | IPs ou sub-redes dos proxies reversos cujo `X-Forwarded-For` vale como origem ([webhook](webhook.md#origem-atrás-do-proxy)) |
 | `database_url` | — (obrigatório) | `postgres://`; **sem senha** (ver abaixo) |
 | `netbox.url`, `netdisco.url`, `librenms.url` | — (obrigatórios) | URL `http(s)://` completa, sem usuário ou senha |
