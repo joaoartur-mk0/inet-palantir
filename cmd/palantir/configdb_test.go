@@ -19,6 +19,7 @@ import (
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/portal"
 	"github.com/joaoartur-mk0/inet-palantir/internal/provision"
+	"github.com/joaoartur-mk0/inet-palantir/internal/secretbox"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store/storetest"
 )
@@ -223,4 +224,44 @@ func TestR11_ReleituraComFalhaMantemAUltimaValida(t *testing.T) {
 	fileCfg.Storage = config.StorageFile
 	fl := newLiveConfig(&fileCfg, nil, slog.New(slog.DiscardHandler))
 	assert.Same(t, &fileCfg, fl.Refresh(ctx))
+}
+
+func TestConfiguracaoGravadaPeloPortalValeNaHora(t *testing.T) {
+	ctx, cf, url := ambienteDB(t)
+	code, _, errOut := runArgs(t, append([]string{"secret", "init-key"}, flagsDB(cf)...)...)
+	require.Equal(t, 0, code, errOut)
+	cfg, err := cf.load(ctx)
+	require.NoError(t, err)
+	pool, err := store.Connect(ctx, url)
+	require.NoError(t, err)
+	defer pool.Close()
+	key, err := secretbox.LoadFile(cf.masterKey)
+	require.NoError(t, err)
+
+	live := newLiveConfig(cfg, pool, slog.New(slog.DiscardHandler))
+	s := dbSettings{pool: pool, live: live, sec: confstore.Secrets{Pool: pool, Key: key}}
+	require.NoError(t, s.Save(ctx, "modes", "import: apply\nprovision: apply\n", "chefe"))
+	assert.Equal(t, model.Apply, live.Current().Modes.Provision)
+
+	err = s.Save(ctx, "modes", "import: talvez\n", "chefe")
+	require.ErrorIs(t, err, portal.ErrSettingInvalid)
+	assert.Equal(t, model.Apply, live.Current().Modes.Provision, "valor recusado não troca nada")
+
+	list, err := s.Settings(ctx)
+	require.NoError(t, err)
+	var modes portal.Setting
+	for _, x := range list {
+		if x.Key == "modes" {
+			modes = x
+		}
+	}
+	assert.Equal(t, "chefe", modes.UpdatedBy)
+	assert.Contains(t, modes.Value, "provision: apply")
+	hist, err := s.SettingHistory(ctx, 10)
+	require.NoError(t, err)
+	require.NotEmpty(t, hist)
+	assert.Equal(t, "chefe", hist[0].ChangedBy)
+	sh, err := s.SecretHistory(ctx, 10)
+	require.NoError(t, err)
+	assert.NotEmpty(t, sh, "a semeadura dos segredos entra no histórico")
 }

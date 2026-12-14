@@ -104,6 +104,9 @@ func registerPortal(router *gin.Engine, cfg *config.Config, pool *pgxpool.Pool, 
 		RestartDelay: restartDelay,
 		Log:          log,
 	}
+	if d.live == nil {
+		d.live = newLiveConfig(cfg, nil, log)
+	}
 	if d.files != nil {
 		fs := &fileSecrets{config: d.files.config, secrets: d.files.secrets}
 		if cfg.Storage == config.StorageDatabase {
@@ -111,7 +114,9 @@ func registerPortal(router *gin.Engine, cfg *config.Config, pool *pgxpool.Pool, 
 			if err != nil {
 				return fmt.Errorf("portal: %w", err)
 			}
-			fs.backend = dbBackend{cfgPath: d.files.config, sec: confstore.Secrets{Pool: pool, Key: key}}
+			sec := confstore.Secrets{Pool: pool, Key: key}
+			fs.backend = dbBackend{cfgPath: d.files.config, sec: sec}
+			m.Settings = dbSettings{pool: pool, live: d.live, sec: sec}
 		}
 		m.Secrets, m.Profiles = fs, fs
 	}
@@ -123,9 +128,6 @@ func registerPortal(router *gin.Engine, cfg *config.Config, pool *pgxpool.Pool, 
 		return importCycle(ctx, d.live.Current(), log.With("component", "aprovacao", "mode", string(mode)), d.clients, db, cycleOpts{
 			mode: mode, devices: []string{device}, startedAt: time.Now(), trigger: triggerApproval,
 			skipCSV: true, waitLock: approvalLockWait, overrides: ov})
-	}
-	if d.live == nil {
-		d.live = newLiveConfig(cfg, nil, log)
 	}
 	h.Decider = newDecisions(d.live.approveMode, db, d.clients.netbox, approve, d.jc.EnqueueProvision, log)
 	register := func(ctx context.Context, ip string, extra []portalsrc.Device, mode model.Mode) (*cycleResult, error) {

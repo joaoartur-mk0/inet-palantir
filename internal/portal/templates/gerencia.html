@@ -11,6 +11,25 @@
 {{if .Sync}}<p class="muted">Importa o que o LibreNMS e o Netdisco veem e leva às duas ferramentas os devices do NetBox que estão em só uma delas (ou em nenhuma), inclusive os que têm pendência de provisionamento. Segue os modos de reconcile e de provisionamento.</p>
 <p><button hx-post="/gerencia/sincronizar" hx-target="#sincronizar">Sincronizar agora</button> <span id="sincronizar"></span></p>
 {{else}}<p class="muted">sincronização desligada neste serviço</p>{{end}}
+<h3>Configurações</h3>
+{{with .Config}}{{if .On}}{{if .Err}}<p class="erro">{{.Err}}</p>{{end}}
+<p class="muted">Os grupos abaixo ficam no banco (config_storage: database). A troca é validada com a configuração inteira antes de gravar e vale no ciclo seguinte, sem reiniciar, exceto o que diz "vale ao reiniciar". URLs das ferramentas, portal e coleta direta ficam no config.yaml.</p>
+{{range .Settings}}<details class="config"><summary><strong>{{.Key}}</strong> <span class="muted">por {{.UpdatedBy}} em {{.UpdatedAt.UTC.Format "2006-01-02 15:04"}} UTC{{with .Restart}} · {{.}}{{end}}</span></summary>
+<form hx-post="/gerencia/configuracoes" hx-target="#config-{{.Key}}" hx-confirm="Gravar {{.Key}}?">
+<input type="hidden" name="chave" value="{{.Key}}">
+<textarea name="valor" rows="8" cols="70" spellcheck="false" required maxlength="65536">{{.Value}}</textarea>
+<p><button>Gravar {{.Key}}</button> <span id="config-{{.Key}}"></span></p>
+</form></details>
+{{else}}<p class="muted">nenhum grupo no banco ainda</p>{{end}}
+{{if .History}}<h4>Histórico das configurações</h4>
+<div class="rolar"><table><tr><th>Quando</th><th>Grupo</th><th>Por</th><th>Valor gravado</th></tr>
+{{range .History}}<tr><td>{{.ChangedAt.UTC.Format "2006-01-02 15:04:05"}} UTC</td><td>{{.Key}}</td><td>{{.ChangedBy}}</td><td><details><summary>ver</summary><pre>{{.Value}}</pre></details></td></tr>{{end}}
+</table></div>{{end}}
+{{if .Secrets}}<h4>Histórico dos segredos</h4>
+<div class="rolar"><table><tr><th>Quando</th><th>Segredo</th><th>Ação</th><th>Por</th></tr>
+{{range .Secrets}}<tr><td>{{.ChangedAt.UTC.Format "2006-01-02 15:04:05"}} UTC</td><td>{{.Name}}</td><td>{{.Action}}</td><td>{{.ChangedBy}}</td></tr>{{end}}
+</table></div><p class="muted">Só nome, ação e autor: o valor fica cifrado no banco e nunca aparece aqui (R10).</p>{{end}}
+{{else}}<p class="muted">configurações no config.yaml (config_storage: file): edite o arquivo e reinicie o serviço</p>{{end}}{{end}}
 <h3>Credenciais</h3>
 {{if .Keys}}{{if .SecretErr}}<p class="erro">{{.SecretErr}}</p>{{end}}
 <div class="rolar"><table><tr><th>Chave</th><th>Estado</th></tr>

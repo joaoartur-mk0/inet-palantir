@@ -180,3 +180,19 @@ func (c *Config) ValidateDatabaseURL() error {
 	}
 	return nil
 }
+
+// SettingRestart diz o que de um grupo só vale ao reiniciar o serve: all
+// quando é o grupo inteiro (agendas, concorrência dos coletores, Telegram),
+// ou os campos que só são lidos na subida. Vazio: tudo vale no ciclo
+// seguinte (M4.10).
+func SettingRestart(key string) (all bool, fields []string) {
+	switch key {
+	case "concurrency", "schedules", "telegram":
+		return true, nil
+	case "provision":
+		return false, []string{"concurrency", "job_timeout"}
+	case "reconcile":
+		return false, []string{"job_timeout"}
+	}
+	return false, nil
+}
