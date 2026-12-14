@@ -12,7 +12,6 @@ import (
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
 	"github.com/joaoartur-mk0/inet-palantir/internal/confstore"
-	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 )
 
 const (
@@ -22,13 +21,15 @@ const (
 
 // configFlags registra --config e --secrets no FlagSet do subcomando.
 type configFlags struct {
-	config  string
-	secrets string
+	config    string
+	secrets   string
+	masterKey string
 }
 
 func (c *configFlags) register(fs *flag.FlagSet) {
 	fs.StringVar(&c.config, "config", defaultConfigPath, "arquivo de configuração")
-	fs.StringVar(&c.secrets, "secrets", defaultSecretsPath, "arquivo de segredos (permissão 0600)")
+	fs.StringVar(&c.secrets, "secrets", defaultSecretsPath, "arquivo de segredos (permissão 0600); com config_storage: database, só importado na primeira carga")
+	fs.StringVar(&c.masterKey, "master-key", masterKeyDefault(), "chave mestra dos segredos no banco (config_storage: database; permissão 0600)")
 }
 
 // loadDBTimeout limita a leitura das configurações no banco na subida.
@@ -38,14 +39,16 @@ const loadDBTimeout = 30 * time.Second
 // configuração vêm do banco (M4.10, ADR 0009), semeados do config.yaml na
 // primeira vez; o banco precisa estar migrado (palantir migrate).
 func (c *configFlags) load(ctx context.Context) (*config.Config, error) {
-	cfg, keys, err := config.LoadFiles(c.config, c.secrets)
+	cfg, keys, err := config.LoadFiles(c.config, "")
 	if err != nil {
 		return nil, err
 	}
 	if cfg.Storage == config.StorageDatabase {
-		if err := loadFromDatabase(ctx, cfg, keys); err != nil {
+		if err := c.loadFromDatabase(ctx, cfg, keys); err != nil {
 			return nil, err
 		}
+	} else if err := cfg.LoadSecretsFile(c.secrets); err != nil {
+		return nil, err
 	}
 	if err := cfg.Validate(); err != nil {
 		return nil, err
@@ -53,20 +56,23 @@ func (c *configFlags) load(ctx context.Context) (*config.Config, error) {
 	return cfg, nil
 }
 
-// loadFromDatabase aplica a cfg o que fica no banco.
-func loadFromDatabase(ctx context.Context, cfg *config.Config, keys []string) error {
+// loadFromDatabase aplica a cfg o que fica no banco: os grupos de
+// configuração e os segredos, decifrados com a chave mestra. Na primeira
+// carga, os dois são semeados dos arquivos.
+func (c *configFlags) loadFromDatabase(ctx context.Context, cfg *config.Config, keys []string) error {
 	ctx, cancel := context.WithTimeout(ctx, loadDBTimeout)
 	defer cancel()
-	if err := cfg.ValidateDatabaseURL(); err != nil {
+	pool, key, err := c.openSecrets(ctx, cfg)
+	if err != nil {
 		return err
 	}
-	pool, err := store.Connect(ctx, cfg.DatabaseURL)
-	if err != nil {
-		return fmt.Errorf("config_storage: database: %w", err)
-	}
 	defer pool.Close()
-	if err := confstore.LoadSettings(ctx, pool, cfg, keys, newLogger(os.Stderr, cfg.Env)); err != nil {
+	log := newLogger(os.Stderr, cfg.Env)
+	if err := confstore.LoadSettings(ctx, pool, cfg, keys, log); err != nil {
 		return fmt.Errorf("config_storage: database: %w (o banco está migrado? palantir migrate)", err)
+	}
+	if err := confstore.LoadSecrets(ctx, confstore.Secrets{Pool: pool, Key: key}, cfg, resolveTarget(c.secrets), log); err != nil {
+		return fmt.Errorf("config_storage: database: %w", err)
 	}
 	return nil
 }

@@ -26,6 +26,7 @@ type Querier interface {
 	// Retenção: fica com as @keep execuções mais recentes de cada gatilho e com
 	// as que guardam as linhas de outra (rows_from); as linhas vão junto.
 	DeleteOldImportRuns(ctx context.Context, keep int32) (int64, error)
+	DeleteSecret(ctx context.Context, name string) error
 	// Vínculos de devices cujo nome (chave canônica) contém o trecho.
 	DeviceIDMapsByName(ctx context.Context, name string) ([]IDMap, error)
 	// Linhas de um device numa execução: o próprio device (objeto igual à
@@ -67,6 +68,7 @@ type Querier interface {
 	// Uma ação de provisionamento no LibreNMS ou no Netdisco, inclusive em
 	// dry-run (result skipped), para auditoria.
 	InsertProvisioningLog(ctx context.Context, arg InsertProvisioningLogParams) error
+	InsertSecretHistory(ctx context.Context, arg InsertSecretHistoryParams) error
 	InsertSettingHistory(ctx context.Context, arg InsertSettingHistoryParams) error
 	// Registra um webhook do NetBox. O mesmo evento (request_id, model,
 	// object_id, event) repetido não grava nada (0 linhas): o NetBox reenviou e
@@ -100,11 +102,17 @@ type Querier interface {
 	ListPendingItems(ctx context.Context, arg ListPendingItemsParams) ([]PendingItem, error)
 	// Todos os cadastros do portal, ativos primeiro.
 	ListPortalDevices(ctx context.Context) ([]PortalDevice, error)
+	// As últimas trocas de segredos, mais recentes primeiro (sem valores).
+	ListSecretHistory(ctx context.Context, maxRows int32) ([]SecretsHistory, error)
+	// Os segredos cifrados (M4.10); só o processo com a chave mestra os abre.
+	ListSecrets(ctx context.Context) ([]Secret, error)
 	// As últimas trocas de configuração, mais recentes primeiro.
 	ListSettingHistory(ctx context.Context, maxRows int32) ([]SettingsHistory, error)
 	// Os grupos de configuração gravados no banco (M4.10).
 	ListSettings(ctx context.Context) ([]Setting, error)
 	ListVLANPaths(ctx context.Context) ([]ListVLANPathsRow, error)
+	// Serializa as gravações de segredos (portal, CLI e rotação de chave).
+	LockSecrets(ctx context.Context) error
 	// Registra as conexões não vistas neste ciclo; a primeira ausência fica.
 	MarkLinksAbsent(ctx context.Context, keys []string) error
 	// Fecha uma pendência aprovada e gravada no NetBox.
@@ -187,6 +195,7 @@ type Querier interface {
 	// observado; um item já resolvido vira histórico e o novo abre outra linha
 	// (migração 00002).
 	UpsertPendingItem(ctx context.Context, arg UpsertPendingItemParams) error
+	UpsertSecret(ctx context.Context, arg UpsertSecretParams) error
 	UpsertSetting(ctx context.Context, arg UpsertSettingParams) error
 }
 

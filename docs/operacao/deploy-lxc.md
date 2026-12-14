@@ -147,6 +147,8 @@ runuser -u palantir -- palantir check                       # confere as três f
 
 Pelo portal: em **Gerência** (só approver), escolha a chave, informe o valor e grave. O Palantir valida a configuração inteira, grava e reinicia sozinho; confira com **Testar conexão**. O `journalctl -u inet-palantir` registra quem trocou qual chave, nunca o valor. O `install.sh` e o `update.sh` movem o `secrets.yaml` para `/var/lib/inet-palantir/secrets/` e deixam o symlink em `/etc/inet-palantir/`, porque o serviço só grava em `/var/lib/inet-palantir`.
 
+Com `config_storage: database` (padrão do `palantir setup` de produção desde a M4.10, ADR 0009), os segredos ficam no banco, cifrados com a chave mestra `/etc/inet-palantir/master.key`, que o `install.sh` e o `update.sh` criam se não existir. Os mesmos comandos e a gerência do portal gravam no banco; o `secrets.yaml` só é importado na primeira subida e depois pode ser apagado. **Guarde uma cópia da chave mestra fora do servidor** (o backup do banco não a inclui); para trocá-la, `palantir secret rotate-key` e `systemctl restart inet-palantir`. Uma instalação existente passa a usar o banco acrescentando `config_storage: database` ao `config.yaml` e reiniciando.
+
 Para o Netdisco, `netdisco.auth: login` com um usuário de leitura (`netdisco_username` e `netdisco_password`) evita trocar a chave quando ela expira: o Palantir obtém outra sozinho ([configuracao.md](../tecnico/configuracao.md#netdisco)). Com login, crie outro usuário para os comandos manuais (`netdisco_cli_username` e `netdisco_cli_password`), para um `palantir import` não derrubar a chave do `serve`.
 
 ## Resumo diário (0.5)

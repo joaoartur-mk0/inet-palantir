@@ -28,10 +28,7 @@ var _ portal.ProfileStore = (*fileSecrets)(nil)
 // Profiles lista os perfis do secrets.yaml com os blocos que cada um tem:
 // usuário, versão e transporte, nunca a senha nem a comunidade (R10).
 func (f *fileSecrets) Profiles(ctx context.Context) ([]portal.Profile, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	raw, _, err := readSecretsFile(resolveTarget(f.secrets))
+	raw, _, err := f.readMap(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -72,11 +69,7 @@ func profileView(name string, p config.CredentialProfile) portal.Profile {
 func (f *fileSecrets) SetProfile(ctx context.Context, in portal.ProfileInput) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	path := resolveTarget(f.secrets)
-	raw, _, err := readSecretsFile(path)
+	raw, _, err := f.readMap(ctx)
 	if err != nil {
 		return err
 	}
@@ -84,7 +77,7 @@ func (f *fileSecrets) SetProfile(ctx context.Context, in portal.ProfileInput) er
 	if err != nil {
 		return err
 	}
-	return commitSecrets(f.config, path, out)
+	return f.store().write(ctx, out, portal.ActorFrom(ctx))
 }
 
 // validProfileName aceita letras minúsculas, números, ponto, hífen e

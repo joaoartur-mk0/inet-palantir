@@ -119,23 +119,33 @@ func LoadFiles(configPath, secretsPath string) (*Config, []string, error) {
 		}
 	}
 	if secretsPath != "" {
-		if err := cfg.loadSecretsFile(secretsPath); err != nil {
+		if err := cfg.LoadSecretsFile(secretsPath); err != nil {
 			return nil, nil, err
 		}
 	}
 	return &cfg, keys, nil
 }
 
-// loadSecretsFile lê o secrets.yaml (permissão 0600) para c.Secrets.
-func (c *Config) loadSecretsFile(path string) error {
-	if err := checkSecretsPermission(path); err != nil {
+// LoadSecretsFile lê o secrets.yaml (permissão 0600) para c.Secrets.
+func (c *Config) LoadSecretsFile(path string) error {
+	raw, err := ReadSecretsFile(path)
+	if err != nil {
 		return err
+	}
+	return c.SetSecretsYAML(raw, path)
+}
+
+// ReadSecretsFile lê o conteúdo do secrets.yaml, que precisa ter permissão
+// 0600 ou mais restrita.
+func ReadSecretsFile(path string) ([]byte, error) {
+	if err := checkSecretsPermission(path); err != nil {
+		return nil, err
 	}
 	raw, err := os.ReadFile(path) // #nosec G304 -- caminho informado pelo operador (--secrets), permissão conferida acima
 	if err != nil {
-		return fmt.Errorf("ler segredos: %w", err)
+		return nil, fmt.Errorf("ler segredos: %w", err)
 	}
-	return c.SetSecretsYAML(raw, path)
+	return raw, nil
 }
 
 // SetSecretsYAML troca c.Secrets pelo documento raw (o conteúdo de um

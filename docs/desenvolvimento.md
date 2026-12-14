@@ -173,7 +173,7 @@ credential_profiles:          # referenciados pelo custom field credential_profi
     ssh: { user: palantir, password: "..." }
 ```
 
-O arquivo de segredos nunca entra no Git; o repositório tem apenas `deploy/secrets.example.yaml` com valores fictícios. O `secrets.yaml` precisa ter permissão 0600, e a senha do banco não fica em nenhum dos dois arquivos: `database_url` é recusada se tiver senha, que vem de `PGPASSWORD`, `~/.pgpass` ou autenticação `peer` (detalhes em `docs/tecnico/configuracao.md`). Logs nunca imprimem segredos (o tipo `Secret` do pacote `config` redige o valor ao ser formatado).
+Com `config_storage: database` (ADR 0009, M4.10), o conteúdo deste arquivo vai para a tabela `secrets` do PostgreSQL na primeira carga, cifrado com a chave mestra (`/etc/inet-palantir/master.key`, 0600, fora do banco); depois disso o arquivo não é mais lido. O arquivo de segredos nunca entra no Git; o repositório tem apenas `deploy/secrets.example.yaml` com valores fictícios. O `secrets.yaml` precisa ter permissão 0600, e a senha do banco não fica em nenhum dos dois arquivos: `database_url` é recusada se tiver senha, que vem de `PGPASSWORD`, `~/.pgpass` ou autenticação `peer` (detalhes em `docs/tecnico/configuracao.md`). Logs nunca imprimem segredos (o tipo `Secret` do pacote `config` redige o valor ao ser formatado).
 
 ### 3.4 Makefile
 
@@ -601,7 +601,7 @@ Estas regras valem para todo o código e são repetidas no guia do repositório 
 | R7 | Só provisiona device ativo, com IP primário, platform e tag `monitorar` | Validação antes de chamar LibreNMS ou Netdisco; falha vira pendência, não erro silencioso |
 | R8 | Remoção do LibreNMS e Netdisco só após carência | `decommissioning` desativa na hora e remove após 7 dias (configurável) |
 | R9 | Ordem de desempate entre observadores | Leitura direta > especialista do assunto (Netdisco: topologia e VLAN; LibreNMS: estado) > mais recente |
-| R10 | Segredos nunca em log, banco ou Git | Tipo `Secret` redigido; `credential_profile` guarda só o nome |
+| R10 | Segredos nunca em log, fixture, teste ou Git; no banco, só cifrados (ADR 0009) | Tipo `Secret` redigido; `credential_profile` guarda só o nome; com `config_storage: database`, AES-256-GCM com a chave mestra fora do banco (`/etc/inet-palantir/master.key`), o nome do segredo como dado autenticado, e o valor nunca volta ao portal nem à API |
 | R11 | Falha parcial não derruba o ciclo | Erro por equipamento vira finding `collect_failed`; o ciclo continua |
 | R12 | Carga controlada na rede | Concorrência e timeout por equipamento configuráveis; nenhum coletor roda em laço sem intervalo |
 | R13 | Coleta direta só com dupla habilitação | Nenhuma conexão de API RouterOS ou SSH sem `collectors.*` ligado **e** `palantir_collect` no device; padrão é `off` |

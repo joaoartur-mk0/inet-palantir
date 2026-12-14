@@ -40,6 +40,8 @@ Um lock consultivo do PostgreSQL cobre as duas etapas: execuções simultâneas 
 | `import_rows` | As linhas das planilhas de cada execução, com as colunas dos CSVs e `seq` (a ordem em que foram geradas); apagadas junto com a execução | `(run_id, seq)` | 00005 |
 | `settings` | Grupos de configuração sem segredo com `config_storage: database` (M4.10, ADR 0009): o trecho YAML de cada grupo (`modes`, `schedules`, `concurrency`, `provision`, `reconcile`, `import`, `vlanpath`, `telegram`), quem gravou e quando | `key` | 00012 |
 | `settings_history` | Cada gravação de `settings`, com o valor, quem e quando (inclusive a semeadura, autor `semeadura`) | `id` | 00012 |
+| `secrets` | Segredos com `config_storage: database` (M4.10, ADR 0009, R10): uma linha por chave de primeiro nível do `secrets.yaml`, com o valor YAML cifrado em AES-256-GCM (`nonce`, `ciphertext`), o `key_id` da chave mestra que o cifrou, quem gravou e quando. Nenhum valor em claro | `name` | 00013 |
+| `secrets_history` | Cada troca de segredo (`set`, `remove`, `rotate`), com a chave mestra, quem e quando; nunca o valor | `id` | 00013 |
 
 Índices: `observed_snapshots (source, taken_at DESC)` e `pending_items (status)`. O esquema completo, com comentários de cada coluna, está em `migrations/00001_inicial.sql`.
 

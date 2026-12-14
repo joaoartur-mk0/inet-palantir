@@ -151,6 +151,24 @@ type RiverMigration struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type Secret struct {
+	Name       string
+	KeyID      string
+	Nonce      []byte
+	Ciphertext []byte
+	UpdatedBy  string
+	UpdatedAt  pgtype.Timestamptz
+}
+
+type SecretsHistory struct {
+	ID        int64
+	Name      string
+	Action    string
+	KeyID     string
+	ChangedBy string
+	ChangedAt pgtype.Timestamptz
+}
+
 type Setting struct {
 	Key       string
 	Value     string

@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -29,7 +30,7 @@ const minPortalPassword = 8
 // basic): pede a senha sem eco (duas vezes, num terminal) ou lê a próxima
 // linha da entrada padrão, grava só o hash bcrypt em portal_users e valida
 // o arquivo inteiro antes de substituí-lo. A senha nunca é impressa (R10).
-func secretSetUser(cf configFlags, args []string, stdout io.Writer) error {
+func secretSetUser(ctx context.Context, cf configFlags, args []string, stdout io.Writer) error {
 	if len(args) != 1 {
 		return usageError{errors.New("informe um usuário: palantir secret set-user <nome>")}
 	}
@@ -37,8 +38,12 @@ func secretSetUser(cf configFlags, args []string, stdout io.Writer) error {
 	if err := config.ValidPortalUser(name); err != nil {
 		return usageError{err}
 	}
-	path := resolveTarget(cf.secrets)
-	raw, _, err := readSecretsFile(path)
+	b, closeFn, err := cf.backend(ctx)
+	if err != nil {
+		return err
+	}
+	defer closeFn()
+	raw, err := b.read(ctx)
 	if err != nil {
 		return err
 	}
@@ -54,10 +59,10 @@ func secretSetUser(cf configFlags, args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if err := commitSecrets(cf.config, path, out); err != nil {
+	if err := b.write(ctx, out, ""); err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "Usuário %s do portal gravado em %s (só o hash da senha).\n", name, cf.secrets)
+	fmt.Fprintf(stdout, "Usuário %s do portal gravado em %s (só o hash da senha).\n", name, b.where())
 	fmt.Fprintln(stdout, "Vale com portal.auth.mode: basic; reinicie o serviço para usar (no LXC: systemctl restart inet-palantir).")
 	return nil
 }

@@ -147,6 +147,17 @@ Os perfis também podem ser criados e editados na gerência do portal ([portal.m
 
 Para trocar um valor sem editar o arquivo: `palantir secret set <chave>` (ver [cli.md](cli.md#secret)).
 
+### Segredos no banco (`config_storage: database`, R10)
+
+Com `config_storage: database`, os segredos acima ficam na tabela `secrets` do PostgreSQL, **sempre cifrados**:
+
+- **Cifra:** AES-256-GCM da biblioteca padrão, com nonce aleatório a cada gravação. Cada chave de primeiro nível (`netbox_token`, `credential_profiles`, `portal_users`...) é uma linha, e o nome da linha é o dado autenticado: um valor copiado para outra linha não abre.
+- **Chave mestra:** `/etc/inet-palantir/master.key` (`--master-key` ou `PALANTIR_MASTER_KEY_FILE`), 64 dígitos hexadecimais, permissão 0600, dona do usuário do serviço. Nunca vai para o banco, o log ou o pacote. Sem ela, ou com permissão mais aberta, o Palantir não inicia. O `install.sh` e o `update.sh` criam a chave se ela não existir (`palantir secret init-key`), sem nunca sobrescrever.
+- **Backup:** o dump do banco leva só valores cifrados. **Guarde uma cópia da chave mestra fora do servidor**: sem ela, os segredos precisam ser informados de novo.
+- **Primeira carga:** com o banco sem nenhum segredo, o `secrets.yaml` (`--secrets`) é importado já cifrado (autor `semeadura`), e o log pede para apagar o arquivo. Depois disso ele não é mais lido.
+- **Troca:** `palantir secret set`, `set-user` e a gerência do portal gravam no banco, com a mesma validação da configuração inteira; só as linhas que mudaram são recifradas. `secrets_history` guarda quem mudou o quê e quando, nunca o valor. O portal e a API nunca devolvem um segredo.
+- **Rotação:** `palantir secret rotate-key` gera uma chave nova, recifra todos os segredos numa transação e põe a nova no lugar, guardando a anterior como `master.key.old-<data>`. Se o banco falhar, nada muda.
+
 ## Tipo `config.Secret` (R10)
 
 Todo valor de `secrets.yaml` é lido como `config.Secret`, que nunca revela o conteúdo:
