@@ -14,6 +14,10 @@ import (
 // quantos entraram (jobs.QueueProvisions, dentro do job reconcile).
 type queueProvisions func(ctx context.Context, ids []int) (int, error)
 
+// observeInventory grava no inventário de provisionamento (M4.11) a
+// situação que o ciclo completo vê de cada device do NetBox.
+type observeInventory func(ctx context.Context, nb []model.Device, libre, netdisco *model.Observation) error
+
 // syncSummary é o que a varredura do ciclo fez (M4.9), no resumo da
 // execução (import_runs.summary, chave "sincronizacao").
 type syncSummary struct {
@@ -36,7 +40,7 @@ type syncSummary struct {
 // modes.provision (R2). Só o ciclo completo compara com as ferramentas:
 // com uma fonte fora não se sabe o que falta nela (R11). Falha ao
 // enfileirar fica no resumo e no log; o ciclo segue.
-func syncDevices(ctx context.Context, queue queueProvisions, obs []*model.Observation, nb *model.Intended,
+func syncDevices(ctx context.Context, queue queueProvisions, inv observeInventory, obs []*model.Observation, nb *model.Intended,
 	applied model.ApplyResult, complete bool, log *slog.Logger) *syncSummary {
 	var s syncSummary
 	var ids []int
@@ -54,6 +58,12 @@ func syncDevices(ctx context.Context, queue queueProvisions, obs []*model.Observ
 				libre = o
 			case model.OriginNetdisco:
 				nd = o
+			}
+		}
+		if libre != nil && nd != nil && inv != nil {
+			if err := inv(ctx, nb.Devices, libre, nd); err != nil {
+				// Derivado: o próximo ciclo refaz.
+				log.WarnContext(ctx, "inventário de provisionamento não atualizado", "erro", err.Error())
 			}
 		}
 		if libre != nil && nd != nil {

@@ -77,14 +77,15 @@ func objectID32(id int) (int32, error) {
 func provisioning(live *liveConfig, pool *pgxpool.Pool, c *sourceClients, log *slog.Logger) *jobs.Provisioning {
 	cfg := live.Current()
 	svc := &provision.Service{
-		NetBox:   c.netbox,
-		Monitor:  provision.LibreNMSRegistry{C: c.librenms},
-		Topology: provision.NetdiscoRegistry{C: c.netdisco},
-		Rec:      provision.StoreRecorder{Q: store.New(pool)},
-		Profiles: cfg.Secrets.CredentialProfiles,
-		Mode:     cfg.Modes.Provision,
-		Grace:    cfg.Provision.RemovalGrace,
-		Log:      log.With("component", "provision"),
+		NetBox:    c.netbox,
+		Monitor:   provision.LibreNMSRegistry{C: c.librenms},
+		Topology:  provision.NetdiscoRegistry{C: c.netdisco},
+		Rec:       provision.StoreRecorder{Q: store.New(pool)},
+		Inventory: provision.StoreRecorder{Q: store.New(pool)},
+		Profiles:  cfg.Secrets.CredentialProfiles,
+		Mode:      cfg.Modes.Provision,
+		Grace:     cfg.Provision.RemovalGrace,
+		Log:       log.With("component", "provision"),
 	}
 	pc := &provision.PostCheck{
 		NetBox:    c.netbox,

@@ -16,6 +16,7 @@ type Querier interface {
 	AcquireMigrationLock(ctx context.Context, key int64) error
 	// Conexões vistas de novo, ou que não existem mais no NetBox, saem.
 	ClearLinkAbsences(ctx context.Context, keys []string) (int64, error)
+	CountDeviceInventory(ctx context.Context) ([]CountDeviceInventoryRow, error)
 	// Discovers com sucesso (apply) do device no Netdisco desde o fim do último
 	// ciclo de saída (marco restore ou removed): o primeiro marca o cadastro a
 	// conferir no post_provision_check.
@@ -51,6 +52,7 @@ type Querier interface {
 	// Vínculo de um device pelo id do NetBox, para desprovisionar um device já
 	// excluído de lá.
 	GetDeviceIDMapByNetBoxID(ctx context.Context, netboxID *int32) (IDMap, error)
+	GetDeviceInventory(ctx context.Context, netboxID int32) (DeviceInventory, error)
 	GetIDMap(ctx context.Context, arg GetIDMapParams) (IDMap, error)
 	GetImportRun(ctx context.Context, id int64) (ImportRun, error)
 	GetPendingItem(ctx context.Context, id int64) (PendingItem, error)
@@ -90,6 +92,9 @@ type Querier interface {
 	LinksAbsentSince(ctx context.Context, before pgtype.Timestamptz) ([]string, error)
 	// Os cadastros entregues ao ciclo como a fonte "portal".
 	ListActivePortalDevices(ctx context.Context) ([]PortalDevice, error)
+	// O inventário para a tela Provisionamento: primeiro o que precisa de
+	// atenção, depois por nome.
+	ListDeviceInventory(ctx context.Context, state *string) ([]DeviceInventory, error)
 	ListImportOverrides(ctx context.Context) ([]ImportOverride, error)
 	// As linhas de uma execução, na ordem em que foram geradas.
 	ListImportRows(ctx context.Context, runID int64) ([]ImportRow, error)
@@ -113,10 +118,20 @@ type Querier interface {
 	ListVLANPaths(ctx context.Context) ([]ListVLANPathsRow, error)
 	// Serializa as gravações de segredos (portal, CLI e rotação de chave).
 	LockSecrets(ctx context.Context) error
+	// Devices do inventário que o ciclo completo não achou mais no NetBox
+	// (exclusão sem webhook): passam a excluido, sem tentativa agendada.
+	MarkInventoryDeleted(ctx context.Context, present []int32) (int64, error)
 	// Registra as conexões não vistas neste ciclo; a primeira ausência fica.
 	MarkLinksAbsent(ctx context.Context, keys []string) error
 	// Fecha uma pendência aprovada e gravada no NetBox.
 	MarkPendingApplied(ctx context.Context, arg MarkPendingAppliedParams) (int64, error)
+	// Estado visto pela varredura do ciclo completo (sem tentativa): só
+	// grava os devices novos no inventário e, com @overwrite, a situação que
+	// a varredura conhece sozinha (nas duas ferramentas, fora de active, sem
+	// os pré-requisitos). Um device que falta numa ferramenta (sem @overwrite)
+	// fica com o estado e os motivos do último provision_device, a menos que
+	// ele dissesse o contrário (provisionado, inativo...).
+	ObserveDeviceInventory(ctx context.Context, arg ObserveDeviceInventoryParams) error
 	// Outros devices do NetBox ligados ao mesmo device do LibreNMS: antes de
 	// desativar ou remover, o vínculo pode já ser de um device recriado.
 	OtherDevicesWithLibreNMSID(ctx context.Context, arg OtherDevicesWithLibreNMSIDParams) ([]int32, error)
@@ -148,11 +163,19 @@ type Querier interface {
 	ResolveStalePendingItems(ctx context.Context, arg ResolveStalePendingItemsParams) (int64, error)
 	RetirePortalDevice(ctx context.Context, arg RetirePortalDeviceParams) (PortalDevice, error)
 	RiverAppliedVersions(ctx context.Context) ([]int64, error)
+	// Grava o estado do device calculado por um provision_device. Devolve o
+	// estado anterior ('' se o device é novo no inventário), para avisar só
+	// na troca. attempts conta as tentativas seguidas sem chegar a
+	// provisionado; a próxima tentativa (next_attempt_at) é agendada depois,
+	// por SetInventoryRetry.
+	SaveDeviceInventory(ctx context.Context, arg SaveDeviceInventoryParams) (SaveDeviceInventoryRow, error)
 	// Linhas de uma execução, filtradas por planilha (vazio: todas), por ação
 	// (vazio: todas) e por objeto (trecho, sem diferenciar caixa).
 	SearchImportRows(ctx context.Context, arg SearchImportRowsParams) ([]ImportRow, error)
 	// Semeia um grupo a partir do config.yaml; nunca sobrescreve o do banco.
 	SeedSetting(ctx context.Context, arg SeedSettingParams) (int64, error)
+	// Agenda a próxima tentativa do device (provision_retry); NULL desagenda.
+	SetInventoryRetry(ctx context.Context, arg SetInventoryRetryParams) error
 	// Marca uma pendência aberta como exceção aceita. O reconcile não a fecha
 	// nem a reabre (só itens open são fechados sozinhos).
 	SetPendingException(ctx context.Context, arg SetPendingExceptionParams) (int64, error)

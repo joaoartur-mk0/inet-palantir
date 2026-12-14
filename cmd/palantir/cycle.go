@@ -54,6 +54,9 @@ type cycleOpts struct {
 	// do que falta nas ferramentas na fila; nil sem varredura (comandos
 	// manuais, aprovação).
 	provision queueProvisions
+	// inventory grava o inventário de provisionamento visto pelo ciclo
+	// completo (M4.11); nil não grava.
+	inventory observeInventory
 }
 
 // automaticTriggers são os gatilhos do reconcile do serve: execuções
@@ -259,7 +262,7 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	var synced *syncSummary
 	if opts.provision != nil {
 		syncCtx, syncCancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
-		synced = syncDevices(syncCtx, opts.provision, obs, nb, applied, complete, log)
+		synced = syncDevices(syncCtx, opts.provision, opts.inventory, obs, nb, applied, complete, log)
 		syncCancel()
 	}
 	var dbErr error

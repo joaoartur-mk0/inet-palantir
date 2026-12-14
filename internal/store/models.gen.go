@@ -10,6 +10,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type DeviceInventory struct {
+	NetboxID      int32
+	Name          string
+	PrimaryIp     *netip.Addr
+	Platform      string
+	NetboxStatus  string
+	Monitored     bool
+	State         string
+	Reasons       []string
+	Librenms      string
+	LibrenmsID    *int32
+	NetdiscoKnown bool
+	NetdiscoJob   string
+	Mode          string
+	Attempts      int32
+	LastAttemptAt pgtype.Timestamptz
+	NextAttemptAt pgtype.Timestamptz
+	StateSince    pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+}
+
 type Finding struct {
 	ID         int64
 	Kind       string

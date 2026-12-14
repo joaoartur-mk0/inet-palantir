@@ -13,6 +13,7 @@ import (
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
 	"github.com/joaoartur-mk0/inet-palantir/internal/jobs"
+	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/provision"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 )
@@ -33,6 +34,8 @@ type reconcileService struct {
 	// skip lê os devices que a varredura dos gatilhos automáticos não põe
 	// na fila agora; o Sincronizar põe todos.
 	skip func(ctx context.Context) ([]int32, error)
+	// rec grava o inventário de provisionamento (M4.11); nil não grava.
+	rec *provision.StoreRecorder
 }
 
 // provisionPendingKinds são as pendências de provisionamento de um device
@@ -84,6 +87,30 @@ func (s reconcileService) syncQueue(trigger string) queueProvisions {
 	}
 }
 
+// inventory grava a situação que o ciclo vê de cada device, com o modo
+// do provisionamento vigente.
+func (s reconcileService) inventory(mode model.Mode) observeInventory {
+	if s.rec == nil {
+		return nil
+	}
+	return func(ctx context.Context, nb []model.Device, libre, nd *model.Observation) error {
+		present := make([]int32, 0, len(nb))
+		for _, o := range provision.Classify(nb, libre, nd, mode) {
+			if err := s.rec.ObserveInventory(ctx, o); err != nil {
+				return err
+			}
+			present = append(present, int32(o.NetBoxID)) // #nosec G115 -- validado em ObserveInventory
+		}
+		if len(present) == 0 {
+			return nil // NetBox sem devices: nada é marcado excluído por engano
+		}
+		if _, err := s.rec.Q.MarkInventoryDeleted(ctx, present); err != nil {
+			return fmt.Errorf("inventário: marcar excluídos: %w", err)
+		}
+		return nil
+	}
+}
+
 var _ jobs.Reconciler = reconcileService{}
 
 func (s reconcileService) Reconcile(ctx context.Context, trigger string) error {
@@ -93,7 +120,8 @@ func (s reconcileService) Reconcile(ctx context.Context, trigger string) error {
 	}
 	mode := cfg.Modes.Reconcile
 	log := s.log.With("component", "reconcile", "mode", string(mode), "trigger", trigger)
-	r, err := importCycle(ctx, cfg, log, s.clients, s.db, cycleOpts{mode: mode, startedAt: time.Now(), trigger: trigger, skipCSV: true, dedupe: automaticTriggers, provision: s.syncQueue(trigger)})
+	r, err := importCycle(ctx, cfg, log, s.clients, s.db, cycleOpts{mode: mode, startedAt: time.Now(), trigger: trigger, skipCSV: true, dedupe: automaticTriggers, provision: s.syncQueue(trigger),
+		inventory: s.inventory(cfg.Modes.Provision)})
 	if errors.Is(err, errCycleBusy) {
 		return jobs.ErrReconcileBusy
 	}
@@ -111,7 +139,7 @@ func reconciling(live *liveConfig, pool *pgxpool.Pool, clients *sourceClients, l
 	cfg := live.Current()
 	return &jobs.Reconciling{
 		Service: reconcileService{cfg: cfg, live: live, clients: clients, db: pgImportStore{Queries: q, pool: pool}, log: log,
-			queue: jobs.QueueProvisions, skip: provisionSkips(q)},
+			queue: jobs.QueueProvisions, skip: provisionSkips(q), rec: &provision.StoreRecorder{Q: q}},
 		Interval:   cfg.Schedules.Reconcile,
 		EventDelay: jobs.DefaultReconcileEventDelay,
 		JobTimeout: cfg.Reconcile.JobTimeout,

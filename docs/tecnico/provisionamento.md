@@ -70,6 +70,24 @@ Quando um `provision_device` faz o primeiro cadastro de fato (`apply`): um devic
 
 Device excluído ou que já não está `active` na hora da conferência não é anunciado. A mensagem vai para o journal (em `apply`; o Telegram também recebe o `Mode`) do device no NetBox (`info` quando tudo bate, `warning` quando algo pede atenção) e para o Telegram (`telegram.mode: send`) ou só para o log (`log`, padrão). Falha no Telegram não repete o job, porque o journal já foi escrito. Em `dry-run` não há conferência: nada foi cadastrado.
 
+## Inventário de estado (`device_inventory`, M4.11)
+
+Cada device do NetBox tem uma linha no inventário com o estado do provisionamento, recalculada a cada `provision_device` e a cada ciclo completo (reconcile ou Sincronizar com as duas ferramentas lidas). É derivada: o NetBox continua a fonte da verdade e nada é decidido a partir dela; vale também em `dry-run`, porque é o banco do Palantir (R2).
+
+| Estado | Quando |
+| --- | --- |
+| `provisionado` | No LibreNMS (ativo) e no Netdisco |
+| `aguardando` | Cadastro ou descoberta pedidos; falta a ferramenta confirmar (a descoberta do Netdisco é assíncrona) |
+| `dry_run` | Pronto, mas `modes.provision` em `dry-run`: nada foi enviado |
+| `falhou` | A última tentativa deu erro numa ferramenta (os motivos trazem o erro) |
+| `bloqueado` | Falta IP primário ou platform (R7), sem SNMP no perfil, recusa do LibreNMS ou o device do LibreNMS achado pelo IP é de outro |
+| `nao_monitorado` | Sem a tag `monitorar`: escolha do cadastro, não falha |
+| `inativo` | Status do NetBox fora de `active` e `decommissioning` |
+| `saindo` | `decommissioning`: desativado, remoção depois da carência (R8) |
+| `excluido` | Excluído do NetBox (pelo webhook ou porque o ciclo completo não o achou mais) |
+
+O `provision_device` grava o estado depois das ações e conta as tentativas seguidas sem chegar a `provisionado`. A varredura do ciclo completo grava os devices novos no inventário e o que ela conhece sozinha (nas duas ferramentas, fora de `active`, sem a tag); um device que falta numa ferramenta fica com o estado e os motivos do último `provision_device`. A troca de estado vai para o log (`estado de provisionamento trocado`).
+
 ## Falhas e repetição
 
 Falha numa ferramenta não impede a outra; o erro faz o job tentar de novo (até 5 vezes, com o backoff do River). A repetição é idempotente (R3): antes de decidir, a situação atual é lida de novo, e o que já foi feito não é refeito.
