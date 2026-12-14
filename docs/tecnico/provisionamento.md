@@ -88,6 +88,18 @@ Cada device do NetBox tem uma linha no inventário com o estado do provisionamen
 
 O `provision_device` grava o estado depois das ações e conta as tentativas seguidas sem chegar a `provisionado`. A varredura do ciclo completo grava os devices novos no inventário e o que ela conhece sozinha (nas duas ferramentas, fora de `active`, sem a tag); um device que falta numa ferramenta fica com o estado e os motivos do último `provision_device`. A troca de estado vai para o log (`estado de provisionamento trocado`).
 
+### Novas tentativas (`provision_retry`)
+
+Todo device cadastrado precisa chegar às duas ferramentas sem depender de um evento novo do NetBox. Depois de cada `provision_device`, um device `aguardando`, `falhou` ou `bloqueado` por uma ferramenta (recusa do LibreNMS, perfil sem SNMP, Netdisco que não descobriu) ganha a próxima tentativa: 5 min, 15 min, 1 h e depois `provision.retry_max` (padrão 6 h), sem limite de tentativas. O bloqueado pelo R7 (sem IP primário ou sem platform) não volta sozinho: espera o cadastro mudar, que gera evento. O job periódico `provision_retry` ([jobs.md](jobs.md#provisionamento-04)) põe na fila os vencidos, menos os que um approver marcou como exceção numa pendência de provisionamento; a varredura do reconcile automático não os antecipa. O **Sincronizar** e o **Tentar agora** do portal tentam na hora.
+
+### Conferência do Netdisco
+
+O `discover` é um job da fila do Netdisco, que falha em silêncio. Enquanto o Netdisco não conhece o device, o `provision_device` lê o último `discover` dele na fila (`GET /api/v1/queue/jobs`): na fila ou rodando, não pede outro; terminado sem o device aparecer (SNMP sem resposta, ACL, `device_auth` do Netdisco), abre a pendência `provision_netdisco_nao_descobriu` com o status e o começo do log do job, marca o device como `bloqueado` e pede de novo na próxima tentativa. A pendência fecha quando o Netdisco passa a conhecer o device.
+
+### Avisos
+
+A troca de estado vai para o Telegram (`telegram.mode: send`) quando o device passa a `falhou` ou `bloqueado` (com os motivos e se o Palantir tenta de novo sozinho) e quando volta de um deles a `aguardando` ou `provisionado`. O primeiro cadastro continua anunciado pelo `post_provision_check`.
+
 ## Falhas e repetição
 
 Falha numa ferramenta não impede a outra; o erro faz o job tentar de novo (até 5 vezes, com o backoff do River). A repetição é idempotente (R3): antes de decidir, a situação atual é lida de novo, e o que já foi feito não é refeito.

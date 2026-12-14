@@ -41,6 +41,35 @@ func (q *Queries) CountDeviceInventory(ctx context.Context) ([]CountDeviceInvent
 	return items, nil
 }
 
+const devicesWithProvisionException = `-- name: DevicesWithProvisionException :many
+SELECT DISTINCT substring(object_key FROM 'netbox-device:([0-9]+)')::int AS netbox_id
+FROM pending_items
+WHERE kind = ANY ($1::text[]) AND status = 'exception'
+  AND object_key ~ '^netbox-device:[0-9]+$'
+`
+
+// Devices com pendência de provisionamento marcada como exceção por um
+// approver: nem a varredura automática nem o provision_retry os tentam.
+func (q *Queries) DevicesWithProvisionException(ctx context.Context, kinds []string) ([]int32, error) {
+	rows, err := q.db.Query(ctx, devicesWithProvisionException, kinds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int32{}
+	for rows.Next() {
+		var netbox_id int32
+		if err := rows.Scan(&netbox_id); err != nil {
+			return nil, err
+		}
+		items = append(items, netbox_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getDeviceInventory = `-- name: GetDeviceInventory :one
 SELECT netbox_id, name, primary_ip, platform, netbox_status, monitored, state, reasons, librenms, librenms_id, netdisco_known, netdisco_job, mode, attempts, last_attempt_at, next_attempt_at, state_since, updated_at FROM device_inventory WHERE netbox_id = $1
 `
@@ -69,6 +98,32 @@ func (q *Queries) GetDeviceInventory(ctx context.Context, netboxID int32) (Devic
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const inventoryRetryScheduled = `-- name: InventoryRetryScheduled :many
+SELECT netbox_id FROM device_inventory WHERE next_attempt_at > now()
+`
+
+// Devices com tentativa agendada para depois de agora: a varredura do
+// reconcile automático não os põe na fila antes da hora (provision_retry).
+func (q *Queries) InventoryRetryScheduled(ctx context.Context) ([]int32, error) {
+	rows, err := q.db.Query(ctx, inventoryRetryScheduled)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int32{}
+	for rows.Next() {
+		var netbox_id int32
+		if err := rows.Scan(&netbox_id); err != nil {
+			return nil, err
+		}
+		items = append(items, netbox_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listDeviceInventory = `-- name: ListDeviceInventory :many
@@ -203,11 +258,11 @@ WITH old AS (
     SELECT state FROM device_inventory WHERE netbox_id = $1
 )
 INSERT INTO device_inventory AS d (netbox_id, name, primary_ip, platform, netbox_status, monitored, state, reasons,
-    librenms, librenms_id, netdisco_known, mode, attempts, last_attempt_at, state_since, updated_at)
+    librenms, librenms_id, netdisco_known, netdisco_job, mode, attempts, last_attempt_at, state_since, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8::text[],
-    $9, $10, $11, $12,
-    CASE WHEN $13::boolean THEN 1 ELSE 0 END,
-    CASE WHEN $13::boolean THEN now() END, now(), now())
+    $9, $10, $11, $12, $13,
+    CASE WHEN $14::boolean THEN 1 ELSE 0 END,
+    CASE WHEN $14::boolean THEN now() END, now(), now())
 ON CONFLICT (netbox_id) DO UPDATE SET
     name = EXCLUDED.name,
     primary_ip = EXCLUDED.primary_ip,
@@ -219,12 +274,12 @@ ON CONFLICT (netbox_id) DO UPDATE SET
     librenms = EXCLUDED.librenms,
     librenms_id = coalesce(EXCLUDED.librenms_id, d.librenms_id),
     netdisco_known = EXCLUDED.netdisco_known,
-    netdisco_job = CASE WHEN EXCLUDED.netdisco_known THEN '' ELSE d.netdisco_job END,
+    netdisco_job = EXCLUDED.netdisco_job,
     mode = EXCLUDED.mode,
-    attempts = CASE WHEN EXCLUDED.state IN ('aguardando', 'falhou') AND $13::boolean THEN d.attempts + 1
+    attempts = CASE WHEN EXCLUDED.state IN ('aguardando', 'falhou') AND $14::boolean THEN d.attempts + 1
                     WHEN EXCLUDED.state IN ('aguardando', 'falhou') THEN d.attempts
                     ELSE 0 END,
-    last_attempt_at = CASE WHEN $13::boolean THEN now() ELSE d.last_attempt_at END,
+    last_attempt_at = CASE WHEN $14::boolean THEN now() ELSE d.last_attempt_at END,
     next_attempt_at = NULL,
     state_since = CASE WHEN d.state = EXCLUDED.state THEN d.state_since ELSE now() END,
     updated_at = now()
@@ -243,6 +298,7 @@ type SaveDeviceInventoryParams struct {
 	Librenms      string
 	LibrenmsID    *int32
 	NetdiscoKnown bool
+	NetdiscoJob   string
 	Mode          string
 	Attempted     bool
 }
@@ -270,6 +326,7 @@ func (q *Queries) SaveDeviceInventory(ctx context.Context, arg SaveDeviceInvento
 		arg.Librenms,
 		arg.LibrenmsID,
 		arg.NetdiscoKnown,
+		arg.NetdiscoJob,
 		arg.Mode,
 		arg.Attempted,
 	)
@@ -291,4 +348,47 @@ type SetInventoryRetryParams struct {
 func (q *Queries) SetInventoryRetry(ctx context.Context, arg SetInventoryRetryParams) error {
 	_, err := q.db.Exec(ctx, setInventoryRetry, arg.NextAttemptAt, arg.NetboxID)
 	return err
+}
+
+const takeDueInventoryRetries = `-- name: TakeDueInventoryRetries :many
+UPDATE device_inventory SET next_attempt_at = NULL
+WHERE netbox_id IN (
+    SELECT i.netbox_id FROM device_inventory i
+    WHERE i.next_attempt_at <= now()
+      AND NOT EXISTS (SELECT 1 FROM pending_items p
+                      WHERE p.object_key = 'netbox-device:' || i.netbox_id
+                        AND p.kind = ANY ($1::text[]) AND p.status = 'exception')
+    ORDER BY i.next_attempt_at
+    LIMIT $2
+    FOR UPDATE SKIP LOCKED)
+RETURNING netbox_id
+`
+
+type TakeDueInventoryRetriesParams struct {
+	Kinds   []string
+	MaxRows int32
+}
+
+// Devices com tentativa vencida (provision_retry), sem os que um approver
+// marcou como exceção numa pendência de provisionamento. A tentativa sai
+// da agenda na mesma transação em que o provision_device entra na fila; o
+// provision_device agenda a seguinte.
+func (q *Queries) TakeDueInventoryRetries(ctx context.Context, arg TakeDueInventoryRetriesParams) ([]int32, error) {
+	rows, err := q.db.Query(ctx, takeDueInventoryRetries, arg.Kinds, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int32{}
+	for rows.Next() {
+		var netbox_id int32
+		if err := rows.Scan(&netbox_id); err != nil {
+			return nil, err
+		}
+		items = append(items, netbox_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

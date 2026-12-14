@@ -137,6 +137,10 @@ type Provision struct {
 	Concurrency int `yaml:"concurrency"`
 	// JobTimeout é o prazo de cada job de provisionamento (R12).
 	JobTimeout time.Duration `yaml:"job_timeout"`
+	// RetryMax é a maior espera entre tentativas de um device que ainda não
+	// chegou às duas ferramentas (provision_retry, M4.11): 5 min, 15 min,
+	// 1 h e depois RetryMax, sem limite de tentativas.
+	RetryMax time.Duration `yaml:"retry_max"`
 }
 
 // Reconcile configura o job reconcile do serve (M4.1). O intervalo fica em
@@ -196,6 +200,13 @@ const maxReconcileJobTimeout = time.Hour
 const (
 	maxProvisionConcurrency = 32
 	maxProvisionJobTimeout  = 30 * time.Minute
+)
+
+// Limites de provision.retry_max: nada de sondar o device sem intervalo
+// (R12) nem deixar um device fora das ferramentas por mais de um dia.
+const (
+	minRetryMax = 15 * time.Minute
+	maxRetryMax = 24 * time.Hour
 )
 
 // minRemovalGrace impede remoção quase imediata (R8).
@@ -382,7 +393,7 @@ func Defaults() Config {
 			PerDeviceTimeout: 60 * time.Second,
 		},
 		Telegram:  Telegram{Mode: TelegramLog},
-		Provision: Provision{RemovalGrace: 7 * 24 * time.Hour, Concurrency: 4, JobTimeout: 5 * time.Minute},
+		Provision: Provision{RemovalGrace: 7 * 24 * time.Hour, Concurrency: 4, JobTimeout: 5 * time.Minute, RetryMax: 6 * time.Hour},
 		Portal:    Portal{OutputDir: "/var/lib/inet-palantir/portal", Auth: PortalAuth{Mode: PortalAuthProxy, UserHeader: "X-Forwarded-User"}},
 		Import:    Import{OutputDir: "/var/lib/inet-palantir/import", RetentionRuns: 30},
 		Reconcile: Reconcile{JobTimeout: 10 * time.Minute, LinkAbsenceGrace: 24 * time.Hour},
@@ -571,6 +582,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Reconcile.LinkAbsenceGrace < minLinkAbsenceGrace {
 		add("reconcile.link_absence_grace: %s inválido (pelo menos %s)", c.Reconcile.LinkAbsenceGrace, minLinkAbsenceGrace)
+	}
+	if c.Provision.RetryMax < minRetryMax || c.Provision.RetryMax > maxRetryMax {
+		add("provision.retry_max: deve estar entre %s e %s (R12)", minRetryMax, maxRetryMax)
 	}
 	if c.Provision.JobTimeout <= 0 || c.Provision.JobTimeout > maxProvisionJobTimeout {
 		add("provision.job_timeout: deve ser maior que zero e no máximo %s (R12)", maxProvisionJobTimeout)

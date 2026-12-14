@@ -147,6 +147,9 @@ type Service struct {
 	Now func() time.Time
 	// Inventory guarda o estado de cada device (M4.11); nil desliga.
 	Inventory InventoryStore
+	// RetryMax é a maior espera entre tentativas (provision.retry_max);
+	// zero usa DefaultRetryMax.
+	RetryMax time.Duration
 	// OnInventory é chamado depois de cada gravação do inventário (aviso
 	// na troca de estado); nil desliga.
 	OnInventory func(ctx context.Context, inv Inventory, ch InventoryChange)
@@ -677,6 +680,18 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		cur.LibreNMS = LibreNMSAbsent // o achado é de outro device (inventário)
 		dec.Blocked = append(dec.Blocked, fmt.Sprintf("librenms: o device com o IP %s já é de outro device do NetBox", t.ip))
 	}
+	// Conferência de verdade do Netdisco (M4.11): o discover é um job da
+	// fila dele, que falha em silêncio.
+	var ndJob string
+	var ndBlocked []string
+	if d != nil && d.Status == StatusActive && len(Prerequisites(*d)) == 0 && !cur.NetdiscoKnown {
+		ndJob, ndBlocked, err = s.watchDiscover(ctx, netboxID, t, &dec)
+		if err != nil {
+			return Outcome{}, err
+		}
+	} else if err := s.Rec.ResolvePending(ctx, PendingNetdiscoNotDiscovered, pendingKey(netboxID)); err != nil {
+		return Outcome{}, err
+	}
 
 	// Marcos de saída: a carência conta do primeiro evento de saída, e
 	// recomeça se o device voltou e saiu de novo (R8).
@@ -817,7 +832,7 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 			errs = append(errs, err)
 		}
 	}
-	state, reasons := classify(d, libreAfter, cur.NetdiscoKnown, dec.Blocked, failures, s.Mode)
+	state, reasons, retry := classify(d, libreAfter, cur.NetdiscoKnown, append(slices.Clone(dec.Blocked), ndBlocked...), failures, s.Mode)
 	if len(failures) == 0 && len(errs) > 0 && state != StateDeleted && state != StateLeaving {
 		// Falha do banco ou do NetBox, não das ferramentas.
 		state = StateFailed
@@ -825,7 +840,9 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 			reasons = append(reasons, e.Error())
 		}
 	}
-	s.saveInventory(ctx, inventoryOf(netboxID, t.name, d, libreAfter, cmp.Or(learned.LibreNMS, libreID), cur.NetdiscoKnown, state, reasons, s.Mode))
+	inv := inventoryOf(netboxID, t.name, d, libreAfter, cmp.Or(learned.LibreNMS, libreID), cur.NetdiscoKnown, state, reasons, s.Mode)
+	inv.Retry, inv.NetdiscoJob = retry || state == StateFailed, ndJob
+	s.saveInventory(ctx, inv)
 	if len(errs) == 0 {
 		// Em qualquer modo: a pendência de falha também abre em dry-run.
 		if err := s.Rec.ResolvePending(ctx, PendingFailed, pendingKey(netboxID)); err != nil {

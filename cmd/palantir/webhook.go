@@ -96,12 +96,24 @@ func provisioning(live *liveConfig, pool *pgxpool.Pool, c *sourceClients, log *s
 		Mode:      cfg.Modes.Provision,
 		Log:       log.With("component", "post_provision_check"),
 	}
-	// O modo e a carência são relidos a cada job (configuração no banco,
-	// M4.10); a concorrência e o prazo da fila só mudam ao reiniciar.
+	svc.OnInventory = func(ctx context.Context, inv provision.Inventory, ch provision.InventoryChange) {
+		msg, ok := provision.InventoryMessage(inv, ch)
+		if !ok {
+			return
+		}
+		// Banco do Palantir e aviso: o modo vale como no post_provision_check.
+		if err := pc.Notifier.Send(ctx, notify.Message{Text: msg}, live.Current().Modes.Provision); err != nil {
+			log.WarnContext(ctx, "aviso de troca de estado do provisionamento não enviado", "device", inv.Name, "erro", err.Error())
+		}
+	}
+	// O modo, a carência e a espera das tentativas são relidos a cada job
+	// (configuração no banco, M4.10); a concorrência e o prazo da fila só
+	// mudam ao reiniciar.
 	return &jobs.Provisioning{
 		Service: liveProvisioner{live: live, base: svc}, RemovalGrace: cfg.Provision.RemovalGrace, Debounce: jobs.DefaultDebounce,
 		PostCheck: livePostCheck{live: live, base: pc}, PostCheckDelay: jobs.DefaultPostCheckDelay,
 		Concurrency: cfg.Provision.Concurrency, JobTimeout: cfg.Provision.JobTimeout,
+		Retry: true, RetryEvery: jobs.DefaultRetryEvery, RetryKinds: provisionPendingKinds,
 	}
 }
 

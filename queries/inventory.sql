@@ -8,9 +8,9 @@ WITH old AS (
     SELECT state FROM device_inventory WHERE netbox_id = @netbox_id
 )
 INSERT INTO device_inventory AS d (netbox_id, name, primary_ip, platform, netbox_status, monitored, state, reasons,
-    librenms, librenms_id, netdisco_known, mode, attempts, last_attempt_at, state_since, updated_at)
+    librenms, librenms_id, netdisco_known, netdisco_job, mode, attempts, last_attempt_at, state_since, updated_at)
 VALUES (@netbox_id, @name, sqlc.narg('primary_ip'), @platform, @netbox_status, @monitored, @state, @reasons::text[],
-    @librenms, sqlc.narg('librenms_id'), @netdisco_known, @mode,
+    @librenms, sqlc.narg('librenms_id'), @netdisco_known, @netdisco_job, @mode,
     CASE WHEN @attempted::boolean THEN 1 ELSE 0 END,
     CASE WHEN @attempted::boolean THEN now() END, now(), now())
 ON CONFLICT (netbox_id) DO UPDATE SET
@@ -24,7 +24,7 @@ ON CONFLICT (netbox_id) DO UPDATE SET
     librenms = EXCLUDED.librenms,
     librenms_id = coalesce(EXCLUDED.librenms_id, d.librenms_id),
     netdisco_known = EXCLUDED.netdisco_known,
-    netdisco_job = CASE WHEN EXCLUDED.netdisco_known THEN '' ELSE d.netdisco_job END,
+    netdisco_job = EXCLUDED.netdisco_job,
     mode = EXCLUDED.mode,
     attempts = CASE WHEN EXCLUDED.state IN ('aguardando', 'falhou') AND @attempted::boolean THEN d.attempts + 1
                     WHEN EXCLUDED.state IN ('aguardando', 'falhou') THEN d.attempts
@@ -88,3 +88,33 @@ SELECT * FROM device_inventory WHERE netbox_id = @netbox_id;
 UPDATE device_inventory
 SET state = 'excluido', reasons = '{}', attempts = 0, next_attempt_at = NULL, state_since = now(), updated_at = now()
 WHERE state <> 'excluido' AND NOT (netbox_id = ANY (@present::int[]));
+
+-- name: TakeDueInventoryRetries :many
+-- Devices com tentativa vencida (provision_retry), sem os que um approver
+-- marcou como exceção numa pendência de provisionamento. A tentativa sai
+-- da agenda na mesma transação em que o provision_device entra na fila; o
+-- provision_device agenda a seguinte.
+UPDATE device_inventory SET next_attempt_at = NULL
+WHERE netbox_id IN (
+    SELECT i.netbox_id FROM device_inventory i
+    WHERE i.next_attempt_at <= now()
+      AND NOT EXISTS (SELECT 1 FROM pending_items p
+                      WHERE p.object_key = 'netbox-device:' || i.netbox_id
+                        AND p.kind = ANY (@kinds::text[]) AND p.status = 'exception')
+    ORDER BY i.next_attempt_at
+    LIMIT @max_rows
+    FOR UPDATE SKIP LOCKED)
+RETURNING netbox_id;
+
+-- name: InventoryRetryScheduled :many
+-- Devices com tentativa agendada para depois de agora: a varredura do
+-- reconcile automático não os põe na fila antes da hora (provision_retry).
+SELECT netbox_id FROM device_inventory WHERE next_attempt_at > now();
+
+-- name: DevicesWithProvisionException :many
+-- Devices com pendência de provisionamento marcada como exceção por um
+-- approver: nem a varredura automática nem o provision_retry os tentam.
+SELECT DISTINCT substring(object_key FROM 'netbox-device:([0-9]+)')::int AS netbox_id
+FROM pending_items
+WHERE kind = ANY (@kinds::text[]) AND status = 'exception'
+  AND object_key ~ '^netbox-device:[0-9]+$';

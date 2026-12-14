@@ -40,6 +40,7 @@ Com `config_storage: database` no `config.yaml`, os grupos `modes`, `schedules`,
 | `modes.import`, `modes.provision`, `modes.approve_pending`, `modes.reconcile` | `dry-run` | `dry-run` ou `apply` (R2). Com `env: local`, `modes.provision: apply` só com `netdisco.url` e `librenms.url` nos fakes (`http://fakes:...`) |
 | `provision.concurrency` | `4` | jobs de provisionamento ao mesmo tempo (fila `provision`); de 1 a 32 (R12) |
 | `provision.job_timeout` | `5m` | prazo de cada job de provisionamento; > 0 e até `30m` (R12) |
+| `provision.retry_max` | `6h` | maior espera entre tentativas de um device que ainda não chegou às duas ferramentas (`provision_retry`, M4.11): 5 min, 15 min, 1 h e depois este valor, sem limite de tentativas; entre `15m` e `24h` (R12) |
 | `provision.removal_grace` | `168h` | carência entre desativar e remover do LibreNMS e do Netdisco ([provisionamento](provisionamento.md#carência-r8)); mínimo `1h` (R8) |
 | `collectors.enabled`, `collectors.routeros_api`, `collectors.ssh` | `false` | coleta direta (R13) |
 | `collectors.allowed_sites` | `[]` (todos) | restringe a coleta direta a sites |

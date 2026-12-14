@@ -38,6 +38,9 @@ type Querier interface {
 	// pedir de novo (M4.9), para um device que a ferramenta não consegue
 	// cadastrar não ser sondado, nem anunciado no Telegram, a cada ciclo.
 	DevicesProvisionedSince(ctx context.Context, since pgtype.Timestamptz) ([]int32, error)
+	// Devices com pendência de provisionamento marcada como exceção por um
+	// approver: nem a varredura automática nem o provision_retry os tentam.
+	DevicesWithProvisionException(ctx context.Context, kinds []string) ([]int32, error)
 	// Devices (netbox_id) com pendência de provisionamento aberta ou marcada
 	// como exceção: a varredura do reconcile agendado não os põe na fila de
 	// novo (M4.9), para não sondar a cada ciclo um device que o LibreNMS
@@ -76,6 +79,9 @@ type Querier interface {
 	// object_id, event) repetido não grava nada (0 linhas): o NetBox reenviou e
 	// ele não é reprocessado (R3, migração 00003).
 	InsertWebhookEvent(ctx context.Context, arg InsertWebhookEventParams) (int64, error)
+	// Devices com tentativa agendada para depois de agora: a varredura do
+	// reconcile automático não os põe na fila antes da hora (provision_retry).
+	InventoryRetryScheduled(ctx context.Context) ([]int32, error)
 	// Último marco de saída do device (target netbox): decommission quando o
 	// device passou a sair (decommissioning ou exclusão), restore quando
 	// voltou. A carência da remoção conta do decommission (R8).
@@ -200,6 +206,11 @@ type Querier interface {
 	// Só leitura: o /readyz nunca cria tabela. Resolve o nome pelo search_path,
 	// como os SELECT abaixo.
 	TableExists(ctx context.Context, name string) (bool, error)
+	// Devices com tentativa vencida (provision_retry), sem os que um approver
+	// marcou como exceção numa pendência de provisionamento. A tentativa sai
+	// da agenda na mesma transação em que o provision_device entra na fila; o
+	// provision_device agenda a seguinte.
+	TakeDueInventoryRetries(ctx context.Context, arg TakeDueInventoryRetriesParams) ([]int32, error)
 	// Trava consultiva por device (sessão): um provisionamento ou remoção do
 	// mesmo device por vez. @class separa estas travas das outras do banco.
 	TryLockDevice(ctx context.Context, arg TryLockDeviceParams) (bool, error)

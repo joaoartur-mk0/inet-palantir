@@ -6,10 +6,17 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 )
+
+// DefaultRetryMax é a maior espera padrão entre tentativas.
+const DefaultRetryMax = 6 * time.Hour
 
 // Estados do inventário de provisionamento (device_inventory.state, M4.11).
 const (
@@ -24,8 +31,17 @@ const (
 	StateDeleted     = "excluido"       // excluído do NetBox
 )
 
-// Retryable diz se o estado volta para o provision_retry.
-func Retryable(state string) bool { return state == StateWaiting || state == StateFailed }
+// RetryDelay é a espera até a próxima tentativa de um device que ainda não
+// chegou às duas ferramentas, depois de attempts tentativas seguidas: 5 min,
+// 15 min, 1 h e depois max (provision.retry_max), sem limite de tentativas.
+func RetryDelay(attempts int, maxDelay time.Duration) time.Duration {
+	steps := []time.Duration{5 * time.Minute, 15 * time.Minute, time.Hour}
+	d := maxDelay
+	if attempts >= 1 && attempts <= len(steps) {
+		d = steps[attempts-1]
+	}
+	return min(d, maxDelay)
+}
 
 // Inventory é a linha do device no inventário.
 type Inventory struct {
@@ -40,9 +56,16 @@ type Inventory struct {
 	LibreNMS      LibreNMSState
 	LibreNMSID    int
 	NetdiscoKnown bool
-	Mode          model.Mode
+	// NetdiscoJob é o status do último discover do device no Netdisco,
+	// quando ele ainda não conhece o device.
+	NetdiscoJob string
+	Mode        model.Mode
 	// Attempted: veio de um provision_device (conta como tentativa).
 	Attempted bool
+	// Retry: o device volta no provision_retry (aguardando, falhou ou
+	// bloqueado por uma ferramenta; não o bloqueado pelo R7, que espera
+	// o cadastro mudar).
+	Retry bool
 }
 
 // InventoryChange é o que a gravação do inventário encontrou.
@@ -57,6 +80,8 @@ type InventoryChange struct {
 // não gravação externa: vale também em dry-run).
 type InventoryStore interface {
 	SaveInventory(ctx context.Context, inv Inventory) (InventoryChange, error)
+	// ScheduleRetry agenda a próxima tentativa do device.
+	ScheduleRetry(ctx context.Context, netboxID int, at time.Time) error
 }
 
 // String é a situação no LibreNMS como vai para o inventário.
@@ -72,8 +97,20 @@ func (s LibreNMSState) String() string {
 
 // classify calcula o estado do device a partir do que o provision_device
 // viu e fez. d nil: excluído. blocked são os motivos de não provisionar
-// (R7 e recusas); failures, os erros da execução.
-func classify(d *model.Device, libre LibreNMSState, ndKnown bool, blocked, failures []string, mode model.Mode) (string, []string) {
+// (R7 e recusas); failures, os erros da execução. retry diz se o device
+// volta no provision_retry.
+func classify(d *model.Device, libre LibreNMSState, ndKnown bool, blocked, failures []string, mode model.Mode) (state string, reasons []string, retry bool) {
+	state, reasons = classifyState(d, libre, ndKnown, blocked, failures, mode)
+	switch state {
+	case StateWaiting, StateFailed:
+		retry = true
+	case StateBlocked:
+		retry = len(Prerequisites(*d)) == 0 // recusa de ferramenta, não falta de cadastro
+	}
+	return state, reasons, retry
+}
+
+func classifyState(d *model.Device, libre LibreNMSState, ndKnown bool, blocked, failures []string, mode model.Mode) (string, []string) {
 	switch {
 	case d == nil:
 		return StateDeleted, nil
@@ -135,6 +172,13 @@ func (s *Service) saveInventory(ctx context.Context, inv Inventory) {
 		s.Log.InfoContext(ctx, "estado de provisionamento trocado", "device", inv.Name, "netbox_id", inv.NetBoxID,
 			"de", cmp.Or(ch.Previous, "novo"), "para", inv.State, "tentativas", ch.Attempts)
 	}
+	if inv.Retry && inv.Attempted {
+		maxDelay := cmp.Or(s.RetryMax, DefaultRetryMax)
+		at := s.now().Add(RetryDelay(ch.Attempts, maxDelay))
+		if err := s.Inventory.ScheduleRetry(ctx, inv.NetBoxID, at); err != nil {
+			s.Log.WarnContext(ctx, "próxima tentativa de provisionamento não agendada", "device", inv.Name, "erro", err.Error())
+		}
+	}
 	if s.OnInventory != nil {
 		s.OnInventory(ctx, inv, ch)
 	}
@@ -167,7 +211,7 @@ func Classify(nb []model.Device, libre, netdisco *model.Observation, mode model.
 			lst = LibreNMSActive
 		}
 		nd := inND(*d)
-		state, reasons := classify(d, lst, nd, nil, nil, mode)
+		state, reasons, _ := classify(d, lst, nd, nil, nil, mode)
 		o := Observed{Inventory: inventoryOf(d.IDs.NetBox, d.Name, d, lst, 0, nd, state, reasons, mode)}
 		o.Attempted = false
 		// Falta numa ferramenta: a Sweep põe na fila, e o provision_device
@@ -224,12 +268,25 @@ func (r StoreRecorder) SaveInventory(ctx context.Context, inv Inventory) (Invent
 	row, err := r.Q.SaveDeviceInventory(ctx, store.SaveDeviceInventoryParams{
 		NetboxID: id, Name: inv.Name, PrimaryIp: addrPtr(inv.IP), Platform: inv.Platform, NetboxStatus: inv.Status,
 		Monitored: inv.Monitored, State: inv.State, Reasons: nonNil(inv.Reasons), Librenms: inv.LibreNMS.String(),
-		LibrenmsID: ptr32(inv.LibreNMSID), NetdiscoKnown: inv.NetdiscoKnown, Mode: string(inv.Mode), Attempted: inv.Attempted,
+		LibrenmsID: ptr32(inv.LibreNMSID), NetdiscoKnown: inv.NetdiscoKnown, NetdiscoJob: inv.NetdiscoJob, Mode: string(inv.Mode),
+		Attempted: inv.Attempted,
 	})
 	if err != nil {
 		return InventoryChange{}, fmt.Errorf("inventário do device %d: %w", inv.NetBoxID, err)
 	}
 	return InventoryChange{Previous: row.PreviousState, Attempts: int(row.Attempts)}, nil
+}
+
+// ScheduleRetry agenda a próxima tentativa do device.
+func (r StoreRecorder) ScheduleRetry(ctx context.Context, netboxID int, at time.Time) error {
+	id, err := int32Of(netboxID)
+	if err != nil {
+		return err
+	}
+	if err := r.Q.SetInventoryRetry(ctx, store.SetInventoryRetryParams{NetboxID: id, NextAttemptAt: pgtype.Timestamptz{Time: at, Valid: true}}); err != nil {
+		return fmt.Errorf("agendar tentativa do device %d: %w", netboxID, err)
+	}
+	return nil
 }
 
 // ObserveInventory grava a situação vista pela varredura.
@@ -261,4 +318,46 @@ func nonNil(s []string) []string {
 		return []string{}
 	}
 	return s
+}
+
+// problem diz se o estado pede atenção de alguém.
+func problem(state string) bool { return state == StateFailed || state == StateBlocked }
+
+// InventoryMessage é o aviso de uma troca de estado (Telegram): quando o
+// device passa a falhar ou ficar bloqueado e quando volta a ficar bem. O
+// primeiro cadastro é anunciado pelo post_provision_check. ok falso: a
+// troca não é avisada.
+func InventoryMessage(inv Inventory, ch InventoryChange) (string, bool) {
+	if ch.Previous == inv.State {
+		return "", false
+	}
+	var b strings.Builder
+	switch {
+	case problem(inv.State) && !problem(ch.Previous):
+		fmt.Fprintf(&b, "Palantir: %s (%s) não foi provisionado: %s", inv.Name, addrText(inv.IP), inv.State)
+		if ch.Attempts > 0 {
+			fmt.Fprintf(&b, " (tentativa %d)", ch.Attempts)
+		}
+		b.WriteString(".\n")
+		if len(inv.Reasons) > 0 {
+			b.WriteString("Motivos: " + strings.Join(inv.Reasons, "; ") + ".\n")
+		}
+		if inv.Retry {
+			b.WriteString("O Palantir tenta de novo sozinho; veja Provisionamento no portal.")
+		} else {
+			b.WriteString("Corrija o cadastro no NetBox ou no portal.")
+		}
+	case problem(ch.Previous) && (inv.State == StateProvisioned || inv.State == StateWaiting):
+		fmt.Fprintf(&b, "Palantir: %s (%s) voltou a %s no provisionamento (antes: %s).", inv.Name, addrText(inv.IP), inv.State, ch.Previous)
+	default:
+		return "", false
+	}
+	return strings.TrimRight(b.String(), "\n"), true
+}
+
+func addrText(a netip.Addr) string {
+	if !a.IsValid() {
+		return "sem IP"
+	}
+	return a.String()
 }

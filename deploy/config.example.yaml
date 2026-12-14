@@ -37,6 +37,7 @@ provision:
   removal_grace: 168h            # carência entre desativar e remover (R8); mínimo 1h
   concurrency: 4                 # jobs de provisionamento ao mesmo tempo (R12)
   job_timeout: 5m                # prazo de cada job de provisionamento (R12)
+  retry_max: 6h                  # maior espera entre tentativas de um device fora das ferramentas (M4.11)
 
 collectors:                      # coleta direta (R13): tudo desligado por padrão
   enabled: false

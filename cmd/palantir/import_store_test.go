@@ -214,7 +214,7 @@ func TestRetencaoPorGatilhoNaoApagaImportNemLinhasEmUso(t *testing.T) {
 	assert.Len(t, runs, 4, "import + 2 últimas do reconcile + a que guarda as linhas delas")
 }
 
-func TestR12_VarreduraAutomaticaPulaPendenciaEProvisionamentoRecente(t *testing.T) {
+func TestR12_VarreduraAutomaticaPulaExcecaoETentativaAgendada(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	db, closeDB, err := openImportStore(ctx, storetest.NewDB(t))
@@ -228,18 +228,29 @@ func TestR12_VarreduraAutomaticaPulaPendenciaEProvisionamentoRecente(t *testing.
 		_, err := pg.pool.Exec(ctx, sql)
 		require.NoError(t, err)
 	}
-	// 1: cadastro recusado (pendência aberta); 2: exceção; 3: resolvida;
-	// 4: discover pedido há 1 h; 5: há 2 dias; 6: só uma remoção recente.
+	// 1: pendência aberta (o provision_retry decide quando); 2: exceção;
+	// 3: resolvida; 4: tentativa agendada para daqui a 1 h; 5: tentativa
+	// vencida; 6: provisionado.
 	exec(`INSERT INTO pending_items (kind, object_key, source, status) VALUES
 		('provision_blocked', 'netbox-device:1', 'provision', 'open'),
 		('provision_failed', 'netbox-device:2', 'provision', 'exception'),
 		('provision_blocked', 'netbox-device:3', 'provision', 'resolved'),
-		('import_vizinho_desconhecido', 'netbox-device:7', 'import', 'open')`)
-	exec(`INSERT INTO provisioning_log (netbox_id, target, action, mode, result, created_at) VALUES
-		(4, 'netdisco', 'discover', 'apply', 'ok', now() - interval '1 hour'),
-		(5, 'librenms', 'ensure', 'dry-run', 'skipped', now() - interval '2 days'),
-		(6, 'librenms', 'remove', 'apply', 'ok', now())`)
+		('import_vizinho_desconhecido', 'netbox-device:7', 'import', 'exception')`)
+	exec(`INSERT INTO device_inventory (netbox_id, name, state, next_attempt_at) VALUES
+		(4, 'D4', 'aguardando', now() + interval '1 hour'),
+		(5, 'D5', 'falhou', now() - interval '1 minute'),
+		(6, 'D6', 'provisionado', NULL)`)
 	skip, err := provisionSkips(pg.Queries)(ctx)
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []int32{1, 2, 4}, skip)
+	assert.ElementsMatch(t, []int32{2, 4}, skip)
+
+	// O provision_retry pega a vencida, sem a de exceção, e a tira da agenda.
+	exec(`INSERT INTO device_inventory (netbox_id, name, state, next_attempt_at) VALUES
+		(2, 'D2', 'falhou', now() - interval '1 minute')`)
+	due, err := pg.TakeDueInventoryRetries(ctx, store.TakeDueInventoryRetriesParams{Kinds: provisionPendingKinds, MaxRows: 10})
+	require.NoError(t, err)
+	assert.Equal(t, []int32{5}, due)
+	due, err = pg.TakeDueInventoryRetries(ctx, store.TakeDueInventoryRetriesParams{Kinds: provisionPendingKinds, MaxRows: 10})
+	require.NoError(t, err)
+	assert.Empty(t, due, "tirada da agenda")
 }

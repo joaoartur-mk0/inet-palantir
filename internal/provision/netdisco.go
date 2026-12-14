@@ -38,3 +38,14 @@ func (n NetdiscoRegistry) RemovePending(ctx context.Context, ip netip.Addr) (boo
 func (n NetdiscoRegistry) Remove(ctx context.Context, ip netip.Addr, mode model.Mode) error {
 	return n.C.QueueJob(ctx, netdisco.ActionDelete, ip, mode)
 }
+
+var _ DiscoverWatcher = NetdiscoRegistry{}
+
+// LastDiscover devolve o status e o log do discover mais recente do device.
+func (n NetdiscoRegistry) LastDiscover(ctx context.Context, ip netip.Addr) (status, log string, err error) {
+	job, err := n.C.LatestJob(ctx, netdisco.ActionDiscover, ip)
+	if err != nil || job == nil {
+		return "", "", err
+	}
+	return string(job.Status), string(job.Log), nil
+}

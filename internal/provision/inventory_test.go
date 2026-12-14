@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/netip"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -13,18 +14,37 @@ import (
 )
 
 type fakeInventory struct {
-	rows  map[int]Inventory
-	saved []Inventory
+	rows     map[int]Inventory
+	saved    []Inventory
+	attempts map[int]int
+	retryAt  map[int]time.Time
+}
+
+func (f *fakeInventory) ScheduleRetry(_ context.Context, id int, at time.Time) error {
+	if f.retryAt == nil {
+		f.retryAt = map[int]time.Time{}
+	}
+	f.retryAt[id] = at
+	return nil
 }
 
 func (f *fakeInventory) SaveInventory(_ context.Context, inv Inventory) (InventoryChange, error) {
 	if f.rows == nil {
 		f.rows = map[int]Inventory{}
 	}
+	if f.attempts == nil {
+		f.attempts = map[int]int{}
+	}
 	prev := f.rows[inv.NetBoxID].State
 	f.rows[inv.NetBoxID] = inv
 	f.saved = append(f.saved, inv)
-	return InventoryChange{Previous: prev}, nil
+	if retry := inv.State == StateWaiting || inv.State == StateFailed; retry && inv.Attempted {
+		f.attempts[inv.NetBoxID]++
+	} else if !retry {
+		f.attempts[inv.NetBoxID] = 0
+	}
+	delete(f.retryAt, inv.NetBoxID)
+	return InventoryChange{Previous: prev, Attempts: f.attempts[inv.NetBoxID]}, nil
 }
 
 func inventoried(w *fakeWorld) (*Service, *fakeInventory) {
@@ -59,7 +79,7 @@ func TestClassifica(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got, reasons := classify(c.d, c.libre, c.nd, c.blocked, c.failures, c.mode)
+			got, reasons, _ := classify(c.d, c.libre, c.nd, c.blocked, c.failures, c.mode)
 			assert.Equal(t, c.want, got)
 			if got == StateBlocked || got == StateFailed || got == StateWaiting || got == StateDryRun {
 				assert.NotEmpty(t, reasons, "estado sem provisionar sempre diz o porquê")
@@ -144,4 +164,104 @@ func TestClassificaAFrota(t *testing.T) {
 	assert.Equal(t, []string{"LibreNMS: ausente"}, out[1].Reasons)
 	assert.Equal(t, StateUnmonitored, out[2].State)
 	assert.False(t, out[2].Attempted)
+}
+
+func TestRetryDelayCresce(t *testing.T) {
+	assert.Equal(t, 5*time.Minute, RetryDelay(1, 6*time.Hour))
+	assert.Equal(t, 15*time.Minute, RetryDelay(2, 6*time.Hour))
+	assert.Equal(t, time.Hour, RetryDelay(3, 6*time.Hour))
+	assert.Equal(t, 6*time.Hour, RetryDelay(4, 6*time.Hour))
+	assert.Equal(t, 6*time.Hour, RetryDelay(400, 6*time.Hour), "sem limite de tentativas")
+	assert.Equal(t, 30*time.Minute, RetryDelay(3, 30*time.Minute), "retry_max manda")
+	assert.Equal(t, 30*time.Minute, RetryDelay(0, 30*time.Minute))
+}
+
+func TestR12_TentativaAgendadaComIntervalo(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc, inv := inventoried(w)
+	svc.RetryMax = 2 * time.Hour
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Equal(t, w.clock.Add(5*time.Minute), inv.retryAt[42], "aguardando o Netdisco: tenta de novo em 5 min")
+
+	// Bloqueado pelo R7 não volta sozinho: espera o cadastro mudar.
+	w.devices[43] = with(func(d *model.Device) { d.IDs.NetBox = 43; d.Platform = "" })
+	_, err = svc.Provision(t.Context(), 43, nil)
+	require.NoError(t, err)
+	_, agendado := inv.retryAt[43]
+	assert.False(t, agendado)
+
+	// Provisionado: nada agendado.
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Equal(t, StateProvisioned, inv.rows[42].State)
+	_, agendado = inv.retryAt[42]
+	assert.False(t, agendado)
+}
+
+type watchedTopology struct {
+	topology
+	status, log string
+}
+
+func (w watchedTopology) LastDiscover(context.Context, netip.Addr) (string, string, error) {
+	return w.status, w.log, nil
+}
+
+func TestNetdiscoConferidoDeVerdade(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	w.libre[101] = false // ativo
+	w.libreIP[deviceOK().MgmtIP] = 101
+	w.nbIDs[42] = model.ExternalIDs{LibreNMS: 101}
+	w.devices[42].IDs.LibreNMS = 101
+	svc, inv := inventoried(w)
+
+	// Discover ainda na fila: não pede outro.
+	svc.Topology = watchedTopology{topology: topology{w}, status: "queued"}
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.calls, "netdisco.EnsureDiscovered(apply)")
+	assert.Equal(t, StateWaiting, inv.rows[42].State)
+	assert.Equal(t, "queued", inv.rows[42].NetdiscoJob)
+
+	// Terminou sem descobrir: pendência, bloqueado por ferramenta (volta
+	// no retry) e o discover é pedido de novo.
+	svc.Topology = watchedTopology{topology: topology{w}, status: "error", log: "snmp: sem resposta de 192.0.2.10"}
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Contains(t, w.calls, "netdisco.EnsureDiscovered(apply)")
+	assert.Equal(t, StateBlocked, inv.rows[42].State)
+	assert.True(t, inv.rows[42].Retry)
+	assert.Contains(t, inv.rows[42].Reasons[0], "sem resposta")
+	_, aberta := w.pending[PendingNetdiscoNotDiscovered+"|"+pendingKey(42)]
+	assert.True(t, aberta, "pendência %s aberta: %v", PendingNetdiscoNotDiscovered, w.pending)
+
+	// O Netdisco conheceu: a pendência fecha.
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Equal(t, StateProvisioned, inv.rows[42].State)
+	_, aberta = w.pending[PendingNetdiscoNotDiscovered+"|"+pendingKey(42)]
+	assert.False(t, aberta)
+}
+
+func TestAvisoDeTrocaDeEstado(t *testing.T) {
+	inv := Inventory{Name: "SW-01", IP: netip.MustParseAddr("192.0.2.10"), State: StateFailed, Reasons: []string{"netdisco: fora"}, Retry: true}
+	msg, ok := InventoryMessage(inv, InventoryChange{Previous: StateWaiting, Attempts: 3})
+	require.True(t, ok)
+	assert.Contains(t, msg, "SW-01 (192.0.2.10) não foi provisionado: falhou (tentativa 3)")
+	assert.Contains(t, msg, "netdisco: fora")
+	assert.Contains(t, msg, "tenta de novo sozinho")
+
+	_, ok = InventoryMessage(inv, InventoryChange{Previous: StateBlocked})
+	assert.False(t, ok, "de um problema para outro não repete o aviso")
+	inv.State = StateProvisioned
+	msg, ok = InventoryMessage(inv, InventoryChange{Previous: StateFailed})
+	require.True(t, ok)
+	assert.Contains(t, msg, "voltou a provisionado")
+	_, ok = InventoryMessage(inv, InventoryChange{Previous: StateWaiting})
+	assert.False(t, ok, "o primeiro cadastro é do post_provision_check")
+	_, ok = InventoryMessage(inv, InventoryChange{Previous: StateProvisioned})
+	assert.False(t, ok)
 }

@@ -98,6 +98,7 @@ func (p liveProvisioner) svc(ctx context.Context) *provision.Service {
 	s := *p.base
 	s.Mode = cfg.Modes.Provision
 	s.Grace = cfg.Provision.RemovalGrace
+	s.RetryMax = cfg.Provision.RetryMax
 	return &s
 }
 

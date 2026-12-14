@@ -89,6 +89,9 @@ func NewClient(pool *pgxpool.Pool, conc config.Concurrency, log *slog.Logger, pr
 		}
 		if prov != nil {
 			cfg.Queues[QueueProvision] = river.QueueConfig{MaxWorkers: max(prov.Concurrency, 1)}
+			if prov.Retry {
+				cfg.PeriodicJobs = append(cfg.PeriodicJobs, retryPeriodic(prov))
+			}
 		}
 		if rec != nil && rec.Interval > 0 {
 			cfg.PeriodicJobs = append(cfg.PeriodicJobs, reconcilePeriodic(rec))
