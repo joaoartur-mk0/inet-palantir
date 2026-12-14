@@ -17,6 +17,11 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+## [0.5.5] - 2026-12-14
+
+Configurações no banco, provisionamento garantido, Sincronizar, caminhos de
+VLAN e identidade visual do portal.
+
 ### Funcionalidades
 
 - Configurações no banco (M4.10, ADR 0009): com `config_storage: database`

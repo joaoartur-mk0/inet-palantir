@@ -27,6 +27,8 @@ Na atualização para a 0.5.3, a migração 00010 (`portal_devices`) é aplicada
 
 Na atualização para a 0.5.4, não há migração nem permissão nova. No primeiro ciclo em apply, os devices cujo IP de gerência nenhuma fonte informa numa interface ganham a interface virtual `mgmt` com esse IP como primário.
 
+Na atualização para a 0.5.5, as migrações 00011 a 00015 (`vlan_paths`, `settings`, `secrets`, `device_inventory` e o Monitorar do cadastro) são aplicadas pelo `palantir migrate` da instalação; o token não precisa de permissão nova. As configurações continuam no `config.yaml` até `config_storage: database` (veja Troca de credenciais); `provision.retry_max` é opcional (padrão 6 h). O cadastro pelo portal passa a exigir a platform. O primeiro reconcile completo preenche o inventário de `/provisionamento`.
+
 Os **sites** também são manuais. O resto do cadastro base (custom fields, tags, fabricantes, platforms e roles) é criado pelo `palantir netbox-init` depois da instalação, com um token de administrador que não é gravado.
 
 ## Webhook no NetBox (manual)
