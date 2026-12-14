@@ -100,7 +100,7 @@ type Querier interface {
 	ListActivePortalDevices(ctx context.Context) ([]PortalDevice, error)
 	// O inventário para a tela Provisionamento: primeiro o que precisa de
 	// atenção, depois por nome.
-	ListDeviceInventory(ctx context.Context, state *string) ([]DeviceInventory, error)
+	ListDeviceInventory(ctx context.Context, arg ListDeviceInventoryParams) ([]DeviceInventory, error)
 	ListImportOverrides(ctx context.Context) ([]ImportOverride, error)
 	// As linhas de uma execução, na ordem em que foram geradas.
 	ListImportRows(ctx context.Context, runID int64) ([]ImportRow, error)
@@ -125,8 +125,10 @@ type Querier interface {
 	// Serializa as gravações de segredos (portal, CLI e rotação de chave).
 	LockSecrets(ctx context.Context) error
 	// Devices do inventário que o ciclo completo não achou mais no NetBox
-	// (exclusão sem webhook): passam a excluido, sem tentativa agendada.
-	MarkInventoryDeleted(ctx context.Context, present []int32) (int64, error)
+	// (exclusão sem webhook): passam a excluido, sem tentativa agendada. Só
+	// as linhas gravadas antes de @before (o começo do ciclo): um device criado
+	// enquanto o ciclo rodava não estava na leitura do NetBox.
+	MarkInventoryDeleted(ctx context.Context, arg MarkInventoryDeletedParams) (int64, error)
 	// Registra as conexões não vistas neste ciclo; a primeira ausência fica.
 	MarkLinksAbsent(ctx context.Context, keys []string) error
 	// Fecha uma pendência aprovada e gravada no NetBox.
@@ -172,7 +174,8 @@ type Querier interface {
 	// Grava o estado do device calculado por um provision_device. Devolve o
 	// estado anterior ('' se o device é novo no inventário), para avisar só
 	// na troca. attempts conta as tentativas seguidas sem chegar a
-	// provisionado; a próxima tentativa (next_attempt_at) é agendada depois,
+	// provisionado (também as bloqueadas por uma ferramenta, que voltam no
+	// provision_retry com o mesmo intervalo crescente); a próxima tentativa (next_attempt_at) é agendada depois,
 	// por SetInventoryRetry.
 	SaveDeviceInventory(ctx context.Context, arg SaveDeviceInventoryParams) (SaveDeviceInventoryRow, error)
 	// Linhas de uma execução, filtradas por planilha (vazio: todas), por ação

@@ -28,7 +28,8 @@ func inventoryRows() []store.DeviceInventory {
 	}
 }
 
-func (fakeStore) ListDeviceInventory(_ context.Context, state *string) ([]store.DeviceInventory, error) {
+func (fakeStore) ListDeviceInventory(_ context.Context, arg store.ListDeviceInventoryParams) ([]store.DeviceInventory, error) {
+	state := arg.State
 	var out []store.DeviceInventory
 	for _, r := range inventoryRows() {
 		if state == nil || r.State == *state {

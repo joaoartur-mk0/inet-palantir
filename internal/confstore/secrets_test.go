@@ -157,3 +157,20 @@ func TestR10_RotacaoRecifraTudo(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, string(after), string(again))
 }
+
+func TestAncoraEntreChavesSobreviveAoBanco(t *testing.T) {
+	ctx, pool := novoBanco(t)
+	sec := confstore.Secrets{Pool: pool, Key: chave(t)}
+	doc := "netbox_token: &tok \"" + sentinela + "-nb\"\n" +
+		"netdisco_token: *tok\n" +
+		"credential_profiles:\n  base:\n    snmp: &snmp {version: v2c, community: \"" + sentinela + "-c\"}\n" +
+		"  outro:\n    snmp: *snmp\n"
+	_, err := sec.Save(ctx, []byte(doc), "chefe")
+	require.NoError(t, err)
+	got, err := sec.Document(ctx)
+	require.NoError(t, err, "cada linha do banco se basta, sem âncora de outra chave")
+	cfg := config.Defaults()
+	require.NoError(t, cfg.SetSecretsYAML(got, "teste"))
+	assert.Equal(t, sentinela+"-nb", cfg.Secrets.NetdiscoToken.Reveal())
+	assert.Equal(t, sentinela+"-c", cfg.Secrets.CredentialProfiles["outro"].SNMP.Community.Reveal())
+}

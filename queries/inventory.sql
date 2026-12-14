@@ -2,7 +2,8 @@
 -- Grava o estado do device calculado por um provision_device. Devolve o
 -- estado anterior ('' se o device é novo no inventário), para avisar só
 -- na troca. attempts conta as tentativas seguidas sem chegar a
--- provisionado; a próxima tentativa (next_attempt_at) é agendada depois,
+-- provisionado (também as bloqueadas por uma ferramenta, que voltam no
+-- provision_retry com o mesmo intervalo crescente); a próxima tentativa (next_attempt_at) é agendada depois,
 -- por SetInventoryRetry.
 WITH old AS (
     SELECT state FROM device_inventory WHERE netbox_id = @netbox_id
@@ -26,8 +27,8 @@ ON CONFLICT (netbox_id) DO UPDATE SET
     netdisco_known = EXCLUDED.netdisco_known,
     netdisco_job = EXCLUDED.netdisco_job,
     mode = EXCLUDED.mode,
-    attempts = CASE WHEN EXCLUDED.state IN ('aguardando', 'falhou') AND @attempted::boolean THEN d.attempts + 1
-                    WHEN EXCLUDED.state IN ('aguardando', 'falhou') THEN d.attempts
+    attempts = CASE WHEN EXCLUDED.state IN ('aguardando', 'falhou', 'bloqueado') AND @attempted::boolean THEN d.attempts + 1
+                    WHEN EXCLUDED.state IN ('aguardando', 'falhou', 'bloqueado') THEN d.attempts
                     ELSE 0 END,
     last_attempt_at = CASE WHEN @attempted::boolean THEN now() ELSE d.last_attempt_at END,
     next_attempt_at = NULL,
@@ -74,7 +75,8 @@ UPDATE device_inventory SET next_attempt_at = sqlc.narg('next_attempt_at') WHERE
 SELECT * FROM device_inventory
 WHERE (sqlc.narg('state')::text IS NULL OR state = sqlc.narg('state'))
 ORDER BY CASE state WHEN 'falhou' THEN 0 WHEN 'bloqueado' THEN 1 WHEN 'aguardando' THEN 2 WHEN 'dry_run' THEN 3
-                    WHEN 'provisionado' THEN 5 ELSE 4 END, name;
+                    WHEN 'provisionado' THEN 5 ELSE 4 END, name
+LIMIT @max_rows;
 
 -- name: CountDeviceInventory :many
 SELECT state, count(*)::int AS n FROM device_inventory GROUP BY state ORDER BY state;
@@ -84,10 +86,12 @@ SELECT * FROM device_inventory WHERE netbox_id = @netbox_id;
 
 -- name: MarkInventoryDeleted :execrows
 -- Devices do inventário que o ciclo completo não achou mais no NetBox
--- (exclusão sem webhook): passam a excluido, sem tentativa agendada.
+-- (exclusão sem webhook): passam a excluido, sem tentativa agendada. Só
+-- as linhas gravadas antes de @before (o começo do ciclo): um device criado
+-- enquanto o ciclo rodava não estava na leitura do NetBox.
 UPDATE device_inventory
 SET state = 'excluido', reasons = '{}', attempts = 0, next_attempt_at = NULL, state_since = now(), updated_at = now()
-WHERE state <> 'excluido' AND NOT (netbox_id = ANY (@present::int[]));
+WHERE state <> 'excluido' AND NOT (netbox_id = ANY (@present::int[])) AND updated_at < @before;
 
 -- name: TakeDueInventoryRetries :many
 -- Devices com tentativa vencida (provision_retry), sem os que um approver

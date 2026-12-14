@@ -89,7 +89,7 @@ func (h *Handler) provisionamento(c *gin.Context) {
 	ctx, cancel := queryCtx(c)
 	defer cancel()
 	state := inventoryFilter(c)
-	rows, err := h.Store.ListDeviceInventory(ctx, state)
+	rows, err := h.Store.ListDeviceInventory(ctx, store.ListDeviceInventoryParams{State: state, MaxRows: maxRows})
 	if err != nil {
 		h.fail(c, "o inventário de provisionamento", err)
 		return
@@ -117,7 +117,7 @@ func (h *Handler) provisionamento(c *gin.Context) {
 func (h *Handler) apiProvisioning(c *gin.Context) {
 	ctx, cancel := queryCtx(c)
 	defer cancel()
-	rows, err := h.Store.ListDeviceInventory(ctx, inventoryFilter(c))
+	rows, err := h.Store.ListDeviceInventory(ctx, store.ListDeviceInventoryParams{State: inventoryFilter(c), MaxRows: maxRows})
 	if err != nil {
 		h.fail(c, "o inventário de provisionamento", err)
 		return

@@ -3,12 +3,14 @@ package provision
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
@@ -56,8 +58,9 @@ type Inventory struct {
 	LibreNMS      LibreNMSState
 	LibreNMSID    int
 	NetdiscoKnown bool
-	// NetdiscoJob é o status do último discover do device no Netdisco,
-	// quando ele ainda não conhece o device.
+	// NetdiscoJob é o status do último discover do device no Netdisco
+	// (ou DiscoverRequested, quando o Palantir acabou de pedi-lo), enquanto
+	// ele ainda não conhece o device; vazio quando conhece.
 	NetdiscoJob string
 	Mode        model.Mode
 	// Attempted: veio de um provision_device (conta como tentativa).
@@ -82,6 +85,9 @@ type InventoryStore interface {
 	SaveInventory(ctx context.Context, inv Inventory) (InventoryChange, error)
 	// ScheduleRetry agenda a próxima tentativa do device.
 	ScheduleRetry(ctx context.Context, netboxID int, at time.Time) error
+	// LastInventory devolve o estado e o netdisco_job gravados na última
+	// tentativa (vazios para device fora do inventário).
+	LastInventory(ctx context.Context, netboxID int) (state, netdiscoJob string, err error)
 }
 
 // String é a situação no LibreNMS como vai para o inventário.
@@ -275,6 +281,22 @@ func (r StoreRecorder) SaveInventory(ctx context.Context, inv Inventory) (Invent
 		return InventoryChange{}, fmt.Errorf("inventário do device %d: %w", inv.NetBoxID, err)
 	}
 	return InventoryChange{Previous: row.PreviousState, Attempts: int(row.Attempts)}, nil
+}
+
+// LastInventory devolve o estado e o netdisco_job gravados do device.
+func (r StoreRecorder) LastInventory(ctx context.Context, netboxID int) (state, netdiscoJob string, err error) {
+	id, err := int32Of(netboxID)
+	if err != nil {
+		return "", "", err
+	}
+	row, err := r.Q.GetDeviceInventory(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", nil
+	}
+	if err != nil {
+		return "", "", fmt.Errorf("inventário do device %d: %w", netboxID, err)
+	}
+	return row.State, row.NetdiscoJob, nil
 }
 
 // ScheduleRetry agenda a próxima tentativa do device.

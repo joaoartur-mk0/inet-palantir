@@ -131,12 +131,18 @@ SELECT netbox_id, name, primary_ip, platform, netbox_status, monitored, state, r
 WHERE ($1::text IS NULL OR state = $1)
 ORDER BY CASE state WHEN 'falhou' THEN 0 WHEN 'bloqueado' THEN 1 WHEN 'aguardando' THEN 2 WHEN 'dry_run' THEN 3
                     WHEN 'provisionado' THEN 5 ELSE 4 END, name
+LIMIT $2
 `
+
+type ListDeviceInventoryParams struct {
+	State   *string
+	MaxRows int32
+}
 
 // O inventário para a tela Provisionamento: primeiro o que precisa de
 // atenção, depois por nome.
-func (q *Queries) ListDeviceInventory(ctx context.Context, state *string) ([]DeviceInventory, error) {
-	rows, err := q.db.Query(ctx, listDeviceInventory, state)
+func (q *Queries) ListDeviceInventory(ctx context.Context, arg ListDeviceInventoryParams) ([]DeviceInventory, error) {
+	rows, err := q.db.Query(ctx, listDeviceInventory, arg.State, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -177,13 +183,20 @@ func (q *Queries) ListDeviceInventory(ctx context.Context, state *string) ([]Dev
 const markInventoryDeleted = `-- name: MarkInventoryDeleted :execrows
 UPDATE device_inventory
 SET state = 'excluido', reasons = '{}', attempts = 0, next_attempt_at = NULL, state_since = now(), updated_at = now()
-WHERE state <> 'excluido' AND NOT (netbox_id = ANY ($1::int[]))
+WHERE state <> 'excluido' AND NOT (netbox_id = ANY ($1::int[])) AND updated_at < $2
 `
 
+type MarkInventoryDeletedParams struct {
+	Present []int32
+	Before  pgtype.Timestamptz
+}
+
 // Devices do inventário que o ciclo completo não achou mais no NetBox
-// (exclusão sem webhook): passam a excluido, sem tentativa agendada.
-func (q *Queries) MarkInventoryDeleted(ctx context.Context, present []int32) (int64, error) {
-	result, err := q.db.Exec(ctx, markInventoryDeleted, present)
+// (exclusão sem webhook): passam a excluido, sem tentativa agendada. Só
+// as linhas gravadas antes de @before (o começo do ciclo): um device criado
+// enquanto o ciclo rodava não estava na leitura do NetBox.
+func (q *Queries) MarkInventoryDeleted(ctx context.Context, arg MarkInventoryDeletedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markInventoryDeleted, arg.Present, arg.Before)
 	if err != nil {
 		return 0, err
 	}
@@ -276,8 +289,8 @@ ON CONFLICT (netbox_id) DO UPDATE SET
     netdisco_known = EXCLUDED.netdisco_known,
     netdisco_job = EXCLUDED.netdisco_job,
     mode = EXCLUDED.mode,
-    attempts = CASE WHEN EXCLUDED.state IN ('aguardando', 'falhou') AND $14::boolean THEN d.attempts + 1
-                    WHEN EXCLUDED.state IN ('aguardando', 'falhou') THEN d.attempts
+    attempts = CASE WHEN EXCLUDED.state IN ('aguardando', 'falhou', 'bloqueado') AND $14::boolean THEN d.attempts + 1
+                    WHEN EXCLUDED.state IN ('aguardando', 'falhou', 'bloqueado') THEN d.attempts
                     ELSE 0 END,
     last_attempt_at = CASE WHEN $14::boolean THEN now() ELSE d.last_attempt_at END,
     next_attempt_at = NULL,
@@ -311,7 +324,8 @@ type SaveDeviceInventoryRow struct {
 // Grava o estado do device calculado por um provision_device. Devolve o
 // estado anterior (” se o device é novo no inventário), para avisar só
 // na troca. attempts conta as tentativas seguidas sem chegar a
-// provisionado; a próxima tentativa (next_attempt_at) é agendada depois,
+// provisionado (também as bloqueadas por uma ferramenta, que voltam no
+// provision_retry com o mesmo intervalo crescente); a próxima tentativa (next_attempt_at) é agendada depois,
 // por SetInventoryRetry.
 func (q *Queries) SaveDeviceInventory(ctx context.Context, arg SaveDeviceInventoryParams) (SaveDeviceInventoryRow, error) {
 	row := q.db.QueryRow(ctx, saveDeviceInventory,

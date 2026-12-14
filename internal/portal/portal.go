@@ -51,7 +51,7 @@ type Store interface {
 	ListVLANPaths(ctx context.Context) ([]store.ListVLANPathsRow, error)
 	GetVLANPath(ctx context.Context, vlanID int32) (store.GetVLANPathRow, error)
 	FindingsByVLAN(ctx context.Context, vlan string) ([]store.Finding, error)
-	ListDeviceInventory(ctx context.Context, state *string) ([]store.DeviceInventory, error)
+	ListDeviceInventory(ctx context.Context, arg store.ListDeviceInventoryParams) ([]store.DeviceInventory, error)
 	CountDeviceInventory(ctx context.Context) ([]store.CountDeviceInventoryRow, error)
 	GetDeviceInventory(ctx context.Context, netboxID int32) (store.DeviceInventory, error)
 }

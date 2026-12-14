@@ -224,13 +224,34 @@ func splitDoc(doc []byte) (map[string][]byte, error) {
 		if _, dup := out[name]; dup {
 			return nil, fmt.Errorf("segredos: chave %s repetida", name)
 		}
-		v, err := yaml.Marshal(m.Content[i+1])
+		v, err := marshalValue(m.Content[i+1])
 		if err != nil {
 			return nil, fmt.Errorf("segredos: chave %s: valor inválido", name)
 		}
 		out[name] = v
 	}
 	return out, nil
+}
+
+// marshalValue serializa o valor de uma chave sozinho. Com alias (*x, <<:
+// *x), cuja âncora pode estar em outra chave, o valor é resolvido antes:
+// cada linha do banco precisa se bastar.
+func marshalValue(n *yaml.Node) ([]byte, error) {
+	if !hasAlias(n) {
+		return yaml.Marshal(n)
+	}
+	var v any
+	if err := n.Decode(&v); err != nil {
+		return nil, err
+	}
+	return yaml.Marshal(v)
+}
+
+func hasAlias(n *yaml.Node) bool {
+	if n.Kind == yaml.AliasNode {
+		return true
+	}
+	return slices.ContainsFunc(n.Content, hasAlias)
 }
 
 // joinDoc remonta o documento a partir das chaves.

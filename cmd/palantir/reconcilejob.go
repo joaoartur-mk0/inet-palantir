@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
@@ -83,8 +84,9 @@ func (s reconcileService) syncQueue(trigger string) queueProvisions {
 }
 
 // inventory grava a situação que o ciclo vê de cada device, com o modo
-// do provisionamento vigente.
-func (s reconcileService) inventory(mode model.Mode) observeInventory {
+// do provisionamento vigente. started é o começo do ciclo: só o que foi
+// gravado antes dele pode ser marcado excluído.
+func (s reconcileService) inventory(mode model.Mode, started time.Time) observeInventory {
 	if s.rec == nil {
 		return nil
 	}
@@ -99,7 +101,8 @@ func (s reconcileService) inventory(mode model.Mode) observeInventory {
 		if len(present) == 0 {
 			return nil // NetBox sem devices: nada é marcado excluído por engano
 		}
-		if _, err := s.rec.Q.MarkInventoryDeleted(ctx, present); err != nil {
+		if _, err := s.rec.Q.MarkInventoryDeleted(ctx, store.MarkInventoryDeletedParams{Present: present,
+			Before: pgtype.Timestamptz{Time: started, Valid: true}}); err != nil {
 			return fmt.Errorf("inventário: marcar excluídos: %w", err)
 		}
 		return nil
@@ -115,8 +118,9 @@ func (s reconcileService) Reconcile(ctx context.Context, trigger string) error {
 	}
 	mode := cfg.Modes.Reconcile
 	log := s.log.With("component", "reconcile", "mode", string(mode), "trigger", trigger)
-	r, err := importCycle(ctx, cfg, log, s.clients, s.db, cycleOpts{mode: mode, startedAt: time.Now(), trigger: trigger, skipCSV: true, dedupe: automaticTriggers, provision: s.syncQueue(trigger),
-		inventory: s.inventory(cfg.Modes.Provision)})
+	started := time.Now()
+	r, err := importCycle(ctx, cfg, log, s.clients, s.db, cycleOpts{mode: mode, startedAt: started, trigger: trigger, skipCSV: true, dedupe: automaticTriggers, provision: s.syncQueue(trigger),
+		inventory: s.inventory(cfg.Modes.Provision, started)})
 	if errors.Is(err, errCycleBusy) {
 		return jobs.ErrReconcileBusy
 	}

@@ -38,13 +38,18 @@ func (f *fakeInventory) SaveInventory(_ context.Context, inv Inventory) (Invento
 	prev := f.rows[inv.NetBoxID].State
 	f.rows[inv.NetBoxID] = inv
 	f.saved = append(f.saved, inv)
-	if retry := inv.State == StateWaiting || inv.State == StateFailed; retry && inv.Attempted {
+	if retry := inv.State == StateWaiting || inv.State == StateFailed || inv.State == StateBlocked; retry && inv.Attempted {
 		f.attempts[inv.NetBoxID]++
 	} else if !retry {
 		f.attempts[inv.NetBoxID] = 0
 	}
 	delete(f.retryAt, inv.NetBoxID)
 	return InventoryChange{Previous: prev, Attempts: f.attempts[inv.NetBoxID]}, nil
+}
+
+func (f *fakeInventory) LastInventory(_ context.Context, id int) (string, string, error) {
+	r := f.rows[id]
+	return r.State, r.NetdiscoJob, nil
 }
 
 func inventoried(w *fakeWorld) (*Service, *fakeInventory) {
@@ -244,6 +249,53 @@ func TestNetdiscoConferidoDeVerdade(t *testing.T) {
 	assert.Equal(t, StateProvisioned, inv.rows[42].State)
 	_, aberta = w.pending[PendingNetdiscoNotDiscovered+"|"+pendingKey(42)]
 	assert.False(t, aberta)
+}
+
+func TestDiscoverAntigoNaoBloqueia(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc, inv := inventoried(w)
+	// O último discover do IP terminou antes de o Palantir pedir algum
+	// (device removido do Netdisco e de volta): só pede outro.
+	svc.Topology = watchedTopology{topology: topology{w}, status: "done"}
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Contains(t, w.calls, "netdisco.EnsureDiscovered(apply)")
+	assert.NotEqual(t, StateBlocked, inv.rows[42].State)
+	assert.Equal(t, DiscoverRequested, inv.rows[42].NetdiscoJob)
+	_, aberta := w.pending[PendingNetdiscoNotDiscovered+"|"+pendingKey(42)]
+	assert.False(t, aberta, "sem pendência para um discover que o Palantir não pediu")
+}
+
+func TestNetdiscoSemDescobrirNaoOscila(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	ip := deviceOK().MgmtIP
+	svc, inv := inventoried(w)
+	var avisos []string
+	svc.OnInventory = func(_ context.Context, i Inventory, ch InventoryChange) {
+		if msg, ok := InventoryMessage(i, ch); ok {
+			avisos = append(avisos, msg)
+		}
+	}
+	tentar := func(status string) {
+		t.Helper()
+		svc.Topology = watchedTopology{topology: topology{w}, status: status}
+		_, err := svc.Provision(t.Context(), 42, nil)
+		require.NoError(t, err)
+		delete(w.nd, ip) // o Netdisco nunca chega a conhecer o device
+	}
+	tentar("")       // pede o discover
+	tentar("queued") // na fila
+	tentar("error")  // terminou sem descobrir: bloqueado
+	require.Equal(t, StateBlocked, inv.rows[42].State)
+	tentar("queued") // novo discover na fila: continua bloqueado
+	assert.Equal(t, StateBlocked, inv.rows[42].State)
+	assert.Contains(t, inv.rows[42].Reasons[len(inv.rows[42].Reasons)-1], "novo discover na fila")
+	tentar("error")
+	assert.Equal(t, StateBlocked, inv.rows[42].State)
+	assert.Len(t, avisos, 1, "um aviso só, na entrada em bloqueado: %v", avisos)
+	assert.Equal(t, 5, inv.attempts[42], "bloqueado por ferramenta também conta tentativa (intervalo crescente)")
 }
 
 func TestAvisoDeTrocaDeEstado(t *testing.T) {
