@@ -10,14 +10,15 @@ SELECT * FROM portal_devices WHERE retired_at IS NULL ORDER BY mgmt_ip;
 SELECT * FROM portal_devices WHERE id = @id;
 
 -- name: CreatePortalDevice :one
-INSERT INTO portal_devices (mgmt_ip, name, platform, model, site, role, credential_profile, description, created_by, updated_by)
-VALUES (@mgmt_ip, @name, @platform, @model, @site, @role, @credential_profile, @description, @user_name, @user_name)
+INSERT INTO portal_devices (mgmt_ip, name, platform, model, site, role, credential_profile, description, monitored, created_by, updated_by)
+VALUES (@mgmt_ip, @name, @platform, @model, @site, @role, @credential_profile, @description, @monitored, @user_name, @user_name)
 RETURNING *;
 
 -- name: UpdatePortalDevice :one
 UPDATE portal_devices
 SET mgmt_ip = @mgmt_ip, name = @name, platform = @platform, model = @model, site = @site, role = @role,
-    credential_profile = @credential_profile, description = @description, updated_by = @user_name, updated_at = now()
+    credential_profile = @credential_profile, description = @description, monitored = @monitored,
+    updated_by = @user_name, updated_at = now()
 WHERE id = @id AND retired_at IS NULL
 RETURNING *;
 

@@ -17,6 +17,9 @@ const (
 // IP e perfil de credencial com pelo menos uma forma de conexão.
 type DeviceInput struct {
 	IP, Name, Platform, Model, Site, Role, Profile, Description string
+	// Monitored: levar ao LibreNMS e ao Netdisco (tag monitorar na
+	// criação, M4.11).
+	Monitored bool
 }
 
 // DeviceRow é um cadastro do portal como a página o mostra.

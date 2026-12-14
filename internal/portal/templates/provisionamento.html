@@ -1,0 +1,15 @@
+{{define "content"}}{{$approver := .Approver}}{{with .Data}}{{$retry := and $approver .Retry}}
+<h2>Provisionamento</h2>
+<p class="muted">Situação de cada device do NetBox no LibreNMS e no Netdisco, gravada a cada provisionamento e a cada reconcile. Monitorar, platform e IP primário vêm do cadastro (R7); o Palantir tenta de novo sozinho até o device chegar às duas ferramentas.</p>
+<p class="pilulas abas">Mostrar: {{$st := .State}}<a class="pilula" href="/provisionamento"{{if eq $st ""}} aria-current="page"{{end}}>todos ({{.Total}})</a>{{range .Counts}}<a class="pilula" href="/provisionamento?estado={{.State}}"{{if eq $st .State}} aria-current="page"{{end}}>{{.State}} ({{.N}})</a>{{end}}</p>
+<div class="rolar"><table><tr><th>Device</th><th>IP primário</th><th>Platform</th><th>Estado</th><th>Motivos</th><th>LibreNMS</th><th>Netdisco</th><th>Mode</th><th>Tentativas</th><th>Próxima tentativa</th><th>Desde</th>{{if $retry}}<th>Ação</th>{{end}}</tr>
+{{range .Rows}}<tr><td><a href="/equipamento?nome={{.Name}}">{{.Name}}</a> <span class="muted">#{{.NetboxID}}</span></td><td>{{with .PrimaryIp}}{{.}}{{else}}—{{end}}</td><td>{{or .Platform "—"}}</td>
+<td><span class="selo {{stateclass .State}}">{{.State}}</span>{{if not .Monitored}} <span class="muted">sem monitorar</span>{{end}}</td>
+<td>{{range .Reasons}}<div>{{.}}</div>{{else}}<span class="muted">—</span>{{end}}</td>
+<td>{{.Librenms}}{{with .LibrenmsID}} <span class="muted">#{{.}}</span>{{end}}</td>
+<td>{{if .NetdiscoKnown}}conhecido{{else}}ausente{{end}}{{with .NetdiscoJob}}<div class="muted">{{.}}</div>{{end}}</td>
+<td>{{.Mode}}</td><td>{{.Attempts}}</td><td>{{when .NextAttemptAt}}</td><td>{{when .StateSince}}</td>
+{{if $retry}}<td id="prov-{{.NetboxID}}">{{if retryablestate .State}}<button hx-post="/provisionamento/{{.NetboxID}}/tentar" hx-target="#prov-{{.NetboxID}}">Tentar agora</button>{{else}}<span class="muted">mude no NetBox</span>{{end}}</td>{{end}}</tr>
+{{else}}<tr><td colspan="12" class="muted">nenhum device no inventário{{if $st}} com estado {{$st}}{{end}}</td></tr>{{end}}
+</table></div>
+{{end}}{{end}}

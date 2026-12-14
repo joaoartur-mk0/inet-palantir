@@ -19,6 +19,8 @@ O `palantir serve` expõe a API HTTP (Gin) em `listen` (padrão `127.0.0.1:8080`
 | `POST /api/v1/pending/{id}/exception` | Marca como exceção | approver |
 | `POST /api/v1/pending/{id}/reopen` | Reabre uma exceção | approver | 0.5 |
 | `POST /api/v1/pending/{id}/retry` | Repete o provisionamento que falhou | approver | 0.5 | 0.5 |
+| `GET /api/v1/provisioning?state=` | Inventário de provisionamento (M4.11) | viewer | 0.6 |
+| `POST /api/v1/provisioning/{id}/retry` | Tenta provisionar agora o device `{id}` do NetBox | approver | 0.6 |
 | `GET /api/v1/vlans/{group}/{id}/path` | Caminho de uma VLAN | viewer | 0.6 |
 | `POST /api/v1/run/reconcile` | Dispara reconciliação manual | approver | 0.5 |
 | `POST /api/v1/run/sync` | Dispara o ciclo do Sincronizar | approver | 0.5 |
@@ -129,6 +131,12 @@ Põe na fila o ciclo do Sincronizar (gatilho `sincronizar`, M4.9): importa o que
 ```bash
 curl -u noc -X POST -H 'Content-Type: application/json' https://palantir.example.net/api/v1/run/sync
 ```
+
+## Provisionamento (M4.11)
+
+`GET /api/v1/provisioning?state=` devolve o inventário de estado, uma entrada por device do NetBox: `netbox_id`, `name`, `primary_ip`, `platform`, `netbox_status`, `monitored`, `state`, `reasons`, `librenms` (`ausente`, `ativo`, `desativado`), `librenms_id`, `netdisco_known`, `netdisco_job`, `mode`, `attempts`, `last_attempt_at`, `next_attempt_at` e `state_since`. `state` filtra por um estado ([provisionamento.md](provisionamento.md#inventário-de-estado)); valor desconhecido devolve todos.
+
+`POST /api/v1/provisioning/{id}/retry`, só approver e com o mesmo cuidado contra CSRF do reconcile manual, põe na fila um `provision_device` do device (modo `modes.provision`, R2). Responde `{"message": "..."}`: `200` (pedido, ou já havia um na fila), `404` para device fora do inventário e `409` para `nao_monitorado`, `inativo` e `excluido`, que mudam no NetBox.
 
 ## Configurações (M4.10)
 

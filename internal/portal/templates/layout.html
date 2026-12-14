@@ -27,6 +27,7 @@
 <a href="/equipamento"{{if eq .Page "equipamento"}} aria-current="page"{{end}}>Equipamento</a>
 <a href="/mapa"{{if eq .Page "mapa"}} aria-current="page"{{end}}>Mapa</a>
 <a href="/vlans"{{if or (eq .Page "vlans") (eq .Page "vlan")}} aria-current="page"{{end}}>VLANs</a>
+<a href="/provisionamento"{{if eq .Page "provisionamento"}} aria-current="page"{{end}}>Provisionamento</a>
 {{if .Cadastro}}<a href="/cadastro"{{if eq .Page "cadastro"}} aria-current="page"{{end}}>Cadastro</a>{{end}}
 {{if .Approver}}<a href="/gerencia"{{if eq .Page "gerencia"}} aria-current="page"{{end}}>Gerência</a>{{end}}
 </nav>

@@ -376,7 +376,8 @@ func linkPortalDevices(ctx context.Context, db importStore, pending []store.Port
 // portalDevice converte a linha do banco.
 func portalDevice(r store.PortalDevice) portalsrc.Device {
 	return portalsrc.Device{IP: r.MgmtIp, Name: str(r.Name), Platform: str(r.Platform), Model: str(r.Model),
-		Site: str(r.Site), Role: str(r.Role), Profile: r.CredentialProfile, Description: str(r.Description), By: r.CreatedBy}
+		Site: str(r.Site), Role: str(r.Role), Profile: r.CredentialProfile, Description: str(r.Description), By: r.CreatedBy,
+		Unmonitored: !r.Monitored}
 }
 
 // str devolve o texto de uma coluna que aceita NULL ("" para NULL).

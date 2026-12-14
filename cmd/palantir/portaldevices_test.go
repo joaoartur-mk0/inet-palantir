@@ -50,7 +50,7 @@ func (f *fakeRegistryDB) GetPortalDevice(_ context.Context, id int64) (store.Por
 func (f *fakeRegistryDB) CreatePortalDevice(_ context.Context, a store.CreatePortalDeviceParams) (store.PortalDevice, error) {
 	f.nextID++
 	r := store.PortalDevice{ID: f.nextID, MgmtIp: a.MgmtIp, Name: a.Name, Platform: a.Platform, Model: a.Model, Site: a.Site,
-		Role: a.Role, CredentialProfile: a.CredentialProfile, Description: a.Description, CreatedBy: a.UserName, UpdatedBy: a.UserName}
+		Role: a.Role, CredentialProfile: a.CredentialProfile, Description: a.Description, Monitored: a.Monitored, CreatedBy: a.UserName, UpdatedBy: a.UserName}
 	f.rows = append(f.rows, r)
 	return r, nil
 }
@@ -61,7 +61,7 @@ func (f *fakeRegistryDB) UpdatePortalDevice(_ context.Context, a store.UpdatePor
 		return store.PortalDevice{}, pgx.ErrNoRows
 	}
 	r.MgmtIp, r.Name, r.Platform, r.Model, r.Site, r.Role = a.MgmtIp, a.Name, a.Platform, a.Model, a.Site, a.Role
-	r.CredentialProfile, r.Description, r.UpdatedBy = a.CredentialProfile, a.Description, a.UserName
+	r.CredentialProfile, r.Description, r.UpdatedBy, r.Monitored = a.CredentialProfile, a.Description, a.UserName, a.Monitored
 	return *r, nil
 }
 
@@ -202,7 +202,7 @@ func statusOf(t *testing.T, err error) int {
 	return de.Status
 }
 
-var novoSW = portal.DeviceInput{IP: "192.0.2.77", Profile: "padrao-huawei", Platform: "huawei-vrp", Site: "pop-centro", Role: "switch"}
+var novoSW = portal.DeviceInput{IP: "192.0.2.77", Profile: "padrao-huawei", Platform: "huawei-vrp", Site: "pop-centro", Role: "switch", Monitored: true}
 
 func TestR2_CadastroPeloPortalEmDryRunNaoGrava(t *testing.T) {
 	e := newRegistryEnv(t, model.DryRun)
@@ -218,9 +218,10 @@ func TestR2_CadastroPeloPortalEmDryRunNaoGrava(t *testing.T) {
 	assert.Empty(t, e.journals)
 
 	// Alterar e retirar em dry-run também não gravam nada.
-	e.db.rows = []store.PortalDevice{{ID: 1, MgmtIp: netip.MustParseAddr("192.0.2.78"), CredentialProfile: "padrao-huawei", NetboxID: new(int32(9))}}
-	e.nbDevs[9] = &model.Device{Name: "SW-X", Status: "active", CredentialProfile: "padrao-huawei"}
-	msg, err = e.g.Update(t.Context(), 1, portal.DeviceInput{IP: "192.0.2.78", Profile: "padrao-mikrotik"}, "chefe")
+	e.db.rows = []store.PortalDevice{{ID: 1, MgmtIp: netip.MustParseAddr("192.0.2.78"), Platform: new("huawei-vrp"), CredentialProfile: "padrao-huawei",
+		NetboxID: new(int32(9)), Monitored: true}}
+	e.nbDevs[9] = &model.Device{Name: "SW-X", Status: "active", Platform: "huawei-vrp", CredentialProfile: "padrao-huawei"}
+	msg, err = e.g.Update(t.Context(), 1, portal.DeviceInput{IP: "192.0.2.78", Platform: "huawei-vrp", Profile: "padrao-mikrotik", Monitored: true}, "chefe")
 	require.NoError(t, err)
 	assert.Contains(t, msg, "credential_profile")
 	assert.Equal(t, "padrao-huawei", e.db.rows[0].CredentialProfile)
@@ -248,13 +249,32 @@ func TestCadastroEmApplyCriaERegistraOID(t *testing.T) {
 	assert.Equal(t, portal.DeviceStateCreated, row.State)
 }
 
-func TestCadastroSemPlatformAvisaR7(t *testing.T) {
+func TestR7_CadastroExigePlatform(t *testing.T) {
 	e := newRegistryEnv(t, model.Apply)
 	in := novoSW
 	in.Platform = ""
+	_, err := e.g.Create(t.Context(), in, "chefe")
+	assert.Equal(t, http.StatusBadRequest, statusOf(t, err))
+	assert.Contains(t, err.Error(), "R7")
+	assert.Empty(t, e.db.rows)
+	assert.Empty(t, e.cycles)
+}
+
+func TestCadastroSemMonitorar(t *testing.T) {
+	e := newRegistryEnv(t, model.DryRun)
+	in := novoSW
+	in.Monitored = false
 	msg, err := e.g.Create(t.Context(), in, "chefe")
 	require.NoError(t, err)
-	assert.Contains(t, msg, "R7")
+	assert.Contains(t, msg, "sem monitorar")
+	require.Len(t, e.cycles, 1)
+	assert.True(t, e.cycles[0][0].Unmonitored, "o ciclo cria o device sem a tag monitorar")
+
+	e = newRegistryEnv(t, model.Apply)
+	_, err = e.g.Create(t.Context(), in, "chefe")
+	require.NoError(t, err)
+	require.Len(t, e.db.rows, 1)
+	assert.False(t, e.db.rows[0].Monitored, "a escolha fica no cadastro")
 }
 
 func TestCadastroNaoCriadoFicaPendente(t *testing.T) {
@@ -322,11 +342,12 @@ func TestR5_EdicaoNaoMudaNomeSiteRoleNemTags(t *testing.T) {
 	createdRow(e)
 	base := portal.DeviceInput{IP: "192.0.2.77", Site: "pop-centro", Role: "switch", Platform: "huawei-vrp", Profile: "padrao-huawei"}
 	for name, mut := range map[string]func(*portal.DeviceInput){
-		"nome":   func(in *portal.DeviceInput) { in.Name = "SW-NOVO" },
-		"site":   func(in *portal.DeviceInput) { in.Site = "" },
-		"role":   func(in *portal.DeviceInput) { in.Role = "router" },
-		"ip":     func(in *portal.DeviceInput) { in.IP = "192.0.2.99" },
-		"modelo": func(in *portal.DeviceInput) { in.Model = "S5735" },
+		"nome":          func(in *portal.DeviceInput) { in.Name = "SW-NOVO" },
+		"site":          func(in *portal.DeviceInput) { in.Site = "" },
+		"role":          func(in *portal.DeviceInput) { in.Role = "router" },
+		"ip":            func(in *portal.DeviceInput) { in.IP = "192.0.2.99" },
+		"modelo":        func(in *portal.DeviceInput) { in.Model = "S5735" },
+		"tag monitorar": func(in *portal.DeviceInput) { in.Monitored = true },
 	} {
 		t.Run(name, func(t *testing.T) {
 			in := base

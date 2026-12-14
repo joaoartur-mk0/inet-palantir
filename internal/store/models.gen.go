@@ -141,6 +141,7 @@ type PortalDevice struct {
 	UpdatedAt         pgtype.Timestamptz
 	RetiredBy         *string
 	RetiredAt         pgtype.Timestamptz
+	Monitored         bool
 }
 
 type ProvisioningLog struct {

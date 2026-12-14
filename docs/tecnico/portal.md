@@ -60,6 +60,7 @@ O Palantir:
 | `/vlans?status=&q=` | Caminhos de VLAN do último ciclo completo, com filtro por status e busca por VID ou nome (abaixo) | viewer |
 | `/vlans/{id}` | Caminho de uma VLAN: origens, mapa do caminho, saltos, não alcançados, motivos e findings abertos | viewer |
 | `/export/topologia.{dot,drawio}?site=` e `/export/vlan/{id}.{dot,drawio}` | Download da topologia ou do caminho de uma VLAN em Graphviz ou draw.io (abaixo) | viewer |
+| `/provisionamento?estado=` | Inventário de provisionamento: situação de cada device do NetBox no LibreNMS e no Netdisco (abaixo); "Tentar agora" só para approver | viewer |
 | `/cadastro` | Devices cadastrados pelo portal (abaixo); o formulário e as ações só para approver | viewer |
 | `/gerencia` | Área de gerência (abaixo) | approver |
 
@@ -135,6 +136,12 @@ Só approver, com o token CSRF. Toda decisão grava quem decidiu e quando (`deci
 - **Exceção:** a pendência fica `exception`; o reconcile não a fecha nem a reabre.
 - **Tentar de novo:** põe o `provision_device` do device na fila agora, inclusive antecipando o que estava adiado de hora em hora; respeita `modes.provision`. A pendência fecha quando o provisionamento der certo. Falhas de remoção e de desativação já são repetidas pelo job `remove_device`.
 
+## Provisionamento
+
+`/provisionamento` (M4.11) mostra o inventário de estado (`device_inventory`, [provisionamento.md](provisionamento.md#inventário-de-estado)): uma linha por device do NetBox, os com problema primeiro, com IP primário, platform, estado, motivos, situação no LibreNMS (`ausente`, `ativo`, `desativado`) e no Netdisco (conhecido ou não, e o último discover), modo, tentativas seguidas, próxima tentativa automática e desde quando está no estado. Os filtros mostram quantos há em cada estado.
+
+O approver tem **Tentar agora**: põe na fila um `provision_device` do device, como a nova tentativa automática, no modo `modes.provision` (R2) e com as regras R7. Não aparece para `nao_monitorado`, `inativo` e `excluido`: a mudança é no NetBox (tag `monitorar` ou status). Se já há um provisionamento do device na fila, nada muda. Exige o token CSRF; o log registra quem pediu.
+
 ## Cadastro de devices
 
 Para o device que nenhuma fonte enxerga (ou que ainda não está no NetBox), um approver o cadastra pelo portal em `/cadastro` (M4.8). O cadastro é uma fonte a mais do ciclo de importação (`portal_devices`, fonte `portal`); o device nasce no NetBox pelo mesmo caminho dos importados, e não por uma gravação à parte.
@@ -144,14 +151,15 @@ Para o device que nenhuma fonte enxerga (ou que ainda não está no NetBox), um 
 | IP de gerência | obrigatório; não pode estar em outro cadastro ativo nem num device do NetBox (R3) |
 | Nome | opcional; em branco, `DEV-<IP>` (pontos viram hífens). Não pode ser o nome de um device do NetBox: a importação casaria com ele |
 | Perfil de credencial | obrigatório; um dos perfis carregados do `secrets.yaml` |
-| Platform | opcional, entre as conhecidas; sem ela o device é criado mas não é provisionado (R7), e a página avisa |
+| Platform | obrigatória, entre as conhecidas: sem ela o device não seria provisionado (R7) |
+| Monitorar | marcado por padrão: o device nasce com a tag `monitorar` e vai para o LibreNMS e o Netdisco (R7). Desmarcado, nasce só com `importado-v1` e fica `nao_monitorado` no inventário. Depois de criado, muda só no NetBox (R5) |
 | Site e role | opcionais, entre os do NetBox; em branco, valem as regras da importação e o que faltar vira pendência (M4.3) |
 | Modelo, descrição | opcionais |
 
-- **Cadastrar:** no modo `modes.approve_pending`. Em `apply`, grava o cadastro e roda o ciclo da importação só daquele IP (espera até 60 s por outro ciclo). O device é criado com o site e a role do cadastro, o custom field `credential_profile`, a descrição e as tags `importado-v1` e `monitorar`, com interface `mgmt` e o IP como primário, (a tag é criada se faltar), e ganha no journal "Cadastrado por <usuário> no Palantir (cadastro #N do portal), perfil …". Se o device ainda não pode ser criado (role sem regra, por exemplo), o cadastro fica pendente, a resposta diz por quê e os próximos ciclos tentam de novo. Em `dry-run` (padrão), o ciclo roda com o cadastro em memória e nada é gravado, nem o cadastro (R2).
+- **Cadastrar:** no modo `modes.approve_pending`. Em `apply`, grava o cadastro e roda o ciclo da importação só daquele IP (espera até 60 s por outro ciclo). O device é criado com o site e a role do cadastro, o custom field `credential_profile`, a descrição e as tags `importado-v1` e, com Monitorar, `monitorar`, com interface `mgmt` e o IP como primário, (a tag é criada se faltar), e ganha no journal "Cadastrado por <usuário> no Palantir (cadastro #N do portal), perfil …". Se o device ainda não pode ser criado (role sem regra, por exemplo), o cadastro fica pendente, a resposta diz por quê e os próximos ciclos tentam de novo. Em `dry-run` (padrão), o ciclo roda com o cadastro em memória e nada é gravado, nem o cadastro (R2).
 - **Vínculo:** todo ciclo em `apply` (o do cadastro, o reconcile agendado, a aprovação de uma pendência) liga cada cadastro pendente ao device do NetBox com o IP dele: o criado naquele ciclo ganha o journal acima; um que já existia só é vinculado. Vinculado, o cadastro sai da fonte `portal` e o device segue o NetBox e o observado (R5).
 - **Fonte que enxerga o device:** se o Netdisco ou o LibreNMS veem o IP, o observado vence (R9): o device vem deles e o cadastro só acrescenta, na criação, site, role, perfil e descrição.
-- **Editar:** um cadastro pendente muda inteiro e o ciclo roda de novo. Num device já criado, só perfil, platform e descrição mudam, gravados direto no device do NetBox, com journal; IP, nome, modelo, site e role ficam travados (R5) e se alteram no NetBox. A platform precisa já existir no NetBox.
+- **Editar:** um cadastro pendente muda inteiro e o ciclo roda de novo. Num device já criado, só perfil, platform e descrição mudam (Monitorar também fica travado), gravados direto no device do NetBox, com journal; IP, nome, modelo, site e role ficam travados (R5) e se alteram no NetBox. A platform precisa já existir no NetBox.
 - **Retirar:** um device já criado passa a `decommissioning` no NetBox, com journal, e assim fica mesmo se continuar observado (a importação não mexe no status de device existente); nada é apagado (R4). O cadastro fica no banco, encerrado, com quem retirou.
 
 Todo `POST` exige o token CSRF; as mensagens são escapadas. O log registra quem cadastrou, alterou ou retirou cada device.

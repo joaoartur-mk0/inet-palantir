@@ -129,6 +129,7 @@ func registerPortal(router *gin.Engine, cfg *config.Config, pool *pgxpool.Pool, 
 			mode: mode, devices: []string{device}, startedAt: time.Now(), trigger: triggerApproval,
 			skipCSV: true, waitLock: approvalLockWait, overrides: ov})
 	}
+	h.Enqueue = d.jc.EnqueueProvision
 	h.Decider = newDecisions(d.live.approveMode, db, d.clients.netbox, approve, d.jc.EnqueueProvision, log)
 	register := func(ctx context.Context, ip string, extra []portalsrc.Device, mode model.Mode) (*cycleResult, error) {
 		return importCycle(ctx, d.live.Current(), log.With("component", "cadastro-portal", "mode", string(mode)), d.clients, db, cycleOpts{
