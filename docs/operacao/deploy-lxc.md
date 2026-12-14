@@ -27,6 +27,8 @@ Na atualização para a 0.5.3, a migração 00010 (`portal_devices`) é aplicada
 
 Na atualização para a 0.5.4, não há migração nem permissão nova. No primeiro ciclo em apply, os devices cujo IP de gerência nenhuma fonte informa numa interface ganham a interface virtual `mgmt` com esse IP como primário.
 
+Na atualização para a 0.5.5, as migrações 00011 a 00015 (`vlan_paths`, `settings`, `secrets`, `device_inventory` e o Monitorar do cadastro) são aplicadas pelo `palantir migrate` da instalação; o token não precisa de permissão nova. As configurações continuam no `config.yaml` até `config_storage: database` (veja Troca de credenciais); `provision.retry_max` é opcional (padrão 6 h). O cadastro pelo portal passa a exigir a platform. O primeiro reconcile completo preenche o inventário de `/provisionamento`.
+
 Os **sites** também são manuais. O resto do cadastro base (custom fields, tags, fabricantes, platforms e roles) é criado pelo `palantir netbox-init` depois da instalação, com um token de administrador que não é gravado.
 
 ## Webhook no NetBox (manual)
@@ -146,6 +148,8 @@ runuser -u palantir -- palantir check                       # confere as três f
 ```
 
 Pelo portal: em **Gerência** (só approver), escolha a chave, informe o valor e grave. O Palantir valida a configuração inteira, grava e reinicia sozinho; confira com **Testar conexão**. O `journalctl -u inet-palantir` registra quem trocou qual chave, nunca o valor. O `install.sh` e o `update.sh` movem o `secrets.yaml` para `/var/lib/inet-palantir/secrets/` e deixam o symlink em `/etc/inet-palantir/`, porque o serviço só grava em `/var/lib/inet-palantir`.
+
+Com `config_storage: database` (padrão do `palantir setup` de produção desde a M4.10, ADR 0009), os segredos ficam no banco, cifrados com a chave mestra `/etc/inet-palantir/master.key`, que o `install.sh` e o `update.sh` criam se não existir. Os mesmos comandos e a gerência do portal gravam no banco; o `secrets.yaml` só é importado na primeira subida e depois pode ser apagado. **Guarde uma cópia da chave mestra fora do servidor** (o backup do banco não a inclui); para trocá-la, `palantir secret rotate-key` e `systemctl restart inet-palantir`. Uma instalação existente passa a usar o banco acrescentando `config_storage: database` ao `config.yaml` e reiniciando.
 
 Para o Netdisco, `netdisco.auth: login` com um usuário de leitura (`netdisco_username` e `netdisco_password`) evita trocar a chave quando ela expira: o Palantir obtém outra sozinho ([configuracao.md](../tecnico/configuracao.md#netdisco)). Com login, crie outro usuário para os comandos manuais (`netdisco_cli_username` e `netdisco_cli_password`), para um `palantir import` não derrubar a chave do `serve`.
 

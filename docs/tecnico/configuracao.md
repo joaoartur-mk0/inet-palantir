@@ -11,12 +11,24 @@ O Palantir lê dois arquivos na inicialização:
 
 `config.Load` lê os dois, aplica os padrões e valida tudo de uma vez, listando todos os problemas encontrados. **Campos desconhecidos são erro**: um erro de digitação (`colectors:`) não pode desligar uma proteção em silêncio. Pelo mesmo motivo, cada arquivo tem um único documento YAML: um segundo documento depois de `---` é erro, em vez de ser ignorado.
 
+## Configurações no banco (`config_storage`, ADR 0009)
+
+Com `config_storage: database` no `config.yaml`, os grupos `modes`, `schedules`, `concurrency`, `provision`, `reconcile`, `import`, `vlanpath` e `telegram` passam a valer da tabela `settings` do PostgreSQL, editada pela gerência do portal, com histórico de quem mudou e quando (`settings_history`). O padrão é `file`: tudo continua vindo dos arquivos.
+
+- **Semeadura:** na primeira carga com `database`, cada um desses grupos que o `config.yaml` define e o banco ainda não tem é copiado para o banco (autor `semeadura`). Rodar de novo não muda nada (R3).
+- **Depois disso, vale o banco.** Um grupo que continuar no `config.yaml` com outro valor é ignorado, com o aviso `grupo do config.yaml ignorado` no log. Remova-o do arquivo para não confundir.
+- **Validação igual à do arquivo:** um grupo é gravado inteiro, validado com a configuração toda; campo desconhecido é erro, e um campo ausente vale o padrão (o mais seguro).
+- **Ficam sempre no `config.yaml`:** `env`, `listen`, `config_storage`, `database_url`, `trusted_proxies`, `netbox`, `netdisco`, `librenms`, `portal` e `collectors` (a coleta direta pede habilitação fora do portal, R13).
+- Todo subcomando que lê a configuração precisa do banco migrado (`palantir migrate`); sem ele, a carga falha com a causa.
+- **Quando vale:** o `serve` relê os grupos do banco no começo de cada ciclo do reconcile, de cada job de provisionamento e de cada conferência, e a cada aprovação ou cadastro pelo portal. Um modo, uma regra de site ou role, uma origem de VLAN ou uma carência trocados valem no ciclo seguinte, **sem reiniciar**. Só mudam ao reiniciar: `schedules` (intervalos e horário do resumo), `concurrency`, `provision.concurrency`, `provision.job_timeout`, `reconcile.job_timeout` e `telegram`. Se a releitura falhar (banco fora ou valor que a validação recusa), segue a última configuração válida, com o aviso `segue a última válida` no log (R11).
+
 ## config.yaml
 
 | Campo | Padrão | Validação |
 | --- | --- | --- |
 | `env` | — (obrigatório) | `prod`, `lab` ou `local` |
 | `listen` | `127.0.0.1:8080` | obrigatório |
+| `config_storage` | `file` | `file` (tudo nos arquivos) ou `database` (grupos de configuração e segredos no banco; [acima](#configurações-no-banco-config_storage-adr-0009)) |
 | `trusted_proxies` | `["127.0.0.1", "::1"]` | IPs ou sub-redes dos proxies reversos cujo `X-Forwarded-For` vale como origem ([webhook](webhook.md#origem-atrás-do-proxy)) |
 | `database_url` | — (obrigatório) | `postgres://`; **sem senha** (ver abaixo) |
 | `netbox.url`, `netdisco.url`, `librenms.url` | — (obrigatórios) | URL `http(s)://` completa, sem usuário ou senha |
@@ -28,6 +40,7 @@ O Palantir lê dois arquivos na inicialização:
 | `modes.import`, `modes.provision`, `modes.approve_pending`, `modes.reconcile` | `dry-run` | `dry-run` ou `apply` (R2). Com `env: local`, `modes.provision: apply` só com `netdisco.url` e `librenms.url` nos fakes (`http://fakes:...`) |
 | `provision.concurrency` | `4` | jobs de provisionamento ao mesmo tempo (fila `provision`); de 1 a 32 (R12) |
 | `provision.job_timeout` | `5m` | prazo de cada job de provisionamento; > 0 e até `30m` (R12) |
+| `provision.retry_max` | `6h` | maior espera entre tentativas de um device que ainda não chegou às duas ferramentas (`provision_retry`, M4.11): 5 min, 15 min, 1 h e depois este valor, sem limite de tentativas; entre `15m` e `24h` (R12) |
 | `provision.removal_grace` | `168h` | carência entre desativar e remover do LibreNMS e do Netdisco ([provisionamento](provisionamento.md#carência-r8)); mínimo `1h` (R8) |
 | `collectors.enabled`, `collectors.routeros_api`, `collectors.ssh` | `false` | coleta direta (R13) |
 | `collectors.allowed_sites` | `[]` (todos) | restringe a coleta direta a sites |
@@ -135,6 +148,17 @@ Perfil de credenciais (referenciado pelo custom field `credential_profile` do de
 Os perfis também podem ser criados e editados na gerência do portal ([portal.md](portal.md#gerência)).
 
 Para trocar um valor sem editar o arquivo: `palantir secret set <chave>` (ver [cli.md](cli.md#secret)).
+
+### Segredos no banco (`config_storage: database`, R10)
+
+Com `config_storage: database`, os segredos acima ficam na tabela `secrets` do PostgreSQL, **sempre cifrados**:
+
+- **Cifra:** AES-256-GCM da biblioteca padrão, com nonce aleatório a cada gravação. Cada chave de primeiro nível (`netbox_token`, `credential_profiles`, `portal_users`...) é uma linha, e o nome da linha é o dado autenticado: um valor copiado para outra linha não abre.
+- **Chave mestra:** `/etc/inet-palantir/master.key` (`--master-key` ou `PALANTIR_MASTER_KEY_FILE`), 64 dígitos hexadecimais, permissão 0600, dona do usuário do serviço. Nunca vai para o banco, o log ou o pacote. Sem ela, ou com permissão mais aberta, o Palantir não inicia. O `install.sh` e o `update.sh` criam a chave se ela não existir (`palantir secret init-key`), sem nunca sobrescrever.
+- **Backup:** o dump do banco leva só valores cifrados. **Guarde uma cópia da chave mestra fora do servidor**: sem ela, os segredos precisam ser informados de novo.
+- **Primeira carga:** com o banco sem nenhum segredo, o `secrets.yaml` (`--secrets`) é importado já cifrado (autor `semeadura`), e o log pede para apagar o arquivo. Depois disso ele não é mais lido.
+- **Troca:** `palantir secret set`, `set-user` e a gerência do portal gravam no banco, com a mesma validação da configuração inteira; só as linhas que mudaram são recifradas. `secrets_history` guarda quem mudou o quê e quando, nunca o valor. O portal e a API nunca devolvem um segredo.
+- **Rotação:** `palantir secret rotate-key` gera uma chave nova, recifra todos os segredos numa transação e põe a nova no lugar, guardando a anterior como `master.key.old-<data>`. Se o banco falhar, nada muda.
 
 ## Tipo `config.Secret` (R10)
 

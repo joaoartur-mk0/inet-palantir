@@ -74,16 +74,18 @@ func objectID32(id int) (int32, error) {
 
 // provisioning liga o provisionamento (0.4) aos jobs do serve, com
 // modes.provision (R2).
-func provisioning(cfg *config.Config, pool *pgxpool.Pool, c *sourceClients, log *slog.Logger) *jobs.Provisioning {
+func provisioning(live *liveConfig, pool *pgxpool.Pool, c *sourceClients, log *slog.Logger) *jobs.Provisioning {
+	cfg := live.Current()
 	svc := &provision.Service{
-		NetBox:   c.netbox,
-		Monitor:  provision.LibreNMSRegistry{C: c.librenms},
-		Topology: provision.NetdiscoRegistry{C: c.netdisco},
-		Rec:      provision.StoreRecorder{Q: store.New(pool)},
-		Profiles: cfg.Secrets.CredentialProfiles,
-		Mode:     cfg.Modes.Provision,
-		Grace:    cfg.Provision.RemovalGrace,
-		Log:      log.With("component", "provision"),
+		NetBox:    c.netbox,
+		Monitor:   provision.LibreNMSRegistry{C: c.librenms},
+		Topology:  provision.NetdiscoRegistry{C: c.netdisco},
+		Rec:       provision.StoreRecorder{Q: store.New(pool)},
+		Inventory: provision.StoreRecorder{Q: store.New(pool)},
+		Profiles:  cfg.Secrets.CredentialProfiles,
+		Mode:      cfg.Modes.Provision,
+		Grace:     cfg.Provision.RemovalGrace,
+		Log:       log.With("component", "provision"),
 	}
 	pc := &provision.PostCheck{
 		NetBox:    c.netbox,
@@ -94,10 +96,24 @@ func provisioning(cfg *config.Config, pool *pgxpool.Pool, c *sourceClients, log 
 		Mode:      cfg.Modes.Provision,
 		Log:       log.With("component", "post_provision_check"),
 	}
+	svc.OnInventory = func(ctx context.Context, inv provision.Inventory, ch provision.InventoryChange) {
+		msg, ok := provision.InventoryMessage(inv, ch)
+		if !ok {
+			return
+		}
+		// Banco do Palantir e aviso: o modo vale como no post_provision_check.
+		if err := pc.Notifier.Send(ctx, notify.Message{Text: msg}, live.Current().Modes.Provision); err != nil {
+			log.WarnContext(ctx, "aviso de troca de estado do provisionamento não enviado", "device", inv.Name, "erro", err.Error())
+		}
+	}
+	// O modo, a carência e a espera das tentativas são relidos a cada job
+	// (configuração no banco, M4.10); a concorrência e o prazo da fila só
+	// mudam ao reiniciar.
 	return &jobs.Provisioning{
-		Service: svc, RemovalGrace: cfg.Provision.RemovalGrace, Debounce: jobs.DefaultDebounce,
-		PostCheck: pc, PostCheckDelay: jobs.DefaultPostCheckDelay,
+		Service: liveProvisioner{live: live, base: svc}, RemovalGrace: cfg.Provision.RemovalGrace, Debounce: jobs.DefaultDebounce,
+		PostCheck: livePostCheck{live: live, base: pc}, PostCheckDelay: jobs.DefaultPostCheckDelay,
 		Concurrency: cfg.Provision.Concurrency, JobTimeout: cfg.Provision.JobTimeout,
+		Retry: true, RetryEvery: jobs.DefaultRetryEvery, RetryKinds: provisionPendingKinds,
 	}
 }
 

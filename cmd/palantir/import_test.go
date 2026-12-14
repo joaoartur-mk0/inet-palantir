@@ -573,7 +573,9 @@ func TestDeviceDoPortalEntraNoCicloComPerfilETag(t *testing.T) {
 	env := ambienteImport(t, false)
 	env.db.portal = []store.PortalDevice{
 		// Nenhuma fonte enxerga: entra como device da fonte portal.
-		{MgmtIp: netip.MustParseAddr("192.0.2.77"), Platform: new("huawei-vrp"), CredentialProfile: "padrao-huawei", CreatedBy: "chefe"},
+		{MgmtIp: netip.MustParseAddr("192.0.2.77"), Platform: new("huawei-vrp"), CredentialProfile: "padrao-huawei", CreatedBy: "chefe", Monitored: true},
+		// Sem monitorar: criado sem a tag (M4.11).
+		{MgmtIp: netip.MustParseAddr("192.0.2.78"), Platform: new("huawei-vrp"), CredentialProfile: "padrao-huawei", CreatedBy: "chefe"},
 	}
 	out := t.TempDir()
 	code, _, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", out)
@@ -585,6 +587,7 @@ func TestDeviceDoPortalEntraNoCicloComPerfilETag(t *testing.T) {
 	assert.Contains(t, txt, "padrao-huawei")
 	assert.Contains(t, txt, model.TagImported+","+model.TagMonitor)
 	assert.Contains(t, txt, "cadastro de chefe no portal")
+	assert.Contains(t, txt, "DEV-192-0-2-78,tags,,,,"+model.TagImported+",objeto criado pela importação; sem monitorar")
 	ips, err := os.ReadFile(filepath.Join(out, "ips.csv"))
 	require.NoError(t, err)
 	assert.Contains(t, string(ips), "192.0.2.77/32", "o IP vai para a interface mgmt e vira primário")

@@ -19,8 +19,13 @@ O `palantir serve` expõe a API HTTP (Gin) em `listen` (padrão `127.0.0.1:8080`
 | `POST /api/v1/pending/{id}/exception` | Marca como exceção | approver |
 | `POST /api/v1/pending/{id}/reopen` | Reabre uma exceção | approver | 0.5 |
 | `POST /api/v1/pending/{id}/retry` | Repete o provisionamento que falhou | approver | 0.5 | 0.5 |
+| `GET /api/v1/provisioning?state=` | Inventário de provisionamento (M4.11) | viewer | 0.6 |
+| `POST /api/v1/provisioning/{id}/retry` | Tenta provisionar agora o device `{id}` do NetBox | approver | 0.6 |
 | `GET /api/v1/vlans/{group}/{id}/path` | Caminho de uma VLAN | viewer | 0.6 |
 | `POST /api/v1/run/reconcile` | Dispara reconciliação manual | approver | 0.5 |
+| `POST /api/v1/run/sync` | Dispara o ciclo do Sincronizar | approver | 0.5 |
+| `GET /api/v1/settings` | Grupos de configuração guardados no banco | approver | 0.6 |
+| `PUT /api/v1/settings/{key}` | Troca um grupo de configuração | approver | 0.6 |
 | `POST /api/v1/run/collect/{device}` | Coleta um equipamento agora | approver | 0.6 |
 | `POST /api/v1/webhooks/netbox` | Webhook do NetBox ([webhook.md](webhook.md)) | assinatura HMAC | 0.4 |
 
@@ -117,6 +122,34 @@ Põe um reconcile manual na fila (gatilho `reconcile-manual`). Responde `{"messa
 
 ```bash
 curl -u noc -X POST -H 'Content-Type: application/json' https://palantir.example.net/api/v1/run/reconcile
+```
+
+## POST /api/v1/run/sync
+
+Põe na fila o ciclo do Sincronizar (gatilho `sincronizar`, M4.9): importa o que o LibreNMS e o Netdisco veem e leva às duas ferramentas os devices do NetBox que faltam numa delas. Mesma resposta e mesmo cuidado contra CSRF do reconcile manual.
+
+```bash
+curl -u noc -X POST -H 'Content-Type: application/json' https://palantir.example.net/api/v1/run/sync
+```
+
+## Provisionamento (M4.11)
+
+`GET /api/v1/provisioning?state=` devolve o inventário de estado, uma entrada por device do NetBox: `netbox_id`, `name`, `primary_ip`, `platform`, `netbox_status`, `monitored`, `state`, `reasons`, `librenms` (`ausente`, `ativo`, `desativado`), `librenms_id`, `netdisco_known`, `netdisco_job`, `mode`, `attempts`, `last_attempt_at`, `next_attempt_at` e `state_since`. `state` filtra por um estado ([provisionamento.md](provisionamento.md#inventário-de-estado)); valor desconhecido devolve todos.
+
+`POST /api/v1/provisioning/{id}/retry`, só approver e com o mesmo cuidado contra CSRF do reconcile manual, põe na fila um `provision_device` do device (modo `modes.provision`, R2). Responde `{"message": "..."}`: `200` (pedido, ou já havia um na fila), `404` para device fora do inventário e `409` para `nao_monitorado`, `inativo` e `excluido`, que mudam no NetBox.
+
+## Configurações (M4.10)
+
+Só com `config_storage: database` ([configuracao.md](configuracao.md#configurações-no-banco-config_storage-adr-0009)); com `file`, respondem `503`. Só approver. Nenhum segredo passa por aqui (R10).
+
+`GET /api/v1/settings` devolve `{"settings": [{"key", "value", "updated_by", "updated_at", "restart"}]}`: `value` é o trecho YAML do grupo, na forma canônica, e `restart` diz o que dele só vale ao reiniciar (ausente quando tudo vale no ciclo seguinte).
+
+`PUT /api/v1/settings/{key}` troca o grupo `key` (um de `concurrency`, `import`, `modes`, `provision`, `reconcile`, `schedules`, `telegram`, `vlanpath`) pelo trecho YAML de `{"value": "..."}`. O grupo inteiro é trocado: campo ausente volta ao padrão. A configuração inteira é validada antes de gravar; recusada, responde `400` com o motivo e nada é gravado. Gravado, entra no histórico (`settings_history`) com o usuário, e responde `200` com quando passa a valer. Mesmo cuidado contra CSRF do reconcile manual.
+
+```bash
+curl -u noc -X PUT -H 'Content-Type: application/json' \
+  -d '{"value": "import: apply\nreconcile: apply\nprovision: apply\napprove_pending: apply\n"}' \
+  https://palantir.example.net/api/v1/settings/modes
 ```
 
 ## Decisões sobre pendências

@@ -132,6 +132,9 @@ type Declared struct {
 	Site, Role, Profile, Description string
 	// By é quem cadastrou; vai para a regra da linha (R9).
 	By string
+	// Unmonitored: criado sem a tag monitorar, por escolha do cadastro
+	// (M4.11): não vai ao LibreNMS nem ao Netdisco (R7).
+	Unmonitored bool
 }
 
 // Options ajusta o Build.
@@ -723,10 +726,14 @@ func (p *planner) createDevice(d *model.Device) {
 	}
 	if declared && d.MgmtIP.IsValid() {
 		by := "cadastro de " + decl.By + " no portal"
-		p.baseTag(model.TagMonitor) // criada pelo netbox-init; garantida se faltar
 		c(model.FieldCredentialProfile, "", decl.Profile, by)
 		c(model.FieldDescription, "", decl.Description, by)
-		c(model.FieldTags, "", model.TagImported+","+model.TagMonitor, "objeto criado pela importação; monitorar pelo "+by)
+		if decl.Unmonitored {
+			c(model.FieldTags, "", model.TagImported, "objeto criado pela importação; sem monitorar pelo "+by)
+		} else {
+			p.baseTag(model.TagMonitor) // criada pelo netbox-init; garantida se faltar
+			c(model.FieldTags, "", model.TagImported+","+model.TagMonitor, "objeto criado pela importação; monitorar pelo "+by)
+		}
 	} else {
 		c(model.FieldTags, "", model.TagImported, "objeto criado pela importação")
 	}

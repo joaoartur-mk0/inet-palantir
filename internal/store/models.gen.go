@@ -10,6 +10,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type DeviceInventory struct {
+	NetboxID      int32
+	Name          string
+	PrimaryIp     *netip.Addr
+	Platform      string
+	NetboxStatus  string
+	Monitored     bool
+	State         string
+	Reasons       []string
+	Librenms      string
+	LibrenmsID    *int32
+	NetdiscoKnown bool
+	NetdiscoJob   string
+	Mode          string
+	Attempts      int32
+	LastAttemptAt pgtype.Timestamptz
+	NextAttemptAt pgtype.Timestamptz
+	StateSince    pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+}
+
 type Finding struct {
 	ID         int64
 	Kind       string
@@ -120,6 +141,7 @@ type PortalDevice struct {
 	UpdatedAt         pgtype.Timestamptz
 	RetiredBy         *string
 	RetiredAt         pgtype.Timestamptz
+	Monitored         bool
 }
 
 type ProvisioningLog struct {
@@ -149,6 +171,39 @@ type RiverMigration struct {
 	Line      string
 	Version   int64
 	CreatedAt pgtype.Timestamptz
+}
+
+type Secret struct {
+	Name       string
+	KeyID      string
+	Nonce      []byte
+	Ciphertext []byte
+	UpdatedBy  string
+	UpdatedAt  pgtype.Timestamptz
+}
+
+type SecretsHistory struct {
+	ID        int64
+	Name      string
+	Action    string
+	KeyID     string
+	ChangedBy string
+	ChangedAt pgtype.Timestamptz
+}
+
+type Setting struct {
+	Key       string
+	Value     string
+	UpdatedBy string
+	UpdatedAt pgtype.Timestamptz
+}
+
+type SettingsHistory struct {
+	ID        int64
+	Key       string
+	Value     string
+	ChangedBy string
+	ChangedAt pgtype.Timestamptz
 }
 
 type VlanPath struct {

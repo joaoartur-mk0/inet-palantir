@@ -145,6 +145,14 @@ type Service struct {
 	Log   *slog.Logger
 	// Now é o relógio (trocado nos testes); nil = time.Now.
 	Now func() time.Time
+	// Inventory guarda o estado de cada device (M4.11); nil desliga.
+	Inventory InventoryStore
+	// RetryMax é a maior espera entre tentativas (provision.retry_max);
+	// zero usa DefaultRetryMax.
+	RetryMax time.Duration
+	// OnInventory é chamado depois de cada gravação do inventário (aviso
+	// na troca de estado); nil desliga.
+	OnInventory func(ctx context.Context, inv Inventory, ch InventoryChange)
 }
 
 func (s *Service) now() time.Time {
@@ -595,6 +603,7 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	}
 	if d == nil && !known {
 		s.Log.InfoContext(ctx, "device excluído sem vínculo conhecido: nada a desprovisionar", "netbox_id", netboxID)
+		s.saveInventory(ctx, inventoryOf(netboxID, t.name, nil, LibreNMSAbsent, 0, false, StateDeleted, nil, s.Mode))
 		if s.Mode == model.Apply {
 			return Outcome{}, s.resolveExit(ctx, netboxID)
 		}
@@ -668,7 +677,20 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		}
 	case !leaving && c.libre:
 		dec.Actions = slices.DeleteFunc(dec.Actions, func(a Action) bool { return a.Target == LibreNMS })
+		cur.LibreNMS = LibreNMSAbsent // o achado é de outro device (inventário)
 		dec.Blocked = append(dec.Blocked, fmt.Sprintf("librenms: o device com o IP %s já é de outro device do NetBox", t.ip))
+	}
+	// Conferência de verdade do Netdisco (M4.11): o discover é um job da
+	// fila dele, que falha em silêncio.
+	var ndJob string
+	var ndBlocked []string
+	if d != nil && d.Status == StatusActive && len(Prerequisites(*d)) == 0 && !cur.NetdiscoKnown {
+		ndJob, ndBlocked, err = s.watchDiscover(ctx, netboxID, t, &dec)
+		if err != nil {
+			return Outcome{}, err
+		}
+	} else if err := s.Rec.ResolvePending(ctx, PendingNetdiscoNotDiscovered, pendingKey(netboxID)); err != nil {
+		return Outcome{}, err
 	}
 
 	// Marcos de saída: a carência conta do primeiro evento de saída, e
@@ -705,6 +727,10 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		learned.LibreNMS = libreID // já estava no LibreNMS sem o vínculo no NetBox
 	}
 	var errs []error
+	// A situação depois das ações, para o inventário: o cadastro e a
+	// reativação valem na hora; a descoberta do Netdisco é assíncrona.
+	libreAfter := cur.LibreNMS
+	var failures []string
 	for _, a := range dec.Actions {
 		detail := map[string]any{"device": t.name}
 		var err error
@@ -737,6 +763,16 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 			err = s.Topology.EnsureDiscovered(ctx, t.netdiscoIP, s.Mode)
 		default:
 			err = fmt.Errorf("ação %s/%s fora da tabela 3.3", a.Target, a.Kind)
+		}
+		if err != nil {
+			failures = append(failures, fmt.Sprintf("%s: %v", a.Target, err))
+		} else if s.Mode == model.Apply {
+			switch a.Kind {
+			case ActionEnsure, ActionEnable:
+				libreAfter = LibreNMSActive
+			case ActionDisable:
+				libreAfter = LibreNMSDisabled
+			}
 		}
 		if err := s.record(ctx, netboxID, a, detail, err); err != nil {
 			errs = append(errs, err)
@@ -796,6 +832,17 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 			errs = append(errs, err)
 		}
 	}
+	state, reasons, retry := classify(d, libreAfter, cur.NetdiscoKnown, append(slices.Clone(dec.Blocked), ndBlocked...), failures, s.Mode)
+	if len(failures) == 0 && len(errs) > 0 && state != StateDeleted && state != StateLeaving {
+		// Falha do banco ou do NetBox, não das ferramentas.
+		state = StateFailed
+		for _, e := range errs {
+			reasons = append(reasons, e.Error())
+		}
+	}
+	inv := inventoryOf(netboxID, t.name, d, libreAfter, cmp.Or(learned.LibreNMS, libreID), cur.NetdiscoKnown, state, reasons, s.Mode)
+	inv.Retry, inv.NetdiscoJob = retry || state == StateFailed, ndJob
+	s.saveInventory(ctx, inv)
 	if len(errs) == 0 {
 		// Em qualquer modo: a pendência de falha também abre em dry-run.
 		if err := s.Rec.ResolvePending(ctx, PendingFailed, pendingKey(netboxID)); err != nil {

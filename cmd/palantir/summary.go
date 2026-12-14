@@ -22,7 +22,9 @@ import (
 // envio ao Telegram é ligado só por telegram.mode: send; com log (padrão)
 // a mensagem vai para o log do serviço.
 type summaryService struct {
-	cfg      *config.Config
+	cfg *config.Config
+	// live, se não for nil, dá os modos vigentes (configuração no banco).
+	live     *liveConfig
 	q        summary.Querier
 	notifier notify.Notifier
 	loc      *time.Location
@@ -36,7 +38,11 @@ func summaryModes(cfg *config.Config) summary.Modes {
 }
 
 func (s summaryService) text(ctx context.Context, until time.Time) (string, error) {
-	d, err := summary.Collect(ctx, s.q, until, summaryModes(s.cfg), s.cfg.Portal.BaseURL)
+	cfg := s.cfg
+	if s.live != nil {
+		cfg = s.live.Refresh(ctx)
+	}
+	d, err := summary.Collect(ctx, s.q, until, summaryModes(cfg), cfg.Portal.BaseURL)
 	if err != nil {
 		return "", err
 	}
@@ -58,13 +64,14 @@ func (s summaryService) Summary(ctx context.Context, until time.Time) error {
 }
 
 // summarizing liga o job daily_summary do serve.
-func summarizing(cfg *config.Config, pool *pgxpool.Pool, log *slog.Logger) *jobs.Summarizing {
+func summarizing(live *liveConfig, pool *pgxpool.Pool, log *slog.Logger) *jobs.Summarizing {
+	cfg := live.Current()
 	at, err := time.Parse("15:04", cfg.Schedules.DailySummary)
 	if err != nil {
 		return nil // config.Validate já recusa; sem horário, sem resumo
 	}
 	return &jobs.Summarizing{
-		Service: summaryService{cfg: cfg, q: store.New(pool), loc: time.Local,
+		Service: summaryService{cfg: cfg, live: live, q: store.New(pool), loc: time.Local,
 			notifier: notify.New(cfg.Telegram, cfg.Secrets.TelegramBotToken, log.With("component", "notify"))},
 		Hour: at.Hour(), Minute: at.Minute(), Loc: time.Local,
 	}
@@ -81,7 +88,7 @@ func runSummary(ctx context.Context, args []string, stdout io.Writer) error {
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
-	cfg, err := cf.load()
+	cfg, err := cf.load(ctx)
 	if err != nil {
 		return err
 	}

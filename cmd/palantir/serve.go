@@ -40,7 +40,7 @@ func runServe(ctx context.Context, args []string, stdout io.Writer) error {
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
-	cfg, err := cf.load()
+	cfg, err := cf.load(ctx)
 	if err != nil {
 		return err
 	}
@@ -81,7 +81,8 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Lis
 		return err
 	}
 
-	jc, err := jobs.NewClient(pool, cfg.Concurrency, log, provisioning(cfg, pool, clients, log), reconciling(cfg, pool, clients, log), summarizing(cfg, pool, log))
+	live := newLiveConfig(cfg, pool, log)
+	jc, err := jobs.NewClient(pool, cfg.Concurrency, log, provisioning(live, pool, clients, log), reconciling(live, pool, clients, log), summarizing(live, pool, log))
 	if err != nil {
 		_ = ln.Close()
 		return err
@@ -102,7 +103,7 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Lis
 	api.RegisterHealth(router, readinessChecks(pool, schema, clients))
 	api.RegisterWebhook(router, webhookConfig(cfg, jc, log))
 	restart, restartCh := restarter()
-	if err := registerPortal(router, cfg, pool, log, portalDeps{clients: clients, jc: jc, files: files, restart: restart}); err != nil {
+	if err := registerPortal(router, cfg, pool, log, portalDeps{clients: clients, jc: jc, files: files, restart: restart, live: live}); err != nil {
 		_ = ln.Close()
 		return err
 	}

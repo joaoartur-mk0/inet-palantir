@@ -362,7 +362,13 @@ func configYAML(a setupAnswers) string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Gerado por palantir setup (perfil %s). Referência: docs/tecnico/configuracao.md.\n", a.profile)
-	fmt.Fprintf(&b, "env: %s\nlisten: %s\ndatabase_url: %s\n\n", env, q(a.listen), q(a.databaseURL))
+	fmt.Fprintf(&b, "env: %s\nlisten: %s\ndatabase_url: %s\n", env, q(a.listen), q(a.databaseURL))
+	if a.profile == profileProd {
+		// Produção guarda configurações e segredos no banco (ADR 0009): na
+		// primeira subida, os grupos abaixo e o secrets.yaml são importados.
+		b.WriteString("config_storage: database\n")
+	}
+	b.WriteString("\n")
 	fmt.Fprintf(&b, "netbox:\n  url: %s\n  service_username: %s\n", q(a.netboxURL), q(a.serviceUser))
 	fmt.Fprintf(&b, "netdisco:\n  url: %s\n  auth: %s\nlibrenms:\n  url: %s\n\n", q(a.netdiscoURL), a.netdiscoAuth, q(a.librenmsURL))
 	fmt.Fprintf(&b, "modes:\n  import: %s\n  provision: dry-run\n  approve_pending: dry-run\n\n", a.importMode)

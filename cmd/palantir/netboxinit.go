@@ -43,7 +43,7 @@ func runNetboxInit(ctx context.Context, args []string, stdout io.Writer) error {
 	if *timeout <= 0 {
 		return usageError{errors.New("--timeout deve ser maior que zero")}
 	}
-	cfg, err := cf.load()
+	cfg, err := cf.load(ctx)
 	if err != nil {
 		return err
 	}

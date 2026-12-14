@@ -41,6 +41,9 @@ const minSchedule = time.Minute
 type Config struct {
 	Env    string `yaml:"env"`
 	Listen string `yaml:"listen"`
+	// Storage diz onde ficam os grupos de SettingKeys e os segredos: file
+	// (config.yaml e secrets.yaml, padrão) ou database (ADR 0009).
+	Storage string `yaml:"config_storage"`
 	// TrustedProxies são os proxies reversos (o Caddy do LXC) cujo
 	// X-Forwarded-For vale como origem da requisição. Requisição de outro
 	// endereço usa o IP da conexão.
@@ -134,6 +137,10 @@ type Provision struct {
 	Concurrency int `yaml:"concurrency"`
 	// JobTimeout é o prazo de cada job de provisionamento (R12).
 	JobTimeout time.Duration `yaml:"job_timeout"`
+	// RetryMax é a maior espera entre tentativas de um device que ainda não
+	// chegou às duas ferramentas (provision_retry, M4.11): 5 min, 15 min,
+	// 1 h e depois RetryMax, sem limite de tentativas.
+	RetryMax time.Duration `yaml:"retry_max"`
 }
 
 // Reconcile configura o job reconcile do serve (M4.1). O intervalo fica em
@@ -193,6 +200,13 @@ const maxReconcileJobTimeout = time.Hour
 const (
 	maxProvisionConcurrency = 32
 	maxProvisionJobTimeout  = 30 * time.Minute
+)
+
+// Limites de provision.retry_max: nada de sondar o device sem intervalo
+// (R12) nem deixar um device fora das ferramentas por mais de um dia.
+const (
+	minRetryMax = 15 * time.Minute
+	maxRetryMax = 24 * time.Hour
 )
 
 // minRemovalGrace impede remoção quase imediata (R8).
@@ -356,6 +370,7 @@ type TelnetCredential struct {
 func Defaults() Config {
 	return Config{
 		Listen:         "127.0.0.1:8080",
+		Storage:        StorageFile,
 		TrustedProxies: []string{"127.0.0.1", "::1"},
 		Modes: Modes{
 			Import:         model.DryRun,
@@ -378,7 +393,7 @@ func Defaults() Config {
 			PerDeviceTimeout: 60 * time.Second,
 		},
 		Telegram:  Telegram{Mode: TelegramLog},
-		Provision: Provision{RemovalGrace: 7 * 24 * time.Hour, Concurrency: 4, JobTimeout: 5 * time.Minute},
+		Provision: Provision{RemovalGrace: 7 * 24 * time.Hour, Concurrency: 4, JobTimeout: 5 * time.Minute, RetryMax: 6 * time.Hour},
 		Portal:    Portal{OutputDir: "/var/lib/inet-palantir/portal", Auth: PortalAuth{Mode: PortalAuthProxy, UserHeader: "X-Forwarded-User"}},
 		Import:    Import{OutputDir: "/var/lib/inet-palantir/import", RetentionRuns: 30},
 		Reconcile: Reconcile{JobTimeout: 10 * time.Minute, LinkAbsenceGrace: 24 * time.Hour},
@@ -389,34 +404,14 @@ func Defaults() Config {
 // desconhecidos são erro, para que um erro de digitação não desligue uma
 // proteção em silêncio. Mensagens de erro nunca contêm valores de segredos.
 func Load(configPath, secretsPath string) (*Config, error) {
-	cfg := Defaults()
-
-	raw, err := os.ReadFile(configPath) // #nosec G304 -- caminho informado pelo operador (--config)
+	cfg, _, err := LoadFiles(configPath, secretsPath)
 	if err != nil {
-		return nil, fmt.Errorf("ler configuração: %w", err)
-	}
-	if err := decodeStrict(raw, &cfg); err != nil {
-		return nil, fmt.Errorf("configuração %s: %w", configPath, err)
-	}
-
-	if err := checkSecretsPermission(secretsPath); err != nil {
 		return nil, err
 	}
-	raw, err = os.ReadFile(secretsPath) // #nosec G304 -- caminho informado pelo operador (--secrets), permissão conferida acima
-	if err != nil {
-		return nil, fmt.Errorf("ler segredos: %w", err)
-	}
-	if err := decodeStrict(raw, &cfg.Secrets); err != nil {
-		return nil, fmt.Errorf("segredos %s: %w", secretsPath, sanitizeYAMLError(err))
-	}
-
-	// O usuário do Netdisco vai no HTTP Basic: sem espaços nas pontas.
-	cfg.Secrets.NetdiscoUsername = NewSecret(strings.TrimSpace(cfg.Secrets.NetdiscoUsername.Reveal()))
-	cfg.Secrets.NetdiscoCLIUsername = NewSecret(strings.TrimSpace(cfg.Secrets.NetdiscoCLIUsername.Reveal()))
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	return &cfg, nil
+	return cfg, nil
 }
 
 func decodeStrict(raw []byte, out any) error {
@@ -509,6 +504,9 @@ func (c *Config) Validate() error {
 	if c.Listen == "" {
 		add("listen: obrigatório")
 	}
+	if err := c.validateStorage(); err != nil {
+		errs = append(errs, err)
+	}
 	if err := validateDatabaseURL(c.DatabaseURL); err != nil {
 		add("database_url: %w", err)
 	}
@@ -584,6 +582,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Reconcile.LinkAbsenceGrace < minLinkAbsenceGrace {
 		add("reconcile.link_absence_grace: %s inválido (pelo menos %s)", c.Reconcile.LinkAbsenceGrace, minLinkAbsenceGrace)
+	}
+	if c.Provision.RetryMax < minRetryMax || c.Provision.RetryMax > maxRetryMax {
+		add("provision.retry_max: deve estar entre %s e %s (R12)", minRetryMax, maxRetryMax)
 	}
 	if c.Provision.JobTimeout <= 0 || c.Provision.JobTimeout > maxProvisionJobTimeout {
 		add("provision.job_timeout: deve ser maior que zero e no máximo %s (R12)", maxProvisionJobTimeout)

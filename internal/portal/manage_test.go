@@ -76,6 +76,7 @@ type manageEnv struct {
 	synced   int
 	decider  *fakeDecider
 	devices  *fakeDevices
+	enqueued []int
 }
 
 func newManageEnv(t *testing.T, approver bool) *manageEnv {
@@ -105,6 +106,10 @@ func newManageEnv(t *testing.T, approver bool) *manageEnv {
 	h.Decider = e.decider
 	e.devices = &fakeDevices{}
 	h.Devices = e.devices
+	h.Enqueue = func(_ context.Context, id int) (bool, error) {
+		e.enqueued = append(e.enqueued, id)
+		return len(e.enqueued) == 1, nil
+	}
 	e.r = gin.New()
 	ac := api.AuthConfig{UserHeader: "X-Forwarded-User", Log: log, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.1/32")}}
 	if approver {

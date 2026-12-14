@@ -45,6 +45,12 @@ type Provisioning struct {
 	// Concurrency e JobTimeout limitam os jobs da fila provision (R12).
 	Concurrency int
 	JobTimeout  time.Duration
+	// Retry liga o provision_retry (M4.11), a cada RetryEvery (zero:
+	// DefaultRetryEvery). RetryKinds são as pendências de provisionamento:
+	// a marcada como exceção tira o device das tentativas.
+	Retry      bool
+	RetryEvery time.Duration
+	RetryKinds []string
 }
 
 // timeout é o prazo de um job de provisionamento (0 = padrão do River).
@@ -433,6 +439,10 @@ func addProvisionWorkers(workers *river.Workers, prov *Provisioning, rec *Reconc
 	n := 3
 	if prov.PostCheck != nil {
 		river.AddWorker(workers, &postProvisionCheckWorker{prov: prov})
+		n++
+	}
+	if prov.Retry {
+		river.AddWorker(workers, &provisionRetryWorker{prov: prov, pool: pool, log: log})
 		n++
 	}
 	return n

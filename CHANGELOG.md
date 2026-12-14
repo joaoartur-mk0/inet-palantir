@@ -17,7 +17,27 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+## [0.5.5] - 2026-12-14
+
+Configurações no banco, provisionamento garantido, Sincronizar, caminhos de
+VLAN e identidade visual do portal.
+
 ### Funcionalidades
+
+- Configurações no banco (M4.10, ADR 0009): com `config_storage: database`
+  (o padrão segue `file`; o `palantir setup` de produção grava `database`),
+  os grupos sem segredo ficam na tabela `settings`, com histórico, e valem no
+  ciclo seguinte; os segredos ficam em `secrets`, cifrados em AES-256-GCM com
+  a chave mestra fora do banco (R10). Gerência → Configurações edita os
+  grupos, e `GET`/`PUT /api/v1/settings` fazem o mesmo pela API.
+- Provisionamento garantido (M4.11): o inventário `device_inventory` guarda o
+  estado de cada device do NetBox no LibreNMS e no Netdisco; o que falhou ou
+  ficou aguardando é tentado de novo sozinho (5 min, 15 min, 1 h, até
+  `provision.retry_max`), o Netdisco é conferido de verdade (discover que
+  termina sem conhecer o device vira pendência) e a troca para ou de
+  `falhou`/`bloqueado` avisa no Telegram. O cadastro pelo portal exige a
+  platform e declara Monitorar (migração 00015); a página Provisionamento
+  mostra o inventário e tem "Tentar agora" para o approver.
 
 - Sincronizar (M4.9): todo ciclo do reconcile leva ao LibreNMS e ao Netdisco
   os devices do NetBox prontos (R7) que faltam numa das ferramentas e os que

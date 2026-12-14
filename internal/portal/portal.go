@@ -51,6 +51,9 @@ type Store interface {
 	ListVLANPaths(ctx context.Context) ([]store.ListVLANPathsRow, error)
 	GetVLANPath(ctx context.Context, vlanID int32) (store.GetVLANPathRow, error)
 	FindingsByVLAN(ctx context.Context, vlan string) ([]store.Finding, error)
+	ListDeviceInventory(ctx context.Context, arg store.ListDeviceInventoryParams) ([]store.DeviceInventory, error)
+	CountDeviceInventory(ctx context.Context) ([]store.CountDeviceInventoryRow, error)
+	GetDeviceInventory(ctx context.Context, netboxID int32) (store.DeviceInventory, error)
 }
 
 // Handler serve as páginas e a API JSON do portal.
@@ -66,6 +69,9 @@ type Handler struct {
 	// Devices cadastra devices pelo portal (M4.8); nil desliga. Só vale
 	// com Manage (token CSRF).
 	Devices DeviceManager
+	// Enqueue pede o provisionamento pela página Provisionamento (M4.11);
+	// nil esconde o botão "Tentar agora". Só vale com Manage (token CSRF).
+	Enqueue EnqueueProvision
 	pages   map[string]*template.Template
 
 	// Última foto da topologia já lida: o mapa e o detalhe de cada device
@@ -89,7 +95,7 @@ const (
 func New(s Store, version string, log *slog.Logger) (*Handler, error) {
 	h := &Handler{Store: s, Version: version, Log: log, pages: map[string]*template.Template{}}
 	funcs := h.funcs()
-	for _, p := range []string{"inicio", "execucoes", "execucao", "linhas", "pendencias", "mudancas", "equipamento", "mapa", "cadastro", "vlans", "vlan"} {
+	for _, p := range []string{"inicio", "execucoes", "execucao", "linhas", "pendencias", "mudancas", "equipamento", "mapa", "cadastro", "vlans", "vlan", "provisionamento"} {
 		files := []string{"templates/layout.html", "templates/" + p + ".html"}
 		switch p {
 		case "linhas":
@@ -107,7 +113,7 @@ func New(s Store, version string, log *slog.Logger) (*Handler, error) {
 }
 
 func (h *Handler) funcs() template.FuncMap {
-	return template.FuncMap{"when": formatTime, "json": prettyJSON, "summary": summaryText, "approvable": approvable, "retryable": retryable, "vlanstatus": vlanStatusLabel}
+	return template.FuncMap{"when": formatTime, "json": prettyJSON, "summary": summaryText, "approvable": approvable, "retryable": retryable, "vlanstatus": vlanStatusLabel, "stateclass": inventoryStateClass, "retryablestate": retryableState}
 }
 
 // Register registra as páginas e a API JSON no grupo já autenticado.
@@ -132,6 +138,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET("/api/v1/vlans/:group/:id/path", h.apiVLANPath)
 	g.GET("/export/:file", h.exportTopology)
 	g.GET("/export/vlan/:file", h.exportVLAN)
+	h.registerProvisioning(g)
 	if h.Manage != nil {
 		h.Manage.register(g, h)
 		if h.Devices != nil {

@@ -40,6 +40,7 @@ fi
 # em $VAR/secrets para a troca de credenciais pelo portal.
 chown root:palantir "$ETC/config.yaml" && chmod 0640 "$ETC/config.yaml"
 secrets_to_var
+master_key
 
 migrate
 $SYSTEMCTL daemon-reload

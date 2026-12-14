@@ -42,6 +42,17 @@ wait_ready() {
   done
 }
 
+# master_key cria a chave mestra dos segredos no banco (config_storage:
+# database, ADR 0009) se ela não existir; nunca a sobrescreve. Dona do
+# usuário do serviço, 0600.
+master_key() {
+  if [ ! -f "$ETC/master.key" ]; then
+    log "criando a chave mestra em $ETC/master.key: guarde uma cópia fora do servidor"
+    "$BIN" secret init-key --master-key "$ETC/master.key"
+  fi
+  chown palantir:palantir "$ETC/master.key" && chmod 0600 "$ETC/master.key"
+}
+
 # secrets_to_var move o secrets.yaml para $VAR/secrets e deixa um symlink
 # em $ETC: o serviço (ProtectSystem=strict, só $VAR gravável) troca
 # credenciais pelo portal sem poder alterar o config.yaml. Idempotente.

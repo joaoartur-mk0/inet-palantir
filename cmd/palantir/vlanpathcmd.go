@@ -43,7 +43,7 @@ func runVLANPath(ctx context.Context, args []string, stdout io.Writer) error {
 		}
 		want[uint16(n)] = true // #nosec G115 -- 1..4094 conferido acima
 	}
-	cfg, err := cf.load()
+	cfg, err := cf.load(ctx)
 	if err != nil {
 		return err
 	}

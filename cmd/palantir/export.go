@@ -76,7 +76,7 @@ func runExport(ctx context.Context, args []string, stdout io.Writer) error {
 	if err := checkExportFlags(fs, *format, *site, *vlan); err != nil {
 		return err
 	}
-	cfg, err := cf.load()
+	cfg, err := cf.load(ctx)
 	if err != nil {
 		return err
 	}

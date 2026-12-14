@@ -51,7 +51,7 @@ func TestR6_SyncProvisionaDeviceCriadoPeloPalantir(t *testing.T) {
 	applied := model.ApplyResult{Created: map[string]int{
 		model.RefKey(model.KindDevice, "RB-NOVA"): 30, model.RefKey(model.KindInterface, "RB-NOVA|ether1"): 31,
 	}}
-	s := syncDevices(t.Context(), f.queue, nil, nil, applied, false, slog.New(slog.DiscardHandler))
+	s := syncDevices(t.Context(), f.queue, nil, nil, nil, applied, false, slog.New(slog.DiscardHandler))
 	assert.Equal(t, [][]int{{30}}, f.ids, "o webhook do device criado pelo palantir é ignorado: a varredura o provisiona")
 	assert.Equal(t, syncSummary{Criados: 1, Enfileirados: 1}, *s)
 }
@@ -62,7 +62,7 @@ func TestSyncLevaAsDuasFerramentasOQueFalta(t *testing.T) {
 		pronto(1, "SO-LIBRE", "10.0.0.1"), pronto(2, "SO-ND", "10.0.0.2"), pronto(3, "NENHUMA", "10.0.0.3"),
 	}}
 	applied := model.ApplyResult{Created: map[string]int{model.RefKey(model.KindDevice, "SO-LIBRE"): 1}}
-	s := syncDevices(t.Context(), f.queue, observacoes(), nb, applied, true, slog.New(slog.DiscardHandler))
+	s := syncDevices(t.Context(), f.queue, nil, observacoes(), nb, applied, true, slog.New(slog.DiscardHandler))
 	assert.Equal(t, [][]int{{1, 2, 3}}, f.ids, "sem repetir o criado que também falta")
 	assert.Equal(t, syncSummary{Criados: 1, SoLibreNMS: 1, SoNetdisco: 1, Nenhuma: 1, Enfileirados: 3}, *s)
 }
@@ -70,10 +70,10 @@ func TestSyncLevaAsDuasFerramentasOQueFalta(t *testing.T) {
 func TestR11_SyncComFonteForaNaoProvisiona(t *testing.T) {
 	f := &filaFalsa{}
 	nb := &model.Intended{Devices: []model.Device{pronto(1, "SO-LIBRE", "10.0.0.1")}}
-	s := syncDevices(t.Context(), f.queue, observacoes(), nb, model.ApplyResult{}, false, slog.New(slog.DiscardHandler))
+	s := syncDevices(t.Context(), f.queue, nil, observacoes(), nb, model.ApplyResult{}, false, slog.New(slog.DiscardHandler))
 	assert.Equal(t, syncSummary{}, *s, "ciclo incompleto não sabe o que falta numa ferramenta fora")
 	// Só uma das observações (a outra fonte falhou): idem.
-	s = syncDevices(t.Context(), f.queue, observacoes()[:1], nb, model.ApplyResult{}, true, slog.New(slog.DiscardHandler))
+	s = syncDevices(t.Context(), f.queue, nil, observacoes()[:1], nb, model.ApplyResult{}, true, slog.New(slog.DiscardHandler))
 	assert.Equal(t, syncSummary{}, *s)
 	for _, ids := range f.ids {
 		assert.Empty(t, ids)
@@ -83,7 +83,7 @@ func TestR11_SyncComFonteForaNaoProvisiona(t *testing.T) {
 func TestSyncComFalhaNaFilaSegueOCiclo(t *testing.T) {
 	f := &filaFalsa{err: errors.New("banco fora")}
 	applied := model.ApplyResult{Created: map[string]int{model.RefKey(model.KindDevice, "RB-NOVA"): 30}}
-	s := syncDevices(t.Context(), f.queue, nil, nil, applied, false, slog.New(slog.DiscardHandler))
+	s := syncDevices(t.Context(), f.queue, nil, nil, nil, applied, false, slog.New(slog.DiscardHandler))
 	assert.Equal(t, "banco fora", s.Erro)
 	assert.Zero(t, s.Enfileirados)
 }

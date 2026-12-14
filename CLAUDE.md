@@ -113,7 +113,7 @@ Detalhes e testes de cada regra em `docs/desenvolvimento.md`, seção 7.
 - **R7** — Só provisiona device ativo, com IP primário, platform e tag `monitorar`.
 - **R8** — Remoção no LibreNMS e Netdisco só após o período de carência.
 - **R9** — Desempate: leitura direta > especialista (Netdisco: topologia e VLAN; LibreNMS: estado) > dado mais recente. Nenhuma divergência resolvida em silêncio.
-- **R10** — Segredos nunca em log, banco, fixture, teste ou Git. Use `config.Secret`.
+- **R10** — Segredos nunca em log, fixture, teste ou Git. No banco, só cifrados (AES-256-GCM) com a chave mestra guardada fora do banco; o valor nunca volta ao portal nem à API (ADR 0009). Use `config.Secret`.
 - **R11** — Falha em um equipamento não interrompe o ciclo; vira finding `collect_failed`.
 - **R12** — Concorrência e timeout por equipamento sempre configuráveis; nada de laço sem intervalo.
 - **R13** — Coleta direta (API RouterOS ou SSH) é desligada por padrão. Só conecta se `collectors.enabled`, o método em `collectors.*` e o custom field `palantir_collect` do device estiverem habilitados. Até a 1.0 não há coletor: só SNMP, via Netdisco e LibreNMS (ADR 0008).

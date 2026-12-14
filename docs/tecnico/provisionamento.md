@@ -70,6 +70,36 @@ Quando um `provision_device` faz o primeiro cadastro de fato (`apply`): um devic
 
 Device excluído ou que já não está `active` na hora da conferência não é anunciado. A mensagem vai para o journal (em `apply`; o Telegram também recebe o `Mode`) do device no NetBox (`info` quando tudo bate, `warning` quando algo pede atenção) e para o Telegram (`telegram.mode: send`) ou só para o log (`log`, padrão). Falha no Telegram não repete o job, porque o journal já foi escrito. Em `dry-run` não há conferência: nada foi cadastrado.
 
+## Inventário de estado (`device_inventory`, M4.11)
+
+Cada device do NetBox tem uma linha no inventário com o estado do provisionamento, recalculada a cada `provision_device` e a cada ciclo completo (reconcile ou Sincronizar com as duas ferramentas lidas). É derivada: o NetBox continua a fonte da verdade e nada é decidido a partir dela; vale também em `dry-run`, porque é o banco do Palantir (R2).
+
+| Estado | Quando |
+| --- | --- |
+| `provisionado` | No LibreNMS (ativo) e no Netdisco |
+| `aguardando` | Cadastro ou descoberta pedidos; falta a ferramenta confirmar (a descoberta do Netdisco é assíncrona) |
+| `dry_run` | Pronto, mas `modes.provision` em `dry-run`: nada foi enviado |
+| `falhou` | A última tentativa deu erro numa ferramenta (os motivos trazem o erro) |
+| `bloqueado` | Falta IP primário ou platform (R7), sem SNMP no perfil, recusa do LibreNMS ou o device do LibreNMS achado pelo IP é de outro |
+| `nao_monitorado` | Sem a tag `monitorar`: escolha do cadastro, não falha |
+| `inativo` | Status do NetBox fora de `active` e `decommissioning` |
+| `saindo` | `decommissioning`: desativado, remoção depois da carência (R8) |
+| `excluido` | Excluído do NetBox (pelo webhook ou porque o ciclo completo não o achou mais) |
+
+O `provision_device` grava o estado depois das ações e conta as tentativas seguidas sem chegar a `provisionado`. A varredura do ciclo completo grava os devices novos no inventário e o que ela conhece sozinha (nas duas ferramentas, fora de `active`, sem a tag); um device que falta numa ferramenta fica com o estado e os motivos do último `provision_device`. A troca de estado vai para o log (`estado de provisionamento trocado`).
+
+### Novas tentativas (`provision_retry`)
+
+Todo device cadastrado precisa chegar às duas ferramentas sem depender de um evento novo do NetBox. Depois de cada `provision_device`, um device `aguardando`, `falhou` ou `bloqueado` por uma ferramenta (recusa do LibreNMS, perfil sem SNMP, Netdisco que não descobriu) ganha a próxima tentativa: 5 min, 15 min, 1 h e depois `provision.retry_max` (padrão 6 h), sem limite de tentativas; as tentativas seguidas contam em qualquer desses três estados, e zeram quando o device chega às duas ferramentas ou sai de active. O bloqueado pelo R7 (sem IP primário ou sem platform) não volta sozinho: espera o cadastro mudar, que gera evento. O job periódico `provision_retry` ([jobs.md](jobs.md#provisionamento-04)) põe na fila os vencidos, menos os que um approver marcou como exceção numa pendência de provisionamento; a varredura do reconcile automático não os antecipa. O **Sincronizar** e o **Tentar agora** do portal tentam na hora.
+
+### Conferência do Netdisco
+
+O `discover` é um job da fila do Netdisco, que falha em silêncio. Enquanto o Netdisco não conhece o device, o `provision_device` lê o último `discover` dele na fila (`GET /api/v1/queue/jobs`): na fila ou rodando, não pede outro; terminado sem o device aparecer (SNMP sem resposta, ACL, `device_auth` do Netdisco), abre a pendência `provision_netdisco_nao_descobriu` com o status e o começo do log do job, marca o device como `bloqueado` e pede de novo. Só conta como falha o `discover` que o Palantir pediu nesta sequência de tentativas (o inventário guarda `netdisco_job`: `pedido`, o status da fila ou o do último que falhou); um `discover` terminado de antes (device removido e de volta, IP que era de outro device) só faz pedir outro. Enquanto o novo `discover` de um device já bloqueado está na fila, ele continua `bloqueado`, sem trocar de estado (e de aviso) a cada tentativa. A pendência fecha quando o Netdisco passa a conhecer o device.
+
+### Avisos
+
+A troca de estado vai para o Telegram (`telegram.mode: send`) quando o device passa a `falhou` ou `bloqueado` (com os motivos e se o Palantir tenta de novo sozinho) e quando volta de um deles a `aguardando` ou `provisionado`. O primeiro cadastro continua anunciado pelo `post_provision_check`.
+
 ## Falhas e repetição
 
 Falha numa ferramenta não impede a outra; o erro faz o job tentar de novo (até 5 vezes, com o backoff do River). A repetição é idempotente (R3): antes de decidir, a situação atual é lida de novo, e o que já foi feito não é refeito.

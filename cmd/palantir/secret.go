@@ -28,7 +28,7 @@ import (
 // O valor é pedido sem eco no terminal ou lido da entrada padrão (uma linha
 // por chave); nunca vem de flag ou argumento, que ficariam no histórico e
 // no ps, e nunca é impresso (R10).
-func runSecret(_ context.Context, args []string, stdout io.Writer) error {
+func runSecret(ctx context.Context, args []string, stdout io.Writer) error {
 	fs := newFlagSet("secret", stdout)
 	fs.Usage = func() { secretUsage(stdout) }
 	var cf configFlags
@@ -50,21 +50,31 @@ func runSecret(_ context.Context, args []string, stdout io.Writer) error {
 		if len(pos) > 0 {
 			return usageError{fmt.Errorf("argumento inesperado %q", pos[0])}
 		}
-		return secretList(cf.secrets, stdout)
+		return secretList(ctx, cf, stdout)
 	case "set":
 		if len(pos) == 0 {
 			return usageError{errors.New("informe a chave: palantir secret set <chave> [<chave>...]")}
 		}
-		return secretSet(cf, pos, stdout)
+		return secretSet(ctx, cf, pos, stdout)
 	case "set-user":
-		return secretSetUser(cf, pos, stdout)
+		return secretSetUser(ctx, cf, pos, stdout)
+	case "init-key":
+		if len(pos) > 0 {
+			return usageError{fmt.Errorf("argumento inesperado %q", pos[0])}
+		}
+		return secretInitKey(cf, stdout)
+	case "rotate-key":
+		if len(pos) > 0 {
+			return usageError{fmt.Errorf("argumento inesperado %q", pos[0])}
+		}
+		return secretRotateKey(ctx, cf, stdout)
 	default:
-		return usageError{fmt.Errorf("ação %q desconhecida (list, set ou set-user)", action)}
+		return usageError{fmt.Errorf("ação %q desconhecida (list, set, set-user, init-key ou rotate-key)", action)}
 	}
 }
 
 func secretUsage(w io.Writer) {
-	fmt.Fprintf(w, "Uso:\n  palantir secret list [--secrets arquivo]\n  palantir secret set <chave> [<chave>...] [--config arquivo] [--secrets arquivo]\n  palantir secret set-user <nome> [--config arquivo] [--secrets arquivo]   usuário do portal (portal.auth.mode: basic)\n\nChaves que dependem uma da outra (netdisco_username e netdisco_password) vão juntas.\nChaves: %s\n",
+	fmt.Fprintf(w, "Uso:\n  palantir secret list [--config arquivo] [--secrets arquivo]\n  palantir secret set <chave> [<chave>...] [--config arquivo] [--secrets arquivo]\n  palantir secret set-user <nome> [--config arquivo] [--secrets arquivo]   usuário do portal (portal.auth.mode: basic)\n  palantir secret init-key [--master-key arquivo]   cria a chave mestra (config_storage: database); nunca sobrescreve\n  palantir secret rotate-key [--config arquivo] [--master-key arquivo]   recifra os segredos do banco com uma chave nova\n\nCom config_storage: database, os segredos ficam no banco, cifrados com a chave mestra (ADR 0009).\nChaves que dependem uma da outra (netdisco_username e netdisco_password) vão juntas.\nChaves: %s\n",
 		strings.Join(config.SecretKeys(), ", "))
 }
 
@@ -125,10 +135,19 @@ func secretsMap(raw []byte) (*yaml.Node, error) {
 }
 
 // secretList mostra, para cada chave, se está definida. Nunca o valor.
-func secretList(path string, stdout io.Writer) error {
-	_, m, err := readSecretsFile(path)
+func secretList(ctx context.Context, cf configFlags, stdout io.Writer) error {
+	b, closeFn, err := cf.backend(ctx)
 	if err != nil {
 		return err
+	}
+	defer closeFn()
+	raw, err := b.read(ctx)
+	if err != nil {
+		return err
+	}
+	m, err := secretsMap(raw)
+	if err != nil {
+		return fmt.Errorf("segredos: %w", err)
 	}
 	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
 	for _, k := range config.SecretKeys() {
@@ -176,7 +195,7 @@ func mapValue(m *yaml.Node, key string) *yaml.Node {
 // com o mesmo carregador do serviço (config.Load) e só então substitui o
 // arquivo, mantendo dono, grupo e permissão 0600. Várias chaves numa
 // chamada valem para as que só fazem sentido juntas (usuário e senha).
-func secretSet(cf configFlags, keys []string, stdout io.Writer) error {
+func secretSet(ctx context.Context, cf configFlags, keys []string, stdout io.Writer) error {
 	for i, key := range keys {
 		if !slices.Contains(config.SecretKeys(), key) {
 			return usageError{fmt.Errorf("chave %q desconhecida; use uma de: %s", key, strings.Join(config.SecretKeys(), ", "))}
@@ -188,8 +207,12 @@ func secretSet(cf configFlags, keys []string, stdout io.Writer) error {
 	if _, err := os.Stat(cf.config); err != nil {
 		return fmt.Errorf("configuração %s: %w (informe --config; ela valida o valor novo)", cf.config, err)
 	}
-	path := resolveTarget(cf.secrets)    // symlink: o link continua valendo
-	out, _, err := readSecretsFile(path) // confere o arquivo antes de pedir os valores
+	b, closeFn, err := cf.backend(ctx)
+	if err != nil {
+		return err
+	}
+	defer closeFn()
+	out, err := b.read(ctx) // confere o armazenamento antes de pedir os valores
 	if err != nil {
 		return err
 	}
@@ -204,10 +227,10 @@ func secretSet(cf configFlags, keys []string, stdout io.Writer) error {
 		}
 	}
 
-	if err := commitSecrets(cf.config, path, out); err != nil {
+	if err := b.write(ctx, out, ""); err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "%s gravado em %s.\n", strings.Join(keys, ", "), cf.secrets)
+	fmt.Fprintf(stdout, "%s gravado em %s.\n", strings.Join(keys, ", "), b.where())
 	fmt.Fprintln(stdout, "Reinicie o serviço para o palantir serve usar o valor novo (no LXC: systemctl restart inet-palantir).")
 	return nil
 }

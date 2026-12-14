@@ -5,7 +5,8 @@
 // quando nenhuma fonte observada (Netdisco, LibreNMS) enxerga o IP de
 // gerência. Quando alguma enxerga, vale o que ela informa (ADR 0006) e o
 // cadastro contribui só com o que nenhuma fonte informa: site e role
-// escolhidos, perfil de credencial e a tag monitorar, na criação.
+// escolhidos, perfil de credencial e a tag monitorar (se escolhida), na
+// criação.
 package portal
 
 import (
@@ -28,6 +29,9 @@ type Device struct {
 	IP                                netip.Addr
 	Name, Platform, Model, Site, Role string
 	Profile, Description, By          string
+	// Unmonitored: o cadastro escolheu não levar o device ao LibreNMS e
+	// ao Netdisco (sem a tag monitorar, M4.11).
+	Unmonitored bool
 }
 
 // DefaultName é o nome do device cadastrado sem nome: o IP com hífens
@@ -87,7 +91,8 @@ func Declared(devs []Device) map[netip.Addr]importer.Declared {
 	out := make(map[netip.Addr]importer.Declared, len(devs))
 	for _, d := range devs {
 		if d.IP.IsValid() {
-			out[d.IP] = importer.Declared{Site: d.Site, Role: d.Role, Profile: d.Profile, Description: d.Description, By: d.By}
+			out[d.IP] = importer.Declared{Site: d.Site, Role: d.Role, Profile: d.Profile, Description: d.Description, By: d.By,
+				Unmonitored: d.Unmonitored}
 		}
 	}
 	return out

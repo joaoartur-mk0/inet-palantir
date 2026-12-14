@@ -16,6 +16,7 @@ type Querier interface {
 	AcquireMigrationLock(ctx context.Context, key int64) error
 	// Conexões vistas de novo, ou que não existem mais no NetBox, saem.
 	ClearLinkAbsences(ctx context.Context, keys []string) (int64, error)
+	CountDeviceInventory(ctx context.Context) ([]CountDeviceInventoryRow, error)
 	// Discovers com sucesso (apply) do device no Netdisco desde o fim do último
 	// ciclo de saída (marco restore ou removed): o primeiro marca o cadastro a
 	// conferir no post_provision_check.
@@ -26,6 +27,7 @@ type Querier interface {
 	// Retenção: fica com as @keep execuções mais recentes de cada gatilho e com
 	// as que guardam as linhas de outra (rows_from); as linhas vão junto.
 	DeleteOldImportRuns(ctx context.Context, keep int32) (int64, error)
+	DeleteSecret(ctx context.Context, name string) error
 	// Vínculos de devices cujo nome (chave canônica) contém o trecho.
 	DeviceIDMapsByName(ctx context.Context, name string) ([]IDMap, error)
 	// Linhas de um device numa execução: o próprio device (objeto igual à
@@ -36,6 +38,9 @@ type Querier interface {
 	// pedir de novo (M4.9), para um device que a ferramenta não consegue
 	// cadastrar não ser sondado, nem anunciado no Telegram, a cada ciclo.
 	DevicesProvisionedSince(ctx context.Context, since pgtype.Timestamptz) ([]int32, error)
+	// Devices com pendência de provisionamento marcada como exceção por um
+	// approver: nem a varredura automática nem o provision_retry os tentam.
+	DevicesWithProvisionException(ctx context.Context, kinds []string) ([]int32, error)
 	// Devices (netbox_id) com pendência de provisionamento aberta ou marcada
 	// como exceção: a varredura do reconcile agendado não os põe na fila de
 	// novo (M4.9), para não sondar a cada ciclo um device que o LibreNMS
@@ -50,6 +55,7 @@ type Querier interface {
 	// Vínculo de um device pelo id do NetBox, para desprovisionar um device já
 	// excluído de lá.
 	GetDeviceIDMapByNetBoxID(ctx context.Context, netboxID *int32) (IDMap, error)
+	GetDeviceInventory(ctx context.Context, netboxID int32) (DeviceInventory, error)
 	GetIDMap(ctx context.Context, arg GetIDMapParams) (IDMap, error)
 	GetImportRun(ctx context.Context, id int64) (ImportRun, error)
 	GetPendingItem(ctx context.Context, id int64) (PendingItem, error)
@@ -67,10 +73,15 @@ type Querier interface {
 	// Uma ação de provisionamento no LibreNMS ou no Netdisco, inclusive em
 	// dry-run (result skipped), para auditoria.
 	InsertProvisioningLog(ctx context.Context, arg InsertProvisioningLogParams) error
+	InsertSecretHistory(ctx context.Context, arg InsertSecretHistoryParams) error
+	InsertSettingHistory(ctx context.Context, arg InsertSettingHistoryParams) error
 	// Registra um webhook do NetBox. O mesmo evento (request_id, model,
 	// object_id, event) repetido não grava nada (0 linhas): o NetBox reenviou e
 	// ele não é reprocessado (R3, migração 00003).
 	InsertWebhookEvent(ctx context.Context, arg InsertWebhookEventParams) (int64, error)
+	// Devices com tentativa agendada para depois de agora: a varredura do
+	// reconcile automático não os põe na fila antes da hora (provision_retry).
+	InventoryRetryScheduled(ctx context.Context) ([]int32, error)
 	// Último marco de saída do device (target netbox): decommission quando o
 	// device passou a sair (decommissioning ou exclusão), restore quando
 	// voltou. A carência da remoção conta do decommission (R8).
@@ -87,6 +98,9 @@ type Querier interface {
 	LinksAbsentSince(ctx context.Context, before pgtype.Timestamptz) ([]string, error)
 	// Os cadastros entregues ao ciclo como a fonte "portal".
 	ListActivePortalDevices(ctx context.Context) ([]PortalDevice, error)
+	// O inventário para a tela Provisionamento: primeiro o que precisa de
+	// atenção, depois por nome.
+	ListDeviceInventory(ctx context.Context, arg ListDeviceInventoryParams) ([]DeviceInventory, error)
 	ListImportOverrides(ctx context.Context) ([]ImportOverride, error)
 	// As linhas de uma execução, na ordem em que foram geradas.
 	ListImportRows(ctx context.Context, runID int64) ([]ImportRow, error)
@@ -99,11 +113,33 @@ type Querier interface {
 	ListPendingItems(ctx context.Context, arg ListPendingItemsParams) ([]PendingItem, error)
 	// Todos os cadastros do portal, ativos primeiro.
 	ListPortalDevices(ctx context.Context) ([]PortalDevice, error)
+	// As últimas trocas de segredos, mais recentes primeiro (sem valores).
+	ListSecretHistory(ctx context.Context, maxRows int32) ([]SecretsHistory, error)
+	// Os segredos cifrados (M4.10); só o processo com a chave mestra os abre.
+	ListSecrets(ctx context.Context) ([]Secret, error)
+	// As últimas trocas de configuração, mais recentes primeiro.
+	ListSettingHistory(ctx context.Context, maxRows int32) ([]SettingsHistory, error)
+	// Os grupos de configuração gravados no banco (M4.10).
+	ListSettings(ctx context.Context) ([]Setting, error)
 	ListVLANPaths(ctx context.Context) ([]ListVLANPathsRow, error)
+	// Serializa as gravações de segredos (portal, CLI e rotação de chave).
+	LockSecrets(ctx context.Context) error
+	// Devices do inventário que o ciclo completo não achou mais no NetBox
+	// (exclusão sem webhook): passam a excluido, sem tentativa agendada. Só
+	// as linhas gravadas antes de @before (o começo do ciclo): um device criado
+	// enquanto o ciclo rodava não estava na leitura do NetBox.
+	MarkInventoryDeleted(ctx context.Context, arg MarkInventoryDeletedParams) (int64, error)
 	// Registra as conexões não vistas neste ciclo; a primeira ausência fica.
 	MarkLinksAbsent(ctx context.Context, keys []string) error
 	// Fecha uma pendência aprovada e gravada no NetBox.
 	MarkPendingApplied(ctx context.Context, arg MarkPendingAppliedParams) (int64, error)
+	// Estado visto pela varredura do ciclo completo (sem tentativa): só
+	// grava os devices novos no inventário e, com @overwrite, a situação que
+	// a varredura conhece sozinha (nas duas ferramentas, fora de active, sem
+	// os pré-requisitos). Um device que falta numa ferramenta (sem @overwrite)
+	// fica com o estado e os motivos do último provision_device, a menos que
+	// ele dissesse o contrário (provisionado, inativo...).
+	ObserveDeviceInventory(ctx context.Context, arg ObserveDeviceInventoryParams) error
 	// Outros devices do NetBox ligados ao mesmo device do LibreNMS: antes de
 	// desativar ou remover, o vínculo pode já ser de um device recriado.
 	OtherDevicesWithLibreNMSID(ctx context.Context, arg OtherDevicesWithLibreNMSIDParams) ([]int32, error)
@@ -135,9 +171,20 @@ type Querier interface {
 	ResolveStalePendingItems(ctx context.Context, arg ResolveStalePendingItemsParams) (int64, error)
 	RetirePortalDevice(ctx context.Context, arg RetirePortalDeviceParams) (PortalDevice, error)
 	RiverAppliedVersions(ctx context.Context) ([]int64, error)
+	// Grava o estado do device calculado por um provision_device. Devolve o
+	// estado anterior ('' se o device é novo no inventário), para avisar só
+	// na troca. attempts conta as tentativas seguidas sem chegar a
+	// provisionado (também as bloqueadas por uma ferramenta, que voltam no
+	// provision_retry com o mesmo intervalo crescente); a próxima tentativa (next_attempt_at) é agendada depois,
+	// por SetInventoryRetry.
+	SaveDeviceInventory(ctx context.Context, arg SaveDeviceInventoryParams) (SaveDeviceInventoryRow, error)
 	// Linhas de uma execução, filtradas por planilha (vazio: todas), por ação
 	// (vazio: todas) e por objeto (trecho, sem diferenciar caixa).
 	SearchImportRows(ctx context.Context, arg SearchImportRowsParams) ([]ImportRow, error)
+	// Semeia um grupo a partir do config.yaml; nunca sobrescreve o do banco.
+	SeedSetting(ctx context.Context, arg SeedSettingParams) (int64, error)
+	// Agenda a próxima tentativa do device (provision_retry); NULL desagenda.
+	SetInventoryRetry(ctx context.Context, arg SetInventoryRetryParams) error
 	// Marca uma pendência aberta como exceção aceita. O reconcile não a fecha
 	// nem a reabre (só itens open são fechados sozinhos).
 	SetPendingException(ctx context.Context, arg SetPendingExceptionParams) (int64, error)
@@ -162,6 +209,11 @@ type Querier interface {
 	// Só leitura: o /readyz nunca cria tabela. Resolve o nome pelo search_path,
 	// como os SELECT abaixo.
 	TableExists(ctx context.Context, name string) (bool, error)
+	// Devices com tentativa vencida (provision_retry), sem os que um approver
+	// marcou como exceção numa pendência de provisionamento. A tentativa sai
+	// da agenda na mesma transação em que o provision_device entra na fila; o
+	// provision_device agenda a seguinte.
+	TakeDueInventoryRetries(ctx context.Context, arg TakeDueInventoryRetriesParams) ([]int32, error)
 	// Trava consultiva por device (sessão): um provisionamento ou remoção do
 	// mesmo device por vez. @class separa estas travas das outras do banco.
 	TryLockDevice(ctx context.Context, arg TryLockDeviceParams) (bool, error)
@@ -180,6 +232,8 @@ type Querier interface {
 	// observado; um item já resolvido vira histórico e o novo abre outra linha
 	// (migração 00002).
 	UpsertPendingItem(ctx context.Context, arg UpsertPendingItemParams) error
+	UpsertSecret(ctx context.Context, arg UpsertSecretParams) error
+	UpsertSetting(ctx context.Context, arg UpsertSettingParams) error
 }
 
 var _ Querier = (*Queries)(nil)

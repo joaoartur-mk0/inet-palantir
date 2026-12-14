@@ -29,6 +29,21 @@ type SourceCheck struct {
 	Ping func(context.Context) error
 }
 
+type actorKey struct{}
+
+// WithActor guarda no ctx quem pediu a troca, para o histórico do
+// armazenamento dos segredos (ADR 0009).
+func WithActor(ctx context.Context, user string) context.Context {
+	return context.WithValue(ctx, actorKey{}, user)
+}
+
+// ActorFrom devolve quem pediu a troca; vazio fora de uma requisição do
+// portal.
+func ActorFrom(ctx context.Context) string {
+	s, _ := ctx.Value(actorKey{}).(string)
+	return s
+}
+
 // SecretStore troca credenciais do secrets.yaml. Set valida o arquivo
 // inteiro antes de gravar e nunca devolve o valor numa mensagem (R10).
 type SecretStore interface {
@@ -89,6 +104,9 @@ type Manage struct {
 	Secrets SecretStore
 	// Profiles nil desliga a edição de perfis de credencial.
 	Profiles ProfileStore
+	// Settings nil (config_storage: file) desliga a edição das
+	// configurações pelo portal.
+	Settings SettingsStore
 	// Restart reinicia o serviço para ele ler a credencial nova.
 	Restart func()
 	// RestartDelay dá tempo de a resposta chegar ao navegador.
@@ -169,6 +187,9 @@ func (m *Manage) register(g *gin.RouterGroup, h *Handler) {
 	a.POST("/api/v1/run/reconcile", m.requireCSRF(true), m.reconcileAPI)
 	a.POST("/gerencia/sincronizar", m.requireCSRF(false), m.syncForm)
 	a.POST("/api/v1/run/sync", m.requireCSRF(true), m.syncAPI)
+	a.POST("/gerencia/configuracoes", m.requireCSRF(false), m.settingForm)
+	a.GET("/api/v1/settings", m.settingsAPI)
+	a.PUT("/api/v1/settings/:key", m.requireCSRF(true), m.putSettingAPI)
 	if h.Decider != nil {
 		m.registerDecisions(a, h)
 	}
@@ -185,6 +206,7 @@ type managePage struct {
 	Profiles   []Profile
 	ProfileErr string
 	NewProfile Profile // formulário de perfil novo (vazio)
+	Config     settingsSection
 }
 
 func (m *Manage) page(c *gin.Context, h *Handler) {
@@ -214,6 +236,7 @@ func (m *Manage) page(c *gin.Context, h *Handler) {
 		}
 		p.Profiles = list
 	}
+	p.Config = m.settingsPage(c.Request.Context())
 	h.render(c, "gerencia", p)
 }
 
@@ -317,7 +340,7 @@ func (m *Manage) setSecret(c *gin.Context) {
 	}
 	sctx, cancel := context.WithTimeout(ctx, secretTimeout)
 	defer cancel()
-	if err := m.Secrets.Set(sctx, key, value); err != nil {
+	if err := m.Secrets.Set(WithActor(sctx, user), key, value); err != nil {
 		m.Log.WarnContext(ctx, "portal: troca de credencial recusada", "usuario", user, "chave", key, "erro", err.Error())
 		message(c, http.StatusBadRequest, "nada foi gravado: "+err.Error())
 		return
@@ -371,7 +394,7 @@ func (m *Manage) setProfile(c *gin.Context) {
 	}
 	sctx, cancel := context.WithTimeout(ctx, secretTimeout)
 	defer cancel()
-	if err := m.Profiles.SetProfile(sctx, in); err != nil {
+	if err := m.Profiles.SetProfile(WithActor(sctx, user), in); err != nil {
 		m.Log.WarnContext(ctx, "portal: perfil de credencial recusado", "usuario", user, "perfil", in.Name, "erro", err.Error())
 		message(c, http.StatusBadRequest, "nada foi gravado: "+err.Error())
 		return
