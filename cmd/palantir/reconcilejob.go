@@ -36,6 +36,9 @@ type reconcileService struct {
 	skip func(ctx context.Context) ([]int32, error)
 	// rec grava o inventário de provisionamento (M4.11); nil não grava.
 	rec *provision.StoreRecorder
+	// cascade retoma as exclusões pelo portal que não terminaram (nil:
+	// nenhuma).
+	cascade *cascader
 }
 
 // provisionPendingKinds são as pendências de provisionamento de um device
@@ -124,6 +127,12 @@ func (s reconcileService) Reconcile(ctx context.Context, trigger string) error {
 	if errors.Is(err, errCycleBusy) {
 		return jobs.ErrReconcileBusy
 	}
+	if s.cascade != nil {
+		// A cascata que falhou na exclusão pelo portal termina aqui (R4).
+		cctx, ccancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+		s.cascade.Retry(cctx)
+		ccancel()
+	}
 	if r != nil {
 		log.InfoContext(ctx, "reconcile concluído", "execucao", r.runID, "mudancas", len(r.res.Plan.Changes),
 			"gravadas", len(r.applied.Applied), "nao_gravadas", len(r.applied.Failed), "nao_resolvidos", len(r.res.Unresolved))
@@ -133,12 +142,12 @@ func (s reconcileService) Reconcile(ctx context.Context, trigger string) error {
 
 // reconciling liga o job reconcile do serve (M4.1): a cada
 // schedules.reconcile e 2 minutos depois de cada evento do NetBox.
-func reconciling(live *liveConfig, pool *pgxpool.Pool, clients *sourceClients, log *slog.Logger) *jobs.Reconciling {
+func reconciling(live *liveConfig, pool *pgxpool.Pool, clients *sourceClients, cascade *cascader, log *slog.Logger) *jobs.Reconciling {
 	q := store.New(pool)
 	cfg := live.Current()
 	return &jobs.Reconciling{
 		Service: reconcileService{cfg: cfg, live: live, clients: clients, db: pgImportStore{Queries: q, pool: pool}, log: log,
-			queue: jobs.QueueProvisions, skip: provisionSkips(q), rec: &provision.StoreRecorder{Q: q}},
+			queue: jobs.QueueProvisions, skip: provisionSkips(q), rec: &provision.StoreRecorder{Q: q}, cascade: cascade},
 		Interval:   cfg.Schedules.Reconcile,
 		EventDelay: jobs.DefaultReconcileEventDelay,
 		JobTimeout: cfg.Reconcile.JobTimeout,

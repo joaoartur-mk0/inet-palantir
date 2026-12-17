@@ -314,8 +314,13 @@ type DeviceSNMP struct {
 // verdadeiro quando um cadastro não excluído pelo portal tem o device
 // netboxID ou o IP ip. Esse device saiu do NetBox fora do portal: o ciclo o
 // recria e nada sai do LibreNMS nem do Netdisco (R8).
+//
+// Deleting é verdadeiro quando o device do NetBox é de um cadastro excluído
+// pelo portal cuja cascata ainda não terminou: ele não é provisionado de
+// novo enquanto sai (R4, R8).
 type RegistryGuard interface {
 	Registered(ctx context.Context, netboxID int, ip netip.Addr) (bool, error)
+	Deleting(ctx context.Context, netboxID int) (bool, error)
 }
 
 // registered aplica o RegistryGuard ao device excluído.
@@ -669,6 +674,18 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 			if err := s.Rec.LogAction(ctx, e); err != nil {
 				return Outcome{}, fmt.Errorf("gravar provisioning_log: %w", err)
 			}
+			return Outcome{}, nil
+		}
+	}
+	if d != nil && s.Registry != nil {
+		deleting, err := s.Registry.Deleting(ctx, netboxID)
+		if err != nil {
+			return Outcome{}, fmt.Errorf("conferir o cadastro do device %d: %w", netboxID, err)
+		}
+		if deleting {
+			// Excluído pelo portal, ainda no NetBox: a cascata (Purge) o
+			// tira das ferramentas; nada é cadastrado de novo.
+			s.Log.InfoContext(ctx, "device excluído pelo portal, ainda saindo: não é provisionado", "netbox_id", netboxID, "device", t.name)
 			return Outcome{}, nil
 		}
 	}
@@ -1202,6 +1219,84 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted, since 
 		return 0, err
 	}
 	return 0, s.resolveExit(ctx, netboxID)
+}
+
+// Purge tira o device do LibreNMS e do Netdisco na hora, sem carência: é a
+// cascata da exclusão pelo portal (R4, R8, ADR 0010). del traz o último
+// estado do device no NetBox (lido antes de apagá-lo de lá). O que já é de
+// outro device do NetBox fica. Falha numa ferramenta não impede a outra;
+// o erro volta e vira pendência, e a cascata é tentada de novo no ciclo.
+// Em dry-run nada é enviado (R2).
+func (s *Service) Purge(ctx context.Context, netboxID int, del *Deleted) error {
+	d, err := s.NetBox.Device(ctx, netboxID)
+	if errors.Is(err, model.ErrUnnamedDevice) {
+		d, err = nil, nil
+	}
+	if err != nil {
+		return fmt.Errorf("ler o device %d no netbox: %w", netboxID, err)
+	}
+	t, known, err := s.identify(ctx, netboxID, d, del)
+	if err != nil {
+		return err
+	}
+	if !known {
+		s.Log.InfoContext(ctx, "exclusão pelo portal: device sem vínculo nas ferramentas", "netbox_id", netboxID, "device", t.name)
+		if s.Mode == model.Apply {
+			return s.resolveExit(ctx, netboxID)
+		}
+		return nil
+	}
+	cur, libreID, err := s.current(ctx, t)
+	if err != nil {
+		return err
+	}
+	ndIPs, err := s.netdiscoTargets(ctx, netboxID, t)
+	if err != nil {
+		return err
+	}
+	cur.NetdiscoKnown = len(ndIPs) > 0
+	acts := DecideRemoval(Input{Current: cur})
+	if len(acts) > 0 {
+		c, err := s.claimed(ctx, netboxID, t.libreID, libreID, t.ip, netip.Addr{})
+		if err != nil {
+			return err
+		}
+		if acts, err = s.keep(ctx, netboxID, t.name, acts, c); err != nil {
+			return err
+		}
+	}
+	var errs []error
+	for _, a := range acts {
+		if a.Target == LibreNMS {
+			rerr := s.Monitor.Remove(ctx, libreID, s.Mode)
+			if err := s.record(ctx, netboxID, a, map[string]any{"device": t.name, "motivo": "excluído pelo portal"}, rerr); err != nil {
+				errs = append(errs, err)
+			}
+			continue
+		}
+		for _, ip := range ndIPs {
+			rerr := s.Topology.Remove(ctx, ip, s.Mode)
+			if err := s.record(ctx, netboxID, a, map[string]any{"device": t.name, "ip": ip.String(), "motivo": "excluído pelo portal"}, rerr); err != nil {
+				errs = append(errs, err)
+			}
+		}
+	}
+	if len(errs) > 0 {
+		err := errors.Join(errs...)
+		if perr := s.Rec.OpenPending(ctx, PendingRemoveFailed, pendingKey(netboxID), map[string]any{"device": t.name, "netbox_id": netboxID,
+			"erro": err.Error(), "motivo": "a exclusão pelo portal não tirou o device de todas as ferramentas; o ciclo tenta de novo"}); perr != nil {
+			return errors.Join(err, perr)
+		}
+		return err
+	}
+	if s.Mode != model.Apply {
+		return nil
+	}
+	if err := s.mark(ctx, netboxID, t.name, MarkRemoved); err != nil {
+		return err
+	}
+	s.saveInventory(ctx, inventoryOf(netboxID, t.name, nil, LibreNMSAbsent, 0, false, StateDeleted, nil, s.Mode))
+	return s.resolveExit(ctx, netboxID)
 }
 
 // netdiscoTargets são os IPs que o Netdisco conhece do device saindo e que

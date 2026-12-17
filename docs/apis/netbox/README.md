@@ -61,6 +61,8 @@ O NetBox é a fonte da verdade (estado pretendido). O Palantir lê dele o cadast
 | 0.5 | Reconciliação periódica: as mesmas atualizações da 0.3, em ciclo, e `last_seen` | `PATCH` na rota do objeto |
 | 0.5.2 | Conexões (M4.7): criar wireless link entre interfaces sem fio; criar bundle e ligar a ele os cabos entre o mesmo par de devices; retirar (status `decommissioning`) a conexão ausente pelo prazo e devolver (`connected`) quando volta. Nunca apaga (R4) | `POST /api/wireless/wireless-links/` (`interface_a`, `interface_b`, `status`), `PATCH /api/wireless/wireless-links/{id}/` (`status`), `POST /api/dcim/cable-bundles/` (`name`), `PATCH /api/dcim/cables/{id}/` (`status`, `bundle`) |
 
+| 0.6 | Exclusão pelo portal (ADR 0010, R4): apaga o device excluído no portal, depois de tirá-lo do LibreNMS e do Netdisco. O NetBox apaga junto as interfaces e solta IPs e cabos; 404 conta como já apagado. O webhook `deleted` que isso gera vem do usuário de serviço e é ignorado (R6) | `DELETE /api/dcim/devices/{id}/` (204) |
+
 ### Webhook (0.4)
 
 Configurado no NetBox pela equipe, não pelo Palantir: um **Webhook** (`/api/extras/webhooks/`) apontando para `POST /api/v1/webhooks/netbox` do Palantir, com segredo (`netbox_webhook_secret`), e uma **Event Rule** (`/api/extras/event-rules/`) que o dispara para devices, interfaces, IPs e cabos. O NetBox assina o corpo com HMAC-SHA512 no cabeçalho `X-Hook-Signature`. Corpo padrão (sem body template) na 4.7.4: `event` (`created`, `updated`, `deleted`), `timestamp`, `object_type` (`dcim.device`), `data` (o objeto serializado), `request` (`id`, `user`, `path`, `method`; ausente em evento sem requisição) e `snapshots` ([webhook.md](../../tecnico/webhook.md#corpo-netbox-474)).
@@ -69,7 +71,7 @@ Configurado no NetBox pela equipe, não pelo Palantir: um **Webhook** (`/api/ext
 
 | Rota | Motivo |
 | --- | --- |
-| `DELETE` em qualquer rota | O Palantir nunca apaga objeto do NetBox (R4) |
+| `DELETE` em qualquer outra rota | O Palantir só apaga o device excluído pelo portal (R4, ADR 0010) |
 | `PUT` | Substitui o objeto inteiro; o Palantir só faz `PATCH` |
 | `/api/users/*`, `/api/extras/webhooks/`, `/api/extras/event-rules/` (escrita) | Administração do NetBox, feita pela equipe |
 

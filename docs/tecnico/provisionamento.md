@@ -19,6 +19,8 @@ A `docs/concepcao.md` ainda não foi exportada; esta tabela foi aprovada em 2026
 | `decommissioning` | desativa na hora | nada |
 | `decommissioning` depois da carência | remove | remove |
 | excluído do NetBox | desativa na hora; remove depois da carência | remove depois da carência |
+| excluído pelo portal (ADR 0010) | remove na hora, sem carência; depois o device é apagado do NetBox | remove na hora |
+| excluído pelo portal, ainda no NetBox (cascata em curso) | nada é cadastrado de novo | nada |
 | excluído do NetBox, mas ainda no cadastro do Palantir (não excluído pelo portal nem retirado; ADR 0010) | nada (`registry_keep`); o ciclo recria o device no NetBox | nada (`registry_keep`) |
 | autor do evento é o usuário `palantir` | ignorado (R6) | ignorado (R6) |
 

@@ -31216,6 +31216,11 @@ type ClientInterface interface {
 	// Post a list of device objects.
 	DcimDevicesCreate(ctx context.Context, body DcimDevicesCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DcimDevicesDestroy performs a DELETE /api/dcim/devices/{id}/ (the `DcimDevicesDestroy` operationId) request.
+	//
+	// Delete a device object.
+	DcimDevicesDestroy(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DcimDevicesPartialUpdateWithBody performs a PATCH /api/dcim/devices/{id}/ (the `DcimDevicesPartialUpdate` operationId) request,
 	// with any type of body and a specified content type.
 	//
@@ -31707,6 +31712,21 @@ func (c *Client) DcimDevicesCreateWithBody(ctx context.Context, contentType stri
 // Post a list of device objects.
 func (c *Client) DcimDevicesCreate(ctx context.Context, body DcimDevicesCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDcimDevicesCreateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DcimDevicesDestroy performs a DELETE /api/dcim/devices/{id}/ (the `DcimDevicesDestroy` operationId) request.
+//
+// Delete a device object.
+func (c *Client) DcimDevicesDestroy(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDcimDevicesDestroyRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -44969,6 +44989,40 @@ func NewDcimDevicesCreateRequestWithBody(server string, contentType string, body
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDcimDevicesDestroyRequest constructs an http.Request for the DcimDevicesDestroy method
+func NewDcimDevicesDestroyRequest(server string, id int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/dcim/devices/%s/", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -66989,6 +67043,13 @@ type ClientWithResponsesInterface interface {
 	// Post a list of device objects.
 	DcimDevicesCreateWithResponse(ctx context.Context, body DcimDevicesCreateJSONRequestBody, reqEditors ...RequestEditorFn) (*DcimDevicesCreateResponse, error)
 
+	// DcimDevicesDestroyWithResponse performs a DELETE /api/dcim/devices/{id}/ (the `DcimDevicesDestroy` operationId) request.
+	//
+	// Delete a device object.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DcimDevicesDestroyWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*DcimDevicesDestroyResponse, error)
+
 	// DcimDevicesPartialUpdateWithBodyWithResponse performs a PATCH /api/dcim/devices/{id}/ (the `DcimDevicesPartialUpdate` operationId) request,
 	// with any type of body and a specified content type.
 	//
@@ -67792,6 +67853,40 @@ func (r DcimDevicesCreateResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DcimDevicesCreateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DcimDevicesDestroyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r DcimDevicesDestroyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DcimDevicesDestroyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DcimDevicesDestroyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DcimDevicesDestroyResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -69266,6 +69361,19 @@ func (c *ClientWithResponses) DcimDevicesCreateWithResponse(ctx context.Context,
 	return ParseDcimDevicesCreateResponse(rsp)
 }
 
+// DcimDevicesDestroyWithResponse performs a DELETE /api/dcim/devices/{id}/ (the `DcimDevicesDestroy` operationId) request.
+//
+// Delete a device object.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DcimDevicesDestroyWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*DcimDevicesDestroyResponse, error) {
+	rsp, err := c.DcimDevicesDestroy(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDcimDevicesDestroyResponse(rsp)
+}
+
 // DcimDevicesPartialUpdateWithBodyWithResponse performs a PATCH /api/dcim/devices/{id}/ (the `DcimDevicesPartialUpdate` operationId) request,
 // with any type of body and a specified content type.
 //
@@ -70150,6 +70258,22 @@ func ParseDcimDevicesCreateResponse(rsp *http.Response) (*DcimDevicesCreateRespo
 		}
 		response.JSON403 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseDcimDevicesDestroyResponse parses an HTTP response from a DcimDevicesDestroyWithResponse call
+func ParseDcimDevicesDestroyResponse(rsp *http.Response) (*DcimDevicesDestroyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DcimDevicesDestroyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
 	}
 
 	return response, nil

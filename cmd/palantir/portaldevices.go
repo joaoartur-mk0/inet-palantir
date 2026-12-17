@@ -70,6 +70,9 @@ type registry struct {
 	// apply grava um plano no NetBox; journal registra no device.
 	apply   func(ctx context.Context, plan model.Plan, mode model.Mode) (model.ApplyResult, error)
 	journal func(ctx context.Context, deviceID int, msg string, mode model.Mode) error
+	// cascade exclui em cascata (nil: exclusão desligada, sem o
+	// provisionamento).
+	cascade *cascader
 }
 
 var _ portal.DeviceManager = (*registry)(nil)
@@ -123,7 +126,7 @@ func deviceRow(r store.PortalDevice) portal.DeviceRow {
 		DeviceInput: portal.DeviceInput{IP: r.MgmtIp.String(), Name: str(r.Name), Platform: str(r.Platform), Model: str(r.Model),
 			Site: str(r.Site), Role: str(r.Role), Profile: str(r.CredentialProfile), Description: str(r.Description), Monitored: r.Monitored},
 		CreatedBy: r.CreatedBy, UpdatedBy: r.UpdatedBy, RetiredBy: str(r.RetiredBy), UpdatedAt: r.UpdatedAt,
-		State: portal.DeviceStatePending,
+		State: portal.DeviceStatePending, Label: deviceLabel(r), Origin: r.Origin,
 	}
 	if r.NetboxID != nil {
 		row.NetBoxID = int(*r.NetboxID)
@@ -640,6 +643,23 @@ func (g *registry) Retire(ctx context.Context, id int64, user string) (string, e
 	}
 	g.log.InfoContext(ctx, "cadastro do portal retirado", "usuario", user, "cadastro", id, "device", label)
 	return out, nil
+}
+
+// Delete exclui o device pelo portal, em cascata com o LibreNMS, o
+// Netdisco e o NetBox (R4, ADR 0010). confirm é o nome do device digitado
+// pelo operador.
+func (g *registry) Delete(ctx context.Context, id int64, confirm, user string) (string, error) {
+	if g.cascade == nil {
+		return "", decisionErr(http.StatusServiceUnavailable, "exclusão indisponível: o serviço subiu sem o provisionamento")
+	}
+	// A cascata não é cancelada se o navegador fechar no meio.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), approvalTimeout)
+	defer cancel()
+	row, err := g.row(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	return g.cascade.Delete(ctx, row, deviceLabel(row), confirm, user)
 }
 
 // newRegistry monta o cadastro de devices do serve.

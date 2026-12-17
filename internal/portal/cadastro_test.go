@@ -2,6 +2,7 @@ package portal
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"testing"
@@ -57,6 +58,11 @@ func (f *fakeDevices) Retire(_ context.Context, _ int64, user string) (string, e
 	return "retirado", nil
 }
 
+func (f *fakeDevices) Delete(_ context.Context, id int64, confirm, user string) (string, error) {
+	f.calls = append(f.calls, fmt.Sprintf("delete %d %s %s", id, confirm, user))
+	return "excluído", nil
+}
+
 func TestCadastroListaParaTodosFormularioSoParaApprover(t *testing.T) {
 	e := newManageEnv(t, true)
 	w := e.do(t, http.MethodGet, "/cadastro", "chefe", nil, nil)
@@ -67,6 +73,7 @@ func TestCadastroListaParaTodosFormularioSoParaApprover(t *testing.T) {
 	assert.Contains(t, body, "&lt;b&gt;SW&lt;/b&gt;", "nome escapado")
 	assert.Contains(t, body, `hx-post="/cadastro"`)
 	assert.Contains(t, body, `hx-post="/cadastro/1/retirar"`)
+	assert.Contains(t, body, `hx-post="/cadastro/3/excluir"`, "retirado ainda pode ser excluído")
 	assert.NotContains(t, body, `hx-post="/cadastro/3/retirar"`, "retirado não tem ação")
 	assert.Contains(t, body, "R7")
 	assert.Contains(t, body, `<option>padrao-huawei</option>`)
@@ -80,7 +87,7 @@ func TestCadastroListaParaTodosFormularioSoParaApprover(t *testing.T) {
 func TestCadastroSoParaApproverComCSRF(t *testing.T) {
 	e := newManageEnv(t, true)
 	form := url.Values{"ip": {"192.0.2.10"}, "perfil": {"padrao-huawei"}}
-	for _, p := range []string{"/cadastro", "/cadastro/1", "/cadastro/1/retirar"} {
+	for _, p := range []string{"/cadastro", "/cadastro/1", "/cadastro/1/retirar", "/cadastro/1/excluir"} {
 		assert.Equal(t, http.StatusForbidden, e.do(t, http.MethodPost, p, "fulano", form, e.csrf("fulano")).Code, "viewer: %s", p)
 		assert.Equal(t, http.StatusForbidden, e.do(t, http.MethodPost, p, "chefe", form, nil).Code, "sem csrf: %s", p)
 	}
@@ -124,4 +131,11 @@ func TestEditarERetirarPeloPortal(t *testing.T) {
 	w = e.do(t, http.MethodPost, "/cadastro/2/retirar", "chefe", url.Values{}, e.csrf("chefe"))
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, []string{"update chefe", "retire chefe"}, e.devices.calls)
+}
+
+func TestR4_ExcluirPeloPortalPedeONome(t *testing.T) {
+	e := newManageEnv(t, true)
+	w := e.do(t, http.MethodPost, "/cadastro/2/excluir", "chefe", url.Values{"confirmar": {"SW-X"}}, e.csrf("chefe"))
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, []string{"delete 2 SW-X chefe"}, e.devices.calls, "o nome digitado vai para a confirmação")
 }

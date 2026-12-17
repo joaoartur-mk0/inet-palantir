@@ -87,7 +87,9 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Lis
 		return err
 	}
 	live := newLiveConfig(cfg, pool, log)
-	jc, err := jobs.NewClient(pool, cfg.Concurrency, log, provisioning(live, pool, clients, creds, log), reconciling(live, pool, clients, log), summarizing(live, pool, log))
+	prov := provisioning(live, pool, clients, creds, log)
+	cascade := newCascader(pool, clients, prov.Service.(liveProvisioner), live, creds, log)
+	jc, err := jobs.NewClient(pool, cfg.Concurrency, log, prov, reconciling(live, pool, clients, cascade, log), summarizing(live, pool, log))
 	if err != nil {
 		_ = ln.Close()
 		return err
@@ -108,7 +110,7 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Lis
 	api.RegisterHealth(router, readinessChecks(pool, schema, clients))
 	api.RegisterWebhook(router, webhookConfig(cfg, jc, log))
 	restart, restartCh := restarter()
-	if err := registerPortal(router, cfg, pool, log, portalDeps{clients: clients, jc: jc, files: files, restart: restart, live: live}); err != nil {
+	if err := registerPortal(router, cfg, pool, log, portalDeps{clients: clients, jc: jc, files: files, restart: restart, live: live, cascade: cascade}); err != nil {
 		_ = ln.Close()
 		return err
 	}

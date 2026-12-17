@@ -1,13 +1,14 @@
 -- name: ListPortalDevices :many
--- Todos os cadastros do portal, ativos primeiro.
-SELECT * FROM portal_devices ORDER BY retired_at IS NOT NULL, mgmt_ip, id;
+-- Todos os cadastros do portal, ativos primeiro; o excluído pelo portal
+-- sai da lista (a linha fica no banco, com quem excluiu).
+SELECT * FROM portal_devices WHERE deleted_at IS NULL ORDER BY retired_at IS NOT NULL, mgmt_ip, id;
 
 -- name: ListActivePortalDevices :many
 -- Os cadastros entregues ao ciclo como a fonte "portal".
 SELECT * FROM portal_devices WHERE retired_at IS NULL AND deleted_at IS NULL ORDER BY mgmt_ip;
 
 -- name: GetPortalDevice :one
-SELECT * FROM portal_devices WHERE id = @id;
+SELECT * FROM portal_devices WHERE id = @id AND deleted_at IS NULL;
 
 -- name: CreatePortalDevice :one
 INSERT INTO portal_devices (mgmt_ip, name, platform, model, site, role, credential_profile, description, monitored, created_by, updated_by)
@@ -71,3 +72,25 @@ SELECT EXISTS (
 UPDATE portal_devices SET name = @name, platform = @platform, model = @model, site = @site, role = @role,
     description = @description, monitored = @monitored, owned_at = now(), updated_by = @user_name, updated_at = now()
 WHERE id = @id AND owned_at IS NULL AND deleted_at IS NULL;
+
+-- name: DeletePortalDevice :one
+-- Exclusão pelo portal (R4, ADR 0010): a linha fica, com quem excluiu; a
+-- cascata tira o device das ferramentas e do NetBox.
+UPDATE portal_devices SET deleted_by = @user_name::text, deleted_at = now(), updated_by = @user_name::text, updated_at = now()
+WHERE id = @id AND deleted_at IS NULL
+RETURNING *;
+
+-- name: ListDeletingPortalDevices :many
+-- Excluídos pelo portal ainda ligados a um device do NetBox: a cascata não
+-- terminou (o device sai do vínculo quando some do NetBox).
+SELECT * FROM portal_devices WHERE deleted_at IS NOT NULL AND netbox_id IS NOT NULL ORDER BY id;
+
+-- name: FinishPortalDeviceDelete :exec
+-- O device do excluído saiu do NetBox: a cascata terminou.
+UPDATE portal_devices SET netbox_id = NULL WHERE id = @id AND deleted_at IS NOT NULL;
+
+-- name: RegistryDeleting :one
+-- O device do NetBox é de um excluído pelo portal com a cascata em curso, e
+-- de nenhum cadastro vivo.
+SELECT (EXISTS (SELECT 1 FROM portal_devices d WHERE d.netbox_id = @netbox_id::integer AND d.deleted_at IS NOT NULL)
+   AND NOT EXISTS (SELECT 1 FROM portal_devices a WHERE a.netbox_id = @netbox_id::integer AND a.deleted_at IS NULL))::boolean AS deleting;

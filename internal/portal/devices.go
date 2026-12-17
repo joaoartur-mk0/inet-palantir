@@ -26,8 +26,13 @@ type DeviceInput struct {
 type DeviceRow struct {
 	ID int64
 	DeviceInput
-	NetBoxID                        int
-	State                           string
+	NetBoxID int
+	State    string
+	// Label é o nome que o operador digita para confirmar a exclusão.
+	Label string
+	// Origin é de onde o cadastro veio: portal, netbox (adotado) ou
+	// descoberto (aprovado da fila de descobertos).
+	Origin                          string
 	CreatedBy, UpdatedBy, RetiredBy string
 	UpdatedAt                       pgtype.Timestamptz
 }
@@ -54,4 +59,8 @@ type DeviceManager interface {
 	// Retire passa o device para decommissioning (nunca apaga, R4) e tira
 	// o cadastro da fonte portal.
 	Retire(ctx context.Context, id int64, user string) (string, error)
+	// Delete exclui o device do cadastro, do NetBox, do LibreNMS e do
+	// Netdisco (R4, ADR 0010). confirm é o nome do device digitado pelo
+	// operador; sem ele igual, nada é feito.
+	Delete(ctx context.Context, id int64, confirm, user string) (string, error)
 }

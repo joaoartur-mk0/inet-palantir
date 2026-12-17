@@ -79,6 +79,23 @@ func TestJournalDoDevice(t *testing.T) {
 	assert.Equal(t, map[string]any{"assigned_object_type": "dcim.device", "assigned_object_id": float64(42), "kind": "warning", "comments": "netdisco ainda não descobriu"}, body)
 }
 
+func TestR4_ExclusaoDoDeviceNoNetBox(t *testing.T) {
+	var reqs []string
+	status := http.StatusNoContent
+	s := newStore(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reqs = append(reqs, r.Method+" "+r.URL.Path)
+		w.WriteHeader(status)
+	}))
+	require.NoError(t, s.DeleteDevice(t.Context(), 42, model.DryRun))
+	assert.Empty(t, reqs, "dry-run não apaga (R2)")
+	require.NoError(t, s.DeleteDevice(t.Context(), 42, model.Apply))
+	assert.Equal(t, []string{"DELETE /api/dcim/devices/42/"}, reqs)
+	status = http.StatusNotFound
+	require.NoError(t, s.DeleteDevice(t.Context(), 42, model.Apply), "já apagado conta como apagado (R3)")
+	status = http.StatusConflict
+	require.Error(t, s.DeleteDevice(t.Context(), 42, model.Apply))
+}
+
 func TestDevicesWithIP(t *testing.T) {
 	var query string
 	s := newStore(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

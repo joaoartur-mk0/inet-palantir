@@ -152,8 +152,60 @@ func (q *Queries) CreateRegistryDevice(ctx context.Context, arg CreateRegistryDe
 	return i, err
 }
 
+const deletePortalDevice = `-- name: DeletePortalDevice :one
+UPDATE portal_devices SET deleted_by = $1::text, deleted_at = now(), updated_by = $1::text, updated_at = now()
+WHERE id = $2 AND deleted_at IS NULL
+RETURNING id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at
+`
+
+type DeletePortalDeviceParams struct {
+	UserName string
+	ID       int64
+}
+
+// Exclusão pelo portal (R4, ADR 0010): a linha fica, com quem excluiu; a
+// cascata tira o device das ferramentas e do NetBox.
+func (q *Queries) DeletePortalDevice(ctx context.Context, arg DeletePortalDeviceParams) (PortalDevice, error) {
+	row := q.db.QueryRow(ctx, deletePortalDevice, arg.UserName, arg.ID)
+	var i PortalDevice
+	err := row.Scan(
+		&i.ID,
+		&i.MgmtIp,
+		&i.Name,
+		&i.Platform,
+		&i.Model,
+		&i.Site,
+		&i.Role,
+		&i.CredentialProfile,
+		&i.Description,
+		&i.NetboxID,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+		&i.RetiredBy,
+		&i.RetiredAt,
+		&i.Monitored,
+		&i.Origin,
+		&i.DeletedBy,
+		&i.DeletedAt,
+		&i.OwnedAt,
+	)
+	return i, err
+}
+
+const finishPortalDeviceDelete = `-- name: FinishPortalDeviceDelete :exec
+UPDATE portal_devices SET netbox_id = NULL WHERE id = $1 AND deleted_at IS NOT NULL
+`
+
+// O device do excluído saiu do NetBox: a cascata terminou.
+func (q *Queries) FinishPortalDeviceDelete(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, finishPortalDeviceDelete, id)
+	return err
+}
+
 const getPortalDevice = `-- name: GetPortalDevice :one
-SELECT id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at FROM portal_devices WHERE id = $1
+SELECT id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at FROM portal_devices WHERE id = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetPortalDevice(ctx context.Context, id int64) (PortalDevice, error) {
@@ -279,6 +331,54 @@ func (q *Queries) ListActivePortalDevices(ctx context.Context) ([]PortalDevice, 
 	return items, nil
 }
 
+const listDeletingPortalDevices = `-- name: ListDeletingPortalDevices :many
+SELECT id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at FROM portal_devices WHERE deleted_at IS NOT NULL AND netbox_id IS NOT NULL ORDER BY id
+`
+
+// Excluídos pelo portal ainda ligados a um device do NetBox: a cascata não
+// terminou (o device sai do vínculo quando some do NetBox).
+func (q *Queries) ListDeletingPortalDevices(ctx context.Context) ([]PortalDevice, error) {
+	rows, err := q.db.Query(ctx, listDeletingPortalDevices)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PortalDevice{}
+	for rows.Next() {
+		var i PortalDevice
+		if err := rows.Scan(
+			&i.ID,
+			&i.MgmtIp,
+			&i.Name,
+			&i.Platform,
+			&i.Model,
+			&i.Site,
+			&i.Role,
+			&i.CredentialProfile,
+			&i.Description,
+			&i.NetboxID,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedBy,
+			&i.UpdatedAt,
+			&i.RetiredBy,
+			&i.RetiredAt,
+			&i.Monitored,
+			&i.Origin,
+			&i.DeletedBy,
+			&i.DeletedAt,
+			&i.OwnedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLinkedPortalDevices = `-- name: ListLinkedPortalDevices :many
 SELECT id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at FROM portal_devices WHERE netbox_id IS NOT NULL AND deleted_at IS NULL ORDER BY id
 `
@@ -327,10 +427,11 @@ func (q *Queries) ListLinkedPortalDevices(ctx context.Context) ([]PortalDevice, 
 }
 
 const listPortalDevices = `-- name: ListPortalDevices :many
-SELECT id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at FROM portal_devices ORDER BY retired_at IS NOT NULL, mgmt_ip, id
+SELECT id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at FROM portal_devices WHERE deleted_at IS NULL ORDER BY retired_at IS NOT NULL, mgmt_ip, id
 `
 
-// Todos os cadastros do portal, ativos primeiro.
+// Todos os cadastros do portal, ativos primeiro; o excluído pelo portal
+// sai da lista (a linha fica no banco, com quem excluiu).
 func (q *Queries) ListPortalDevices(ctx context.Context) ([]PortalDevice, error) {
 	rows, err := q.db.Query(ctx, listPortalDevices)
 	if err != nil {
@@ -371,6 +472,20 @@ func (q *Queries) ListPortalDevices(ctx context.Context) ([]PortalDevice, error)
 		return nil, err
 	}
 	return items, nil
+}
+
+const registryDeleting = `-- name: RegistryDeleting :one
+SELECT (EXISTS (SELECT 1 FROM portal_devices d WHERE d.netbox_id = $1::integer AND d.deleted_at IS NOT NULL)
+   AND NOT EXISTS (SELECT 1 FROM portal_devices a WHERE a.netbox_id = $1::integer AND a.deleted_at IS NULL))::boolean AS deleting
+`
+
+// O device do NetBox é de um excluído pelo portal com a cascata em curso, e
+// de nenhum cadastro vivo.
+func (q *Queries) RegistryDeleting(ctx context.Context, netboxID int32) (bool, error) {
+	row := q.db.QueryRow(ctx, registryDeleting, netboxID)
+	var deleting bool
+	err := row.Scan(&deleting)
+	return deleting, err
 }
 
 const registryHasDevice = `-- name: RegistryHasDevice :one

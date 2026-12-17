@@ -61,6 +61,14 @@ func syncRegistry(ctx context.Context, db importStore, nb *model.Intended, log *
 	if err != nil {
 		return out, fmt.Errorf("ler os cadastros ativos: %w", err)
 	}
+	deleting, err := db.ListDeletingPortalDevices(ctx)
+	if err != nil {
+		return out, fmt.Errorf("ler as exclusões em curso: %w", err)
+	}
+	leaving := make(map[int]bool, len(deleting))
+	for _, r := range deleting {
+		leaving[int(*r.NetboxID)] = true
+	}
 	inNetBox := make(map[int]*model.Device, len(nb.Devices))
 	for i := range nb.Devices {
 		if id := nb.Devices[i].IDs.NetBox; id > 0 {
@@ -111,7 +119,9 @@ func syncRegistry(ctx context.Context, db importStore, nb *model.Intended, log *
 	}
 	slices.Sort(ids)
 	for _, id := range ids {
-		if _, ok := byNetBox[id]; ok {
+		if _, ok := byNetBox[id]; ok || leaving[id] {
+			// Ligado, ou excluído pelo portal com a cascata em curso: não
+			// volta ao cadastro (R4).
 			continue
 		}
 		d := inNetBox[id]
@@ -248,4 +258,12 @@ func (g registryGuard) Registered(ctx context.Context, netboxID int, ip netip.Ad
 		return false, nil
 	}
 	return g.q.RegistryHasDevice(ctx, p)
+}
+
+func (g registryGuard) Deleting(ctx context.Context, netboxID int) (bool, error) {
+	id, err := int32Of(netboxID)
+	if err != nil {
+		return false, nil
+	}
+	return g.q.RegistryDeleting(ctx, id)
 }

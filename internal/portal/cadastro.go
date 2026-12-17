@@ -39,6 +39,9 @@ func (h *Handler) registerCadastro(g *gin.RouterGroup) {
 	a.POST("/cadastro/:id", m.requireCSRF(false), h.cadastroAction(func(ctx context.Context, id int64, user string, c *gin.Context) (string, error) {
 		return h.Devices.Update(ctx, id, deviceInput(c), user)
 	}, true))
+	a.POST("/cadastro/:id/excluir", m.requireCSRF(false), h.cadastroAction(func(ctx context.Context, id int64, user string, c *gin.Context) (string, error) {
+		return h.Devices.Delete(ctx, id, c.PostForm("confirmar"), user)
+	}, true))
 	a.POST("/cadastro/:id/retirar", m.requireCSRF(false), h.cadastroAction(func(ctx context.Context, id int64, user string, _ *gin.Context) (string, error) {
 		return h.Devices.Retire(ctx, id, user)
 	}, true))

@@ -1643,9 +1643,12 @@ func TestR2_RecadastroEmDryRunNaoGrava(t *testing.T) {
 
 // fakeRegistry diz quais devices do NetBox (ou IPs) continuam no cadastro.
 type fakeRegistry struct {
-	ids map[int]bool
-	ips map[netip.Addr]bool
+	ids      map[int]bool
+	ips      map[netip.Addr]bool
+	deleting map[int]bool
 }
+
+func (f fakeRegistry) Deleting(_ context.Context, id int) (bool, error) { return f.deleting[id], nil }
 
 func (f fakeRegistry) Registered(_ context.Context, id int, ip netip.Addr) (bool, error) {
 	return f.ids[id] || f.ips[ip], nil
@@ -1680,4 +1683,45 @@ func TestR8_ApagadoForaDoPortalVolta(t *testing.T) {
 	out, err = svc.Provision(t.Context(), 42, nil)
 	require.NoError(t, err)
 	assert.True(t, out.ScheduleRemoval)
+}
+
+func TestR4_ExclusaoPeloPortalTiraDasFerramentasNaHora(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	require.NotEmpty(t, w.libre)
+	require.NotEmpty(t, w.nd)
+
+	// Excluído pelo portal, ainda no NetBox: não volta a ser provisionado.
+	svc.Registry = fakeRegistry{deleting: map[int]bool{42: true}}
+	w.calls = nil
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Empty(t, w.calls, "a cascata o tira; o provisionamento não mexe")
+
+	// A cascata tira na hora, sem carência (R8).
+	require.NoError(t, svc.Purge(t.Context(), 42, &Deleted{Name: "SW-TESTE-01", PrimaryIP: netip.MustParseAddr("192.0.2.10")}))
+	assert.Empty(t, w.libre, "fora do LibreNMS")
+	for ip, known := range w.nd {
+		assert.False(t, known, "fora do Netdisco: %s", ip)
+	}
+	// De novo: nada a tirar, nada quebra (R3).
+	w.calls = nil
+	require.NoError(t, svc.Purge(t.Context(), 42, &Deleted{Name: "SW-TESTE-01", PrimaryIP: netip.MustParseAddr("192.0.2.10")}))
+}
+
+func TestR2_ExclusaoPeloPortalEmDryRunNaoGrava(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	_, err := w.service().Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	libre, nd := len(w.libre), len(w.nd)
+
+	w.mode = model.DryRun
+	svc := w.service()
+	require.NoError(t, svc.Purge(t.Context(), 42, nil))
+	assert.Len(t, w.libre, libre, "dry-run não remove (R2)")
+	assert.Len(t, w.nd, nd)
 }

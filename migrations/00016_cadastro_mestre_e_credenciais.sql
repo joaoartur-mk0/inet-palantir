@@ -31,6 +31,10 @@ ALTER TABLE portal_devices
     ADD COLUMN owned_at timestamptz,
     ALTER COLUMN credential_profile DROP NOT NULL;
 
+-- O IP de um cadastro excluído pelo portal fica livre para outro cadastro.
+DROP INDEX portal_devices_ip_ativo;
+CREATE UNIQUE INDEX portal_devices_ip_ativo ON portal_devices (mgmt_ip) WHERE retired_at IS NULL AND deleted_at IS NULL;
+
 CREATE TABLE device_credentials (
     device_id  bigint      NOT NULL REFERENCES portal_devices (id) ON DELETE CASCADE,
     kind       text        NOT NULL CHECK (kind IN ('snmp', 'ssh', 'telnet', 'routeros')),
@@ -48,6 +52,9 @@ CREATE TABLE device_credentials (
 
 -- +goose Down
 DROP TABLE device_credentials;
+DROP INDEX portal_devices_ip_ativo;
+DELETE FROM portal_devices WHERE deleted_at IS NOT NULL;
+CREATE UNIQUE INDEX portal_devices_ip_ativo ON portal_devices (mgmt_ip) WHERE retired_at IS NULL;
 UPDATE portal_devices SET credential_profile = '' WHERE credential_profile IS NULL;
 ALTER TABLE portal_devices
     ALTER COLUMN credential_profile SET NOT NULL,

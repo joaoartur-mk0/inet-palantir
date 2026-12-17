@@ -39,6 +39,9 @@ type Querier interface {
 	// Retenção: fica com as @keep execuções mais recentes de cada gatilho e com
 	// as que guardam as linhas de outra (rows_from); as linhas vão junto.
 	DeleteOldImportRuns(ctx context.Context, keep int32) (int64, error)
+	// Exclusão pelo portal (R4, ADR 0010): a linha fica, com quem excluiu; a
+	// cascata tira o device das ferramentas e do NetBox.
+	DeletePortalDevice(ctx context.Context, arg DeletePortalDeviceParams) (PortalDevice, error)
 	DeleteSecret(ctx context.Context, name string) error
 	// Vínculos de devices cujo nome (chave canônica) contém o trecho.
 	DeviceIDMapsByName(ctx context.Context, name string) ([]IDMap, error)
@@ -64,6 +67,8 @@ type Querier interface {
 	// Findings de VLAN abertos de uma VLAN (M6.2, detail.vlan), os mais graves
 	// primeiro.
 	FindingsByVLAN(ctx context.Context, vlan string) ([]Finding, error)
+	// O device do excluído saiu do NetBox: a cascata terminou.
+	FinishPortalDeviceDelete(ctx context.Context, id int64) error
 	// A credencial de um tipo do device do cadastro ligado ao device do NetBox
 	// (provisionamento, M4.14). Vazia: o device não está no cadastro ou não tem
 	// esse tipo.
@@ -118,6 +123,9 @@ type Querier interface {
 	ListActivePortalDevices(ctx context.Context) ([]PortalDevice, error)
 	// Todas as credenciais cifradas, para o provisionamento e a rotação da chave.
 	ListAllDeviceCredentials(ctx context.Context) ([]DeviceCredential, error)
+	// Excluídos pelo portal ainda ligados a um device do NetBox: a cascata não
+	// terminou (o device sai do vínculo quando some do NetBox).
+	ListDeletingPortalDevices(ctx context.Context) ([]PortalDevice, error)
 	// As credenciais cifradas de um device (M4.13); só quem tem a chave mestra
 	// as abre.
 	ListDeviceCredentials(ctx context.Context, deviceID int64) ([]DeviceCredential, error)
@@ -138,7 +146,8 @@ type Querier interface {
 	ListOpenFindings(ctx context.Context, maxItems int32) ([]Finding, error)
 	// Pendências por status (vazio: todas), as vistas mais recentemente primeiro.
 	ListPendingItems(ctx context.Context, arg ListPendingItemsParams) ([]PendingItem, error)
-	// Todos os cadastros do portal, ativos primeiro.
+	// Todos os cadastros do portal, ativos primeiro; o excluído pelo portal
+	// sai da lista (a linha fica no banco, com quem excluiu).
 	ListPortalDevices(ctx context.Context) ([]PortalDevice, error)
 	// As últimas trocas de segredos, mais recentes primeiro (sem valores).
 	ListSecretHistory(ctx context.Context, maxRows int32) ([]SecretsHistory, error)
@@ -177,6 +186,9 @@ type Querier interface {
 	ProvisioningLogByDevice(ctx context.Context, arg ProvisioningLogByDeviceParams) ([]ProvisioningLog, error)
 	// Tira as linhas de conexões que não estão mais na lista acompanhada.
 	PruneLinkAbsences(ctx context.Context, keep []string) (int64, error)
+	// O device do NetBox é de um excluído pelo portal com a cascata em curso, e
+	// de nenhum cadastro vivo.
+	RegistryDeleting(ctx context.Context, netboxID int32) (bool, error)
 	// Um cadastro ativo (não excluído pelo portal nem saindo) com o device do
 	// NetBox ou o IP: o device excluído do NetBox fora do portal (R8).
 	RegistryHasDevice(ctx context.Context, arg RegistryHasDeviceParams) (bool, error)

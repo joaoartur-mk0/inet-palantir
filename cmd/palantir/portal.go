@@ -82,6 +82,8 @@ type portalDeps struct {
 	// live é a configuração que acompanha o banco (M4.10); nil usa a da
 	// subida.
 	live *liveConfig
+	// cascade é a exclusão em cascata pelo portal (nil: desligada).
+	cascade *cascader
 }
 
 // registerPortal liga páginas, API interna e gerência ao roteador, atrás
@@ -138,6 +140,7 @@ func registerPortal(router *gin.Engine, cfg *config.Config, pool *pgxpool.Pool, 
 	}
 	reg := newRegistry(cfg, db, d.clients.netbox, register, log)
 	reg.modeFn = d.live.approveMode
+	reg.cascade = d.cascade
 	h.Devices = reg
 	h.Register(router.Group("/", api.Authenticate(portalAuth(cfg, log))))
 	return nil

@@ -88,6 +88,18 @@ func (f *fakeDB) CreateRegistryDevice(_ context.Context, a store.CreateRegistryD
 	return r, nil
 }
 
+func (f *fakeDB) ListDeletingPortalDevices(context.Context) ([]store.PortalDevice, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []store.PortalDevice
+	for _, r := range f.portal {
+		if r.DeletedAt.Valid && r.NetboxID != nil {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeDB) SetPortalDeviceBaseline(_ context.Context, a store.SetPortalDeviceBaselineParams) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

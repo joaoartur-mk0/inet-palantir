@@ -45,6 +45,11 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   NetBox como ponto de partida uma vez (`owned_at`), e o observado deixa de
   trocar platform, modelo e IP primário desses devices. O snapshot do
   NetBox passa a ler a descrição do device.
+- Exclusão de device pelo portal, em cascata (M4.16, ADR 0010, R4): com o
+  nome do device digitado, o Palantir o tira na hora do LibreNMS e do
+  Netdisco e depois o apaga do NetBox (a única exclusão que ele faz), com
+  as credenciais; o que falhar o reconcile termina, e enquanto isso o
+  device não volta a ser provisionado nem adotado.
 - Credencial SNMP trocada no cadastro recadastra o device no LibreNMS
   (remove e cadastra de novo com a nova, só quando o valor muda de fato).
 
