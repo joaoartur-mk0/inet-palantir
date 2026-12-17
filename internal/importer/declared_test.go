@@ -72,3 +72,26 @@ func TestDeclaradoGaranteATagMonitorar(t *testing.T) {
 	assert.Equal(t, model.TagMonitor, tag[model.FieldName].To)
 	assert.Empty(t, changesOf(Build(view, nb, testRules(t)), model.KindTag, model.TagMonitor), "sem cadastro, nada muda")
 }
+
+func TestR0_DescobertoNaoCriaSozinho(t *testing.T) {
+	view, nb := scenario()
+	ip := netip.MustParseAddr("203.0.113.9") // DEV-99: só as ferramentas veem
+	res := BuildWith(view, nb, testRules(t), Options{RequireDeclared: true})
+
+	assert.Empty(t, changesOf(res, model.KindDevice, "DEV-99"), "fora do cadastro nada é criado")
+	i := slices.IndexFunc(res.Unresolved, func(u Unresolved) bool { return u.Kind == UnresolvedDiscovered && u.Key == "DEV-99" })
+	require.GreaterOrEqual(t, i, 0, "vira pendência para aprovação no portal")
+	assert.Equal(t, ip.String(), res.Unresolved[i].Attrs["ip"])
+	assert.Equal(t, model.PlatformHuaweiVRP, res.Unresolved[i].Attrs["platform"])
+	assert.False(t, hasUnresolved(res, UnresolvedNoSite, "DEV-99"), "sem cadastro, nem chega a pedir site")
+
+	// Declarado no cadastro: criado como antes.
+	res = BuildWith(view, nb, testRules(t), Options{RequireDeclared: true,
+		Declared: map[netip.Addr]Declared{ip: {Site: "pop-norte", Role: "sw", By: "chefe"}}})
+	assert.NotEmpty(t, changesOf(res, model.KindDevice, "DEV-99"))
+	assert.False(t, hasUnresolved(res, UnresolvedDiscovered, "DEV-99"))
+
+	// Device que já existe no NetBox (casa pelo IP) não é descoberto: segue
+	// atualizado pelo observado.
+	assert.False(t, hasUnresolved(res, UnresolvedDiscovered, "dev-06"))
+}

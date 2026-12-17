@@ -125,6 +125,7 @@ Só approver, com o token CSRF. Toda decisão grava quem decidiu e quando (`deci
 | Pendência | Ações |
 | --- | --- |
 | `import_sem_site`, `import_sem_role` (device novo) | **Aprovar** e **Exceção** |
+| `import_device_descoberto` (device que só o LibreNMS ou o Netdisco veem, fora do cadastro; ADR 0010) | **Aprovar** (site e role opcionais: sem eles valem as regras) e **Exceção**. Em apply, a aprovação põe o device no cadastro do Palantir (origem `descoberto`, Monitorar ligado) com o IP, a platform e o modelo vistos, e roda o ciclo dele: o NetBox o cria e o provisionamento leva o que falta às ferramentas. Se o NetBox ainda não puder criá-lo (sem site, por exemplo), ele fica no cadastro e o próximo ciclo tenta. Em dry-run, nada é gravado |
 | `provision_failed` | **Tentar de novo** e **Exceção** |
 | Qualquer outra aberta (cabo divergente, vizinho desconhecido, porta do vizinho inexistente, duplicado, site ou role inexistente, IP sem interface, IP em outro objeto, device bloqueado pela R7, órfão no LibreNMS, falha de remoção ou desativação) | **Exceção**: a correção é feita no NetBox e o reconcile fecha a pendência |
 | Exceção | **Reabrir** |

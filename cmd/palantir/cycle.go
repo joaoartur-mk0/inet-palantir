@@ -208,7 +208,10 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 		}
 		overrides[k] = o
 	}
-	res := importer.BuildWith(view, nb, &cfg.Import, importer.Options{Partial: !scope.All(), Overrides: overrides, Declared: declared})
+	// Só device do cadastro é criado (R0, ADR 0010): o que só as
+	// ferramentas veem vira import_device_descoberto, para aprovação.
+	res := importer.BuildWith(view, nb, &cfg.Import, importer.Options{Partial: !scope.All(), Overrides: overrides, Declared: declared,
+		RequireDeclared: true})
 
 	// Só uma leitura completa (todas as fontes, sem --device) pode fechar
 	// pendências e findings que sumiram, e contar ausência de conexões. A

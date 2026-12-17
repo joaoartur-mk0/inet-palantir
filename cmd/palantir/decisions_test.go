@@ -16,12 +16,19 @@ import (
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/portal"
 	"github.com/joaoartur-mk0/inet-palantir/internal/provision"
+	portalsrc "github.com/joaoartur-mk0/inet-palantir/internal/sources/portal"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 )
 
 type fakeDecisionDB struct {
-	items     map[int64]*store.PendingItem
-	overrides []store.UpsertImportOverrideParams
+	items      map[int64]*store.PendingItem
+	overrides  []store.UpsertImportOverrideParams
+	registered []store.CreateRegistryDeviceParams
+}
+
+func (f *fakeDecisionDB) CreateRegistryDevice(_ context.Context, a store.CreateRegistryDeviceParams) (store.PortalDevice, error) {
+	f.registered = append(f.registered, a)
+	return store.PortalDevice{ID: int64(len(f.registered)), MgmtIp: a.MgmtIp, Name: a.Name, Origin: a.Origin}, nil
 }
 
 func (f *fakeDecisionDB) GetPendingItem(_ context.Context, id int64) (store.PendingItem, error) {
@@ -88,6 +95,8 @@ type decisionEnv struct {
 	busy    bool
 	ipIssue bool
 	before  func()
+	// extra: cadastros passados ao ciclo (aprovação de descoberto em dry-run).
+	extra []portalsrc.Device
 }
 
 func newDecisionEnv(t *testing.T, mode model.Mode) *decisionEnv {
@@ -104,7 +113,8 @@ func newDecisionEnv(t *testing.T, mode model.Mode) *decisionEnv {
 		catalog: func(context.Context) ([]model.CatalogItem, []model.CatalogItem, error) {
 			return []model.CatalogItem{{Slug: "pop-centro", Name: "POP-CENTRO"}}, []model.CatalogItem{{Slug: "switch", Name: "Switch"}}, nil
 		},
-		cycle: func(_ context.Context, device string, ov map[string]importer.Override, m model.Mode) (*cycleResult, error) {
+		cycle: func(_ context.Context, device string, ov map[string]importer.Override, extra []portalsrc.Device, m model.Mode) (*cycleResult, error) {
+			e.extra = append(e.extra, extra...)
 			if e.before != nil {
 				e.before()
 			}
@@ -212,8 +222,8 @@ func TestR4_AprovacaoNaoApaga(t *testing.T) {
 	e := newDecisionEnv(t, model.Apply)
 	var planned []model.Change
 	inner := e.d.cycle
-	e.d.cycle = func(ctx context.Context, device string, ov map[string]importer.Override, m model.Mode) (*cycleResult, error) {
-		r, err := inner(ctx, device, ov, m)
+	e.d.cycle = func(ctx context.Context, device string, ov map[string]importer.Override, extra []portalsrc.Device, m model.Mode) (*cycleResult, error) {
+		r, err := inner(ctx, device, ov, extra, m)
 		planned = append(planned, r.res.Plan.Changes...)
 		return r, err
 	}
@@ -301,4 +311,50 @@ func TestAprovacaoConcorrenteResponde409(t *testing.T) {
 	require.ErrorAs(t, err, &de)
 	assert.Contains(t, de.Msg, "já foi decidida (applied) por outro")
 	assert.Empty(t, e.journals)
+}
+
+func discoveredItem(e *decisionEnv) {
+	e.db.items[10] = &store.PendingItem{ID: 10, Kind: importer.UnresolvedDiscovered, ObjectKey: "SW-NOVO-01", Status: "open",
+		ObservedValue: []byte(`{"detalhe":"visto por librenms","ip":"192.0.2.50","platform":"huawei-vrp","modelo":"S5735"}`)}
+}
+
+func TestAprovarDescobertoCadastraNoPalantirENoNetBox(t *testing.T) {
+	e := newDecisionEnv(t, model.Apply)
+	e.created = true
+	discoveredItem(e)
+	msg, err := e.d.Approve(t.Context(), 10, "chefe", "pop-centro", "switch")
+	require.NoError(t, err)
+	assert.Contains(t, msg, "criado no NetBox (id 900)")
+	require.Len(t, e.db.registered, 1, "vira device legítimo do cadastro (R0)")
+	reg := e.db.registered[0]
+	assert.Equal(t, "192.0.2.50", reg.MgmtIp.String())
+	assert.Equal(t, originDiscovered, reg.Origin)
+	assert.Equal(t, "huawei-vrp", *reg.Platform)
+	assert.True(t, reg.Monitored)
+	assert.Empty(t, e.extra, "em apply o ciclo lê o cadastro do banco")
+	assert.Equal(t, "applied", e.db.items[10].Status)
+}
+
+func TestAprovarDescobertoSemCriarNoNetBoxFicaNoCadastro(t *testing.T) {
+	e := newDecisionEnv(t, model.Apply)
+	discoveredItem(e)
+	// Sem role: o ciclo não cria; o cadastro fica e o próximo ciclo tenta.
+	msg, err := e.d.Approve(t.Context(), 10, "chefe", "pop-centro", "")
+	require.NoError(t, err)
+	assert.Contains(t, msg, "cadastrado no Palantir (cadastro #1)")
+	assert.Contains(t, msg, "nenhuma regra de import.roles casa")
+	require.Len(t, e.db.registered, 1)
+	assert.Equal(t, "applied", e.db.items[10].Status)
+}
+
+func TestR2_AprovarDescobertoEmDryRunNaoCadastra(t *testing.T) {
+	e := newDecisionEnv(t, model.DryRun)
+	discoveredItem(e)
+	msg, err := e.d.Approve(t.Context(), 10, "chefe", "pop-centro", "switch")
+	require.NoError(t, err)
+	assert.Contains(t, msg, "dry-run")
+	assert.Empty(t, e.db.registered, "dry-run não grava o cadastro")
+	require.Len(t, e.extra, 1, "o ciclo recebe o cadastro só em memória")
+	assert.Equal(t, "192.0.2.50", e.extra[0].IP.String())
+	assert.Equal(t, "open", e.db.items[10].Status)
 }

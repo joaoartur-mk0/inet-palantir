@@ -23,7 +23,7 @@ const choicesTimeout = 30 * time.Second
 
 // Kinds com ação além da exceção (M4.3).
 func approvable(kind string) bool {
-	return slices.Contains([]string{importer.UnresolvedNoSite, importer.UnresolvedNoRole}, kind)
+	return slices.Contains([]string{importer.UnresolvedNoSite, importer.UnresolvedNoRole, importer.UnresolvedDiscovered}, kind)
 }
 
 func retryable(kind string) bool { return kind == provision.PendingFailed }

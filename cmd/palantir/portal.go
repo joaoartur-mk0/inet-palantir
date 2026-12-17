@@ -124,10 +124,10 @@ func registerPortal(router *gin.Engine, cfg *config.Config, pool *pgxpool.Pool, 
 		return fmt.Errorf("portal: %w", err)
 	}
 	db := pgImportStore{Queries: store.New(pool), pool: pool}
-	approve := func(ctx context.Context, device string, ov map[string]importer.Override, mode model.Mode) (*cycleResult, error) {
+	approve := func(ctx context.Context, device string, ov map[string]importer.Override, extra []portalsrc.Device, mode model.Mode) (*cycleResult, error) {
 		return importCycle(ctx, d.live.Current(), log.With("component", "aprovacao", "mode", string(mode)), d.clients, db, cycleOpts{
 			mode: mode, devices: []string{device}, startedAt: time.Now(), trigger: triggerApproval,
-			skipCSV: true, waitLock: approvalLockWait, overrides: ov})
+			skipCSV: true, waitLock: approvalLockWait, overrides: ov, portalExtra: extra})
 	}
 	h.Enqueue = d.jc.EnqueueProvision
 	h.Decider = newDecisions(d.live.approveMode, db, d.clients.netbox, approve, d.jc.EnqueueProvision, log)

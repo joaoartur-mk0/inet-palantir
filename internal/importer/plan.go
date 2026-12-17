@@ -52,6 +52,10 @@ const (
 	// silêncio (R9).
 	UnresolvedUnknownNeighbor = "import_vizinho_desconhecido"
 	UnresolvedNeighborPort    = "import_porta_do_vizinho_inexistente"
+	// Device que só as ferramentas veem, fora do cadastro do Palantir (ADR
+	// 0010): não é criado sozinho; vira device legítimo pela aprovação no
+	// portal (R0).
+	UnresolvedDiscovered = "import_device_descoberto"
 )
 
 // MgmtInterface é a interface virtual que recebe o IP de gerência quando
@@ -83,6 +87,9 @@ type Unresolved struct {
 	Kind   string
 	Key    string
 	Detail string
+	// Attrs são dados do objeto para quem decide (ip, platform, modelo,
+	// origem do device descoberto); vão para o detalhe da pendência.
+	Attrs map[string]string `json:",omitempty"`
 }
 
 // Result é o plano de uma importação.
@@ -145,6 +152,9 @@ type Options struct {
 	Overrides map[string]Override
 	// Declared por IP de gerência: os cadastros do portal.
 	Declared map[netip.Addr]Declared
+	// RequireDeclared: só cria device declarado no cadastro (ADR 0010); o
+	// que só as ferramentas veem vira UnresolvedDiscovered.
+	RequireDeclared bool
 }
 
 // BuildWith é o Build com opções.
@@ -157,6 +167,7 @@ func BuildWith(view *model.View, nb *model.Intended, rules *config.Import, opts 
 	p := newPlanner(&v, nb, rules)
 	p.overrides = opts.Overrides
 	p.declared = opts.Declared
+	p.requireDeclared = opts.RequireDeclared
 	partial := opts.Partial
 	p.partial = partial
 	p.tags()
@@ -183,6 +194,8 @@ type planner struct {
 	// overrides: escolhas do portal para devices novos (M4.3).
 	overrides map[string]Override
 	declared  map[netip.Addr]Declared
+	// requireDeclared: device novo só se declarado (ADR 0010).
+	requireDeclared bool
 	// partial: importação limitada a alguns devices (BuildPartial).
 	partial bool
 
@@ -645,6 +658,10 @@ func (p *planner) keep(sheet, object, field, value, viewKind, viewKey, divField 
 
 func (p *planner) createDevice(d *model.Device) {
 	key := normalize.DeviceKey(d.Name)
+	if _, ok := p.declared[d.MgmtIP]; p.requireDeclared && (!ok || !d.MgmtIP.IsValid()) {
+		p.discovered(d)
+		return
+	}
 	site, siteRule, okSite := p.rules.SiteFor(key, d.MgmtIP)
 	role, roleRule, okRole := p.rules.RoleFor(key, d.Platform, d.Model)
 	// O cadastro do portal vale antes das regras; a escolha de um approver
@@ -740,6 +757,32 @@ func (p *planner) createDevice(d *model.Device) {
 	if d.MgmtIP.IsValid() {
 		p.wantPrimary(d, name, "")
 	}
+}
+
+// discovered registra o device que só as ferramentas veem e que não está
+// no cadastro: nada é criado (R0, ADR 0010); a pendência leva o que o
+// portal precisa para a aprovação o cadastrar.
+func (p *planner) discovered(d *model.Device) {
+	var seen []string
+	for _, o := range d.FieldOrigins {
+		seen = append(seen, string(o))
+	}
+	if d.IDs.LibreNMS != 0 {
+		seen = append(seen, string(model.OriginLibreNMS))
+	}
+	if d.IDs.NetdiscoIP.IsValid() {
+		seen = append(seen, string(model.OriginNetdisco))
+	}
+	if d.Origin != "" {
+		seen = append(seen, string(d.Origin))
+	}
+	slices.Sort(seen)
+	seen = slices.Compact(seen)
+	detail := fmt.Sprintf("visto por %s com o IP %s e fora do cadastro do Palantir: aprove no portal para cadastrar", cmp.Or(strings.Join(seen, ", "), "uma fonte"), cmp.Or(addrStr(d.MgmtIP), "(sem IP de gerência)"))
+	u := Unresolved{Kind: UnresolvedDiscovered, Key: d.Name, Detail: detail,
+		Attrs: map[string]string{"ip": addrStr(d.MgmtIP), "platform": d.Platform, "modelo": d.Model, "origem": strings.Join(seen, ",")}}
+	p.res.Unresolved = append(p.res.Unresolved, u)
+	p.res.Rows = append(p.res.Rows, Row{Sheet: SheetUnresolved, Object: d.Name, Field: u.Kind, Chosen: detail, Action: ActionUnresolved})
 }
 
 // wantPrimary agenda o IP de gerência como primário do device. O IP

@@ -16,6 +16,9 @@ type Querier interface {
 	AcquireMigrationLock(ctx context.Context, key int64) error
 	// Conexões vistas de novo, ou que não existem mais no NetBox, saem.
 	ClearLinkAbsences(ctx context.Context, keys []string) (int64, error)
+	// O device do NetBox sumiu sem a exclusão pelo portal: o cadastro volta a
+	// ser declarado e o ciclo o recria (R8, ADR 0010).
+	ClearPortalDeviceNetBoxID(ctx context.Context, id int64) error
 	ClearPortalDeviceProfile(ctx context.Context, id int64) error
 	CountDeviceInventory(ctx context.Context) ([]CountDeviceInventoryRow, error)
 	// Discovers com sucesso (apply) do device no Netdisco desde o fim do último
@@ -25,6 +28,10 @@ type Querier interface {
 	// Pedidos de remoção (marco removed) desde o último decommission do device.
 	CountRemovedSinceExit(ctx context.Context, arg CountRemovedSinceExitParams) (int64, error)
 	CreatePortalDevice(ctx context.Context, arg CreatePortalDeviceParams) (PortalDevice, error)
+	// Cadastro que não nasce no formulário (ADR 0010): device aprovado da fila
+	// de descobertos (origin descoberto) ou adotado do NetBox (origin netbox,
+	// já com o netbox_id).
+	CreateRegistryDevice(ctx context.Context, arg CreateRegistryDeviceParams) (PortalDevice, error)
 	DeleteDeviceCredential(ctx context.Context, arg DeleteDeviceCredentialParams) (int64, error)
 	DeleteDeviceCredentials(ctx context.Context, deviceID int64) (int64, error)
 	// Retenção: fica com as @keep execuções mais recentes de cada gatilho e com
@@ -67,6 +74,8 @@ type Querier interface {
 	GetImportRun(ctx context.Context, id int64) (ImportRun, error)
 	GetPendingItem(ctx context.Context, id int64) (PendingItem, error)
 	GetPortalDevice(ctx context.Context, id int64) (PortalDevice, error)
+	// O cadastro (não excluído) do device do NetBox.
+	GetPortalDeviceByNetBoxID(ctx context.Context, netboxID *int32) ([]PortalDevice, error)
 	GetVLANPath(ctx context.Context, vlanID int32) (GetVLANPathRow, error)
 	// Vale a linha mais recente de cada versão: o provider do goose apaga a linha
 	// ao reverter, mas a API antiga registra a reversão com is_applied = false.
@@ -120,6 +129,8 @@ type Querier interface {
 	ListImportRows(ctx context.Context, runID int64) ([]ImportRow, error)
 	// As execuções mais recentes primeiro.
 	ListImportRuns(ctx context.Context, maxRuns int32) ([]ImportRun, error)
+	// Cadastros ativos ou saindo, ligados a um device do NetBox.
+	ListLinkedPortalDevices(ctx context.Context) ([]PortalDevice, error)
 	// Os mais graves primeiro: os findings de VLAN, regravados a cada ciclo, não
 	// empurram um collect_failed para fora do limite.
 	ListOpenFindings(ctx context.Context, maxItems int32) ([]Finding, error)

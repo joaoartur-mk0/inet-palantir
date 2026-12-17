@@ -29,3 +29,26 @@ UPDATE portal_devices SET netbox_id = @netbox_id WHERE id = @id;
 UPDATE portal_devices SET retired_by = @user_name, retired_at = now()
 WHERE id = @id AND retired_at IS NULL
 RETURNING *;
+
+-- name: CreateRegistryDevice :one
+-- Cadastro que não nasce no formulário (ADR 0010): device aprovado da fila
+-- de descobertos (origin descoberto) ou adotado do NetBox (origin netbox,
+-- já com o netbox_id).
+INSERT INTO portal_devices (mgmt_ip, name, platform, model, site, role, description, monitored, origin, netbox_id,
+    credential_profile, created_by, updated_by)
+VALUES (@mgmt_ip, @name, @platform, @model, @site, @role, @description, @monitored, @origin, @netbox_id,
+    @credential_profile, @user_name, @user_name)
+RETURNING *;
+
+-- name: ClearPortalDeviceNetBoxID :exec
+-- O device do NetBox sumiu sem a exclusão pelo portal: o cadastro volta a
+-- ser declarado e o ciclo o recria (R8, ADR 0010).
+UPDATE portal_devices SET netbox_id = NULL WHERE id = @id AND deleted_at IS NULL;
+
+-- name: ListLinkedPortalDevices :many
+-- Cadastros ativos ou saindo, ligados a um device do NetBox.
+SELECT * FROM portal_devices WHERE netbox_id IS NOT NULL AND deleted_at IS NULL ORDER BY id;
+
+-- name: GetPortalDeviceByNetBoxID :many
+-- O cadastro (não excluído) do device do NetBox.
+SELECT * FROM portal_devices WHERE netbox_id = @netbox_id AND deleted_at IS NULL;

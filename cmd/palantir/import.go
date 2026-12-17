@@ -353,7 +353,13 @@ func persist(ctx context.Context, db importStore, log *slog.Logger, view *model.
 
 	seen := make([]string, 0, len(res.Unresolved))
 	for _, u := range res.Unresolved {
-		detail, _ := json.Marshal(map[string]string{"detalhe": u.Detail})
+		fields := map[string]string{"detalhe": u.Detail}
+		for k, v := range u.Attrs {
+			if v != "" {
+				fields[k] = v
+			}
+		}
+		detail, _ := json.Marshal(fields)
 		if err := db.UpsertPendingItem(ctx, store.UpsertPendingItemParams{Kind: u.Kind, ObjectKey: u.Key, ObservedValue: detail, Source: "import"}); err != nil {
 			errs = append(errs, fmt.Errorf("pendência %s %s: %w", u.Kind, u.Key, err))
 		}
