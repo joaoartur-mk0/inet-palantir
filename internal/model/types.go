@@ -278,6 +278,17 @@ type Observation struct {
 	Origins    []VLANOrigin `json:"origins,omitempty"`
 	IPs        []IPAddr     `json:"ips"`
 	Failures   []Failure    `json:"failures,omitempty"`
+	// Listed são todos os devices que a fonte lista, também os que
+	// falharam na leitura ou que ela não consulta (desativados no
+	// LibreNMS): a presença na ferramenta não depende de o detalhe ter
+	// sido lido (R0, ADR 0010).
+	Listed []Listed `json:"listed,omitempty"`
+}
+
+// Listed é um device da listagem de uma ferramenta.
+type Listed struct {
+	IP       netip.Addr `json:"ip,omitzero"`
+	LibreNMS int        `json:"librenms_id,omitempty"`
 }
 
 // Intended é o estado pretendido, lido do NetBox.

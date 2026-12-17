@@ -3,10 +3,12 @@ package netdisco
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/netip"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/sources/httpapi"
@@ -30,6 +32,54 @@ func (c *Client) Known(ctx context.Context, ip netip.Addr) (bool, error) {
 		return false, nil
 	}
 	return err == nil, err
+}
+
+// Canonical acha o device do Netdisco que tem o IP: pelo IP canônico ou,
+// sem ele, como endereço de uma interface (alias; GET
+// /api/v1/search/device?ip=). Devolve o IP canônico e o nome; IP inválido
+// quando nenhum device tem o IP. Mais de um device com o IP é erro: o
+// Palantir não escolhe entre eles (R9).
+func (c *Client) Canonical(ctx context.Context, ip netip.Addr) (netip.Addr, string, error) {
+	ip = ip.Unmap()
+	var d Device
+	err := c.get(ctx, c.api, httpapi.Path("api", "v1", "object", "device", ip.String()), nil, &d)
+	switch {
+	case err == nil:
+		return ip, string(d.Name), nil
+	case !httpapi.IsNotFound(err):
+		return netip.Addr{}, "", err
+	}
+	var found []DeviceSummary
+	q := url.Values{"ip": {ip.String()}, "fields": {"ip,name"}}
+	err = c.get(ctx, c.api, "/api/v1/search/device", q, &found)
+	if httpapi.IsNotFound(err) {
+		return netip.Addr{}, "", nil
+	}
+	if err != nil {
+		return netip.Addr{}, "", err
+	}
+	found = dedupeByIP(found)
+	switch len(found) {
+	case 0:
+		return netip.Addr{}, "", nil
+	case 1:
+		canon, perr := netip.ParseAddr(string(found[0].IP))
+		if perr != nil {
+			return netip.Addr{}, "", fmt.Errorf("netdisco: IP canônico inválido %q para %s", found[0].IP, ip)
+		}
+		return canon.Unmap(), string(found[0].Name), nil
+	}
+	ips := make([]string, 0, len(found))
+	for _, f := range found {
+		ips = append(ips, string(f.IP))
+	}
+	return netip.Addr{}, "", fmt.Errorf("netdisco: o IP %s está em %d devices (%s)", ip, len(found), strings.Join(ips, ", "))
+}
+
+// PortCount conta as portas que o Netdisco descobriu no device.
+func (c *Client) PortCount(ctx context.Context, ip netip.Addr) (int, error) {
+	ports, err := c.Ports(ctx, ip.Unmap().String())
+	return len(ports), err
 }
 
 // Job é um pedido à fila do Netdisco.

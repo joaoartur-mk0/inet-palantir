@@ -2,6 +2,7 @@ package provision
 
 import (
 	"context"
+	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
@@ -22,6 +23,26 @@ const PendingNetdiscoNotDiscovered = "provision_netdisco_nao_descobriu"
 type DiscoverWatcher interface {
 	LastDiscover(ctx context.Context, ip netip.Addr) (status, log string, err error)
 }
+
+// TopologyResolver acha o device do Netdisco pelo IP canônico ou por um
+// alias (verificação severa, ADR 0010). Opcional: sem ele, vale Known.
+type TopologyResolver interface {
+	Canonical(ctx context.Context, ip netip.Addr) (canonical netip.Addr, name string, err error)
+}
+
+// PortCounter conta as portas que o Netdisco descobriu no device.
+type PortCounter interface {
+	PortCount(ctx context.Context, ip netip.Addr) (int, error)
+}
+
+// PendingNetdiscoOtherDevice: o IP do device é, no Netdisco, alias de
+// outro device do NetBox; um discover não criaria o device (R9).
+const PendingNetdiscoOtherDevice = "provision_netdisco_ip_de_outro_device"
+
+// PendingNetdiscoNoPorts: o Netdisco conhece o device, mas sem nenhuma
+// porta (SNMP parcial: view restrita, ifTable vazia); a topologia dele
+// fica vazia.
+const PendingNetdiscoNoPorts = "provision_netdisco_sem_portas"
 
 // DiscoverRequested é o netdisco_job do inventário quando o Palantir pediu
 // o discover nesta tentativa e ainda não o viu na fila do Netdisco.
@@ -103,4 +124,54 @@ func truncate(s string, n int) string {
 		n--
 	}
 	return s[:n] + "…"
+}
+
+// verifyNetdisco é a verificação severa do device que o Netdisco conhece
+// (ADR 0010). Pelo alias: o IP canônico é de outro device do NetBox
+// (conflito, sem discover, que não criaria nada) ou passa a ser o
+// netdisco_ip deste. Depois, o device precisa ter portas. Devolve os
+// motivos de bloqueio e o IP canônico a gravar (inválido se não muda).
+func (s *Service) verifyNetdisco(ctx context.Context, netboxID int, t target, cur Current) (blocked []string, learn netip.Addr, conflict bool, err error) {
+	canon := cur.NetdiscoIP
+	if !canon.IsValid() {
+		canon = t.netdiscoIP
+	}
+	key := pendingKey(netboxID)
+	if canon != t.netdiscoIP {
+		ids, err := s.NetBox.DevicesWithIP(ctx, canon)
+		if err != nil {
+			return nil, netip.Addr{}, false, fmt.Errorf("procurar o IP %s no netbox: %w", canon, err)
+		}
+		if other := slices.DeleteFunc(slices.Clone(ids), func(id int) bool { return id == netboxID }); len(other) > 0 {
+			why := fmt.Sprintf("netdisco: o IP %s é alias do device de IP %s, que é o device %d do NetBox; o Netdisco não cria outro device para um alias", t.netdiscoIP, canon, other[0])
+			detail := map[string]any{"device": t.name, "netbox_id": netboxID, "ip": t.netdiscoIP.String(), "canonico": canon.String(), "outro_netbox_id": other[0]}
+			if err := s.Rec.OpenPending(ctx, PendingNetdiscoOtherDevice, key, detail); err != nil {
+				return nil, netip.Addr{}, false, err
+			}
+			s.Log.WarnContext(ctx, "IP do device é alias de outro device no netdisco", "device", t.name, "ip", t.netdiscoIP.String(), "canonico", canon.String())
+			return []string{why}, netip.Addr{}, true, nil
+		}
+		learn = canon
+		s.Log.InfoContext(ctx, "netdisco conhece o device por outro IP", "device", t.name, "ip", t.netdiscoIP.String(), "canonico", canon.String())
+	}
+	if err := s.Rec.ResolvePending(ctx, PendingNetdiscoOtherDevice, key); err != nil {
+		return nil, netip.Addr{}, false, err
+	}
+	pc, ok := s.Topology.(PortCounter)
+	if !ok {
+		return nil, learn, false, nil
+	}
+	n, err := pc.PortCount(ctx, canon)
+	if err != nil {
+		return nil, learn, false, fmt.Errorf("ler as portas do device no netdisco: %w", err)
+	}
+	if n == 0 {
+		why := fmt.Sprintf("netdisco: o device (IP %s) foi descoberto sem nenhuma porta; confira se a view SNMP do equipamento libera a ifTable para o IP do Netdisco", canon)
+		if err := s.Rec.OpenPending(ctx, PendingNetdiscoNoPorts, key, map[string]any{"device": t.name, "netbox_id": netboxID, "ip": canon.String()}); err != nil {
+			return nil, learn, false, err
+		}
+		s.Log.WarnContext(ctx, "device sem portas no netdisco", "device", t.name, "ip", canon.String())
+		return []string{why}, learn, false, nil
+	}
+	return nil, learn, false, s.Rec.ResolvePending(ctx, PendingNetdiscoNoPorts, key)
 }

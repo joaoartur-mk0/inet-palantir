@@ -2,6 +2,7 @@ package fakes
 
 import (
 	"cmp"
+	"encoding/json"
 	"io/fs"
 	"net/http"
 	"path"
@@ -34,6 +35,7 @@ func NewNetdisco(fixtures fs.FS) http.Handler {
 		Model  any    `json:"model"`
 	}
 	var list []summary
+	aliases := map[string]string{} // alias → IP canônico (device_ips.json)
 	for _, l := range labels {
 		d, _ := details[l].(map[string]any)
 		ip := str(d["ip"])
@@ -41,6 +43,16 @@ func NewNetdisco(fixtures fs.FS) http.Handler {
 			continue
 		}
 		byIP[ip] = l
+		if b, err := fs.ReadFile(sub, path.Join(l, "device_ips.json")); err == nil {
+			var rows []map[string]any
+			if json.Unmarshal(b, &rows) == nil {
+				for _, r := range rows {
+					if a := str(r["alias"]); a != "" {
+						aliases[a] = ip
+					}
+				}
+			}
+		}
 		list = append(list, summary{IP: ip, Name: str(d["name"]), DNS: d["dns"], OS: d["os"], OSVer: d["os_ver"], Vendor: d["vendor"], Model: d["model"]})
 	}
 	slices.SortFunc(list, func(a, b summary) int { return cmp.Compare(a.IP, b.IP) })
@@ -88,7 +100,21 @@ func NewNetdisco(fixtures fs.FS) http.Handler {
 		c.JSON(http.StatusOK, out)
 	})
 	api.GET("/statistics", func(c *gin.Context) { serveFile(c, sub, "statistics.json", bad) })
-	api.GET("/search/device", func(c *gin.Context) { c.JSON(http.StatusOK, page(c, list)) })
+	api.GET("/search/device", func(c *gin.Context) {
+		ip := c.Query("ip")
+		if ip == "" {
+			c.JSON(http.StatusOK, page(c, list))
+			return
+		}
+		// Filtro ip: o device com o IP numa interface (canônico ou alias).
+		out := []summary{}
+		for _, d := range list {
+			if d.IP == ip || aliases[ip] == d.IP {
+				out = append(out, d)
+			}
+		}
+		c.JSON(http.StatusOK, out)
+	})
 	api.GET("/object/device/:ip", func(c *gin.Context) {
 		label, ok := byIP[c.Param("ip")]
 		if !ok {

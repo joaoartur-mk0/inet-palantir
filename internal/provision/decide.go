@@ -2,6 +2,7 @@ package provision
 
 import (
 	"fmt"
+	"net/netip"
 	"slices"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
@@ -60,6 +61,9 @@ const (
 type Current struct {
 	LibreNMS      LibreNMSState
 	NetdiscoKnown bool
+	// NetdiscoIP é o IP canônico do device no Netdisco quando conhecido
+	// (pode diferir do pedido: o IP era alias de uma interface, ADR 0010).
+	NetdiscoIP netip.Addr
 }
 
 // Input é o que a decisão precisa.

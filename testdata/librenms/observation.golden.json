@@ -5621,5 +5621,19 @@
       "address": "198.51.100.1/32",
       "origin": "librenms"
     }
+  ],
+  "listed": [
+    {
+      "ip": "192.0.2.2",
+      "librenms_id": 8
+    },
+    {
+      "ip": "198.51.100.7",
+      "librenms_id": 7
+    },
+    {
+      "ip": "198.51.100.1",
+      "librenms_id": 4
+    }
   ]
 }

@@ -76,6 +76,7 @@ func (o *Observer) Observe(ctx context.Context, scope sources.Scope) (*model.Obs
 	sources.UniqueNames(names, order, func(id int64) string { return ips[id] })
 	var todo []Device
 	for _, d := range list {
+		obs.Listed = append(obs.Listed, model.Listed{IP: mgmtIP(d), LibreNMS: int(d.ID)})
 		in := sources.InScope(scope, deviceName(d), names[int64(d.ID)], mgmtIP(d))
 		if bool(d.Disabled) {
 			// Pedido pelo nome (--device), o device desativado vira aviso, para

@@ -280,11 +280,19 @@ func (s *Service) current(ctx context.Context, t target) (Current, int, error) {
 		cur.LibreNMS, foundID = st, id
 	}
 	if t.netdiscoIP.IsValid() {
-		known, err := s.Topology.Known(ctx, t.netdiscoIP)
-		if err != nil {
-			return cur, 0, fmt.Errorf("ler o device no netdisco: %w", err)
+		if r, ok := s.Topology.(TopologyResolver); ok {
+			canon, _, err := r.Canonical(ctx, t.netdiscoIP)
+			if err != nil {
+				return cur, 0, fmt.Errorf("ler o device no netdisco: %w", err)
+			}
+			cur.NetdiscoKnown, cur.NetdiscoIP = canon.IsValid(), canon
+		} else {
+			known, err := s.Topology.Known(ctx, t.netdiscoIP)
+			if err != nil {
+				return cur, 0, fmt.Errorf("ler o device no netdisco: %w", err)
+			}
+			cur.NetdiscoKnown = known
 		}
-		cur.NetdiscoKnown = known
 	}
 	return cur, foundID, nil
 }
@@ -692,6 +700,23 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	} else if err := s.Rec.ResolvePending(ctx, PendingNetdiscoNotDiscovered, pendingKey(netboxID)); err != nil {
 		return Outcome{}, err
 	}
+	// Verificação severa (ADR 0010): o device que o Netdisco conhece é
+	// mesmo este e tem portas.
+	var ndLearn netip.Addr
+	if d != nil && d.Status == StatusActive && len(Prerequisites(*d)) == 0 && cur.NetdiscoKnown {
+		var vb []string
+		var conflict bool
+		if vb, ndLearn, conflict, err = s.verifyNetdisco(ctx, netboxID, t, cur); err != nil {
+			return Outcome{}, err
+		}
+		ndBlocked = append(ndBlocked, vb...)
+		if conflict {
+			cur.NetdiscoKnown = false // o device conhecido é outro: este não está no Netdisco
+		}
+		if ndLearn.IsValid() {
+			t.netdiscoIP = ndLearn
+		}
+	}
 
 	// Marcos de saída: a carência conta do primeiro evento de saída, e
 	// recomeça se o device voltou e saiu de novo (R8).
@@ -808,7 +833,10 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		}
 	}
 
-	if d != nil && learned.LibreNMS != 0 {
+	if ndLearn.IsValid() && ndLearn != d.IDs.NetdiscoIP {
+		learned.NetdiscoIP = ndLearn // o IP canônico do Netdisco (alias, ADR 0010)
+	}
+	if d != nil && (learned.LibreNMS != 0 || learned.NetdiscoIP.IsValid()) {
 		if err := s.NetBox.SetDeviceIDs(ctx, netboxID, learned, s.Mode); err != nil {
 			errs = append(errs, fmt.Errorf("gravar os vínculos no netbox: %w", err))
 		}

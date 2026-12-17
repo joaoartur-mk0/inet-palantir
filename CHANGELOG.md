@@ -17,6 +17,21 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+### Correções
+
+- Verificação severa do Netdisco (M4.12, ADR 0010): a presença nas
+  ferramentas vem da listagem completa, e não só dos devices lidos no ciclo;
+  um IP que o Netdisco conhece como alias grava o IP canônico como
+  `netdisco_ip` em vez de pedir `discover` sem fim; alias de outro device do
+  NetBox (`provision_netdisco_ip_de_outro_device`) e device descoberto sem
+  portas (`provision_netdisco_sem_portas`) ficam `bloqueado` com pendência.
+
+### Outros
+
+- ADR 0010: o Palantir passa a ser a gerência principal, com a regra
+  primária R0 (Palantir, NetBox, LibreNMS e Netdisco sempre sincronizados) e
+  R4, R5, R7, R8 e R10 reescritas.
+
 ## [0.5.5] - 2026-12-14
 
 Configurações no banco, provisionamento garantido, Sincronizar, caminhos de
