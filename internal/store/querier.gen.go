@@ -55,6 +55,10 @@ type Querier interface {
 	// Findings de VLAN abertos de uma VLAN (M6.2, detail.vlan), os mais graves
 	// primeiro.
 	FindingsByVLAN(ctx context.Context, vlan string) ([]Finding, error)
+	// A credencial de um tipo do device do cadastro ligado ao device do NetBox
+	// (provisionamento, M4.14). Vazia: o device não está no cadastro ou não tem
+	// esse tipo.
+	GetDeviceCredentialByNetBoxID(ctx context.Context, arg GetDeviceCredentialByNetBoxIDParams) ([]DeviceCredential, error)
 	// Vínculo de um device pelo id do NetBox, para desprovisionar um device já
 	// excluído de lá.
 	GetDeviceIDMapByNetBoxID(ctx context.Context, netboxID *int32) (IDMap, error)

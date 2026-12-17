@@ -138,8 +138,10 @@ type Service struct {
 	Monitor  MonitorRegistry
 	Topology TopologyRegistry
 	Rec      Recorder
-	Profiles map[string]config.CredentialProfile
-	Mode     model.Mode
+	// Credentials dá a credencial SNMP de cada device do cadastro (ADR
+	// 0010, R7); nil bloqueia o cadastro no LibreNMS.
+	Credentials CredentialSource
+	Mode        model.Mode
 	// Grace é a carência entre desativar e remover (R8).
 	Grace time.Duration
 	Log   *slog.Logger
@@ -297,26 +299,36 @@ func (s *Service) current(ctx context.Context, t target) (Current, int, error) {
 	return cur, foundID, nil
 }
 
-// snmp devolve a credencial do cadastro no LibreNMS ou o motivo de não
-// haver uma utilizável.
-func (s *Service) snmp(d *model.Device) (config.SNMPCredential, string) {
+// CredentialSource dá a credencial SNMP do device do cadastro ligado ao
+// device do NetBox; nil quando ele não tem (ADR 0010).
+type CredentialSource interface {
+	SNMP(ctx context.Context, netboxID int) (*config.SNMPCredential, error)
+}
+
+// snmp devolve a credencial do próprio device para o LibreNMS ou o motivo
+// de não haver uma utilizável (R7).
+func (s *Service) snmp(ctx context.Context, netboxID int, d *model.Device) (config.SNMPCredential, string, error) {
 	if d == nil {
-		return config.SNMPCredential{}, "sem device"
+		return config.SNMPCredential{}, "sem device", nil
 	}
-	p, ok := s.Profiles[d.CredentialProfile]
+	if s.Credentials == nil {
+		return config.SNMPCredential{}, NoDeviceSNMP, nil
+	}
+	c, err := s.Credentials.SNMP(ctx, netboxID)
 	switch {
-	case !ok:
-		return config.SNMPCredential{}, "não existe em secrets.yaml"
-	case p.SNMP == nil || p.SNMP.Community.IsZero():
-		return config.SNMPCredential{}, "sem snmp.community em secrets.yaml"
+	case err != nil:
+		return config.SNMPCredential{}, "", err
+	case c == nil || c.Community.IsZero():
+		return config.SNMPCredential{}, NoDeviceSNMP, nil
 	}
+	p := config.CredentialProfile{SNMP: c}
 	// O cadastro no LibreNMS aceita só v1 e v2c (community); v3 vira
 	// pendência, não erro repetido do job.
 	switch v := strings.ToLower(strings.TrimSpace(p.SNMP.Version)); v {
 	case "", "v1", "v2c":
-		return *p.SNMP, ""
+		return *p.SNMP, "", nil
 	default:
-		return config.SNMPCredential{}, fmt.Sprintf("com snmp %s, sem suporte no cadastro (só v1 e v2c)", v)
+		return config.SNMPCredential{}, fmt.Sprintf("com snmp %s, sem suporte no cadastro (só v1 e v2c)", v), nil
 	}
 }
 
@@ -659,7 +671,10 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 			return Outcome{}, err
 		}
 	}
-	snmp, snmpProblem := s.snmp(d)
+	snmp, snmpProblem, err := s.snmp(ctx, netboxID, d)
+	if err != nil {
+		return Outcome{}, err
+	}
 	dec := Decide(Input{Device: d, Current: cur, HasSNMP: snmpProblem == "", SNMPProblem: snmpProblem})
 	if leaving && t.libreID != 0 && cur.LibreNMS == LibreNMSAbsent && t.ip.IsValid() {
 		orphan, err := s.orphanCheck(ctx, netboxID, t)

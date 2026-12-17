@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"time"
@@ -374,4 +375,31 @@ func rotateDeviceCredentials(ctx context.Context, q *store.Queries, cur, next *s
 		}
 	}
 	return len(rows), nil
+}
+
+// SNMP devolve a credencial SNMP do device do cadastro ligado ao device
+// netboxID do NetBox, decifrada, para o provisionamento (R7). nil: o device
+// não está no cadastro ativo ou não tem SNMP.
+func (d DeviceCredentials) SNMP(ctx context.Context, netboxID int) (*config.SNMPCredential, error) {
+	if netboxID < 1 || netboxID > math.MaxInt32 {
+		return nil, nil
+	}
+	id := int32(netboxID)
+	rows, err := store.New(d.Pool).GetDeviceCredentialByNetBoxID(ctx, store.GetDeviceCredentialByNetBoxIDParams{NetboxID: &id, Kind: CredSNMP})
+	if err != nil {
+		return nil, fmt.Errorf("ler credencial snmp do device %d do netbox: %w", netboxID, err)
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	if len(rows) > 1 {
+		return nil, fmt.Errorf("device %d do netbox está em %d cadastros ativos", netboxID, len(rows))
+	}
+	w, err := open(d.Key, rows[0])
+	if err != nil {
+		return nil, err
+	}
+	var p config.CredentialProfile
+	put(&p, CredSNMP, w)
+	return p.SNMP, nil
 }

@@ -42,7 +42,7 @@ Comandos que leem a configuração aceitam:
 | --- | --- |
 | `--config` | `/etc/inet-palantir/config.yaml` |
 | `--secrets` | `/etc/inet-palantir/secrets.yaml`; com `config_storage: database`, só importado na primeira carga |
-| `--master-key` | `/etc/inet-palantir/master.key` (ou `PALANTIR_MASTER_KEY_FILE`); chave mestra dos segredos no banco, só com `config_storage: database` |
+| `--master-key` | `/etc/inet-palantir/master.key` (ou `PALANTIR_MASTER_KEY_FILE`); chave mestra dos segredos no banco (`config_storage: database`) e das credenciais de cada device (sempre, ADR 0010); o `serve` não sobe sem ela |
 
 ## serve
 

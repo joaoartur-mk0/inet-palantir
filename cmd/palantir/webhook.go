@@ -11,6 +11,7 @@ import (
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/api"
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
+	"github.com/joaoartur-mk0/inet-palantir/internal/confstore"
 	"github.com/joaoartur-mk0/inet-palantir/internal/jobs"
 	"github.com/joaoartur-mk0/inet-palantir/internal/notify"
 	"github.com/joaoartur-mk0/inet-palantir/internal/provision"
@@ -74,18 +75,23 @@ func objectID32(id int) (int32, error) {
 
 // provisioning liga o provisionamento (0.4) aos jobs do serve, com
 // modes.provision (R2).
-func provisioning(live *liveConfig, pool *pgxpool.Pool, c *sourceClients, log *slog.Logger) *jobs.Provisioning {
+func provisioning(live *liveConfig, pool *pgxpool.Pool, c *sourceClients, creds *confstore.DeviceCredentials, log *slog.Logger) *jobs.Provisioning {
 	cfg := live.Current()
+	var cs provision.CredentialSource
+	if creds != nil {
+		cs = &credSource{creds: creds, log: log.With("component", "credenciais"),
+			profiles: func() map[string]config.CredentialProfile { return live.Current().Secrets.CredentialProfiles }}
+	}
 	svc := &provision.Service{
-		NetBox:    c.netbox,
-		Monitor:   provision.LibreNMSRegistry{C: c.librenms},
-		Topology:  provision.NetdiscoRegistry{C: c.netdisco},
-		Rec:       provision.StoreRecorder{Q: store.New(pool)},
-		Inventory: provision.StoreRecorder{Q: store.New(pool)},
-		Profiles:  cfg.Secrets.CredentialProfiles,
-		Mode:      cfg.Modes.Provision,
-		Grace:     cfg.Provision.RemovalGrace,
-		Log:       log.With("component", "provision"),
+		NetBox:      c.netbox,
+		Monitor:     provision.LibreNMSRegistry{C: c.librenms},
+		Topology:    provision.NetdiscoRegistry{C: c.netdisco},
+		Rec:         provision.StoreRecorder{Q: store.New(pool)},
+		Inventory:   provision.StoreRecorder{Q: store.New(pool)},
+		Credentials: cs,
+		Mode:        cfg.Modes.Provision,
+		Grace:       cfg.Provision.RemovalGrace,
+		Log:         log.With("component", "provision"),
 	}
 	pc := &provision.PostCheck{
 		NetBox:    c.netbox,

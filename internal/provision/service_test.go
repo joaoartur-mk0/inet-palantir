@@ -280,13 +280,27 @@ func (t topology) Remove(_ context.Context, ip netip.Addr, mode model.Mode) erro
 	return nil
 }
 
+// fakeCreds dá a mesma credencial SNMP a todo device, menos os de own,
+// que têm a sua (nil = sem credencial).
+type fakeCreds struct {
+	def *config.SNMPCredential
+	own map[int]*config.SNMPCredential
+}
+
+func (f fakeCreds) SNMP(_ context.Context, netboxID int) (*config.SNMPCredential, error) {
+	if c, ok := f.own[netboxID]; ok {
+		return c, nil
+	}
+	return f.def, nil
+}
+
 func (w *fakeWorld) service() *Service {
 	return &Service{
 		NetBox: w, Monitor: w, Topology: topology{w}, Rec: w, Mode: w.mode,
-		Profiles: map[string]config.CredentialProfile{"padrao": {SNMP: &config.SNMPCredential{Version: "v2c", Community: config.NewSecret("comunidade-de-teste")}}},
-		Log:      slog.New(slog.DiscardHandler),
-		Grace:    7 * 24 * time.Hour,
-		Now:      func() time.Time { return w.clock },
+		Credentials: fakeCreds{def: &config.SNMPCredential{Version: "v2c", Community: config.NewSecret("comunidade-de-teste")}},
+		Log:         slog.New(slog.DiscardHandler),
+		Grace:       7 * 24 * time.Hour,
+		Now:         func() time.Time { return w.clock },
 	}
 }
 
@@ -490,7 +504,7 @@ func TestSNMPv3ViraPendenciaENaoErro(t *testing.T) {
 	w := newWorld(t, model.Apply)
 	w.devices[42] = deviceOK()
 	svc := w.service()
-	svc.Profiles["padrao"] = config.CredentialProfile{SNMP: &config.SNMPCredential{Version: "v3", Community: config.NewSecret("x")}}
+	svc.Credentials = fakeCreds{def: &config.SNMPCredential{Version: "v3", Community: config.NewSecret("x")}}
 	_, err := svc.Provision(t.Context(), 42, nil)
 	require.NoError(t, err)
 	assert.NotContains(t, w.calls, "librenms.Ensure(apply)")
@@ -575,11 +589,11 @@ func TestSNMPv3PendenciaDizOMotivo(t *testing.T) {
 	w := newWorld(t, model.Apply)
 	w.devices[42] = deviceOK()
 	svc := w.service()
-	svc.Profiles["padrao"] = config.CredentialProfile{SNMP: &config.SNMPCredential{Version: "v3", Community: config.NewSecret("x")}}
+	svc.Credentials = fakeCreds{def: &config.SNMPCredential{Version: "v3", Community: config.NewSecret("x")}}
 	_, err := svc.Provision(t.Context(), 42, nil)
 	require.NoError(t, err)
 	detail, _ := w.pending[PendingBlocked+"|netbox-device:42"].(map[string]any)
-	assert.Contains(t, detail["motivos"], `librenms: credential_profile "padrao" com snmp v3, sem suporte no cadastro (só v1 e v2c)`)
+	assert.Contains(t, detail["motivos"], `librenms: com snmp v3, sem suporte no cadastro (só v1 e v2c)`)
 }
 
 func TestRemocaoNaoApagaODeviceRecriadoComOMesmoVinculo(t *testing.T) {
@@ -1519,4 +1533,22 @@ func TestTrocaDeIPNaoFechaQuandoODevicePerdeOIP(t *testing.T) {
 	_, err = svc.Provision(t.Context(), 42, nil)
 	require.NoError(t, err)
 	assert.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42", "o IP antigo segue no Netdisco")
+}
+
+func TestR7_SemCredencialDoDeviceBloqueia(t *testing.T) {
+	for name, own := range map[string]*config.SNMPCredential{
+		"sem credencial":   nil,
+		"comunidade vazia": {Version: "v2c"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, model.Apply)
+			w.devices[42] = deviceOK()
+			svc := w.service()
+			svc.Credentials = fakeCreds{def: &config.SNMPCredential{Version: "v2c", Community: config.NewSecret("de-outro")}, own: map[int]*config.SNMPCredential{42: own}}
+			_, err := svc.Provision(t.Context(), 42, nil)
+			require.NoError(t, err)
+			assert.NotContains(t, w.calls, "librenms.Ensure(apply)", "sem a credencial do próprio device não cadastra no LibreNMS")
+			assert.Contains(t, w.calls, "netdisco.EnsureDiscovered(apply)", "o Netdisco usa o snmp_auth dele")
+		})
+	}
 }

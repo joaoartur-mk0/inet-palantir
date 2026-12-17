@@ -1,12 +1,15 @@
 package provision
 
 import (
-	"fmt"
+	"cmp"
 	"net/netip"
 	"slices"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 )
+
+// NoDeviceSNMP é o bloqueio do device sem credencial SNMP própria (R7).
+const NoDeviceSNMP = "sem credencial SNMP no cadastro do device"
 
 // Status do device no NetBox usados pela tabela 3.3.
 const (
@@ -71,8 +74,8 @@ type Input struct {
 	// Device é o estado atual no NetBox; nil quando foi excluído.
 	Device  *model.Device
 	Current Current
-	// HasSNMP: o credential_profile do device tem SNMP v1 ou v2c em
-	// secrets.yaml, necessário para cadastrar no LibreNMS.
+	// HasSNMP: o device tem credencial SNMP v1 ou v2c no cadastro,
+	// necessária para cadastrar no LibreNMS (ADR 0010).
 	HasSNMP bool
 	// SNMPProblem diz por que não há SNMP utilizável (vazio = genérico).
 	SNMPProblem string
@@ -128,11 +131,7 @@ func Decide(in Input) Decision {
 		case in.Current.LibreNMS == LibreNMSAbsent && in.HasSNMP:
 			dec.Actions = append(dec.Actions, Action{LibreNMS, ActionEnsure})
 		case in.Current.LibreNMS == LibreNMSAbsent:
-			why := in.SNMPProblem
-			if why == "" {
-				why = "sem snmp em secrets.yaml"
-			}
-			dec.Blocked = append(dec.Blocked, fmt.Sprintf("librenms: credential_profile %q %s", in.Device.CredentialProfile, why))
+			dec.Blocked = append(dec.Blocked, "librenms: "+cmp.Or(in.SNMPProblem, NoDeviceSNMP))
 		}
 		if !in.Current.NetdiscoKnown {
 			dec.Actions = append(dec.Actions, Action{Netdisco, ActionDiscover})

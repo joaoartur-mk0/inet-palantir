@@ -12,7 +12,7 @@ A `docs/concepcao.md` ainda não foi exportada; esta tabela foi aprovada em 2026
 
 | Situação no NetBox | LibreNMS | Netdisco |
 | --- | --- | --- |
-| `active` com os pré-requisitos (R7), ainda não cadastrado | cadastra (`add_device` com a SNMP do `credential_profile`, sem `force_add`) e grava `librenms_id` | pede descoberta (job `discover`); o IP vai para o `id_map` (o custom field `netdisco_ip` não é gravado) |
+| `active` com os pré-requisitos (R7), ainda não cadastrado | cadastra (`add_device` com a credencial SNMP do próprio device no cadastro, sem `force_add`) e grava `librenms_id` | pede descoberta (job `discover`); o IP vai para o `id_map` (o custom field `netdisco_ip` não é gravado) |
 | `active` com os pré-requisitos, já cadastrado | nada; reativa se estava desativado | nada; descobre se ainda não conhece |
 | `active` sem algum pré-requisito | nada | nada |
 | `planned`, `staged`, `inventory`, `offline`, `failed` | nada (o que já está cadastrado continua) | nada |
@@ -21,7 +21,7 @@ A `docs/concepcao.md` ainda não foi exportada; esta tabela foi aprovada em 2026
 | excluído do NetBox | desativa na hora; remove depois da carência | remove depois da carência |
 | autor do evento é o usuário `palantir` | ignorado (R6) | ignorado (R6) |
 
-Pré-requisitos (R7): status `active`, IP primário, platform e tag `monitorar`. Sem eles, o device vira a pendência `provision_blocked` (chave `netbox-device:<id>`, que não muda quando o device é renomeado; o nome e os motivos ficam no detalhe) e nada é chamado; a pendência fecha sozinha quando o device fica completo, deixa de ser `active` ou é excluído. Uma recusa do `add_device` (SNMP sem resposta, sem ping, device duplicado: resposta 400, 409 ou 422 com mensagem, ou 500 com uma dessas mensagens) também entra na pendência, com a mensagem do LibreNMS, e não é repetida na hora, para não sondar o device a cada tentativa; o próximo evento do device tenta de novo. Outro erro (rede, 500 sem mensagem de recusa, 502, 503) repete com o backoff do job. Sem SNMP v1 ou v2c com community no `credential_profile` do device em `secrets.yaml` (v3 não é aceito pelo cadastro), o Netdisco ainda é provisionado e o LibreNMS fica na mesma pendência.
+Pré-requisitos (R7): status `active`, IP primário, platform e tag `monitorar`. Sem eles, o device vira a pendência `provision_blocked` (chave `netbox-device:<id>`, que não muda quando o device é renomeado; o nome e os motivos ficam no detalhe) e nada é chamado; a pendência fecha sozinha quando o device fica completo, deixa de ser `active` ou é excluído. Uma recusa do `add_device` (SNMP sem resposta, sem ping, device duplicado: resposta 400, 409 ou 422 com mensagem, ou 500 com uma dessas mensagens) também entra na pendência, com a mensagem do LibreNMS, e não é repetida na hora, para não sondar o device a cada tentativa; o próximo evento do device tenta de novo. Outro erro (rede, 500 sem mensagem de recusa, 502, 503) repete com o backoff do job. Sem credencial SNMP v1 ou v2c com community no cadastro do próprio device (`device_credentials`, ADR 0010; v3 não é aceito pelo cadastro), o Netdisco ainda é provisionado (ele usa o `snmp_auth` dele) e o LibreNMS fica na mesma pendência, com o motivo `sem credencial SNMP no cadastro do device`. Enquanto o `secrets` tiver `credential_profiles`, cada leitura copia o perfil dos cadastros que ainda apontam para um (cópia única por device, sem sobrescrever o que ele já tem).
 
 ## Identidade nas ferramentas
 

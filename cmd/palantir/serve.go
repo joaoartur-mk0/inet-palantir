@@ -81,8 +81,13 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Lis
 		return err
 	}
 
+	creds, err := deviceCredentials(pool, files)
+	if err != nil {
+		_ = ln.Close()
+		return err
+	}
 	live := newLiveConfig(cfg, pool, log)
-	jc, err := jobs.NewClient(pool, cfg.Concurrency, log, provisioning(live, pool, clients, log), reconciling(live, pool, clients, log), summarizing(live, pool, log))
+	jc, err := jobs.NewClient(pool, cfg.Concurrency, log, provisioning(live, pool, clients, creds, log), reconciling(live, pool, clients, log), summarizing(live, pool, log))
 	if err != nil {
 		_ = ln.Close()
 		return err

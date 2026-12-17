@@ -24,6 +24,10 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   a chave mestra e o device e o tipo como dado autenticado; segredo em branco
   mantém o guardado; cópia única dos perfis para os devices que os usam; a
   rotação da chave mestra recifra também as credenciais.
+- Provisionamento com a credencial do próprio device (M4.14): o LibreNMS
+  recebe a SNMP do cadastro do device, e não mais a do perfil; sem ela, o
+  device fica bloqueado no LibreNMS com o motivo. A chave mestra passa a ser
+  obrigatória para o `serve` (o ambiente local a gera em `.local/`).
 
 ### Correções
 

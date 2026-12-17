@@ -32,3 +32,11 @@ ORDER BY id;
 
 -- name: ClearPortalDeviceProfile :exec
 UPDATE portal_devices SET credential_profile = NULL WHERE id = @id;
+
+-- name: GetDeviceCredentialByNetBoxID :many
+-- A credencial de um tipo do device do cadastro ligado ao device do NetBox
+-- (provisionamento, M4.14). Vazia: o device não está no cadastro ou não tem
+-- esse tipo.
+SELECT dc.* FROM device_credentials dc
+JOIN portal_devices p ON p.id = dc.device_id
+WHERE p.netbox_id = @netbox_id AND p.deleted_at IS NULL AND p.retired_at IS NULL AND dc.kind = @kind;

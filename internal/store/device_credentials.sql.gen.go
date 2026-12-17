@@ -47,6 +47,50 @@ func (q *Queries) DeleteDeviceCredentials(ctx context.Context, deviceID int64) (
 	return result.RowsAffected(), nil
 }
 
+const getDeviceCredentialByNetBoxID = `-- name: GetDeviceCredentialByNetBoxID :many
+SELECT dc.device_id, dc.kind, dc.username, dc.version, dc.key_id, dc.nonce, dc.ciphertext, dc.updated_by, dc.updated_at FROM device_credentials dc
+JOIN portal_devices p ON p.id = dc.device_id
+WHERE p.netbox_id = $1 AND p.deleted_at IS NULL AND p.retired_at IS NULL AND dc.kind = $2
+`
+
+type GetDeviceCredentialByNetBoxIDParams struct {
+	NetboxID *int32
+	Kind     string
+}
+
+// A credencial de um tipo do device do cadastro ligado ao device do NetBox
+// (provisionamento, M4.14). Vazia: o device não está no cadastro ou não tem
+// esse tipo.
+func (q *Queries) GetDeviceCredentialByNetBoxID(ctx context.Context, arg GetDeviceCredentialByNetBoxIDParams) ([]DeviceCredential, error) {
+	rows, err := q.db.Query(ctx, getDeviceCredentialByNetBoxID, arg.NetboxID, arg.Kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DeviceCredential{}
+	for rows.Next() {
+		var i DeviceCredential
+		if err := rows.Scan(
+			&i.DeviceID,
+			&i.Kind,
+			&i.Username,
+			&i.Version,
+			&i.KeyID,
+			&i.Nonce,
+			&i.Ciphertext,
+			&i.UpdatedBy,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAllDeviceCredentials = `-- name: ListAllDeviceCredentials :many
 SELECT device_id, kind, username, version, key_id, nonce, ciphertext, updated_by, updated_at FROM device_credentials ORDER BY device_id, kind
 `

@@ -49,7 +49,7 @@ func TestDecideTabela33(t *testing.T) {
 		{"active sem platform", Input{Device: with(func(d *model.Device) { d.Platform = "" }), HasSNMP: true},
 			nil, []string{"sem platform"}, false},
 		{"active sem SNMP no credential_profile: só o netdisco", Input{Device: deviceOK(), Current: ausente},
-			[]Action{{Netdisco, ActionDiscover}}, []string{`librenms: credential_profile "padrao" sem snmp em secrets.yaml`}, false},
+			[]Action{{Netdisco, ActionDiscover}}, []string{`librenms: sem credencial SNMP no cadastro do device`}, false},
 		{"planned", Input{Device: with(func(d *model.Device) { d.Status = "planned" }), Current: ausente, HasSNMP: true}, nil, nil, false},
 		{"staged", Input{Device: with(func(d *model.Device) { d.Status = "staged" }), Current: ausente, HasSNMP: true}, nil, nil, false},
 		{"inventory", Input{Device: with(func(d *model.Device) { d.Status = "inventory" }), Current: ausente, HasSNMP: true}, nil, nil, false},

@@ -52,3 +52,10 @@ if [ ! -f "$dir/secrets.yaml" ]; then
   install -m 600 "$(dirname "$0")/../secrets.example.yaml" "$dir/secrets.yaml"
   echo "segredos do Palantir copiados do exemplo para $dir/secrets.yaml"
 fi
+
+# Chave mestra das credenciais por device (ADR 0010): obrigatória mesmo com
+# config_storage: file. 64 dígitos hexadecimais, permissão 0600.
+if [ ! -f "$dir/master.key" ]; then
+  ( umask 077; head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$dir/master.key" )
+  echo "chave mestra local gerada em $dir/master.key"
+fi
