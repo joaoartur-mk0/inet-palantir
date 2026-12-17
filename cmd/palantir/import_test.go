@@ -79,9 +79,26 @@ func (f *fakeDB) CreateRegistryDevice(_ context.Context, a store.CreateRegistryD
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	r := store.PortalDevice{ID: int64(len(f.portal) + 1000), MgmtIp: a.MgmtIp, Name: a.Name, Platform: a.Platform, Site: a.Site, Role: a.Role,
-		Monitored: a.Monitored, Origin: a.Origin, NetboxID: a.NetboxID, CredentialProfile: a.CredentialProfile, CreatedBy: a.UserName}
+		Monitored: a.Monitored, Origin: a.Origin, NetboxID: a.NetboxID, CredentialProfile: a.CredentialProfile, CreatedBy: a.UserName,
+		Model: a.Model, Description: a.Description}
+	if a.Owned {
+		r.OwnedAt = pgtype.Timestamptz{Time: time.Now(), Valid: true}
+	}
 	f.portal = append(f.portal, r)
 	return r, nil
+}
+
+func (f *fakeDB) SetPortalDeviceBaseline(_ context.Context, a store.SetPortalDeviceBaselineParams) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.portal {
+		if r := &f.portal[i]; r.ID == a.ID && !r.OwnedAt.Valid {
+			r.Name, r.Platform, r.Model, r.Site, r.Role, r.Description, r.Monitored = a.Name, a.Platform, a.Model, a.Site, a.Role, a.Description, a.Monitored
+			r.OwnedAt = pgtype.Timestamptz{Time: time.Now(), Valid: true}
+			return 1, nil
+		}
+	}
+	return 0, nil
 }
 
 func (f *fakeDB) ClearPortalDeviceNetBoxID(_ context.Context, id int64) error {

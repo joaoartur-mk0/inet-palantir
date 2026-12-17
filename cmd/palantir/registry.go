@@ -33,8 +33,11 @@ const registryMassLoss = 5
 
 // registrySync é o que a sincronização do cadastro fez.
 type registrySync struct {
-	adopted, linked, relinked, unlinked int
-	unresolved                          []importer.Unresolved
+	adopted, linked, relinked, unlinked, baselined int
+	unresolved                                     []importer.Unresolved
+	// owned são os cadastros ligados com os campos do portal valendo,
+	// depois da sincronização (para enforceRegistry e o importer).
+	owned []store.PortalDevice
 }
 
 // syncRegistry põe o cadastro do Palantir em dia com o NetBox lido no
@@ -133,6 +136,12 @@ func syncRegistry(ctx context.Context, db importStore, nb *model.Intended, log *
 			}
 			delete(unlinkedByIP, d.MgmtIP)
 			linkedIP[d.MgmtIP] = id
+			if !r.OwnedAt.Valid {
+				if err := baseline(ctx, db, r, d, nb.Catalog); err != nil {
+					return out, err
+				}
+				out.baselined++
+			}
 			if slices.ContainsFunc(gone, func(g store.PortalDevice) bool { return g.ID == r.ID }) {
 				out.relinked++
 			} else {
@@ -141,9 +150,10 @@ func syncRegistry(ctx context.Context, db importStore, nb *model.Intended, log *
 			continue
 		}
 		row, err := db.CreateRegistryDevice(ctx, store.CreateRegistryDeviceParams{MgmtIp: d.MgmtIP, Name: nonEmpty(d.Name),
-			Platform: nonEmpty(d.Platform), Site: nonEmpty(d.Site), Role: nonEmpty(d.Role),
+			Platform: nonEmpty(d.Platform), Model: nonEmpty(d.Model), Site: nonEmpty(slugByName(nb.Catalog.Sites, d.Site)),
+			Role: nonEmpty(slugByName(nb.Catalog.Roles, d.Role)), Description: nonEmpty(d.Description),
 			Monitored: slices.Contains(d.Tags, model.TagMonitor), Origin: originNetBox, NetboxID: &n32,
-			CredentialProfile: nonEmpty(d.CredentialProfile), UserName: registryUser})
+			CredentialProfile: nonEmpty(d.CredentialProfile), UserName: registryUser, Owned: true})
 		if err != nil {
 			return out, fmt.Errorf("adotar o device %s (id %d) do netbox no cadastro: %w", d.Name, id, err)
 		}
@@ -160,7 +170,65 @@ func syncRegistry(ctx context.Context, db importStore, nb *model.Intended, log *
 		// Religado (o IP já voltou ao NetBox por outro caminho): nada a recriar.
 		out.unlinked -= out.relinked
 	}
+	// Ponto de partida dos campos do portal (ADR 0010): o cadastro ligado
+	// que ainda não tem um toma os valores atuais do NetBox, para a
+	// primeira execução não desfazer edições feitas quando o NetBox era a
+	// fonte desses campos.
+	for _, r := range byNetBox {
+		if d := inNetBox[int(*r.NetboxID)]; d != nil && !r.OwnedAt.Valid {
+			if err := baseline(ctx, db, r, d, nb.Catalog); err != nil {
+				return out, err
+			}
+			out.baselined++
+		}
+	}
+	all, err := db.ListLinkedPortalDevices(ctx)
+	if err != nil {
+		return out, fmt.Errorf("reler os cadastros ligados ao netbox: %w", err)
+	}
+	for _, r := range all {
+		if r.OwnedAt.Valid && inNetBox[int(*r.NetboxID)] != nil {
+			out.owned = append(out.owned, r)
+		}
+	}
 	return out, nil
+}
+
+// baseline grava no cadastro os valores atuais do device no NetBox, uma
+// vez (owned_at). Device em decommissioning no NetBox entra saindo.
+func baseline(ctx context.Context, db importStore, r store.PortalDevice, d *model.Device, cat model.Catalog) error {
+	if _, err := db.SetPortalDeviceBaseline(ctx, store.SetPortalDeviceBaselineParams{Name: nonEmpty(d.Name),
+		Platform: nonEmpty(d.Platform), Model: nonEmpty(d.Model), Site: nonEmpty(slugByName(cat.Sites, d.Site)),
+		Role: nonEmpty(slugByName(cat.Roles, d.Role)), Description: nonEmpty(d.Description),
+		Monitored: slices.Contains(d.Tags, model.TagMonitor), UserName: registryUser, ID: r.ID}); err != nil {
+		return fmt.Errorf("ponto de partida do cadastro %d com o device %s do netbox: %w", r.ID, d.Name, err)
+	}
+	if d.Status == provision.StatusDecommissioning && !r.RetiredAt.Valid {
+		if _, err := db.RetirePortalDevice(ctx, store.RetirePortalDeviceParams{UserName: new(registryUser), ID: r.ID}); err != nil {
+			return fmt.Errorf("marcar o cadastro %d como saindo: %w", r.ID, err)
+		}
+	}
+	return nil
+}
+
+// slugByName: o snapshot traz site e role pelo nome; o cadastro guarda o
+// slug. Sem item no catálogo, fica o próprio valor.
+func slugByName(items []model.CatalogItem, name string) string {
+	for _, it := range items {
+		if it.Name == name || it.Slug == name {
+			return it.Slug
+		}
+	}
+	return name
+}
+
+// catalogItem é o item do catálogo pelo slug.
+func catalogItem(items []model.CatalogItem, slug string) (model.CatalogItem, bool) {
+	i := slices.IndexFunc(items, func(it model.CatalogItem) bool { return it.Slug == slug })
+	if i < 0 {
+		return model.CatalogItem{}, false
+	}
+	return items[i], true
 }
 
 // registryGuard é o provision.RegistryGuard sobre o banco do Palantir.

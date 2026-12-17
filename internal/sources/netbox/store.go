@@ -446,7 +446,9 @@ func device(d nbapi.Device) (model.Device, bool) {
 		Serial: deref(d.Serial),
 		Model:  d.DeviceType.Model,
 		Origin: model.OriginNetBox,
-		IDs:    model.ExternalIDs{NetBox: int(deref(d.Id))},
+		// Descrição: campo do portal num device do cadastro (ADR 0010).
+		Description: strings.TrimSpace(deref(d.Description)),
+		IDs:         model.ExternalIDs{NetBox: int(deref(d.Id))},
 	}
 	md.Vendor = d.DeviceType.Manufacturer.Name
 	if d.Platform != nil {

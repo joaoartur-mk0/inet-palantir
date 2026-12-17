@@ -38,6 +38,13 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   remoção no LibreNMS nem no Netdisco. Sem IP primário ou com IP de outro
   cadastro vira pendência; uma leitura que some com muitos devices de uma
   vez não desliga nada.
+- Campos do portal valem sobre o NetBox (M4.15, ADR 0010, R5): nome, IP de
+  gerência, platform, site, role, modelo, descrição, status e a tag
+  `monitorar` de um device do cadastro voltam ao valor do cadastro quando
+  editados direto no NetBox, com journal; o cadastro toma os valores do
+  NetBox como ponto de partida uma vez (`owned_at`), e o observado deixa de
+  trocar platform, modelo e IP primário desses devices. O snapshot do
+  NetBox passa a ler a descrição do device.
 - Credencial SNMP trocada no cadastro recadastra o device no LibreNMS
   (remove e cadastra de novo com a nova, só quando o valor muda de fato).
 

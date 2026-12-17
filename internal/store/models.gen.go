@@ -159,6 +159,7 @@ type PortalDevice struct {
 	Origin            string
 	DeletedBy         *string
 	DeletedAt         pgtype.Timestamptz
+	OwnedAt           pgtype.Timestamptz
 }
 
 type ProvisioningLog struct {

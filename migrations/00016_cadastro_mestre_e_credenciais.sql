@@ -25,6 +25,10 @@ ALTER TABLE portal_devices
         CHECK (origin IN ('portal', 'netbox', 'descoberto')),
     ADD COLUMN deleted_by text,
     ADD COLUMN deleted_at timestamptz,
+    -- owned_at: desde quando os campos do portal deste cadastro valem sobre
+    -- o NetBox (ADR 0010). NULL é um cadastro ligado que ainda não tomou os
+    -- valores do NetBox como ponto de partida.
+    ADD COLUMN owned_at timestamptz,
     ALTER COLUMN credential_profile DROP NOT NULL;
 
 CREATE TABLE device_credentials (
@@ -47,6 +51,7 @@ DROP TABLE device_credentials;
 UPDATE portal_devices SET credential_profile = '' WHERE credential_profile IS NULL;
 ALTER TABLE portal_devices
     ALTER COLUMN credential_profile SET NOT NULL,
+    DROP COLUMN owned_at,
     DROP COLUMN deleted_at,
     DROP COLUMN deleted_by,
     DROP COLUMN origin;

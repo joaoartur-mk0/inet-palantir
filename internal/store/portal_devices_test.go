@@ -64,3 +64,37 @@ func TestDevicesDoPortal(t *testing.T) {
 	require.Len(t, all, 2)
 	assert.False(t, all[0].RetiredAt.Valid, "ativos primeiro")
 }
+
+func TestCadastroCamposDoPortalPontoDePartida(t *testing.T) {
+	ctx, pool := novoPool(t)
+	_, err := store.Migrate(ctx, pool)
+	require.NoError(t, err)
+	q := store.New(pool)
+	id := int32(7)
+
+	adopted, err := q.CreateRegistryDevice(ctx, store.CreateRegistryDeviceParams{MgmtIp: netip.MustParseAddr("10.0.0.7"), Name: ptr("SW-7"),
+		Origin: "netbox", NetboxID: &id, UserName: "palantir:ciclo", Owned: true})
+	require.NoError(t, err)
+	assert.True(t, adopted.OwnedAt.Valid, "o adotado nasce com os valores do NetBox")
+
+	old, err := q.CreatePortalDevice(ctx, store.CreatePortalDeviceParams{MgmtIp: netip.MustParseAddr("10.0.0.8"), Name: ptr("ANTIGO"), UserName: "chefe"})
+	require.NoError(t, err)
+	assert.False(t, old.OwnedAt.Valid)
+
+	n, err := q.SetPortalDeviceBaseline(ctx, store.SetPortalDeviceBaselineParams{Name: ptr("DO-NETBOX"), Site: ptr("pop-sul"),
+		Monitored: true, UserName: "palantir:ciclo", ID: old.ID})
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), n)
+	// Uma vez só: dali em diante o cadastro decide.
+	n, err = q.SetPortalDeviceBaseline(ctx, store.SetPortalDeviceBaselineParams{Name: ptr("OUTRO"), UserName: "palantir:ciclo", ID: old.ID})
+	require.NoError(t, err)
+	assert.Zero(t, n)
+	rows, err := q.ListActivePortalDevices(ctx)
+	require.NoError(t, err)
+	for _, r := range rows {
+		if r.ID == old.ID {
+			assert.Equal(t, "DO-NETBOX", *r.Name)
+			assert.True(t, r.OwnedAt.Valid)
+		}
+	}
+}

@@ -1,14 +1,18 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"net/netip"
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/store"
 )
@@ -100,4 +104,134 @@ func TestCadastroComIPDeOutroDeviceViraPendencia(t *testing.T) {
 	assert.Zero(t, got.adopted)
 	require.Len(t, got.unresolved, 1)
 	assert.Equal(t, pendingAdoptConflict, got.unresolved[0].Kind)
+}
+
+func ownedRow(id int64, ip string, netboxID int32) store.PortalDevice {
+	r := linkedRow(id, ip, netboxID)
+	r.OwnedAt = pgtype.Timestamptz{Time: time.Now(), Valid: true}
+	return r
+}
+
+func ownedCatalog() model.Catalog {
+	return model.Catalog{
+		Sites:       []model.CatalogItem{{ID: 1, Slug: "pop-sul", Name: "POP Sul"}, {ID: 2, Slug: "pop-norte", Name: "POP Norte"}},
+		Roles:       []model.CatalogItem{{ID: 3, Slug: "switch", Name: "Switch"}, {ID: 4, Slug: "olt", Name: "OLT"}},
+		Platforms:   []model.CatalogItem{{ID: 5, Slug: "huawei-vrp"}, {ID: 6, Slug: "routeros-v7"}},
+		DeviceTypes: []model.CatalogItem{{ID: 7, Slug: "s5720-28x", Name: "S5720-28X"}, {ID: 8, Slug: "s6730", Name: "S6730"}},
+		Tags:        []model.CatalogItem{{ID: 9, Slug: model.TagMonitor}, {ID: 10, Slug: model.TagImported}},
+	}
+}
+
+func TestR5_CampoDoPortalDesfeito(t *testing.T) {
+	r := ownedRow(1, "192.0.2.1", 7)
+	r.Name, r.Site, r.Role, r.Platform = new("SW-SUL-01"), new("pop-sul"), new("switch"), new("huawei-vrp")
+	r.Model, r.Description, r.Monitored = new("S5720-28X"), new("switch do POP"), true
+	// Editado direto no NetBox: tudo diferente do cadastro.
+	d := nbDev(7, "SW-RENOMEADO", "192.0.2.99")
+	d.Site, d.Role, d.Platform, d.Model, d.Description = "POP Norte", "OLT", "routeros-v7", "S6730", "outra"
+	d.Status, d.Tags = "decommissioning", []string{model.TagImported}
+	nb := &model.Intended{Devices: []model.Device{d}, Catalog: ownedCatalog(), IPs: []model.IPAddr{
+		{Device: "SW-RENOMEADO", Interface: "mgmt", Address: netip.MustParsePrefix("192.0.2.1/24"), NetBoxID: 77}}}
+	res := &importer.Result{}
+
+	undos, unresolved := enforceRegistry([]store.PortalDevice{r}, nb, res)
+	assert.Empty(t, unresolved)
+	got := map[string]model.Change{}
+	for _, c := range res.Plan.Changes {
+		assert.Equal(t, model.OriginPortal, c.Origin)
+		assert.Equal(t, 7, c.ObjectID)
+		got[c.Field] = c
+	}
+	assert.Equal(t, "SW-SUL-01", got[model.FieldName].To)
+	assert.Equal(t, "pop-sul", got[model.FieldSite].To)
+	assert.Equal(t, "switch", got[model.FieldRole].To)
+	assert.Equal(t, "huawei-vrp", got[model.FieldPlatform].To)
+	assert.Equal(t, "s5720-28x", got[model.FieldDeviceType].To)
+	assert.Equal(t, "switch do POP", got[model.FieldDescription].To)
+	assert.Equal(t, model.TagImported+","+model.TagMonitor, got[model.FieldTags].To, "monitorar volta, as outras tags ficam")
+	assert.Equal(t, statusActive, got[model.FieldStatus].To, "só a retirada pelo portal põe em decommissioning")
+	assert.Equal(t, "192.0.2.1/24", got[model.FieldPrimaryIP].To)
+	assert.Equal(t, 77, res.Plan.Refs[model.RefKey(model.KindIP, "192.0.2.1/24")])
+	assert.Equal(t, 1, res.Plan.Refs[model.RefKey(model.FieldSite, "pop-sul")])
+	require.Len(t, undos, 1)
+	assert.Len(t, undos[0].fields, 9)
+
+	// Igual ao cadastro: nada muda (R3).
+	same := nbDev(7, "SW-SUL-01", "192.0.2.1")
+	same.Site, same.Role, same.Platform, same.Model, same.Description = "POP Sul", "Switch", "huawei-vrp", "S5720 28X", "switch do POP"
+	same.Status, same.Tags = "active", []string{model.TagImported, model.TagMonitor}
+	res = &importer.Result{}
+	undos, _ = enforceRegistry([]store.PortalDevice{r}, &model.Intended{Devices: []model.Device{same}, Catalog: ownedCatalog()}, res)
+	assert.Empty(t, undos)
+	assert.Empty(t, res.Plan.Changes)
+}
+
+func TestCampoDoPortalSemValorNoNetBoxViraPendencia(t *testing.T) {
+	r := ownedRow(1, "192.0.2.1", 7)
+	r.Site, r.Model, r.Description = new("pop-inexistente"), new("XYZ-9000"), nil
+	d := nbDev(7, "SW", "192.0.2.50")
+	d.Site, d.Model, d.Description = "POP Sul", "S6730", "do NetBox"
+	res := &importer.Result{}
+	_, unresolved := enforceRegistry([]store.PortalDevice{r}, &model.Intended{Devices: []model.Device{d}, Catalog: ownedCatalog()}, res)
+	kinds := map[string]int{}
+	for _, u := range unresolved {
+		kinds[u.Kind]++
+	}
+	assert.Equal(t, map[string]int{pendingOwnedRef: 2, pendingOwnedIP: 1}, kinds)
+	assert.Empty(t, res.Plan.Changes, "descrição vazia no cadastro não é do portal; o resto não tem como voltar")
+}
+
+func TestCampoDoPortalJaNoPlanoNaoDuplica(t *testing.T) {
+	r := ownedRow(1, "192.0.2.1", 7)
+	r.Platform = new("huawei-vrp")
+	d := nbDev(7, "SW", "192.0.2.1")
+	d.Platform = "routeros-v7"
+	res := &importer.Result{Plan: model.Plan{Changes: []model.Change{{Kind: model.KindDevice, Op: model.OpUpdate, Key: "SW", ObjectID: 7,
+		Field: model.FieldPlatform, To: "huawei-vrp"}}}}
+	undos, _ := enforceRegistry([]store.PortalDevice{r}, &model.Intended{Devices: []model.Device{d}, Catalog: ownedCatalog()}, res)
+	assert.Empty(t, undos)
+	assert.Len(t, res.Plan.Changes, 1, "o lote recusaria a mudança dupla")
+}
+
+func TestCadastroToma0NetBoxComoPontoDePartida(t *testing.T) {
+	r := linkedRow(1, "192.0.2.1", 7) // ligado antes da 0010: sem owned_at
+	r.Name, r.Site = new("NOME-ANTIGO"), new("pop-norte")
+	db := &fakeDB{portal: []store.PortalDevice{r}}
+	d := nbDev(7, "SW-EDITADO-NO-NETBOX", "192.0.2.1")
+	d.Site, d.Role, d.Platform, d.Model, d.Description = "POP Sul", "Switch", "huawei-vrp", "S5720-28X", "desc"
+	d.Tags = []string{model.TagMonitor}
+	nb := &model.Intended{Devices: []model.Device{d}, Catalog: ownedCatalog()}
+
+	got, err := syncRegistry(t.Context(), db, nb, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	assert.Equal(t, 1, got.baselined)
+	row := db.portal[0]
+	assert.Equal(t, "SW-EDITADO-NO-NETBOX", *row.Name, "a edição feita quando o NetBox era a fonte não é desfeita")
+	assert.Equal(t, "pop-sul", *row.Site, "o cadastro guarda o slug")
+	assert.Equal(t, "switch", *row.Role)
+	assert.True(t, row.Monitored)
+	require.Len(t, got.owned, 1)
+
+	res := &importer.Result{}
+	undos, unresolved := enforceRegistry(got.owned, nb, res)
+	assert.Empty(t, undos)
+	assert.Empty(t, unresolved)
+
+	// Da segunda vez em diante, o cadastro decide.
+	got, err = syncRegistry(t.Context(), db, nb, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	assert.Zero(t, got.baselined)
+}
+
+func TestR2_CampoDoPortalEmDryRunNaoRegistraJournal(t *testing.T) {
+	calls := 0
+	journal := func(context.Context, int, string, string, model.Mode) error { calls++; return nil }
+	undos := []undo{{registryID: 1, netboxID: 7, device: "SW", fields: []string{model.FieldName, model.FieldSite}}}
+	// Nada gravado (dry-run ou falha): sem journal.
+	journalUndos(t.Context(), undos, model.ApplyResult{Mode: model.DryRun}, journal, slog.New(slog.DiscardHandler))
+	assert.Zero(t, calls)
+	applied := model.ApplyResult{Mode: model.Apply, Applied: []model.Change{{Kind: model.KindDevice, ObjectID: 7, Field: model.FieldName,
+		Origin: model.OriginPortal, Reason: reasonUndo}}}
+	journalUndos(t.Context(), undos, applied, journal, slog.New(slog.DiscardHandler))
+	assert.Equal(t, 1, calls)
 }

@@ -155,6 +155,11 @@ type Options struct {
 	// RequireDeclared: só cria device declarado no cadastro (ADR 0010); o
 	// que só as ferramentas veem vira UnresolvedDiscovered.
 	RequireDeclared bool
+	// Owned: devices do cadastro com os campos do portal valendo (ADR
+	// 0010), pelo id no NetBox, com o IP de gerência do cadastro. Neles o
+	// observado não troca platform nem modelo, e o IP primário só segue o
+	// observado quando é o do cadastro: a diferença fica na planilha.
+	Owned map[int]netip.Addr
 }
 
 // BuildWith é o Build com opções.
@@ -168,6 +173,7 @@ func BuildWith(view *model.View, nb *model.Intended, rules *config.Import, opts 
 	p.overrides = opts.Overrides
 	p.declared = opts.Declared
 	p.requireDeclared = opts.RequireDeclared
+	p.owned = opts.Owned
 	partial := opts.Partial
 	p.partial = partial
 	p.tags()
@@ -196,6 +202,7 @@ type planner struct {
 	declared  map[netip.Addr]Declared
 	// requireDeclared: device novo só se declarado (ADR 0010).
 	requireDeclared bool
+	owned           map[int]netip.Addr
 	// partial: importação limitada a alguns devices (BuildPartial).
 	partial bool
 
@@ -576,7 +583,21 @@ func (p *planner) updateDevice(d, nb *model.Device) {
 	}
 	upd(model.FieldSerial, "serial", nb.Serial, d.Serial)
 	upd(model.FieldFirmware, "version", nb.Version, d.Version)
+	ownedIP, owned := p.owned[nb.IDs.NetBox]
 	platformChanged := d.Platform != "" && d.Platform != nb.Platform
+	if owned {
+		// Campos do portal (ADR 0010): o cadastro decide; o observado só
+		// fica registrado na planilha.
+		if platformChanged {
+			p.row(SheetDevices, nb.Name, model.FieldPlatform, nb.Platform, nb.Platform, reasonOwned+" (observado: "+d.Platform+")",
+				ActionKeep, model.KindDevice, d.Name, "platform")
+		}
+		if usableModel(d.Model) && modelKey(d.Model) != modelKey(nb.Model) {
+			p.row(SheetDevices, nb.Name, model.FieldDeviceType, nb.Model, nb.Model, reasonOwned+" (observado: "+d.Model+")",
+				ActionKeep, model.KindDevice, d.Name, "model")
+		}
+		platformChanged = false
+	}
 	if platformChanged {
 		upd(model.FieldPlatform, "platform", nb.Platform, p.platform(d))
 	}
@@ -585,7 +606,7 @@ func (p *planner) updateDevice(d, nb *model.Device) {
 	// (o genérico do fabricante quando a fonte não informa o modelo).
 	// Modelo comparado pela forma do slug: "CCR1036 8G 2S+" e "CCR1036-8G-2S+"
 	// são o mesmo device type.
-	modelChanged := usableModel(d.Model) && modelKey(d.Model) != modelKey(nb.Model)
+	modelChanged := !owned && usableModel(d.Model) && modelKey(d.Model) != modelKey(nb.Model)
 	if modelChanged || platformChanged && p.otherVendor(d, nb) {
 		mfr := ""
 		if !platformChanged && nb.Vendor != "" {
@@ -607,12 +628,21 @@ func (p *planner) updateDevice(d, nb *model.Device) {
 		upd(model.FieldNetdiscoIP, "netdisco_ip", addrStr(nb.IDs.NetdiscoIP), d.IDs.NetdiscoIP.String())
 	}
 	switch {
+	case owned && d.MgmtIP.IsValid() && d.MgmtIP != nb.MgmtIP && d.MgmtIP != ownedIP:
+		// O IP de gerência é campo do portal: o observado que não é o do
+		// cadastro não vira primário.
+		p.row(SheetDevices, nb.Name, model.FieldPrimaryIP, addrStr(nb.MgmtIP), addrStr(nb.MgmtIP),
+			reasonOwned+" (observado: "+d.MgmtIP.String()+")", ActionKeep, model.KindDevice, d.Name, "mgmt_ip")
 	case d.MgmtIP.IsValid() && d.MgmtIP != nb.MgmtIP:
 		p.wantPrimary(d, nb.Name, addrStr(nb.MgmtIP))
 	case d.MgmtIP.IsValid():
 		p.mgmtOnInterface(d, nb.Name, addrStr(nb.MgmtIP), false)
 	}
 }
+
+// reasonOwned é o motivo na planilha do campo do portal que o observado
+// não muda (ADR 0010).
+const reasonOwned = "campo do portal: segue o cadastro do Palantir"
 
 // otherVendor diz se o fabricante do device observado (pela platform) é
 // outro que o do device type cadastrado no NetBox.
@@ -1523,3 +1553,7 @@ func (p *planner) finish() {
 		return cmp.Or(cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.Key, b.Key))
 	})
 }
+
+// SameModel diz se dois nomes de modelo são o mesmo device type ("CCR1036
+// 8G 2S+" e "CCR1036-8G-2S+" são).
+func SameModel(a, b string) bool { return modelKey(a) == modelKey(b) }

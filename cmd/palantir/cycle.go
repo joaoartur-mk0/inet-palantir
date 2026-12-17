@@ -199,8 +199,9 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 		var rerr error
 		if reg, rerr = syncRegistry(ctx, db, nb, log); rerr != nil {
 			log.WarnContext(ctx, "cadastro não sincronizado com o netbox neste ciclo", "erro", rerr.Error())
-		} else if reg.adopted+reg.linked+reg.unlinked > 0 {
-			log.InfoContext(ctx, "cadastro sincronizado com o netbox", "adotados", reg.adopted, "ligados", reg.linked, "a_recriar", reg.unlinked)
+		} else if reg.adopted+reg.linked+reg.unlinked+reg.baselined > 0 {
+			log.InfoContext(ctx, "cadastro sincronizado com o netbox", "adotados", reg.adopted, "ligados", reg.linked, "a_recriar", reg.unlinked,
+				"ponto_de_partida", reg.baselined)
 		}
 	}
 	// Os cadastros do portal (M4.8) entram depois das fontes: só o que
@@ -223,9 +224,16 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	}
 	// Só device do cadastro é criado (R0, ADR 0010): o que só as
 	// ferramentas veem vira import_device_descoberto, para aprovação.
+	owned := make(map[int]netip.Addr, len(reg.owned))
+	for _, r := range reg.owned {
+		owned[int(*r.NetboxID)] = r.MgmtIp
+	}
 	res := importer.BuildWith(view, nb, &cfg.Import, importer.Options{Partial: !scope.All(), Overrides: overrides, Declared: declared,
-		RequireDeclared: true})
-	for _, u := range reg.unresolved {
+		RequireDeclared: true, Owned: owned})
+	// Campos do portal editados direto no NetBox voltam ao cadastro, no
+	// mesmo lote e no mesmo modo do ciclo (ADR 0010, R2 e R5).
+	undos, undoUnresolved := enforceRegistry(reg.owned, nb, res)
+	for _, u := range append(reg.unresolved, undoUnresolved...) {
 		res.Unresolved = append(res.Unresolved, u)
 		res.Rows = append(res.Rows, importer.Row{Sheet: importer.SheetUnresolved, Object: u.Key, Field: u.Kind, Chosen: u.Detail,
 			Action: importer.ActionUnresolved})
@@ -274,6 +282,11 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 		vlanCtx, vlanCancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 		saveVLANPaths(vlanCtx, db, view, cfg.VLANPath.Declared(), log)
 		vlanCancel()
+	}
+	if opts.mode == model.Apply && len(undos) > 0 {
+		jCtx, jCancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		journalUndos(jCtx, undos, applied, clients.netbox.Journal, log)
+		jCancel()
 	}
 	if opts.mode == model.Apply && db != nil && len(pending) > 0 {
 		linkCtx, linkCancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)

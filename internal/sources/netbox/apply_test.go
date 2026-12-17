@@ -215,6 +215,33 @@ func TestR5_ApplyRecusaCampoProtegido(t *testing.T) {
 	}
 }
 
+func TestR5_CampoDoPortalGravaNoDevice(t *testing.T) {
+	f := &writeNetBox{t: t}
+	portal := func(field, to string) model.Change {
+		return model.Change{Kind: model.KindDevice, Op: model.OpUpdate, Key: "SW", ObjectID: 7, Field: field, To: to,
+			Origin: model.OriginPortal, Reason: "campo do portal"}
+	}
+	plan := model.Plan{
+		Refs: map[string]int{model.RefKey(model.FieldSite, "pop-norte"): 3, model.RefKey(model.FieldRole, "switch"): 4,
+			model.RefKey(model.KindTag, model.TagMonitor): 8, model.RefKey(model.KindTag, model.TagImported): 9},
+		Changes: []model.Change{portal(model.FieldName, "SW-NORTE"), portal(model.FieldSite, "pop-norte"),
+			portal(model.FieldRole, "switch"), portal(model.FieldTags, model.TagImported+","+model.TagMonitor),
+			portal(model.FieldStatus, "active")},
+	}
+	_, err := newStore(t, f).Apply(context.Background(), plan, model.Apply)
+	require.NoError(t, err)
+	require.Len(t, f.reqs, 1)
+	assert.Equal(t, map[string]any{"name": "SW-NORTE", "site": float64(3), "role": float64(4), "status": "active",
+		"tags": []any{float64(8), float64(9)}}, f.reqs[0].body)
+
+	// A mesma mudança fora do portal continua recusada (R5).
+	f = &writeNetBox{t: t}
+	plan.Changes[0].Origin = model.OriginNetdisco
+	_, err = newStore(t, f).Apply(context.Background(), plan, model.Apply)
+	require.ErrorIs(t, err, ErrProtectedField)
+	assert.Empty(t, f.reqs)
+}
+
 func TestR11_FalhaNumDeviceNaoParaImportacao(t *testing.T) {
 	f := &writeNetBox{t: t, fail: `"name":"RB"`}
 	res, err := newStore(t, f).Apply(context.Background(), importPlan(), model.Apply)

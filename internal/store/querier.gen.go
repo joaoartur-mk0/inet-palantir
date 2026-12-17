@@ -31,6 +31,8 @@ type Querier interface {
 	// Cadastro que não nasce no formulário (ADR 0010): device aprovado da fila
 	// de descobertos (origin descoberto) ou adotado do NetBox (origin netbox,
 	// já com o netbox_id).
+	// O adotado já nasce com os valores do NetBox: os campos do portal valem
+	// dali em diante (owned_at).
 	CreateRegistryDevice(ctx context.Context, arg CreateRegistryDeviceParams) (PortalDevice, error)
 	DeleteDeviceCredential(ctx context.Context, arg DeleteDeviceCredentialParams) (int64, error)
 	DeleteDeviceCredentials(ctx context.Context, deviceID int64) (int64, error)
@@ -220,6 +222,10 @@ type Querier interface {
 	// Marca uma pendência aberta como exceção aceita. O reconcile não a fecha
 	// nem a reabre (só itens open são fechados sozinhos).
 	SetPendingException(ctx context.Context, arg SetPendingExceptionParams) (int64, error)
+	// Ponto de partida dos campos do portal (ADR 0010): o cadastro ligado toma
+	// os valores atuais do device no NetBox uma vez; dali em diante, a edição
+	// direta no NetBox é desfeita.
+	SetPortalDeviceBaseline(ctx context.Context, arg SetPortalDeviceBaselineParams) (int64, error)
 	SetPortalDeviceNetBoxID(ctx context.Context, arg SetPortalDeviceNetBoxIDParams) error
 	// Decisões desde @since: as de pessoas (exceção, aprovação, reabertura) e
 	// as fechadas sozinhas pelo Palantir (decided_by = 'palantir').

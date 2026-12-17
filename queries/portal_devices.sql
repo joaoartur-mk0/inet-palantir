@@ -34,10 +34,12 @@ RETURNING *;
 -- Cadastro que não nasce no formulário (ADR 0010): device aprovado da fila
 -- de descobertos (origin descoberto) ou adotado do NetBox (origin netbox,
 -- já com o netbox_id).
+-- O adotado já nasce com os valores do NetBox: os campos do portal valem
+-- dali em diante (owned_at).
 INSERT INTO portal_devices (mgmt_ip, name, platform, model, site, role, description, monitored, origin, netbox_id,
-    credential_profile, created_by, updated_by)
+    credential_profile, created_by, updated_by, owned_at)
 VALUES (@mgmt_ip, @name, @platform, @model, @site, @role, @description, @monitored, @origin, @netbox_id,
-    @credential_profile, @user_name, @user_name)
+    @credential_profile, @user_name, @user_name, CASE WHEN @owned::boolean THEN now() END)
 RETURNING *;
 
 -- name: ClearPortalDeviceNetBoxID :exec
@@ -61,3 +63,11 @@ SELECT EXISTS (
     WHERE deleted_at IS NULL AND retired_at IS NULL
       AND (netbox_id = @netbox_id OR mgmt_ip = sqlc.narg(ip)::inet)
 );
+
+-- name: SetPortalDeviceBaseline :execrows
+-- Ponto de partida dos campos do portal (ADR 0010): o cadastro ligado toma
+-- os valores atuais do device no NetBox uma vez; dali em diante, a edição
+-- direta no NetBox é desfeita.
+UPDATE portal_devices SET name = @name, platform = @platform, model = @model, site = @site, role = @role,
+    description = @description, monitored = @monitored, owned_at = now(), updated_by = @user_name, updated_at = now()
+WHERE id = @id AND owned_at IS NULL AND deleted_at IS NULL;

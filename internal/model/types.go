@@ -112,6 +112,7 @@ type Device struct {
 	MAC string `json:"mac,omitempty"`
 	// Campos do NetBox (estado pretendido).
 	Status            string      `json:"status,omitempty"`
+	Description       string      `json:"description,omitempty"`
 	Tags              []string    `json:"tags,omitempty"`
 	CredentialProfile string      `json:"credential_profile,omitempty"`
 	Collect           string      `json:"collect,omitempty"` // custom field palantir_collect: off, api, ssh
