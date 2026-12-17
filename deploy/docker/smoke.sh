@@ -218,8 +218,10 @@ echo "$sync_res" | grep -q '"enfileirados"' && ok "sincronização concluída: $
 # testes (o cenário dos fakes não tem device sem site). Desde a 0.5.4 a
 # importação dos fakes não deixa pendência aberta: sem nenhuma, o roteiro
 # cria uma de teste no banco do Palantir, com um kind fora de import_ (o
-# reconcile na fila não a fecha).
-pid=$(runs_db "SELECT id FROM pending_items WHERE status = 'open' ORDER BY id LIMIT 1")
+# reconcile na fila não a fecha). A pendência usada não pode ser de um
+# tipo que se aprova (sem site, sem role, device descoberto).
+pid=$(runs_db "SELECT id FROM pending_items WHERE status = 'open'
+  AND kind NOT IN ('import_sem_site', 'import_sem_role', 'import_device_descoberto') ORDER BY id LIMIT 1")
 if ! [[ "$pid" =~ ^[0-9]+$ ]]; then
   runs_db "UPDATE pending_items SET status = 'open', decided_by = NULL, decided_at = NULL
     WHERE kind = 'teste_smoke' AND status NOT IN ('resolved', 'applied')" >/dev/null
@@ -243,33 +245,66 @@ else
   falha "nenhuma pendência aberta para testar as decisões"
 fi
 
-# Cadastro pelo portal (M4.8): o viewer vê a lista, só o approver com o
-# token CSRF cadastra. O ambiente local roda modes.approve_pending em
-# dry-run: a resposta diz o que seria criado e nada vai para o banco nem
-# para o NetBox (R2). Sem perfil de credencial no ambiente, o cadastro é
-# recusado na validação.
+# Cadastro pelo portal (M4.8, M4.16, ADR 0010): o viewer vê a lista, só o
+# approver com o token CSRF cadastra, com as credenciais do próprio device.
+# O ambiente local roda modes.approve_pending em dry-run: a resposta diz o
+# que seria criado e nada vai para o banco nem para o NetBox (R2). A
+# comunidade é um valor de teste, nunca a de um equipamento (R10).
 [ "$(portal -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/cadastro)" = 200 ] && ok "cadastro de devices visível ao viewer" || falha "cadastro de devices para o viewer"
 cad=$(curl -s -H 'X-Forwarded-User: noc-chefe' http://127.0.0.1:8080/cadastro)
 csrf=$(echo "$cad" | sed -n 's/.*"X-CSRF-Token": "\([0-9a-f]*\)".*/\1/p' | head -1)
-perfil=$(echo "$cad" | tr '\n' ' ' | sed -n 's/.*name="perfil"[^>]*><option value="">perfil…<\/option><option>\([^<]*\)<\/option>.*/\1/p')
 role=$(echo "$cad" | tr '\n' ' ' | sed -n 's/.*name="role"><option value="">[^<]*<\/option><option value="\([^"]*\)".*/\1/p')
 platform=$(echo "$cad" | tr '\n' ' ' | sed -n 's/.*name="platform" required><option value="">platform…<\/option><option>\([^<]*\)<\/option>.*/\1/p')
+echo "$cad" | grep -q 'name="snmp_comunidade"' && ! echo "$cad" | grep -q 'name="perfil"' \
+  && ok "formulário do cadastro com credenciais do device, sem perfil" || falha "formulário do cadastro sem os blocos de credencial"
 cadastra() { curl -s -w '\n%{http_code}' -H 'X-Forwarded-User: noc-chefe' "$@" http://127.0.0.1:8080/cadastro \
-  --data-urlencode ip=192.0.2.200 --data-urlencode site=pop-centro --data-urlencode "role=$role" --data-urlencode "perfil=${perfil:-nenhum}" \
-  --data-urlencode "platform=${platform:-nenhuma}" --data-urlencode monitorar=1; }
+  --data-urlencode ip=192.0.2.200 --data-urlencode site=pop-centro --data-urlencode "role=$role" \
+  --data-urlencode "platform=${platform:-nenhuma}" --data-urlencode monitorar=1 \
+  --data-urlencode snmp=1 --data-urlencode snmp_opcao=v2c --data-urlencode snmp_comunidade=comunidade-de-teste; }
 # Platform é obrigatória (R7, M4.11): sem ela, 400 antes de qualquer ciclo.
 sem_platform=$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc-chefe' -H "X-CSRF-Token: $csrf" http://127.0.0.1:8080/cadastro \
-  --data-urlencode ip=192.0.2.201 --data-urlencode "perfil=${perfil:-nenhum}" --data-urlencode monitorar=1)
+  --data-urlencode ip=192.0.2.201 --data-urlencode monitorar=1 --data-urlencode snmp=1 --data-urlencode snmp_comunidade=comunidade-de-teste)
 [ "$sem_platform" = 400 ] && ok "cadastro sem platform recusado (400, R7)" || falha "cadastro sem platform: HTTP $sem_platform"
+# Com Monitorar, a credencial SNMP do device é obrigatória (R7).
+sem_snmp=$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc-chefe' -H "X-CSRF-Token: $csrf" http://127.0.0.1:8080/cadastro \
+  --data-urlencode ip=192.0.2.202 --data-urlencode "platform=${platform:-nenhuma}" --data-urlencode monitorar=1)
+[ "$sem_snmp" = 400 ] && ok "cadastro monitorado sem SNMP recusado (400, R7)" || falha "cadastro sem SNMP: HTTP $sem_snmp"
 [ "$(cadastra | tail -1)" = 403 ] && ok "cadastro sem token CSRF recusado (403)" || falha "cadastro sem token CSRF não deu 403"
+antes=$(runs_db "SELECT count(*) FROM portal_devices")
+creds_antes=$(runs_db "SELECT count(*) FROM device_credentials")
 resp=$(cadastra -H "X-CSRF-Token: $csrf")
-gravados=$(runs_db "SELECT count(*) FROM portal_devices")
-if [ -n "$perfil" ]; then
-  echo "$resp" | grep -q "dry-run" && [ "$gravados" = 0 ] && [ "$("${nbshell[@]}" -c "from ipam.models import IPAddress; print('IPS=%d' % IPAddress.objects.filter(address__net_host='192.0.2.200').count())" 2>&1 | sed -n 's/^IPS=//p')" = 0 ] \
-    && ok "cadastro pelo portal em dry-run, nada gravado (R2): $(echo "$resp" | head -1 | head -c 160)" || falha "cadastro em dry-run: $(echo "$resp" | head -c 300)"
+echo "$resp" | grep -q "dry-run" && [ "$(runs_db "SELECT count(*) FROM portal_devices")" = "$antes" ] \
+  && [ "$(runs_db "SELECT count(*) FROM device_credentials")" = "$creds_antes" ] \
+  && [ "$("${nbshell[@]}" -c "from ipam.models import IPAddress; print('IPS=%d' % IPAddress.objects.filter(address__net_host='192.0.2.200').count())" 2>&1 | sed -n 's/^IPS=//p')" = 0 ] \
+  && ok "cadastro pelo portal em dry-run, nada gravado (R2): $(echo "$resp" | head -1 | head -c 160)" || falha "cadastro em dry-run: $(echo "$resp" | head -c 300)"
+echo "$resp" | grep -q "comunidade-de-teste" && falha "a comunidade voltou na resposta (R10)" || ok "a comunidade não volta na resposta (R10)"
+"${compose[@]}" logs palantir 2>&1 | grep -q "comunidade-de-teste" && falha "a comunidade foi para o log (R10)" || ok "a comunidade não vai ao log (R10)"
+
+# Exclusão em cascata (M4.16, R4): pede o nome do device; em dry-run nada
+# sai do cadastro nem do NetBox.
+alvo=$(runs_db "SELECT id || '|' || COALESCE(name, '') FROM portal_devices WHERE deleted_at IS NULL AND netbox_id IS NOT NULL ORDER BY id LIMIT 1")
+if [ -n "$alvo" ] && [ -n "${alvo#*|}" ]; then
+  aid=${alvo%%|*}; anome=${alvo#*|}
+  errado=$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-User: noc-chefe' -H "X-CSRF-Token: $csrf" "http://127.0.0.1:8080/cadastro/$aid/excluir" --data-urlencode confirmar=outro-nome)
+  [ "$errado" = 400 ] && ok "excluir com o nome errado recusado (400)" || falha "excluir com o nome errado: HTTP $errado"
+  exc=$(curl -s -H 'X-Forwarded-User: noc-chefe' -H "X-CSRF-Token: $csrf" "http://127.0.0.1:8080/cadastro/$aid/excluir" --data-urlencode "confirmar=$anome")
+  echo "$exc" | grep -q "dry-run" && [ "$(runs_db "SELECT count(*) FROM portal_devices WHERE id = $aid AND deleted_at IS NULL")" = 1 ] \
+    && ok "excluir $anome em dry-run, nada apagado (R2, R4)" || falha "excluir em dry-run: $(echo "$exc" | head -c 300)"
 else
-  [ "$(echo "$resp" | tail -1)" = 400 ] && [ "$gravados" = 0 ] && ok "sem perfil de credencial no ambiente: cadastro recusado (400)" || falha "cadastro sem perfil: $(echo "$resp" | head -c 300)"
+  falha "nenhum device do cadastro ligado ao NetBox para testar a exclusão ('$alvo')"
 fi
+
+# Gerência sem a tela de perfis (ADR 0010).
+[ "$(portal -H 'X-Forwarded-User: noc-chefe' http://127.0.0.1:8080/gerencia/perfil)" = 404 ] && ok "tela de perfis removida" || falha "a gerência ainda tem a tela de perfis"
+
+# Matriz de sincronização (M4.17, R0): todo device do seed está no cadastro
+# (adotado do NetBox) e aparece na matriz.
+[ "$(portal -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/sincronizacao)" = 200 ] && ok "matriz de sincronização visível ao viewer" || falha "página de sincronização"
+matriz=$(curl -s -H 'X-Forwarded-User: noc' http://127.0.0.1:8080/api/v1/sync-matrix)
+total=$(echo "$matriz" | python3 -c 'import json,sys; print(json.load(sys.stdin)["total"])' 2>/dev/null || true)
+[ "$total" = "$(runs_db "SELECT count(*) FROM portal_devices WHERE deleted_at IS NULL")" ] && [ "${total:-0}" -gt 0 ] \
+  && ok "matriz com os $total devices do cadastro: $(echo "$matriz" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("%d iguais nos quatro sistemas, %d fora do cadastro" % (d["synced"], d["outside_registry"]))')" \
+  || falha "matriz de sincronização: $(echo "$matriz" | head -c 300)"
 
 # Mapa físico (M4.4): a foto do último ciclo completo tem o POP do seed,
 # com o cabo RB-CENTRO-01 ↔ SW-CENTRO-01 do NetBox local; nenhum fake vê
