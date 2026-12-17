@@ -20,7 +20,7 @@ func (f *fakeDevices) List(context.Context) ([]DeviceRow, error) {
 	return []DeviceRow{
 		{ID: 1, DeviceInput: DeviceInput{IP: "192.0.2.77"}, State: DeviceStatePending, UpdatedBy: "chefe"},
 		{ID: 2, DeviceInput: DeviceInput{IP: "192.0.2.78", Name: "<b>SW</b>", Platform: "huawei-vrp", Site: "pop-centro", Role: "switch"},
-			NetBoxID: 9, State: DeviceStateCreated, Stored: Profile{SNMP: &ProfileBlock{Option: "v2c"}, SSH: &ProfileBlock{User: "<i>leitura</i>"}}},
+			NetBoxID: 9, State: DeviceStateCreated, Stored: StoredCreds{SNMP: &StoredBlock{Option: "v2c"}, SSH: &StoredBlock{User: "<i>leitura</i>"}}},
 		{ID: 3, DeviceInput: DeviceInput{IP: "192.0.2.79"}, State: DeviceStateRetired, RetiredBy: "chefe"},
 	}, nil
 }
@@ -107,6 +107,11 @@ func TestCadastrarPeloPortal(t *testing.T) {
 	assert.Equal(t, DeviceInput{IP: "192.0.2.10", Name: "SW-X", Platform: "huawei-vrp", Model: "S5735", Site: "pop-centro", Role: "switch",
 		Description: "rack 2", Monitored: true, Creds: Credentials{SNMP: &BlockInput{Option: "v2c", Secret: "comunidade-de-teste"},
 			RouterOS: &BlockInput{User: "leitura", Option: "rest", Secret: "senha-de-teste"}}}, e.devices.last)
+
+	for _, v := range []string{"comunidade-de-teste", "senha-de-teste"} {
+		assert.NotContains(t, w.Body.String(), v, "o segredo não volta (R10)")
+		assert.NotContains(t, e.logs.String(), v, "o segredo não vai ao log (R10)")
+	}
 
 	form.Del("snmp")
 	w = e.do(t, http.MethodPost, "/cadastro", "chefe", form, e.csrf("chefe"))

@@ -150,10 +150,10 @@ func secretOrZero(v string) config.Secret {
 }
 
 // storedProfile converte o resumo guardado para a página, sem segredo.
-func storedProfile(sum []confstore.CredentialSummary) portal.Profile {
-	var p portal.Profile
+func storedProfile(sum []confstore.CredentialSummary) portal.StoredCreds {
+	var p portal.StoredCreds
 	for _, s := range sum {
-		b := &portal.ProfileBlock{User: s.Username, Option: s.Version}
+		b := &portal.StoredBlock{User: s.Username, Option: s.Version}
 		switch s.Kind {
 		case confstore.CredSNMP:
 			p.SNMP = b

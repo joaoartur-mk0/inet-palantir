@@ -42,7 +42,7 @@ type DeviceRow struct {
 	// descoberto (aprovado da fila de descobertos).
 	Origin string
 	// Stored são as credenciais guardadas do device, sem os segredos.
-	Stored                          Profile
+	Stored                          StoredCreds
 	CreatedBy, UpdatedBy, RetiredBy string
 	UpdatedAt                       pgtype.Timestamptz
 }

@@ -74,6 +74,10 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 - ADR 0010: o Palantir passa a ser a gerência principal, com a regra
   primária R0 (Palantir, NetBox, LibreNMS e Netdisco sempre sincronizados) e
   R4, R5, R7, R8 e R10 reescritas.
+- Sai a tela de perfis de credencial da gerência (M4.16, ADR 0010): as
+  credenciais são de cada device, no cadastro. Os perfis que ainda estão no
+  `secrets.yaml` continuam sendo copiados uma vez para os devices que os
+  usam.
 
 ## [0.5.5] - 2026-12-14
 

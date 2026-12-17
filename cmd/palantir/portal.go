@@ -122,7 +122,7 @@ func registerPortal(router *gin.Engine, cfg *config.Config, pool *pgxpool.Pool, 
 			fs.backend = dbBackend{cfgPath: d.files.config, sec: sec}
 			m.Settings = dbSettings{pool: pool, live: d.live, sec: sec}
 		}
-		m.Secrets, m.Profiles = fs, fs
+		m.Secrets = fs
 	}
 	if err := h.EnableManage(m); err != nil {
 		return fmt.Errorf("portal: %w", err)
