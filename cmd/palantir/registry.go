@@ -1,0 +1,183 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net/netip"
+	"slices"
+
+	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
+	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+	"github.com/joaoartur-mk0/inet-palantir/internal/provision"
+	"github.com/joaoartur-mk0/inet-palantir/internal/store"
+)
+
+// Pendências do cadastro como fonte (ADR 0010).
+const (
+	// pendingAdoptNoIP: device do NetBox fora do cadastro e sem IP
+	// primário; sem IP de gerência ele não entra no cadastro sozinho.
+	pendingAdoptNoIP = "import_netbox_sem_ip_para_cadastro"
+	// pendingAdoptConflict: device do NetBox com o IP de outro cadastro já
+	// ligado a outro device (duplicado no NetBox).
+	pendingAdoptConflict = "import_netbox_ip_de_outro_cadastro"
+)
+
+// registryUser é o autor das mudanças que o ciclo faz no cadastro.
+const registryUser = "palantir:ciclo"
+
+// registryMassLoss: acima disto, com mais da metade dos cadastros ligados
+// sumindo do NetBox de uma vez, a leitura é tratada como suspeita e nada
+// é desligado (evita recriar a rede inteira por uma leitura errada).
+const registryMassLoss = 5
+
+// registrySync é o que a sincronização do cadastro fez.
+type registrySync struct {
+	adopted, linked, relinked, unlinked int
+	unresolved                          []importer.Unresolved
+}
+
+// syncRegistry põe o cadastro do Palantir em dia com o NetBox lido no
+// ciclo completo, antes do planejamento (ADR 0010, R0 e R8):
+//
+//   - device do NetBox fora do cadastro é adotado (origem netbox, Monitorar
+//     pela tag monitorar, saindo se estiver em decommissioning), com o perfil
+//     de credenciais dele para a cópia única;
+//   - cadastro sem vínculo cujo IP já é de um device do NetBox é ligado a ele;
+//   - cadastro ligado a um device que sumiu do NetBox sem a exclusão pelo
+//     portal perde o vínculo: volta a ser declarado e o ciclo o recria.
+//
+// Só mexe no banco do Palantir; o NetBox segue o modo do ciclo (R2).
+func syncRegistry(ctx context.Context, db importStore, nb *model.Intended, log *slog.Logger) (registrySync, error) {
+	var out registrySync
+	linked, err := db.ListLinkedPortalDevices(ctx)
+	if err != nil {
+		return out, fmt.Errorf("ler os cadastros ligados ao netbox: %w", err)
+	}
+	active, err := db.ListActivePortalDevices(ctx)
+	if err != nil {
+		return out, fmt.Errorf("ler os cadastros ativos: %w", err)
+	}
+	inNetBox := make(map[int]*model.Device, len(nb.Devices))
+	for i := range nb.Devices {
+		if id := nb.Devices[i].IDs.NetBox; id > 0 {
+			inNetBox[id] = &nb.Devices[i]
+		}
+	}
+
+	// Ligados a um device que sumiu do NetBox (fora do portal).
+	var gone []store.PortalDevice
+	byNetBox := map[int]store.PortalDevice{}
+	for _, r := range linked {
+		id := int(*r.NetboxID)
+		byNetBox[id] = r
+		if _, ok := inNetBox[id]; !ok && !r.RetiredAt.Valid {
+			gone = append(gone, r)
+		}
+	}
+	if len(gone) > registryMassLoss && 2*len(gone) > len(linked) {
+		log.ErrorContext(ctx, "leitura do netbox suspeita: mais da metade dos devices do cadastro sumiu; nenhum é recriado neste ciclo",
+			"sumidos", len(gone), "ligados", len(linked))
+		gone = nil
+	}
+	for _, r := range gone {
+		if err := db.ClearPortalDeviceNetBoxID(ctx, r.ID); err != nil {
+			return out, fmt.Errorf("desligar o cadastro %d do device %d do netbox: %w", r.ID, *r.NetboxID, err)
+		}
+		delete(byNetBox, int(*r.NetboxID))
+		out.unlinked++
+		log.WarnContext(ctx, "device do cadastro excluído do netbox fora do portal: será recriado (R8)",
+			"cadastro", r.ID, "device", str(r.Name), "ip", r.MgmtIp.String(), "netbox_id", *r.NetboxID)
+	}
+
+	// Cadastros sem vínculo, por IP (os recém-desligados também).
+	unlinkedByIP := map[netip.Addr]store.PortalDevice{}
+	for _, r := range active {
+		if r.NetboxID == nil || slices.ContainsFunc(gone, func(g store.PortalDevice) bool { return g.ID == r.ID }) {
+			unlinkedByIP[r.MgmtIp] = r
+		}
+	}
+	linkedIP := map[netip.Addr]int{}
+	for id, r := range byNetBox {
+		linkedIP[r.MgmtIp] = id
+	}
+
+	ids := make([]int, 0, len(inNetBox))
+	for id := range inNetBox {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	for _, id := range ids {
+		if _, ok := byNetBox[id]; ok {
+			continue
+		}
+		d := inNetBox[id]
+		switch {
+		case !d.MgmtIP.IsValid():
+			out.unresolved = append(out.unresolved, importer.Unresolved{Kind: pendingAdoptNoIP, Key: d.Name,
+				Detail: fmt.Sprintf("o device %s (id %d) está no NetBox, mas não no cadastro do Palantir, e não tem IP primário: dê um IP primário a ele ou cadastre-o pelo portal", d.Name, id)})
+			continue
+		case linkedIP[d.MgmtIP] != 0:
+			out.unresolved = append(out.unresolved, importer.Unresolved{Kind: pendingAdoptConflict, Key: d.Name,
+				Detail: fmt.Sprintf("o device %s (id %d) do NetBox tem o IP %s, que no cadastro do Palantir é do device %d: um dos dois está duplicado no NetBox", d.Name, id, d.MgmtIP, linkedIP[d.MgmtIP])})
+			continue
+		}
+		n32, err := int32Of(id)
+		if err != nil {
+			return out, err
+		}
+		if r, ok := unlinkedByIP[d.MgmtIP]; ok {
+			// Declarado e já existente no NetBox com o IP: só liga.
+			if err := db.SetPortalDeviceNetBoxID(ctx, store.SetPortalDeviceNetBoxIDParams{NetboxID: &n32, ID: r.ID}); err != nil {
+				return out, fmt.Errorf("ligar o cadastro %d ao device %d do netbox: %w", r.ID, id, err)
+			}
+			delete(unlinkedByIP, d.MgmtIP)
+			linkedIP[d.MgmtIP] = id
+			if slices.ContainsFunc(gone, func(g store.PortalDevice) bool { return g.ID == r.ID }) {
+				out.relinked++
+			} else {
+				out.linked++
+			}
+			continue
+		}
+		row, err := db.CreateRegistryDevice(ctx, store.CreateRegistryDeviceParams{MgmtIp: d.MgmtIP, Name: nonEmpty(d.Name),
+			Platform: nonEmpty(d.Platform), Site: nonEmpty(d.Site), Role: nonEmpty(d.Role),
+			Monitored: slices.Contains(d.Tags, model.TagMonitor), Origin: originNetBox, NetboxID: &n32,
+			CredentialProfile: nonEmpty(d.CredentialProfile), UserName: registryUser})
+		if err != nil {
+			return out, fmt.Errorf("adotar o device %s (id %d) do netbox no cadastro: %w", d.Name, id, err)
+		}
+		linkedIP[d.MgmtIP] = id
+		out.adopted++
+		if d.Status == provision.StatusDecommissioning {
+			if _, err := db.RetirePortalDevice(ctx, store.RetirePortalDeviceParams{UserName: new(registryUser), ID: row.ID}); err != nil {
+				return out, fmt.Errorf("marcar o cadastro %d como saindo: %w", row.ID, err)
+			}
+		}
+		log.InfoContext(ctx, "device do netbox adotado no cadastro do palantir", "cadastro", row.ID, "device", d.Name, "netbox_id", id)
+	}
+	if out.relinked > 0 {
+		// Religado (o IP já voltou ao NetBox por outro caminho): nada a recriar.
+		out.unlinked -= out.relinked
+	}
+	return out, nil
+}
+
+// registryGuard é o provision.RegistryGuard sobre o banco do Palantir.
+type registryGuard struct{ q *store.Queries }
+
+var _ provision.RegistryGuard = registryGuard{}
+
+func (g registryGuard) Registered(ctx context.Context, netboxID int, ip netip.Addr) (bool, error) {
+	p := store.RegistryHasDeviceParams{}
+	if id, err := int32Of(netboxID); err == nil {
+		p.NetboxID = &id
+	}
+	if ip.IsValid() {
+		p.Ip = &ip
+	}
+	if p.NetboxID == nil && p.Ip == nil {
+		return false, nil
+	}
+	return g.q.RegistryHasDevice(ctx, p)
+}

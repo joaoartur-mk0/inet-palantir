@@ -187,6 +187,22 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	if len(obs) == 0 {
 		return nil, o.err()
 	}
+	if nbErr != nil {
+		return nil, fmt.Errorf("ler o netbox: %w", nbErr)
+	}
+	// O cadastro do Palantir é a fonte (ADR 0010): no ciclo completo, adota
+	// o que só o NetBox tem e desliga o que sumiu dele fora do portal (para
+	// ser recriado), antes de os cadastros virarem declarações. Falha só
+	// vai para o log: o ciclo segue com o cadastro como está (R11).
+	var reg registrySync
+	if db != nil && scope.All() {
+		var rerr error
+		if reg, rerr = syncRegistry(ctx, db, nb, log); rerr != nil {
+			log.WarnContext(ctx, "cadastro não sincronizado com o netbox neste ciclo", "erro", rerr.Error())
+		} else if reg.adopted+reg.linked+reg.unlinked > 0 {
+			log.InfoContext(ctx, "cadastro sincronizado com o netbox", "adotados", reg.adopted, "ligados", reg.linked, "a_recriar", reg.unlinked)
+		}
+	}
 	// Os cadastros do portal (M4.8) entram depois das fontes: só o que
 	// nenhuma delas enxerga vira device observado pela fonte portal.
 	declared, pobs, pending := portalDevices(ctx, db, opts.portalExtra, obs, scope, log)
@@ -195,9 +211,6 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	}
 	view := normalize.Merge(obs...)
 
-	if nbErr != nil {
-		return nil, fmt.Errorf("ler o netbox: %w", nbErr)
-	}
 	overrides, err := loadOverrides(ctx, db)
 	if err != nil {
 		return nil, err
@@ -212,6 +225,11 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	// ferramentas veem vira import_device_descoberto, para aprovação.
 	res := importer.BuildWith(view, nb, &cfg.Import, importer.Options{Partial: !scope.All(), Overrides: overrides, Declared: declared,
 		RequireDeclared: true})
+	for _, u := range reg.unresolved {
+		res.Unresolved = append(res.Unresolved, u)
+		res.Rows = append(res.Rows, importer.Row{Sheet: importer.SheetUnresolved, Object: u.Key, Field: u.Kind, Chosen: u.Detail,
+			Action: importer.ActionUnresolved})
+	}
 
 	// Só uma leitura completa (todas as fontes, sem --device) pode fechar
 	// pendências e findings que sumiram, e contar ausência de conexões. A

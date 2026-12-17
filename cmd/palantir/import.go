@@ -61,6 +61,11 @@ type importStore interface {
 	// ListActivePortalDevices: os devices cadastrados pelo portal (M4.8).
 	ListActivePortalDevices(ctx context.Context) ([]store.PortalDevice, error)
 	SetPortalDeviceNetBoxID(ctx context.Context, arg store.SetPortalDeviceNetBoxIDParams) error
+	// Cadastro como fonte (ADR 0010): adoção, religação e recriação.
+	ListLinkedPortalDevices(ctx context.Context) ([]store.PortalDevice, error)
+	CreateRegistryDevice(ctx context.Context, arg store.CreateRegistryDeviceParams) (store.PortalDevice, error)
+	ClearPortalDeviceNetBoxID(ctx context.Context, id int64) error
+	RetirePortalDevice(ctx context.Context, arg store.RetirePortalDeviceParams) (store.PortalDevice, error)
 }
 
 // cycleLockClass separa a trava dos ciclos de importação ("IMP") das

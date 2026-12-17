@@ -4,7 +4,7 @@ SELECT * FROM portal_devices ORDER BY retired_at IS NOT NULL, mgmt_ip, id;
 
 -- name: ListActivePortalDevices :many
 -- Os cadastros entregues ao ciclo como a fonte "portal".
-SELECT * FROM portal_devices WHERE retired_at IS NULL ORDER BY mgmt_ip;
+SELECT * FROM portal_devices WHERE retired_at IS NULL AND deleted_at IS NULL ORDER BY mgmt_ip;
 
 -- name: GetPortalDevice :one
 SELECT * FROM portal_devices WHERE id = @id;
@@ -52,3 +52,12 @@ SELECT * FROM portal_devices WHERE netbox_id IS NOT NULL AND deleted_at IS NULL 
 -- name: GetPortalDeviceByNetBoxID :many
 -- O cadastro (não excluído) do device do NetBox.
 SELECT * FROM portal_devices WHERE netbox_id = @netbox_id AND deleted_at IS NULL;
+
+-- name: RegistryHasDevice :one
+-- Um cadastro ativo (não excluído pelo portal nem saindo) com o device do
+-- NetBox ou o IP: o device excluído do NetBox fora do portal (R8).
+SELECT EXISTS (
+    SELECT 1 FROM portal_devices
+    WHERE deleted_at IS NULL AND retired_at IS NULL
+      AND (netbox_id = @netbox_id OR mgmt_ip = sqlc.narg(ip)::inet)
+);

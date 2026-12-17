@@ -175,6 +175,9 @@ type Querier interface {
 	ProvisioningLogByDevice(ctx context.Context, arg ProvisioningLogByDeviceParams) ([]ProvisioningLog, error)
 	// Tira as linhas de conexões que não estão mais na lista acompanhada.
 	PruneLinkAbsences(ctx context.Context, keep []string) (int64, error)
+	// Um cadastro ativo (não excluído pelo portal nem saindo) com o device do
+	// NetBox ou o IP: o device excluído do NetBox fora do portal (R8).
+	RegistryHasDevice(ctx context.Context, arg RegistryHasDeviceParams) (bool, error)
 	// Volta uma exceção para aberta.
 	ReopenPendingItem(ctx context.Context, arg ReopenPendingItemParams) (int64, error)
 	// Foto da topologia para o mapa físico (tarefa M4.4). Fica só a mais

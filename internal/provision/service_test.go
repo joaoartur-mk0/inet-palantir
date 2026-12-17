@@ -1640,3 +1640,44 @@ func TestR2_RecadastroEmDryRunNaoGrava(t *testing.T) {
 	assert.Equal(t, before, w.devices[42].IDs.LibreNMS)
 	assert.Equal(t, int64(1), svc.Credentials.(*fakeCreds).libre[42], "em dry-run a revisão não é registrada")
 }
+
+// fakeRegistry diz quais devices do NetBox (ou IPs) continuam no cadastro.
+type fakeRegistry struct {
+	ids map[int]bool
+	ips map[netip.Addr]bool
+}
+
+func (f fakeRegistry) Registered(_ context.Context, id int, ip netip.Addr) (bool, error) {
+	return f.ids[id] || f.ips[ip], nil
+}
+
+func TestR8_ApagadoForaDoPortalVolta(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	libre, nd := len(w.libre), len(w.nd)
+
+	// Excluído direto no NetBox; o device continua no cadastro do Palantir.
+	delete(w.devices, 42)
+	svc.Registry = fakeRegistry{ids: map[int]bool{42: true}}
+	w.calls = nil
+	out, err := svc.Provision(t.Context(), 42, &Deleted{Name: "SW-TESTE-01", PrimaryIP: netip.MustParseAddr("192.0.2.10")})
+	require.NoError(t, err)
+	assert.False(t, out.ScheduleRemoval, "sem carência: o ciclo recria o device")
+	assert.Empty(t, w.calls, "nem desativa nem remove das ferramentas")
+
+	// Uma remoção agendada antes (ou por outro caminho) também não remove.
+	w.clock = w.clock.Add(30 * 24 * time.Hour)
+	remove(t, svc, 42, &Deleted{Name: "SW-TESTE-01", PrimaryIP: netip.MustParseAddr("192.0.2.10")})
+	assert.Empty(t, w.calls)
+	assert.Len(t, w.libre, libre)
+	assert.Len(t, w.nd, nd)
+
+	// Fora do cadastro (excluído pelo portal), a exclusão segue como antes.
+	svc.Registry = fakeRegistry{}
+	out, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.True(t, out.ScheduleRemoval)
+}

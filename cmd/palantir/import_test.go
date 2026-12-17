@@ -63,6 +63,50 @@ func (f *fakeDB) ListActivePortalDevices(context.Context) ([]store.PortalDevice,
 	return f.portal, nil
 }
 
+func (f *fakeDB) ListLinkedPortalDevices(context.Context) ([]store.PortalDevice, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []store.PortalDevice
+	for _, r := range f.portal {
+		if r.NetboxID != nil {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeDB) CreateRegistryDevice(_ context.Context, a store.CreateRegistryDeviceParams) (store.PortalDevice, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	r := store.PortalDevice{ID: int64(len(f.portal) + 1000), MgmtIp: a.MgmtIp, Name: a.Name, Platform: a.Platform, Site: a.Site, Role: a.Role,
+		Monitored: a.Monitored, Origin: a.Origin, NetboxID: a.NetboxID, CredentialProfile: a.CredentialProfile, CreatedBy: a.UserName}
+	f.portal = append(f.portal, r)
+	return r, nil
+}
+
+func (f *fakeDB) ClearPortalDeviceNetBoxID(_ context.Context, id int64) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.portal {
+		if f.portal[i].ID == id {
+			f.portal[i].NetboxID = nil
+		}
+	}
+	return nil
+}
+
+func (f *fakeDB) RetirePortalDevice(_ context.Context, a store.RetirePortalDeviceParams) (store.PortalDevice, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.portal {
+		if f.portal[i].ID == a.ID {
+			f.portal[i].RetiredAt = pgtype.Timestamptz{Time: time.Now(), Valid: true}
+			return f.portal[i], nil
+		}
+	}
+	return store.PortalDevice{}, pgx.ErrNoRows
+}
+
 func (f *fakeDB) SetPortalDeviceNetBoxID(_ context.Context, a store.SetPortalDeviceNetBoxIDParams) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

@@ -31,6 +31,13 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 - O ciclo só cria no NetBox device do cadastro do Palantir (M4.15, R0): o
   que só o LibreNMS ou o Netdisco veem vira a pendência
   `import_device_descoberto`, e a aprovação no portal o põe no cadastro.
+- O cadastro acompanha o NetBox a cada ciclo completo (M4.15, R0, R8):
+  device criado direto no NetBox é adotado (origem `netbox`, Monitorar pela
+  tag `monitorar`); o declarado é ligado ao device de mesmo IP; o do
+  cadastro apagado fora do portal volta a ser declarado e é recriado, sem
+  remoção no LibreNMS nem no Netdisco. Sem IP primário ou com IP de outro
+  cadastro vira pendência; uma leitura que some com muitos devices de uma
+  vez não desliga nada.
 - Credencial SNMP trocada no cadastro recadastra o device no LibreNMS
   (remove e cadastra de novo com a nova, só quando o valor muda de fato).
 

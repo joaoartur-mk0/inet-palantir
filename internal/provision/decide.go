@@ -42,9 +42,10 @@ const (
 	ActionReAdd ActionKind = "readd"
 
 	// Marcos de saída (target netbox), não ações nas ferramentas.
-	MarkDecommission ActionKind = "decommission" // o device passou a sair: início da carência
-	MarkRestore      ActionKind = "restore"      // o device voltou
-	MarkRemoved      ActionKind = "removed"      // remoção pedida, a conferir
+	MarkDecommission ActionKind = "decommission"  // o device passou a sair: início da carência
+	MarkRestore      ActionKind = "restore"       // o device voltou
+	MarkRemoved      ActionKind = "removed"       // remoção pedida, a conferir
+	MarkRegistryKeep ActionKind = "registry_keep" // excluído fora do portal: fica nas ferramentas (R8)
 )
 
 // Action é uma ação numa ferramenta.

@@ -89,6 +89,7 @@ func provisioning(live *liveConfig, pool *pgxpool.Pool, c *sourceClients, creds 
 		Rec:         provision.StoreRecorder{Q: store.New(pool)},
 		Inventory:   provision.StoreRecorder{Q: store.New(pool)},
 		Credentials: cs,
+		Registry:    registryGuard{q: store.New(pool)},
 		Mode:        cfg.Modes.Provision,
 		Grace:       cfg.Provision.RemovalGrace,
 		Log:         log.With("component", "provision"),

@@ -225,7 +225,7 @@ func (q *Queries) GetPortalDeviceByNetBoxID(ctx context.Context, netboxID *int32
 }
 
 const listActivePortalDevices = `-- name: ListActivePortalDevices :many
-SELECT id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at FROM portal_devices WHERE retired_at IS NULL ORDER BY mgmt_ip
+SELECT id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at FROM portal_devices WHERE retired_at IS NULL AND deleted_at IS NULL ORDER BY mgmt_ip
 `
 
 // Os cadastros entregues ao ciclo como a fonte "portal".
@@ -360,6 +360,28 @@ func (q *Queries) ListPortalDevices(ctx context.Context) ([]PortalDevice, error)
 		return nil, err
 	}
 	return items, nil
+}
+
+const registryHasDevice = `-- name: RegistryHasDevice :one
+SELECT EXISTS (
+    SELECT 1 FROM portal_devices
+    WHERE deleted_at IS NULL AND retired_at IS NULL
+      AND (netbox_id = $1 OR mgmt_ip = $2::inet)
+)
+`
+
+type RegistryHasDeviceParams struct {
+	NetboxID *int32
+	Ip       *netip.Addr
+}
+
+// Um cadastro ativo (não excluído pelo portal nem saindo) com o device do
+// NetBox ou o IP: o device excluído do NetBox fora do portal (R8).
+func (q *Queries) RegistryHasDevice(ctx context.Context, arg RegistryHasDeviceParams) (bool, error) {
+	row := q.db.QueryRow(ctx, registryHasDevice, arg.NetboxID, arg.Ip)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const retirePortalDevice = `-- name: RetirePortalDevice :one

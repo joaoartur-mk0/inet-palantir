@@ -138,6 +138,9 @@ type Service struct {
 	Monitor  MonitorRegistry
 	Topology TopologyRegistry
 	Rec      Recorder
+	// Registry diz se um device excluído do NetBox continua no cadastro do
+	// Palantir (excluído fora do portal): nil desliga a conferência.
+	Registry RegistryGuard
 	// Credentials dá a credencial SNMP de cada device do cadastro (ADR
 	// 0010, R7); nil bloqueia o cadastro no LibreNMS.
 	Credentials CredentialSource
@@ -305,6 +308,26 @@ type DeviceSNMP struct {
 	Cred             config.SNMPCredential
 	Revision         int64
 	LibreNMSRevision int64
+}
+
+// RegistryGuard confere o cadastro do Palantir (ADR 0010): Registered é
+// verdadeiro quando um cadastro não excluído pelo portal tem o device
+// netboxID ou o IP ip. Esse device saiu do NetBox fora do portal: o ciclo o
+// recria e nada sai do LibreNMS nem do Netdisco (R8).
+type RegistryGuard interface {
+	Registered(ctx context.Context, netboxID int, ip netip.Addr) (bool, error)
+}
+
+// registered aplica o RegistryGuard ao device excluído.
+func (s *Service) registered(ctx context.Context, netboxID int, t target) (bool, error) {
+	if s.Registry == nil {
+		return false, nil
+	}
+	ok, err := s.Registry.Registered(ctx, netboxID, t.ip)
+	if err != nil {
+		return false, fmt.Errorf("conferir o cadastro do device %d: %w", netboxID, err)
+	}
+	return ok, nil
 }
 
 // CredentialSource dá a credencial SNMP do device do cadastro ligado ao
@@ -629,6 +652,24 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 			if err := s.Rec.ResolvePending(ctx, k, pendingKey(netboxID)); err != nil {
 				return Outcome{}, err
 			}
+		}
+	}
+	if d == nil {
+		reg, err := s.registered(ctx, netboxID, t)
+		if err != nil {
+			return Outcome{}, err
+		}
+		if reg {
+			// Excluído do NetBox fora do portal: o device continua no
+			// cadastro, o ciclo o recria e ele fica nas ferramentas (R8).
+			s.Log.WarnContext(ctx, "device excluído do netbox fora do portal: continua no cadastro e será recriado; nada sai das ferramentas",
+				"netbox_id", netboxID, "device", t.name)
+			e := LogEntry{NetBoxID: netboxID, Target: TargetNetBox, Action: MarkRegistryKeep, Mode: s.Mode, Result: ResultSkipped,
+				Detail: map[string]any{"device": t.name, "motivo": "excluído fora do portal; o cadastro o recria (R8)"}}
+			if err := s.Rec.LogAction(ctx, e); err != nil {
+				return Outcome{}, fmt.Errorf("gravar provisioning_log: %w", err)
+			}
+			return Outcome{}, nil
 		}
 	}
 	if d == nil && !known {
@@ -974,6 +1015,16 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted, since 
 	t, known, err := s.identify(ctx, netboxID, d, del)
 	if err != nil {
 		return 0, err
+	}
+	if d == nil {
+		reg, err := s.registered(ctx, netboxID, t)
+		if err != nil {
+			return 0, err
+		}
+		if reg {
+			s.Log.InfoContext(ctx, "remoção cancelada: o device continua no cadastro do palantir (excluído fora do portal)", "netbox_id", netboxID, "device", t.name)
+			return 0, s.Rec.ResolvePending(ctx, PendingRemoveFailed, pendingKey(netboxID))
+		}
 	}
 	if d == nil && !known {
 		// Nada a remover que se saiba: não some em silêncio (R9).
