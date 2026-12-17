@@ -1,6 +1,6 @@
 # ADR 0006: Documentação automática, o observado vence no NetBox
 
-- Estado: aceita
+- Estado: aceita; em parte substituída pela [0010](0010-palantir-gerencia-principal.md) (quais devices existem e os campos do portal)
 - Data: 2026-11-12
 - Substitui: a regra R5 original (lista fechada de campos automáticos) e a revisão manual da importação (M2.2)
 
