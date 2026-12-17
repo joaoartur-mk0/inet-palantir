@@ -20,20 +20,20 @@ func TestDevicesDoPortal(t *testing.T) {
 	q := store.New(pool)
 	ip := netip.MustParseAddr("10.0.0.10")
 
-	d, err := q.CreatePortalDevice(ctx, store.CreatePortalDeviceParams{MgmtIp: ip, Name: ptr("SW-NOVO"), CredentialProfile: "padrao-huawei", UserName: "chefe"})
+	d, err := q.CreatePortalDevice(ctx, store.CreatePortalDeviceParams{MgmtIp: ip, Name: ptr("SW-NOVO"), CredentialProfile: ptr("padrao-huawei"), UserName: "chefe"})
 	require.NoError(t, err)
 	assert.Equal(t, "chefe", d.CreatedBy)
 	assert.Equal(t, "chefe", d.UpdatedBy)
 	assert.Nil(t, d.Site)
 
 	// O mesmo IP não entra duas vezes enquanto o cadastro está ativo (R3).
-	_, err = q.CreatePortalDevice(ctx, store.CreatePortalDeviceParams{MgmtIp: ip, CredentialProfile: "x", UserName: "outro"})
+	_, err = q.CreatePortalDevice(ctx, store.CreatePortalDeviceParams{MgmtIp: ip, CredentialProfile: ptr("x"), UserName: "outro"})
 	var pgErr *pgconn.PgError
 	require.ErrorAs(t, err, &pgErr)
 	assert.Equal(t, "23505", pgErr.Code)
 
 	up, err := q.UpdatePortalDevice(ctx, store.UpdatePortalDeviceParams{ID: d.ID, MgmtIp: ip, Name: ptr("SW-NOVO"), Site: ptr("centro"),
-		CredentialProfile: "padrao-huawei", UserName: "outro"})
+		CredentialProfile: ptr("padrao-huawei"), UserName: "outro"})
 	require.NoError(t, err)
 	assert.Equal(t, "centro", *up.Site)
 	assert.Equal(t, "outro", up.UpdatedBy)
@@ -51,13 +51,13 @@ func TestDevicesDoPortal(t *testing.T) {
 	assert.True(t, r.RetiredAt.Valid)
 	_, err = q.RetirePortalDevice(ctx, store.RetirePortalDeviceParams{ID: d.ID, UserName: ptr("chefe")})
 	assert.Error(t, err, "retirar de novo não acha linha ativa")
-	_, err = q.UpdatePortalDevice(ctx, store.UpdatePortalDeviceParams{ID: d.ID, MgmtIp: ip, CredentialProfile: "x", UserName: "chefe"})
+	_, err = q.UpdatePortalDevice(ctx, store.UpdatePortalDeviceParams{ID: d.ID, MgmtIp: ip, CredentialProfile: ptr("x"), UserName: "chefe"})
 	assert.Error(t, err, "retirado não se edita")
 	active, err = q.ListActivePortalDevices(ctx)
 	require.NoError(t, err)
 	assert.Empty(t, active)
 
-	_, err = q.CreatePortalDevice(ctx, store.CreatePortalDeviceParams{MgmtIp: ip, CredentialProfile: "padrao-huawei", UserName: "chefe"})
+	_, err = q.CreatePortalDevice(ctx, store.CreatePortalDeviceParams{MgmtIp: ip, CredentialProfile: ptr("padrao-huawei"), UserName: "chefe"})
 	require.NoError(t, err)
 	all, err := q.ListPortalDevices(ctx)
 	require.NoError(t, err)

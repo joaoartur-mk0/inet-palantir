@@ -121,7 +121,7 @@ func deviceRow(r store.PortalDevice) portal.DeviceRow {
 	row := portal.DeviceRow{
 		ID: r.ID,
 		DeviceInput: portal.DeviceInput{IP: r.MgmtIp.String(), Name: str(r.Name), Platform: str(r.Platform), Model: str(r.Model),
-			Site: str(r.Site), Role: str(r.Role), Profile: r.CredentialProfile, Description: str(r.Description), Monitored: r.Monitored},
+			Site: str(r.Site), Role: str(r.Role), Profile: str(r.CredentialProfile), Description: str(r.Description), Monitored: r.Monitored},
 		CreatedBy: r.CreatedBy, UpdatedBy: r.UpdatedBy, RetiredBy: str(r.RetiredBy), UpdatedAt: r.UpdatedAt,
 		State: portal.DeviceStatePending,
 	}
@@ -286,7 +286,7 @@ func (g *registry) Create(ctx context.Context, in portal.DeviceInput, user strin
 	}
 	row, err := g.db.CreatePortalDevice(ctx, store.CreatePortalDeviceParams{MgmtIp: v.ip, Name: nonEmpty(v.name),
 		Platform: nonEmpty(v.platform), Model: nonEmpty(v.model), Site: nonEmpty(v.site), Role: nonEmpty(v.role),
-		CredentialProfile: v.profile, Description: nonEmpty(v.description), Monitored: v.monitored, UserName: user})
+		CredentialProfile: nonEmpty(v.profile), Description: nonEmpty(v.description), Monitored: v.monitored, UserName: user})
 	if uniqueViolation(err) {
 		return "", decisionErr(http.StatusConflict, "o IP %s já está em outro cadastro do portal", v.ip)
 	}
@@ -479,7 +479,7 @@ func (g *registry) Update(ctx context.Context, id int64, in portal.DeviceInput, 
 	}
 	_, err = g.db.UpdatePortalDevice(ctx, store.UpdatePortalDeviceParams{MgmtIp: v.ip, Name: nonEmpty(v.name),
 		Platform: nonEmpty(v.platform), Model: nonEmpty(v.model), Site: nonEmpty(v.site), Role: nonEmpty(v.role),
-		CredentialProfile: v.profile, Description: nonEmpty(v.description), Monitored: v.monitored, UserName: user, ID: id})
+		CredentialProfile: nonEmpty(v.profile), Description: nonEmpty(v.description), Monitored: v.monitored, UserName: user, ID: id})
 	switch {
 	case uniqueViolation(err):
 		return "", decisionErr(http.StatusConflict, "o IP %s já está em outro cadastro do portal", v.ip)
@@ -566,7 +566,7 @@ func (g *registry) updateCreated(ctx context.Context, row store.PortalDevice, in
 	}
 	if _, err := g.db.UpdatePortalDevice(ctx, store.UpdatePortalDeviceParams{MgmtIp: row.MgmtIp, Name: row.Name,
 		Platform: nonEmpty(v.platform), Model: row.Model, Site: row.Site, Role: row.Role,
-		CredentialProfile: v.profile, Description: nonEmpty(v.description), Monitored: row.Monitored, UserName: user, ID: row.ID}); err != nil {
+		CredentialProfile: nonEmpty(v.profile), Description: nonEmpty(v.description), Monitored: row.Monitored, UserName: user, ID: row.ID}); err != nil {
 		g.log.WarnContext(ctx, "registrar a alteração no cadastro", "cadastro", row.ID, "erro", err.Error())
 	}
 	msg := fmt.Sprintf("Alterado por %s no Palantir (cadastro #%d do portal): %s.", user, row.ID, strings.Join(fields, ", "))

@@ -17,6 +17,14 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+### Novidades
+
+- Credenciais por device (M4.13, ADR 0010): migração 00016 com a origem e a
+  exclusão do cadastro e a tabela `device_credentials`, cada tipo cifrado com
+  a chave mestra e o device e o tipo como dado autenticado; segredo em branco
+  mantém o guardado; cópia única dos perfis para os devices que os usam; a
+  rotação da chave mestra recifra também as credenciais.
+
 ### Correções
 
 - Verificação severa do Netdisco (M4.12, ADR 0010): a presença nas

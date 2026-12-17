@@ -1,0 +1,34 @@
+-- name: ListDeviceCredentials :many
+-- As credenciais cifradas de um device (M4.13); só quem tem a chave mestra
+-- as abre.
+SELECT * FROM device_credentials WHERE device_id = @device_id ORDER BY kind;
+
+-- name: ListAllDeviceCredentials :many
+-- Todas as credenciais cifradas, para o provisionamento e a rotação da chave.
+SELECT * FROM device_credentials ORDER BY device_id, kind;
+
+-- name: UpsertDeviceCredential :exec
+INSERT INTO device_credentials (device_id, kind, username, version, key_id, nonce, ciphertext, updated_by)
+VALUES (@device_id, @kind, @username, @version, @key_id, @nonce, @ciphertext, @user_name)
+ON CONFLICT (device_id, kind) DO UPDATE SET username = EXCLUDED.username, version = EXCLUDED.version,
+    key_id = EXCLUDED.key_id, nonce = EXCLUDED.nonce, ciphertext = EXCLUDED.ciphertext,
+    updated_by = EXCLUDED.updated_by, updated_at = now();
+
+-- name: DeleteDeviceCredential :execrows
+DELETE FROM device_credentials WHERE device_id = @device_id AND kind = @kind;
+
+-- name: DeleteDeviceCredentials :execrows
+DELETE FROM device_credentials WHERE device_id = @device_id;
+
+-- name: LockDeviceCredentials :exec
+-- Serializa a cópia dos perfis antigos para os devices.
+SELECT pg_advisory_xact_lock(hashtext('inet-palantir/device-credentials'));
+
+-- name: ListDevicesWithProfile :many
+-- Cadastros que ainda apontam para um perfil de credenciais (antes da 0010).
+SELECT id, credential_profile FROM portal_devices
+WHERE credential_profile IS NOT NULL AND credential_profile <> '' AND deleted_at IS NULL
+ORDER BY id;
+
+-- name: ClearPortalDeviceProfile :exec
+UPDATE portal_devices SET credential_profile = NULL WHERE id = @id;

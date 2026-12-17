@@ -10,6 +10,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type DeviceCredential struct {
+	DeviceID   int64
+	Kind       string
+	Username   *string
+	Version    *string
+	KeyID      string
+	Nonce      []byte
+	Ciphertext []byte
+	UpdatedBy  string
+	UpdatedAt  pgtype.Timestamptz
+}
+
 type DeviceInventory struct {
 	NetboxID      int32
 	Name          string
@@ -132,7 +144,7 @@ type PortalDevice struct {
 	Model             *string
 	Site              *string
 	Role              *string
-	CredentialProfile string
+	CredentialProfile *string
 	Description       *string
 	NetboxID          *int32
 	CreatedBy         string
@@ -142,6 +154,9 @@ type PortalDevice struct {
 	RetiredBy         *string
 	RetiredAt         pgtype.Timestamptz
 	Monitored         bool
+	Origin            string
+	DeletedBy         *string
+	DeletedAt         pgtype.Timestamptz
 }
 
 type ProvisioningLog struct {

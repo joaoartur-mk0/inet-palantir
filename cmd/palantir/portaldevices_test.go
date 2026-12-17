@@ -218,13 +218,13 @@ func TestR2_CadastroPeloPortalEmDryRunNaoGrava(t *testing.T) {
 	assert.Empty(t, e.journals)
 
 	// Alterar e retirar em dry-run também não gravam nada.
-	e.db.rows = []store.PortalDevice{{ID: 1, MgmtIp: netip.MustParseAddr("192.0.2.78"), Platform: new("huawei-vrp"), CredentialProfile: "padrao-huawei",
+	e.db.rows = []store.PortalDevice{{ID: 1, MgmtIp: netip.MustParseAddr("192.0.2.78"), Platform: new("huawei-vrp"), CredentialProfile: new("padrao-huawei"),
 		NetboxID: new(int32(9)), Monitored: true}}
 	e.nbDevs[9] = &model.Device{Name: "SW-X", Status: "active", Platform: "huawei-vrp", CredentialProfile: "padrao-huawei"}
 	msg, err = e.g.Update(t.Context(), 1, portal.DeviceInput{IP: "192.0.2.78", Platform: "huawei-vrp", Profile: "padrao-mikrotik", Monitored: true}, "chefe")
 	require.NoError(t, err)
 	assert.Contains(t, msg, "credential_profile")
-	assert.Equal(t, "padrao-huawei", e.db.rows[0].CredentialProfile)
+	assert.Equal(t, "padrao-huawei", str(e.db.rows[0].CredentialProfile))
 	msg, err = e.g.Retire(t.Context(), 1, "chefe")
 	require.NoError(t, err)
 	assert.Contains(t, msg, "decommissioning")
@@ -331,7 +331,7 @@ func TestCadastroValidaFormulario(t *testing.T) {
 
 func createdRow(e *registryEnv) {
 	e.db.rows = []store.PortalDevice{{ID: 1, MgmtIp: netip.MustParseAddr("192.0.2.77"), Site: new("pop-centro"), Role: new("switch"),
-		Platform: new("huawei-vrp"), CredentialProfile: "padrao-huawei", NetboxID: new(int32(77)), CreatedBy: "chefe"}}
+		Platform: new("huawei-vrp"), CredentialProfile: new("padrao-huawei"), NetboxID: new(int32(77)), CreatedBy: "chefe"}}
 	e.db.nextID = 1
 	e.nbDevs[77] = &model.Device{Name: "SW-CENTRO-07", Status: "active", Platform: "huawei-vrp", CredentialProfile: "padrao-huawei",
 		Tags: []string{"monitorar"}}
@@ -374,7 +374,7 @@ func TestR5_EdicaoNaoMudaNomeSiteRoleNemTags(t *testing.T) {
 	assert.Equal(t, map[string]string{model.FieldCredentialProfile: "padrao-mikrotik", model.FieldPlatform: "routeros-v7",
 		model.FieldDescription: "rack 2"}, fields)
 	assert.Equal(t, 4, e.applied[0].Refs[model.RefKey(model.KindPlatform, "routeros-v7")])
-	assert.Equal(t, "padrao-mikrotik", e.db.rows[0].CredentialProfile)
+	assert.Equal(t, "padrao-mikrotik", str(e.db.rows[0].CredentialProfile))
 	require.Len(t, e.journals, 1)
 
 	// Sem mudança: nada é gravado.

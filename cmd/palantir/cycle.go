@@ -366,7 +366,7 @@ func linkPortalDevices(ctx context.Context, db importStore, pending []store.Port
 		if created == 0 {
 			continue
 		}
-		msg := fmt.Sprintf("Cadastrado por %s no Palantir (cadastro #%d do portal), perfil %s.", row.CreatedBy, row.ID, row.CredentialProfile)
+		msg := fmt.Sprintf("Cadastrado por %s no Palantir (cadastro #%d do portal), perfil %s.", row.CreatedBy, row.ID, str(row.CredentialProfile))
 		if jerr := journal(ctx, created, netbox.JournalInfo, msg, model.Apply); jerr != nil {
 			log.WarnContext(ctx, "journal do cadastro no netbox", "device", f.name, "erro", jerr.Error())
 		}
@@ -376,7 +376,7 @@ func linkPortalDevices(ctx context.Context, db importStore, pending []store.Port
 // portalDevice converte a linha do banco.
 func portalDevice(r store.PortalDevice) portalsrc.Device {
 	return portalsrc.Device{IP: r.MgmtIp, Name: str(r.Name), Platform: str(r.Platform), Model: str(r.Model),
-		Site: str(r.Site), Role: str(r.Role), Profile: r.CredentialProfile, Description: str(r.Description), By: r.CreatedBy,
+		Site: str(r.Site), Role: str(r.Role), Profile: str(r.CredentialProfile), Description: str(r.Description), By: r.CreatedBy,
 		Unmonitored: !r.Monitored}
 }
 

@@ -521,7 +521,7 @@ CREATE TABLE webhook_events (
 );
 ```
 
-Além dessas, a M4.10 e a M4.11 trouxeram `settings` e `settings_history` (grupos de configuração sem segredo, com `config_storage: database`), `secrets` e `secrets_history` (segredos cifrados em AES-256-GCM, R10) e `device_inventory` (estado de provisionamento de cada device do NetBox: `provisionado`, `aguardando`, `dry_run`, `falhou`, `bloqueado`, `nao_monitorado`, `inativo`, `saindo` ou `excluido`, com motivos, tentativas e a próxima tentativa). O esquema completo de cada uma está em [banco.md](tecnico/banco.md) e nas migrações 00012 a 00015.
+Além dessas, a M4.10 e a M4.11 trouxeram `settings` e `settings_history` (grupos de configuração sem segredo, com `config_storage: database`), `secrets` e `secrets_history` (segredos cifrados em AES-256-GCM, R10) e `device_inventory` (estado de provisionamento de cada device do NetBox: `provisionado`, `aguardando`, `dry_run`, `falhou`, `bloqueado`, `nao_monitorado`, `inativo`, `saindo` ou `excluido`, com motivos, tentativas e a próxima tentativa). A M4.13 trouxe `device_credentials` (credenciais de cada device, cifradas, ADR 0010). O esquema completo de cada uma está em [banco.md](tecnico/banco.md) e nas migrações 00012 a 00016.
 
 Retenção: `observed_snapshots` 90 dias, `webhook_events` e `provisioning_log` 180 dias, aplicada por um job diário. Pendências e findings resolvidos ficam como histórico.
 
