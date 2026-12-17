@@ -61,6 +61,7 @@ O Palantir:
 | `/vlans/{id}` | Caminho de uma VLAN: origens, mapa do caminho, saltos, não alcançados, motivos e findings abertos | viewer |
 | `/export/topologia.{dot,drawio}?site=` e `/export/vlan/{id}.{dot,drawio}` | Download da topologia ou do caminho de uma VLAN em Graphviz ou draw.io (abaixo) | viewer |
 | `/provisionamento?estado=` | Inventário de provisionamento: situação de cada device do NetBox no LibreNMS e no Netdisco (abaixo); "Tentar agora" só para approver | viewer |
+| `/sincronizacao` | Matriz de sincronização: cada device do cadastro no Palantir, no NetBox, no LibreNMS e no Netdisco, com o motivo de cada diferença (abaixo) | viewer |
 | `/cadastro` | Devices cadastrados pelo portal (abaixo); o formulário e as ações só para approver | viewer |
 | `/gerencia` | Área de gerência (abaixo) | approver |
 
@@ -142,6 +143,19 @@ Só approver, com o token CSRF. Toda decisão grava quem decidiu e quando (`deci
 `/provisionamento` (M4.11) mostra o inventário de estado (`device_inventory`, [provisionamento.md](provisionamento.md#inventário-de-estado)): uma linha por device do NetBox, os com problema primeiro, com IP primário, platform, estado, motivos, situação no LibreNMS (`ausente`, `ativo`, `desativado`) e no Netdisco (conhecido ou não, e o último discover), modo, tentativas seguidas, próxima tentativa automática e desde quando está no estado. Os filtros mostram quantos há em cada estado.
 
 O approver tem **Tentar agora**: põe na fila um `provision_device` do device, como a nova tentativa automática, no modo `modes.provision` (R2) e com as regras R7. Não aparece para `nao_monitorado`, `inativo` e `excluido`: a mudança é no NetBox (tag `monitorar` ou status). Se já há um provisionamento do device na fila, nada muda. Exige o token CSRF; o log registra quem pediu.
+
+## Sincronização
+
+`/sincronizacao` (M4.17, R0, ADR 0010) mostra, para todo viewer, cada device do cadastro no Palantir, no NetBox, no LibreNMS e no Netdisco, com o motivo de cada diferença, e o total de devices iguais nos quatro. A página não lê as ferramentas a cada acesso: usa o cadastro e o inventário gravado a cada provisionamento e a cada reconcile (a coluna Conferido diz quando).
+
+| Sistema | Em dia quando |
+| --- | --- |
+| Palantir | o cadastro existe (ativo ou retirado) |
+| NetBox | o cadastro está ligado a um device que o inventário vê, com o mesmo nome (se o cadastro tem nome), o IP de gerência como primário e status `active` (`decommissioning` se retirado) |
+| LibreNMS | ativo no LibreNMS; sem Monitorar ou retirado, ficar fora está certo |
+| Netdisco | conhecido pelo Netdisco; sem Monitorar ou retirado, ficar fora está certo |
+
+O que falta no NetBox deixa as ferramentas como "depende do NetBox". Nas ferramentas, a célula traz o estado do inventário e os motivos (os mesmos de [Provisionamento](#provisionamento)). Os devices com diferença vêm primeiro; **só com diferença** esconde os demais. Abaixo, os devices do NetBox que nenhum cadastro liga, que o próximo ciclo completo adota. `GET /api/v1/sync-matrix` devolve o mesmo em JSON.
 
 ## Cadastro de devices
 

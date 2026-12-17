@@ -54,6 +54,8 @@ type Store interface {
 	ListDeviceInventory(ctx context.Context, arg store.ListDeviceInventoryParams) ([]store.DeviceInventory, error)
 	CountDeviceInventory(ctx context.Context) ([]store.CountDeviceInventoryRow, error)
 	GetDeviceInventory(ctx context.Context, netboxID int32) (store.DeviceInventory, error)
+	ListSyncMatrix(ctx context.Context, maxRows int32) ([]store.ListSyncMatrixRow, error)
+	ListInventoryOutsideRegistry(ctx context.Context, maxRows int32) ([]store.ListInventoryOutsideRegistryRow, error)
 }
 
 // Handler serve as páginas e a API JSON do portal.
@@ -95,7 +97,7 @@ const (
 func New(s Store, version string, log *slog.Logger) (*Handler, error) {
 	h := &Handler{Store: s, Version: version, Log: log, pages: map[string]*template.Template{}}
 	funcs := h.funcs()
-	for _, p := range []string{"inicio", "execucoes", "execucao", "linhas", "pendencias", "mudancas", "equipamento", "mapa", "cadastro", "vlans", "vlan", "provisionamento"} {
+	for _, p := range []string{"inicio", "execucoes", "execucao", "linhas", "pendencias", "mudancas", "equipamento", "mapa", "cadastro", "vlans", "vlan", "provisionamento", "sincronizacao"} {
 		files := []string{"templates/layout.html", "templates/" + p + ".html"}
 		switch p {
 		case "linhas":
@@ -139,6 +141,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET("/export/:file", h.exportTopology)
 	g.GET("/export/vlan/:file", h.exportVLAN)
 	h.registerProvisioning(g)
+	h.registerSync(g)
 	if h.Manage != nil {
 		h.Manage.register(g, h)
 		if h.Devices != nil {

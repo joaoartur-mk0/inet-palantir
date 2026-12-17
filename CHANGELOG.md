@@ -57,6 +57,10 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   portal muda pelo cadastro e vai na hora ao NetBox, com journal, e o
   provisionamento entra na fila. A aprovação de um descoberto pede a
   comunidade SNMP dele (portal e `snmp_community` na API).
+- Matriz de sincronização (M4.17, R0): a página `/sincronizacao` e
+  `GET /api/v1/sync-matrix` mostram cada device do cadastro no Palantir, no
+  NetBox, no LibreNMS e no Netdisco, com o motivo de cada diferença, e os
+  devices do NetBox fora do cadastro.
 - Credencial SNMP trocada no cadastro recadastra o device no LibreNMS
   (remove e cadastra de novo com a nova, só quando o valor muda de fato).
 

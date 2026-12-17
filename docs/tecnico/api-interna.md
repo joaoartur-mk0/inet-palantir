@@ -20,6 +20,7 @@ O `palantir serve` expõe a API HTTP (Gin) em `listen` (padrão `127.0.0.1:8080`
 | `POST /api/v1/pending/{id}/reopen` | Reabre uma exceção | approver | 0.5 |
 | `POST /api/v1/pending/{id}/retry` | Repete o provisionamento que falhou | approver | 0.5 | 0.5 |
 | `GET /api/v1/provisioning?state=` | Inventário de provisionamento (M4.11) | viewer | 0.6 |
+| `GET /api/v1/sync-matrix` | Matriz de sincronização (M4.17): `total`, `synced`, `outside_registry` e, por device do cadastro, `palantir`, `netbox`, `librenms` e `netdisco` (cada um `{ok, text}`) e `synced` | viewer | 0.6 |
 | `POST /api/v1/provisioning/{id}/retry` | Tenta provisionar agora o device `{id}` do NetBox | approver | 0.6 |
 | `GET /api/v1/vlans/{group}/{id}/path` | Caminho de uma VLAN | viewer | 0.6 |
 | `POST /api/v1/run/reconcile` | Dispara reconciliação manual | approver | 0.5 |

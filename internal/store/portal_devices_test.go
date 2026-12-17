@@ -104,3 +104,42 @@ func TestCadastroCamposDoPortalPontoDePartida(t *testing.T) {
 		}
 	}
 }
+
+func TestMatrizDeSincronizacao(t *testing.T) {
+	ctx, pool := novoPool(t)
+	_, err := store.Migrate(ctx, pool)
+	require.NoError(t, err)
+	q := store.New(pool)
+
+	linked, err := q.CreatePortalDevice(ctx, store.CreatePortalDeviceParams{MgmtIp: netip.MustParseAddr("10.0.1.1"), Name: ptr("SW-A"), Monitored: true, UserName: "chefe"})
+	require.NoError(t, err)
+	require.NoError(t, q.SetPortalDeviceNetBoxID(ctx, store.SetPortalDeviceNetBoxIDParams{ID: linked.ID, NetboxID: new(int32(21))}))
+	_, err = q.CreatePortalDevice(ctx, store.CreatePortalDeviceParams{MgmtIp: netip.MustParseAddr("10.0.1.2"), UserName: "chefe"})
+	require.NoError(t, err)
+	for _, inv := range []store.SaveDeviceInventoryParams{
+		{NetboxID: 21, Name: "SW-A", State: "provisionado", Librenms: "ativo", NetdiscoKnown: true, Reasons: []string{}},
+		{NetboxID: 22, Name: "SO-NETBOX", State: "nao_monitorado", Librenms: "ausente", Reasons: []string{}},
+		{NetboxID: 23, Name: "APAGADO", State: "excluido", Librenms: "ausente", Reasons: []string{}},
+	} {
+		_, err := q.SaveDeviceInventory(ctx, inv)
+		require.NoError(t, err)
+	}
+
+	rows, err := q.ListSyncMatrix(ctx, 100)
+	require.NoError(t, err)
+	require.Len(t, rows, 2)
+	byIP := map[string]store.ListSyncMatrixRow{}
+	for _, r := range rows {
+		byIP[r.MgmtIp.String()] = r
+	}
+	a := byIP["10.0.1.1"]
+	require.NotNil(t, a.State)
+	assert.Equal(t, "provisionado", *a.State)
+	assert.True(t, *a.NetdiscoKnown)
+	assert.Nil(t, byIP["10.0.1.2"].State, "sem device no NetBox, sem inventário")
+
+	outside, err := q.ListInventoryOutsideRegistry(ctx, 100)
+	require.NoError(t, err)
+	require.Len(t, outside, 1, "excluído e ligado ao cadastro não entram")
+	assert.Equal(t, "SO-NETBOX", outside[0].Name)
+}

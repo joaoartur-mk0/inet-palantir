@@ -180,6 +180,122 @@ func (q *Queries) ListDeviceInventory(ctx context.Context, arg ListDeviceInvento
 	return items, nil
 }
 
+const listInventoryOutsideRegistry = `-- name: ListInventoryOutsideRegistry :many
+SELECT i.netbox_id, i.name, i.primary_ip, i.state, i.updated_at
+FROM device_inventory i
+WHERE i.state <> 'excluido'
+  AND NOT EXISTS (SELECT 1 FROM portal_devices p WHERE p.netbox_id = i.netbox_id AND p.deleted_at IS NULL)
+ORDER BY i.name
+LIMIT $1
+`
+
+type ListInventoryOutsideRegistryRow struct {
+	NetboxID  int32
+	Name      string
+	PrimaryIp *netip.Addr
+	State     string
+	UpdatedAt pgtype.Timestamptz
+}
+
+// Devices do NetBox que o inventário vê e nenhum cadastro ativo liga: o
+// próximo ciclo completo os adota (R0).
+func (q *Queries) ListInventoryOutsideRegistry(ctx context.Context, maxRows int32) ([]ListInventoryOutsideRegistryRow, error) {
+	rows, err := q.db.Query(ctx, listInventoryOutsideRegistry, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListInventoryOutsideRegistryRow{}
+	for rows.Next() {
+		var i ListInventoryOutsideRegistryRow
+		if err := rows.Scan(
+			&i.NetboxID,
+			&i.Name,
+			&i.PrimaryIp,
+			&i.State,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSyncMatrix = `-- name: ListSyncMatrix :many
+SELECT p.id AS registry_id, p.mgmt_ip, p.name AS registry_name, p.monitored, p.retired_at, p.netbox_id, p.origin,
+       i.name AS netbox_name, i.primary_ip, i.netbox_status, i.state, i.reasons, i.librenms, i.librenms_id,
+       i.netdisco_known, i.netdisco_job, i.updated_at AS checked_at
+FROM portal_devices p
+LEFT JOIN device_inventory i ON i.netbox_id = p.netbox_id
+WHERE p.deleted_at IS NULL
+ORDER BY p.retired_at IS NOT NULL, COALESCE(p.name, host(p.mgmt_ip))
+LIMIT $1
+`
+
+type ListSyncMatrixRow struct {
+	RegistryID    int64
+	MgmtIp        netip.Addr
+	RegistryName  *string
+	Monitored     bool
+	RetiredAt     pgtype.Timestamptz
+	NetboxID      *int32
+	Origin        string
+	NetboxName    *string
+	PrimaryIp     *netip.Addr
+	NetboxStatus  *string
+	State         *string
+	Reasons       []string
+	Librenms      *string
+	LibrenmsID    *int32
+	NetdiscoKnown *bool
+	NetdiscoJob   *string
+	CheckedAt     pgtype.Timestamptz
+}
+
+// A matriz de sincronização (M4.17, R0): cada device do cadastro com o que
+// o último provisionamento viu dele no NetBox, no LibreNMS e no Netdisco.
+func (q *Queries) ListSyncMatrix(ctx context.Context, maxRows int32) ([]ListSyncMatrixRow, error) {
+	rows, err := q.db.Query(ctx, listSyncMatrix, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSyncMatrixRow{}
+	for rows.Next() {
+		var i ListSyncMatrixRow
+		if err := rows.Scan(
+			&i.RegistryID,
+			&i.MgmtIp,
+			&i.RegistryName,
+			&i.Monitored,
+			&i.RetiredAt,
+			&i.NetboxID,
+			&i.Origin,
+			&i.NetboxName,
+			&i.PrimaryIp,
+			&i.NetboxStatus,
+			&i.State,
+			&i.Reasons,
+			&i.Librenms,
+			&i.LibrenmsID,
+			&i.NetdiscoKnown,
+			&i.NetdiscoJob,
+			&i.CheckedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markInventoryDeleted = `-- name: MarkInventoryDeleted :execrows
 UPDATE device_inventory
 SET state = 'excluido', reasons = '{}', attempts = 0, next_attempt_at = NULL, state_since = now(), updated_at = now()

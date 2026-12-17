@@ -139,6 +139,9 @@ type Querier interface {
 	ListImportRows(ctx context.Context, runID int64) ([]ImportRow, error)
 	// As execuções mais recentes primeiro.
 	ListImportRuns(ctx context.Context, maxRuns int32) ([]ImportRun, error)
+	// Devices do NetBox que o inventário vê e nenhum cadastro ativo liga: o
+	// próximo ciclo completo os adota (R0).
+	ListInventoryOutsideRegistry(ctx context.Context, maxRows int32) ([]ListInventoryOutsideRegistryRow, error)
 	// Cadastros ativos ou saindo, ligados a um device do NetBox.
 	ListLinkedPortalDevices(ctx context.Context) ([]PortalDevice, error)
 	// Os mais graves primeiro: os findings de VLAN, regravados a cada ciclo, não
@@ -157,6 +160,9 @@ type Querier interface {
 	ListSettingHistory(ctx context.Context, maxRows int32) ([]SettingsHistory, error)
 	// Os grupos de configuração gravados no banco (M4.10).
 	ListSettings(ctx context.Context) ([]Setting, error)
+	// A matriz de sincronização (M4.17, R0): cada device do cadastro com o que
+	// o último provisionamento viu dele no NetBox, no LibreNMS e no Netdisco.
+	ListSyncMatrix(ctx context.Context, maxRows int32) ([]ListSyncMatrixRow, error)
 	ListVLANPaths(ctx context.Context) ([]ListVLANPathsRow, error)
 	// Serializa a cópia dos perfis antigos para os devices.
 	LockDeviceCredentials(ctx context.Context) error

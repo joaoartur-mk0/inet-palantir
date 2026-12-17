@@ -122,3 +122,25 @@ SELECT DISTINCT substring(object_key FROM 'netbox-device:([0-9]+)')::int AS netb
 FROM pending_items
 WHERE kind = ANY (@kinds::text[]) AND status = 'exception'
   AND object_key ~ '^netbox-device:[0-9]+$';
+
+-- name: ListSyncMatrix :many
+-- A matriz de sincronização (M4.17, R0): cada device do cadastro com o que
+-- o último provisionamento viu dele no NetBox, no LibreNMS e no Netdisco.
+SELECT p.id AS registry_id, p.mgmt_ip, p.name AS registry_name, p.monitored, p.retired_at, p.netbox_id, p.origin,
+       i.name AS netbox_name, i.primary_ip, i.netbox_status, i.state, i.reasons, i.librenms, i.librenms_id,
+       i.netdisco_known, i.netdisco_job, i.updated_at AS checked_at
+FROM portal_devices p
+LEFT JOIN device_inventory i ON i.netbox_id = p.netbox_id
+WHERE p.deleted_at IS NULL
+ORDER BY p.retired_at IS NOT NULL, COALESCE(p.name, host(p.mgmt_ip))
+LIMIT @max_rows;
+
+-- name: ListInventoryOutsideRegistry :many
+-- Devices do NetBox que o inventário vê e nenhum cadastro ativo liga: o
+-- próximo ciclo completo os adota (R0).
+SELECT i.netbox_id, i.name, i.primary_ip, i.state, i.updated_at
+FROM device_inventory i
+WHERE i.state <> 'excluido'
+  AND NOT EXISTS (SELECT 1 FROM portal_devices p WHERE p.netbox_id = i.netbox_id AND p.deleted_at IS NULL)
+ORDER BY i.name
+LIMIT @max_rows;
