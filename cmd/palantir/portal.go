@@ -84,6 +84,8 @@ type portalDeps struct {
 	live *liveConfig
 	// cascade é a exclusão em cascata pelo portal (nil: desligada).
 	cascade *cascader
+	// creds são as credenciais por device (nil: sem a chave mestra).
+	creds *confstore.DeviceCredentials
 }
 
 // registerPortal liga páginas, API interna e gerência ao roteador, atrás
@@ -132,7 +134,11 @@ func registerPortal(router *gin.Engine, cfg *config.Config, pool *pgxpool.Pool, 
 			skipCSV: true, waitLock: approvalLockWait, overrides: ov, portalExtra: extra})
 	}
 	h.Enqueue = d.jc.EnqueueProvision
-	h.Decider = newDecisions(d.live.approveMode, db, d.clients.netbox, approve, d.jc.EnqueueProvision, log)
+	var creds deviceCreds
+	if d.creds != nil {
+		creds = *d.creds
+	}
+	h.Decider = newDecisions(d.live.approveMode, db, d.clients.netbox, approve, d.jc.EnqueueProvision, creds, log)
 	register := func(ctx context.Context, ip string, extra []portalsrc.Device, mode model.Mode) (*cycleResult, error) {
 		return importCycle(ctx, d.live.Current(), log.With("component", "cadastro-portal", "mode", string(mode)), d.clients, db, cycleOpts{
 			mode: mode, devices: []string{ip}, startedAt: time.Now(), trigger: triggerPortalDevice,
@@ -141,6 +147,8 @@ func registerPortal(router *gin.Engine, cfg *config.Config, pool *pgxpool.Pool, 
 	reg := newRegistry(cfg, db, d.clients.netbox, register, log)
 	reg.modeFn = d.live.approveMode
 	reg.cascade = d.cascade
+	reg.enqueue = d.jc.EnqueueProvision
+	reg.creds = creds
 	h.Devices = reg
 	h.Register(router.Group("/", api.Authenticate(portalAuth(cfg, log))))
 	return nil

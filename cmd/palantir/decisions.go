@@ -62,6 +62,9 @@ type decisions struct {
 	journal func(ctx context.Context, deviceID int, msg string, mode model.Mode) error
 	// enqueueProvision põe o provision_device na fila de novo.
 	enqueueProvision func(ctx context.Context, netboxID int) (bool, error)
+	// creds guarda as credenciais do descoberto aprovado (nil: sem a chave
+	// mestra).
+	creds deviceCreds
 }
 
 var _ portal.Decider = (*decisions)(nil)
@@ -173,9 +176,11 @@ func (d *decisions) Retry(ctx context.Context, id int64, user string) (string, e
 // Approve cria o device novo com o site e a role escolhidos. Em apply, a
 // escolha fica em import_overrides (os próximos ciclos a usam até o device
 // existir) e o device ganha um registro no journal com quem aprovou; em
-// dry-run, nada é gravado (R2) e a resposta diz o que seria criado.
-func (d *decisions) Approve(ctx context.Context, id int64, user, site, role string) (string, error) {
+// dry-run, nada é gravado (R2) e a resposta diz o que seria criado. O
+// descoberto entra no cadastro com a credencial SNMP da escolha (R7).
+func (d *decisions) Approve(ctx context.Context, id int64, user string, a portal.Approval) (string, error) {
 	d = d.live()
+	site, role := a.Site, a.Role
 	p, err := d.pending(ctx, id)
 	if err != nil {
 		return "", err
@@ -221,6 +226,13 @@ func (d *decisions) Approve(ctx context.Context, id int64, user, site, role stri
 		if derr != nil {
 			return "", derr
 		}
+		cp, cerr := planCreds(a.Creds, nil, true)
+		if cerr != nil {
+			return "", cerr
+		}
+		if d.creds == nil {
+			return "", decisionErr(http.StatusServiceUnavailable, "credenciais indisponíveis: o serviço subiu sem a chave mestra (palantir secret init-key)")
+		}
 		if d.mode == model.Apply {
 			row, cerr := d.db.CreateRegistryDevice(ctx, store.CreateRegistryDeviceParams{MgmtIp: dev.IP, Name: nonEmpty(dev.Name),
 				Platform: nonEmpty(dev.Platform), Model: nonEmpty(dev.Model), Site: nonEmpty(site), Role: nonEmpty(role),
@@ -233,6 +245,11 @@ func (d *decisions) Approve(ctx context.Context, id int64, user, site, role stri
 			}
 			registered = &row
 			d.log.InfoContext(ctx, "device descoberto aprovado e cadastrado no palantir", "usuario", user, "pendencia", id, "device", p.ObjectKey, "cadastro", row.ID)
+			// A credencial vai antes do ciclo: o provisionamento já a acha.
+			if serr := d.creds.Save(ctx, row.ID, cp.save, user); serr != nil {
+				d.log.WarnContext(ctx, "credencial do descoberto aprovado", "cadastro", row.ID, "erro", serr.Error())
+				return "", decisionErr(http.StatusInternalServerError, "device %s cadastrado no Palantir (cadastro #%d), mas a credencial não foi gravada (%v); grave-a em Cadastro", p.ObjectKey, row.ID, serr)
+			}
 		} else {
 			extra = []portalsrc.Device{dev}
 		}
@@ -408,9 +425,10 @@ func nonEmpty(s string) *string {
 
 // newDecisions monta as decisões do serve.
 func newDecisions(cfgMode func() model.Mode, db pgImportStore, nb *netbox.Store, run func(ctx context.Context, device string, ov map[string]importer.Override, extra []portalsrc.Device, mode model.Mode) (*cycleResult, error),
-	enqueue func(ctx context.Context, netboxID int) (bool, error), log *slog.Logger) *decisions {
+	enqueue func(ctx context.Context, netboxID int) (bool, error), creds deviceCreds, log *slog.Logger) *decisions {
 	return &decisions{
-		db: db, mode: cfgMode(), modeFn: cfgMode, log: log.With("component", "decisoes"),
+		creds: creds,
+		db:    db, mode: cfgMode(), modeFn: cfgMode, log: log.With("component", "decisoes"),
 		catalog: nb.SitesAndRoles,
 		cycle:   run,
 		journal: func(ctx context.Context, id int, msg string, mode model.Mode) error {

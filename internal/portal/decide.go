@@ -37,11 +37,11 @@ func (m *Manage) registerDecisions(a *gin.RouterGroup, h *Handler) {
 	d := h.Decider
 	actions := map[string]decision{
 		"approve": func(ctx context.Context, id int64, user string, c *gin.Context) (string, error) {
-			site, role, err := approveChoice(c)
+			a, err := approveChoice(c)
 			if err != nil {
 				return "", err
 			}
-			return d.Approve(ctx, id, user, site, role)
+			return d.Approve(ctx, id, user, a)
 		},
 		"exception": func(ctx context.Context, id int64, user string, _ *gin.Context) (string, error) {
 			return d.Exception(ctx, id, user)
@@ -107,19 +107,26 @@ func (m *Manage) approveForm(c *gin.Context, h *Handler) {
 	h.fragment(c, "aprovar", map[string]any{"ID": id, "Sites": sites, "Roles": roles})
 }
 
-// approveChoice lê site e role do formulário (portal) ou, com
-// Content-Type application/json (API), do corpo {"site": "...", "role": "..."}.
-func approveChoice(c *gin.Context) (site, role string, err error) {
+// approveChoice lê site, role e credenciais do formulário (portal) ou, com
+// Content-Type application/json (API), do corpo {"site": "...", "role":
+// "...", "snmp_community": "..."}.
+func approveChoice(c *gin.Context) (Approval, error) {
 	if mt, _, _ := mime.ParseMediaType(c.GetHeader("Content-Type")); mt != "application/json" {
-		return c.PostForm("site"), c.PostForm("role"), nil
+		return Approval{Site: c.PostForm("site"), Role: c.PostForm("role"), Creds: credentialBlocks(c)}, nil
 	}
 	var body struct {
 		Site string `json:"site"`
 		Role string `json:"role"`
+		// SNMPCommunity é a comunidade SNMP v2c do device descoberto.
+		SNMPCommunity string `json:"snmp_community"`
 	}
 	// Corpo vazio é escolha vazia: o Approve diz o que falta.
 	if err := json.NewDecoder(io.LimitReader(c.Request.Body, 4096)).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
-		return "", "", &DecisionError{Status: http.StatusBadRequest, Msg: "corpo JSON inválido: use {\"site\": \"...\", \"role\": \"...\"}"}
+		return Approval{}, &DecisionError{Status: http.StatusBadRequest, Msg: "corpo JSON inválido: use {\"site\": \"...\", \"role\": \"...\", \"snmp_community\": \"...\"}"}
 	}
-	return body.Site, body.Role, nil
+	a := Approval{Site: body.Site, Role: body.Role}
+	if body.SNMPCommunity != "" {
+		a.Creds.SNMP = &BlockInput{Option: "v2c", Secret: body.SNMPCommunity}
+	}
+	return a, nil
 }

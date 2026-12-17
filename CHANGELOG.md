@@ -50,6 +50,13 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   Netdisco e depois o apaga do NetBox (a única exclusão que ele faz), com
   as credenciais; o que falhar o reconcile termina, e enquanto isso o
   device não volta a ser provisionado nem adotado.
+- Cadastro com credenciais por device e edição completa (M4.16, ADR 0010):
+  o formulário traz SNMP, SSH, Telnet e RouterOS do próprio device, no lugar
+  do perfil, e a lista mostra o que cada um tem guardado, sem segredo; com
+  Monitorar, a SNMP é obrigatória (R7). Num device já criado, todo campo do
+  portal muda pelo cadastro e vai na hora ao NetBox, com journal, e o
+  provisionamento entra na fila. A aprovação de um descoberto pede a
+  comunidade SNMP dele (portal e `snmp_community` na API).
 - Credencial SNMP trocada no cadastro recadastra o device no LibreNMS
   (remove e cadastra de novo com a nova, só quando o valor muda de fato).
 

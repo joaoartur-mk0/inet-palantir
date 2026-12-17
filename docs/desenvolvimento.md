@@ -737,7 +737,7 @@ Cada tarefa abaixo é uma branch e um PR. A coluna de aceite é o que você conf
 | M4.13 | Cadastro mestre e credenciais por device: `portal_devices` como fonte (origem, exclusão) e `device_credentials` cifradas; cópia única dos perfis para os devices | `TestR10_CredencialDoDeviceCifrada`, `TestR10_CredencialNaoVoltaAoPortal` |
 | M4.14 | Provisionamento com a credencial do device; troca de credencial atualiza o LibreNMS | `TestR7_SemCredencialDoDeviceBloqueia` |
 | M4.15 | Importação guiada pelo cadastro: cria no NetBox só device do cadastro, adota o criado direto no NetBox, desfaz edição dos campos do portal, recria o apagado fora do portal; descobertos viram `import_device_descoberto` | `TestR0_DescobertoNaoCriaSozinho`, `TestR5_CampoDoPortalDesfeito`, `TestR8_ApagadoForaDoPortalVolta` |
-| M4.16 | CRUD de devices no portal: criar, editar (propaga ao NetBox, LibreNMS e Netdisco), excluir em cascata, aprovar descobertos, credenciais; sai a tela de perfis | `TestR4_ExclusaoSoPeloPortal`, `TestR2_ExclusaoEmDryRunNaoGrava` |
+| M4.16 | CRUD de devices no portal: criar, editar (propaga ao NetBox, LibreNMS e Netdisco), excluir em cascata, aprovar descobertos, credenciais; sai a tela de perfis | `TestR4_ExclusaoSoPeloPortal`, `TestR2_ExclusaoEmDryRunNaoGrava`, `TestR5_EdicaoPeloPortalVaiAoNetBox`, `TestR7_MonitorarExigeCredencialSNMP`, `TestR7_AprovarDescobertoExigeCredencialSNMP`, `TestR10_CredencialSemSegredoNaoVolta` |
 | M4.17 | Matriz de sincronização: cada device do cadastro × Palantir, NetBox, LibreNMS e Netdisco, com o motivo de cada falta | NOC vê na tela todos os devices iguais nos quatro sistemas |
 
 ### M5 · Coletores (depois da 1.0)

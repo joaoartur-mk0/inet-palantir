@@ -50,8 +50,8 @@ func (h *Handler) registerCadastro(g *gin.RouterGroup) {
 // deviceInput lê o formulário do device.
 func deviceInput(c *gin.Context) DeviceInput {
 	return DeviceInput{IP: c.PostForm("ip"), Name: c.PostForm("nome"), Platform: c.PostForm("platform"), Model: c.PostForm("modelo"),
-		Site: c.PostForm("site"), Role: c.PostForm("role"), Profile: c.PostForm("perfil"), Description: c.PostForm("descricao"),
-		Monitored: c.PostForm("monitorar") == "1"}
+		Site: c.PostForm("site"), Role: c.PostForm("role"), Description: c.PostForm("descricao"),
+		Monitored: c.PostForm("monitorar") == "1", Creds: credentialBlocks(c)}
 }
 
 func (h *Handler) cadastro(c *gin.Context) {

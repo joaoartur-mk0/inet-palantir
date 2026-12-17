@@ -110,7 +110,7 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, ln net.Lis
 	api.RegisterHealth(router, readinessChecks(pool, schema, clients))
 	api.RegisterWebhook(router, webhookConfig(cfg, jc, log))
 	restart, restartCh := restarter()
-	if err := registerPortal(router, cfg, pool, log, portalDeps{clients: clients, jc: jc, files: files, restart: restart, live: live, cascade: cascade}); err != nil {
+	if err := registerPortal(router, cfg, pool, log, portalDeps{clients: clients, jc: jc, files: files, restart: restart, live: live, cascade: cascade, creds: creds}); err != nil {
 		_ = ln.Close()
 		return err
 	}

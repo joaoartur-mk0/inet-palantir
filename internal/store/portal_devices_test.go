@@ -33,13 +33,19 @@ func TestDevicesDoPortal(t *testing.T) {
 	assert.Equal(t, "23505", pgErr.Code)
 
 	up, err := q.UpdatePortalDevice(ctx, store.UpdatePortalDeviceParams{ID: d.ID, MgmtIp: ip, Name: ptr("SW-NOVO"), Site: ptr("centro"),
-		CredentialProfile: ptr("padrao-huawei"), UserName: "outro"})
+		UserName: "outro"})
 	require.NoError(t, err)
 	assert.Equal(t, "centro", *up.Site)
 	assert.Equal(t, "outro", up.UpdatedBy)
 	assert.Equal(t, "chefe", up.CreatedBy)
+	assert.Equal(t, "padrao-huawei", *up.CredentialProfile, "a edição não perde o perfil antigo antes da cópia")
+	assert.False(t, up.OwnedAt.Valid, "pendente: o baseline vem quando o device for criado")
 
 	require.NoError(t, q.SetPortalDeviceNetBoxID(ctx, store.SetPortalDeviceNetBoxIDParams{ID: d.ID, NetboxID: new(int32(42))}))
+	up, err = q.UpdatePortalDevice(ctx, store.UpdatePortalDeviceParams{ID: d.ID, MgmtIp: ip, Name: ptr("SW-NOVO-2"), Site: ptr("centro"),
+		UserName: "outro"})
+	require.NoError(t, err)
+	assert.True(t, up.OwnedAt.Valid, "editado pelo portal depois de criado: o baseline não o sobrescreve")
 	active, err := q.ListActivePortalDevices(ctx)
 	require.NoError(t, err)
 	require.Len(t, active, 1)
@@ -51,7 +57,7 @@ func TestDevicesDoPortal(t *testing.T) {
 	assert.True(t, r.RetiredAt.Valid)
 	_, err = q.RetirePortalDevice(ctx, store.RetirePortalDeviceParams{ID: d.ID, UserName: ptr("chefe")})
 	assert.Error(t, err, "retirar de novo não acha linha ativa")
-	_, err = q.UpdatePortalDevice(ctx, store.UpdatePortalDeviceParams{ID: d.ID, MgmtIp: ip, CredentialProfile: ptr("x"), UserName: "chefe"})
+	_, err = q.UpdatePortalDevice(ctx, store.UpdatePortalDeviceParams{ID: d.ID, MgmtIp: ip, UserName: "chefe"})
 	assert.Error(t, err, "retirado não se edita")
 	active, err = q.ListActivePortalDevices(ctx)
 	require.NoError(t, err)

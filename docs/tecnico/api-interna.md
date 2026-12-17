@@ -15,7 +15,7 @@ O `palantir serve` expõe a API HTTP (Gin) em `listen` (padrão `127.0.0.1:8080`
 | `GET /api/v1/map?site=&vlan=` | Mapa físico de um POP (`*`: todos), com as VLANs de cada enlace | viewer | 0.5 |
 | `GET /api/v1/map/device?nome=&foto=` | Detalhe de um device da foto: IP, MAC, fabricante, modelo, VLANs e interfaces | viewer | 0.6 |
 | `GET /api/v1/vlans?status=&q=` | Caminhos de VLAN do último ciclo completo | viewer | 0.6 |
-| `POST /api/v1/pending/{id}/approve` | Aprova device novo sem site ou sem role: cria no NetBox com o site e a role escolhidos | approver | 0.5 |
+| `POST /api/v1/pending/{id}/approve` | Aprova device novo sem site ou sem role: cria no NetBox com o site e a role escolhidos. Corpo `{"site": "...", "role": "...", "snmp_community": "..."}`; a comunidade só vale (e é obrigatória) para o descoberto, e nunca volta na resposta (R10) | approver | 0.5 |
 | `POST /api/v1/pending/{id}/exception` | Marca como exceção | approver |
 | `POST /api/v1/pending/{id}/reopen` | Reabre uma exceção | approver | 0.5 |
 | `POST /api/v1/pending/{id}/retry` | Repete o provisionamento que falhou | approver | 0.5 | 0.5 |

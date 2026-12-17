@@ -358,6 +358,15 @@ func (m *Manage) setSecret(c *gin.Context) {
 // BlockInput; os demais saem do perfil.
 func profileInput(c *gin.Context) ProfileInput {
 	in := ProfileInput{Name: strings.TrimSpace(c.PostForm("nome"))}
+	cr := credentialBlocks(c)
+	in.SNMP, in.SSH, in.Telnet, in.RouterOS = cr.SNMP, cr.SSH, cr.Telnet, cr.RouterOS
+	return in
+}
+
+// credentialBlocks lê os blocos de credencial de um formulário (perfil ou
+// device): cada bloco marcado vira um BlockInput; os demais ficam nil.
+func credentialBlocks(c *gin.Context) Credentials {
+	var in Credentials
 	block := func(prefix, secretField string) *BlockInput {
 		if c.PostForm(prefix) == "" {
 			return nil

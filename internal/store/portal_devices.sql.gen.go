@@ -606,24 +606,26 @@ func (q *Queries) SetPortalDeviceNetBoxID(ctx context.Context, arg SetPortalDevi
 const updatePortalDevice = `-- name: UpdatePortalDevice :one
 UPDATE portal_devices
 SET mgmt_ip = $1, name = $2, platform = $3, model = $4, site = $5, role = $6,
-    credential_profile = $7, description = $8, monitored = $9,
-    updated_by = $10, updated_at = now()
-WHERE id = $11 AND retired_at IS NULL
+    description = $7, monitored = $8,
+    -- Alterado pelo portal, o cadastro já é o ponto de partida (ADR 0010):
+    -- o baseline do ciclo não o sobrescreve com o NetBox.
+    owned_at = COALESCE(owned_at, CASE WHEN netbox_id IS NOT NULL THEN now() END),
+    updated_by = $9, updated_at = now()
+WHERE id = $10 AND retired_at IS NULL AND deleted_at IS NULL
 RETURNING id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at
 `
 
 type UpdatePortalDeviceParams struct {
-	MgmtIp            netip.Addr
-	Name              *string
-	Platform          *string
-	Model             *string
-	Site              *string
-	Role              *string
-	CredentialProfile *string
-	Description       *string
-	Monitored         bool
-	UserName          string
-	ID                int64
+	MgmtIp      netip.Addr
+	Name        *string
+	Platform    *string
+	Model       *string
+	Site        *string
+	Role        *string
+	Description *string
+	Monitored   bool
+	UserName    string
+	ID          int64
 }
 
 func (q *Queries) UpdatePortalDevice(ctx context.Context, arg UpdatePortalDeviceParams) (PortalDevice, error) {
@@ -634,7 +636,6 @@ func (q *Queries) UpdatePortalDevice(ctx context.Context, arg UpdatePortalDevice
 		arg.Model,
 		arg.Site,
 		arg.Role,
-		arg.CredentialProfile,
 		arg.Description,
 		arg.Monitored,
 		arg.UserName,

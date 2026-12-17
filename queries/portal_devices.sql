@@ -18,9 +18,12 @@ RETURNING *;
 -- name: UpdatePortalDevice :one
 UPDATE portal_devices
 SET mgmt_ip = @mgmt_ip, name = @name, platform = @platform, model = @model, site = @site, role = @role,
-    credential_profile = @credential_profile, description = @description, monitored = @monitored,
+    description = @description, monitored = @monitored,
+    -- Alterado pelo portal, o cadastro já é o ponto de partida (ADR 0010):
+    -- o baseline do ciclo não o sobrescreve com o NetBox.
+    owned_at = COALESCE(owned_at, CASE WHEN netbox_id IS NOT NULL THEN now() END),
     updated_by = @user_name, updated_at = now()
-WHERE id = @id AND retired_at IS NULL
+WHERE id = @id AND retired_at IS NULL AND deleted_at IS NULL
 RETURNING *;
 
 -- name: SetPortalDeviceNetBoxID :exec

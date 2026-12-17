@@ -66,6 +66,8 @@
 {{define "aprovar"}}<form hx-post="/pendencias/{{.ID}}/approve" hx-target="#acao-{{.ID}}" hx-disabled-elt="find button" hx-confirm="Criar o device no NetBox com este site e esta role?">
 <select name="site"><option value="">site…</option>{{range .Sites}}<option value="{{.Slug}}">{{.Name}} ({{.Slug}})</option>{{end}}</select>
 <select name="role"><option value="">role…</option>{{range .Roles}}<option value="{{.Slug}}">{{.Name}} ({{.Slug}})</option>{{end}}</select>
+<input type="hidden" name="snmp" value="1"><input type="hidden" name="snmp_opcao" value="v2c">
+<input type="password" name="snmp_comunidade" placeholder="comunidade SNMP (device descoberto)" autocomplete="new-password" maxlength="256" aria-label="comunidade SNMP do device descoberto">
 <button>Aprovar e criar</button> <span class="htmx-indicator muted">gravando…</span>
 </form>{{end}}
 
