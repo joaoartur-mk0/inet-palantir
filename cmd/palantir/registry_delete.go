@@ -38,9 +38,9 @@ type cascader struct {
 	removeCreds func(ctx context.Context, id int64, user string) error
 	// device lê o device do NetBox (nil se não existe).
 	device func(ctx context.Context, id int) (*model.Device, error)
-	// purge tira o device do LibreNMS e do Netdisco, no modo do
-	// provisionamento.
-	purge func(ctx context.Context, netboxID int, del *provision.Deleted) error
+	// purge tira o device do LibreNMS e do Netdisco no modo dado: o mesmo
+	// da exclusão do NetBox, lido uma vez só (R2).
+	purge func(ctx context.Context, netboxID int, del *provision.Deleted, mode model.Mode) error
 	// deleteNetBox apaga o device do NetBox.
 	deleteNetBox func(ctx context.Context, id int, mode model.Mode) error
 	// modes são o modo do portal (modes.approve_pending) e o do
@@ -66,8 +66,9 @@ func (c *cascader) mode(ctx context.Context) (model.Mode, string) {
 var errCascade = errors.New("cascata incompleta")
 
 // run tira das ferramentas e depois do NetBox o device do cadastro
-// excluído. Só em apply: a cascata em dry-run não chega aqui.
-func (c *cascader) run(ctx context.Context, row store.PortalDevice) error {
+// excluído, as três no mesmo modo. Só em apply: a cascata em dry-run não
+// chega aqui.
+func (c *cascader) run(ctx context.Context, row store.PortalDevice, mode model.Mode) error {
 	if row.NetboxID == nil {
 		return nil // nunca chegou ao NetBox: nada a apagar
 	}
@@ -86,11 +87,11 @@ func (c *cascader) run(ctx context.Context, row store.PortalDevice) error {
 	}
 	// Primeiro as ferramentas: com o device ainda no NetBox, a identidade
 	// (librenms_id, IP do Netdisco) é a dele.
-	if err := c.purge(ctx, id, del); err != nil {
+	if err := c.purge(ctx, id, del, mode); err != nil {
 		return fmt.Errorf("%w: tirar %s do librenms e do netdisco: %w", errCascade, cmp.Or(del.Name, row.MgmtIp.String()), err)
 	}
 	if d != nil {
-		if err := c.deleteNetBox(ctx, id, model.Apply); err != nil {
+		if err := c.deleteNetBox(ctx, id, mode); err != nil {
 			return fmt.Errorf("%w: apagar %s do netbox: %w", errCascade, d.Name, err)
 		}
 	}
@@ -130,7 +131,7 @@ func (c *cascader) Delete(ctx context.Context, row store.PortalDevice, label, co
 			out += "; as credenciais não foram apagadas (veja o log)"
 		}
 	}
-	if err := c.run(ctx, deleted); err != nil {
+	if err := c.run(ctx, deleted, mode); err != nil {
 		if !errors.Is(err, errCascade) {
 			return "", err
 		}
@@ -146,7 +147,8 @@ func (c *cascader) Delete(ctx context.Context, row store.PortalDevice, label, co
 // Retry retoma as cascatas que não terminaram, no ciclo (R3: rodar de novo
 // só termina o que falta).
 func (c *cascader) Retry(ctx context.Context) {
-	if mode, _ := c.mode(ctx); mode != model.Apply {
+	mode, _ := c.mode(ctx)
+	if mode != model.Apply {
 		return
 	}
 	rows, err := c.db.ListDeletingPortalDevices(ctx)
@@ -155,7 +157,7 @@ func (c *cascader) Retry(ctx context.Context) {
 		return
 	}
 	for _, r := range rows {
-		if err := c.run(ctx, r); err != nil {
+		if err := c.run(ctx, r, mode); err != nil {
 			c.log.WarnContext(ctx, "exclusão em cascata ainda incompleta", "cadastro", r.ID, "erro", err.Error())
 		}
 	}
@@ -173,9 +175,13 @@ func deviceLabel(row store.PortalDevice) string {
 // provisionamento com o modo vigente e as credenciais (nil sem chave).
 func newCascader(pool *pgxpool.Pool, c *sourceClients, prov liveProvisioner, live *liveConfig, creds *confstore.DeviceCredentials, log *slog.Logger) *cascader {
 	cs := &cascader{
-		db:           store.New(pool),
-		device:       c.netbox.Device,
-		purge:        prov.Purge,
+		db:     store.New(pool),
+		device: c.netbox.Device,
+		purge: func(ctx context.Context, netboxID int, del *provision.Deleted, mode model.Mode) error {
+			s := prov.svc(ctx)
+			s.Mode = mode
+			return s.Purge(ctx, netboxID, del)
+		},
 		deleteNetBox: c.netbox.DeleteDevice,
 		modes: func(ctx context.Context) (model.Mode, model.Mode) {
 			cfg := live.Refresh(ctx)

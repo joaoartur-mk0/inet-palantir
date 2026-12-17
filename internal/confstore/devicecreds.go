@@ -246,6 +246,7 @@ func (d DeviceCredentials) Save(ctx context.Context, id int64, p config.Credenti
 			}
 			i := slices.IndexFunc(cur, func(r store.DeviceCredential) bool { return r.Kind == kind })
 			revision := int64(1)
+			returning := false
 			if i >= 0 {
 				old, err := open(d.Key, cur[i])
 				if err != nil {
@@ -262,9 +263,20 @@ func (d DeviceCredentials) Save(ctx context.Context, id int64, p config.Credenti
 				}
 			} else if w.secretOf(kind) == "" {
 				return fmt.Errorf("%w: %s do device %d", ErrCredentialMissing, kind, id)
+			} else if kind == CredSNMP {
+				// Tirada e posta de novo: a linha nova não sabe com que
+				// community o device ficou no LibreNMS.
+				if returning, err = q.DeviceCredentialWasRemoved(ctx, credName(id, kind)); err != nil {
+					return fmt.Errorf("histórico da credencial %s do device %d: %w", kind, id, err)
+				}
 			}
 			if err := seal(ctx, q, d.Key, id, kind, w, revision, user, SecretSet); err != nil {
 				return err
+			}
+			if returning {
+				if err := q.SetLibreNMSRevisionUnknown(ctx, store.SetLibreNMSRevisionUnknownParams{DeviceID: id, Kind: kind}); err != nil {
+					return fmt.Errorf("credencial %s do device %d: %w", kind, id, err)
+				}
 			}
 		}
 		return nil

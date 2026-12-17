@@ -78,6 +78,10 @@ type registry struct {
 	// cascade exclui em cascata (nil: exclusão desligada, sem o
 	// provisionamento).
 	cascade *cascader
+	// lock pega a trava dos ciclos (nil: sem trava). A edição de um device
+	// já criado a segura da leitura do NetBox até a gravação: um ciclo que
+	// leu o cadastro antes dela desfaria a edição.
+	lock func(ctx context.Context) (release func(), err error)
 }
 
 var _ portal.DeviceManager = (*registry)(nil)
@@ -541,6 +545,23 @@ func (g *registry) updateRow(ctx context.Context, id int64, v validated, user st
 // chega ao primário no próximo ciclo, que tem os IPs do device.
 func (g *registry) updateCreated(ctx context.Context, row store.PortalDevice, v validated, cp credPlan, user string) (string, error) {
 	nbID := int(*row.NetboxID)
+	if g.lock != nil && g.mode == model.Apply {
+		release, err := g.lock(ctx)
+		if errors.Is(err, errCycleBusy) {
+			return "", decisionErr(http.StatusConflict, "outro ciclo de importação ou reconcile em andamento; tente de novo em instantes")
+		}
+		if err != nil {
+			return "", err
+		}
+		defer release()
+		// Com a trava, o cadastro é o que ficou depois do ciclo.
+		if row, err = g.row(ctx, row.ID); err != nil {
+			return "", err
+		}
+		if row.NetboxID == nil || int(*row.NetboxID) != nbID {
+			return "", decisionErr(http.StatusConflict, "o cadastro #%d mudou de device no NetBox enquanto era alterado; abra-o de novo", row.ID)
+		}
+	}
 	dev, err := g.device(ctx, nbID)
 	if err != nil {
 		return "", fmt.Errorf("ler o device %d do netbox: %w", nbID, err)

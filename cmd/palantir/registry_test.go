@@ -235,3 +235,22 @@ func TestR2_CampoDoPortalEmDryRunNaoRegistraJournal(t *testing.T) {
 	journalUndos(t.Context(), undos, applied, journal, slog.New(slog.DiscardHandler))
 	assert.Equal(t, 1, calls)
 }
+
+// TestR5_CicloParcialUsaOsCamposDoPortal: o ciclo --device não adota nem
+// desliga nada, mas entrega ao plano os cadastros com os campos do portal
+// valendo, só os do escopo (R5, ADR 0010).
+func TestR5_CicloParcialUsaOsCamposDoPortal(t *testing.T) {
+	owned := linkedRow(10, "192.0.2.1", 1)
+	owned.OwnedAt = pgtype.Timestamptz{Time: time.Now(), Valid: true}
+	outside := linkedRow(11, "192.0.2.2", 2)
+	outside.OwnedAt = owned.OwnedAt
+	db := &fakeDB{portal: []store.PortalDevice{owned, outside, linkedRow(12, "192.0.2.3", 3)}}
+	nb := &model.Intended{Devices: []model.Device{nbDev(1, "SW-NO-ESCOPO", "192.0.2.1"), nbDev(3, "SW-SEM-BASELINE", "192.0.2.3")}}
+
+	got, err := ownedRegistry(t.Context(), db, nb)
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, int64(10), got[0].ID)
+	assert.Len(t, db.portal, 3, "o ciclo parcial não adota nada")
+	assert.NotNil(t, db.portal[1].NetboxID, "nem desliga o que está fora do escopo")
+}

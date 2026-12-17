@@ -147,6 +147,7 @@ func registerPortal(router *gin.Engine, cfg *config.Config, pool *pgxpool.Pool, 
 	reg := newRegistry(cfg, db, d.clients.netbox, register, log)
 	reg.modeFn = d.live.approveMode
 	reg.cascade = d.cascade
+	reg.lock = func(ctx context.Context) (func(), error) { return waitCycleLock(ctx, db, approvalLockWait, log) }
 	reg.enqueue = d.jc.EnqueueProvision
 	reg.creds = creds
 	h.Devices = reg

@@ -269,3 +269,37 @@ func TestRevisaoSobeSoComMudancaDeFato(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, none)
 }
+
+// TestR8_SNMPTiradaEPostaDeNovoRecadastra: a SNMP que sai do device e volta
+// com outra community não é adotada; o LibreNMS recadastra (R8, ADR 0010).
+func TestR8_SNMPTiradaEPostaDeNovoRecadastra(t *testing.T) {
+	ctx, pool := novoBanco(t)
+	creds := confstore.DeviceCredentials{Pool: pool, Key: chave(t)}
+	id := novoCadastro(ctx, t, pool, "192.0.2.1", "")
+	_, err := pool.Exec(ctx, `UPDATE portal_devices SET netbox_id = 42 WHERE id = $1`, id)
+	require.NoError(t, err)
+	snmp := func(c string) config.CredentialProfile {
+		return config.CredentialProfile{SNMP: &config.SNMPCredential{Version: "v2c", Community: config.NewSecret(c)}}
+	}
+
+	// A primeira SNMP do device é adotada (sem revisão do LibreNMS).
+	require.NoError(t, creds.Save(ctx, id, snmp(sentinela+"-1"), "chefe"))
+	got, err := creds.SNMP(ctx, 42)
+	require.NoError(t, err)
+	assert.Zero(t, got.LibreNMSRevision)
+	require.NoError(t, creds.MarkLibreNMS(ctx, 42, got.Revision))
+
+	require.NoError(t, creds.Remove(ctx, id, confstore.CredSNMP, "chefe"))
+	require.NoError(t, creds.Save(ctx, id, snmp(sentinela+"-2"), "chefe"))
+	got, err = creds.SNMP(ctx, 42)
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, int64(-1), got.LibreNMSRevision, "a volta da SNMP não pode ser adotada")
+	assert.NotEqual(t, got.Revision, got.LibreNMSRevision)
+
+	// Depois do recadastro, a revisão do LibreNMS é a atual.
+	require.NoError(t, creds.MarkLibreNMS(ctx, 42, got.Revision))
+	got, err = creds.SNMP(ctx, 42)
+	require.NoError(t, err)
+	assert.Equal(t, got.Revision, got.LibreNMSRevision)
+}

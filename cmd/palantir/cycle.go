@@ -195,7 +195,8 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 	// ser recriado), antes de os cadastros virarem declarações. Falha só
 	// vai para o log: o ciclo segue com o cadastro como está (R11).
 	var reg registrySync
-	if db != nil && scope.All() {
+	switch {
+	case db != nil && scope.All():
 		var rerr error
 		if reg, rerr = syncRegistry(ctx, db, nb, log); rerr != nil {
 			log.WarnContext(ctx, "cadastro não sincronizado com o netbox neste ciclo", "erro", rerr.Error())
@@ -203,6 +204,14 @@ func importCycle(ctx context.Context, cfg *config.Config, log *slog.Logger, clie
 			log.InfoContext(ctx, "cadastro sincronizado com o netbox", "adotados", reg.adopted, "ligados", reg.linked, "a_recriar", reg.unlinked,
 				"ponto_de_partida", reg.baselined)
 		}
+	case db != nil:
+		// Ciclo parcial: sem adoção nem religação, mas os campos do portal
+		// dos devices do escopo seguem o cadastro do mesmo jeito.
+		owned, oerr := ownedRegistry(ctx, db, nb)
+		if oerr != nil {
+			return nil, oerr
+		}
+		reg.owned = owned
 	}
 	// Os cadastros do portal (M4.8) entram depois das fontes: só o que
 	// nenhuma delas enxerga vira device observado pela fonte portal.

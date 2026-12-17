@@ -644,3 +644,31 @@ func TestCadastroVinculadoADeviceExistente(t *testing.T) {
 	assert.EqualValues(t, 31, *e.db.rows[0].NetboxID)
 	assert.False(t, e.db.rows[0].RetiredAt.Valid, "o cadastro fica, ligado ao device")
 }
+
+// TestR5_EdicaoEsperaOCiclo: a edição de um device já criado segura a
+// trava dos ciclos; com outro ciclo rodando, nada é gravado (um ciclo que
+// leu o cadastro antes desfaria a edição).
+func TestR5_EdicaoEsperaOCiclo(t *testing.T) {
+	e := newRegistryEnv(t, model.Apply)
+	createdRow(e)
+	in := portal.DeviceInput{IP: "192.0.2.77", Name: "SW-NORTE-01", Site: "pop-centro", Role: "switch", Platform: "huawei-vrp"}
+
+	e.g.lock = func(context.Context) (func(), error) { return nil, errCycleBusy }
+	_, err := e.g.Update(t.Context(), 1, in, "chefe")
+	var de *portal.DecisionError
+	require.ErrorAs(t, err, &de)
+	assert.Equal(t, http.StatusConflict, de.Status)
+	assert.Empty(t, e.applied)
+	assert.NotEqual(t, "SW-NORTE-01", str(e.db.rows[0].Name), "nada é gravado com o ciclo rodando")
+
+	held, released := 0, 0
+	e.g.lock = func(context.Context) (func(), error) {
+		held++
+		return func() { released++ }, nil
+	}
+	_, err = e.g.Update(t.Context(), 1, in, "chefe")
+	require.NoError(t, err)
+	assert.Equal(t, 1, held)
+	assert.Equal(t, 1, released)
+	require.Len(t, e.applied, 1)
+}

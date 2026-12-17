@@ -43,6 +43,8 @@ type Querier interface {
 	// cascata tira o device das ferramentas e do NetBox.
 	DeletePortalDevice(ctx context.Context, arg DeletePortalDeviceParams) (PortalDevice, error)
 	DeleteSecret(ctx context.Context, name string) error
+	// O tipo de credencial já foi tirado do device antes (histórico, sem valor).
+	DeviceCredentialWasRemoved(ctx context.Context, name string) (bool, error)
 	// Vínculos de devices cujo nome (chave canônica) contém o trecho.
 	DeviceIDMapsByName(ctx context.Context, name string) ([]IDMap, error)
 	// Linhas de um device numa execução: o próprio device (objeto igual à
@@ -237,6 +239,10 @@ type Querier interface {
 	SetInventoryRetry(ctx context.Context, arg SetInventoryRetryParams) error
 	// A revisão da SNMP com que o device do NetBox ficou cadastrado no LibreNMS.
 	SetLibreNMSRevision(ctx context.Context, arg SetLibreNMSRevisionParams) (int64, error)
+	// A SNMP volta ao device depois de ter saído: a community com que ele está
+	// no LibreNMS é desconhecida (-1), e o provisionamento o recadastra com a
+	// nova em vez de adotá-lo (R8, ADR 0010).
+	SetLibreNMSRevisionUnknown(ctx context.Context, arg SetLibreNMSRevisionUnknownParams) error
 	// Marca uma pendência aberta como exceção aceita. O reconcile não a fecha
 	// nem a reabre (só itens open são fechados sozinhos).
 	SetPendingException(ctx context.Context, arg SetPendingExceptionParams) (int64, error)

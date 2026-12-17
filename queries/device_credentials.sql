@@ -48,3 +48,13 @@ UPDATE device_credentials dc SET librenms_revision = @revision
 FROM portal_devices p
 WHERE p.id = dc.device_id AND p.netbox_id = @netbox_id AND p.deleted_at IS NULL AND p.retired_at IS NULL
     AND dc.kind = 'snmp' AND dc.revision = @revision;
+
+-- name: DeviceCredentialWasRemoved :one
+-- O tipo de credencial já foi tirado do device antes (histórico, sem valor).
+SELECT EXISTS (SELECT 1 FROM secrets_history WHERE name = @name AND action = 'remove')::boolean AS removed;
+
+-- name: SetLibreNMSRevisionUnknown :exec
+-- A SNMP volta ao device depois de ter saído: a community com que ele está
+-- no LibreNMS é desconhecida (-1), e o provisionamento o recadastra com a
+-- nova em vez de adotá-lo (R8, ADR 0010).
+UPDATE device_credentials SET librenms_revision = -1 WHERE device_id = @device_id AND kind = @kind;

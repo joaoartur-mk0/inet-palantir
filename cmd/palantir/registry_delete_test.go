@@ -63,7 +63,10 @@ func (f *fakeCascade) cascader() *cascader {
 			return nil
 		},
 		device: func(_ context.Context, id int) (*model.Device, error) { return f.nb[id], nil },
-		purge: func(_ context.Context, _ int, del *provision.Deleted) error {
+		purge: func(_ context.Context, _ int, del *provision.Deleted, mode model.Mode) error {
+			if mode != model.Apply {
+				return errors.New("dry-run chegou às ferramentas")
+			}
 			f.calls = append(f.calls, "tools.purge "+del.Name)
 			return f.purgeErr
 		},

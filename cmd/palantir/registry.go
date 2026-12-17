@@ -192,16 +192,30 @@ func syncRegistry(ctx context.Context, db importStore, nb *model.Intended, log *
 			out.baselined++
 		}
 	}
+	out.owned, err = ownedRegistry(ctx, db, nb)
+	return out, err
+}
+
+// ownedRegistry são os cadastros ligados a um device do snapshot com os
+// campos do portal valendo (owned_at). O ciclo parcial (--device) também os
+// usa: sem eles, o observado trocaria platform, modelo e IP primário de um
+// device do cadastro (R5, ADR 0010).
+func ownedRegistry(ctx context.Context, db importStore, nb *model.Intended) ([]store.PortalDevice, error) {
 	all, err := db.ListLinkedPortalDevices(ctx)
 	if err != nil {
-		return out, fmt.Errorf("reler os cadastros ligados ao netbox: %w", err)
+		return nil, fmt.Errorf("ler os cadastros ligados ao netbox: %w", err)
 	}
+	inNetBox := make(map[int]bool, len(nb.Devices))
+	for i := range nb.Devices {
+		inNetBox[nb.Devices[i].IDs.NetBox] = true
+	}
+	var owned []store.PortalDevice
 	for _, r := range all {
-		if r.OwnedAt.Valid && inNetBox[int(*r.NetboxID)] != nil {
-			out.owned = append(out.owned, r)
+		if r.OwnedAt.Valid && inNetBox[int(*r.NetboxID)] {
+			owned = append(owned, r)
 		}
 	}
-	return out, nil
+	return owned, nil
 }
 
 // baseline grava no cadastro os valores atuais do device no NetBox, uma

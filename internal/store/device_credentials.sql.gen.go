@@ -47,6 +47,18 @@ func (q *Queries) DeleteDeviceCredentials(ctx context.Context, deviceID int64) (
 	return result.RowsAffected(), nil
 }
 
+const deviceCredentialWasRemoved = `-- name: DeviceCredentialWasRemoved :one
+SELECT EXISTS (SELECT 1 FROM secrets_history WHERE name = $1 AND action = 'remove')::boolean AS removed
+`
+
+// O tipo de credencial já foi tirado do device antes (histórico, sem valor).
+func (q *Queries) DeviceCredentialWasRemoved(ctx context.Context, name string) (bool, error) {
+	row := q.db.QueryRow(ctx, deviceCredentialWasRemoved, name)
+	var removed bool
+	err := row.Scan(&removed)
+	return removed, err
+}
+
 const getDeviceCredentialByNetBoxID = `-- name: GetDeviceCredentialByNetBoxID :many
 SELECT dc.device_id, dc.kind, dc.username, dc.version, dc.key_id, dc.nonce, dc.ciphertext, dc.revision, dc.librenms_revision, dc.updated_by, dc.updated_at FROM device_credentials dc
 JOIN portal_devices p ON p.id = dc.device_id
@@ -229,6 +241,23 @@ func (q *Queries) SetLibreNMSRevision(ctx context.Context, arg SetLibreNMSRevisi
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setLibreNMSRevisionUnknown = `-- name: SetLibreNMSRevisionUnknown :exec
+UPDATE device_credentials SET librenms_revision = -1 WHERE device_id = $1 AND kind = $2
+`
+
+type SetLibreNMSRevisionUnknownParams struct {
+	DeviceID int64
+	Kind     string
+}
+
+// A SNMP volta ao device depois de ter saído: a community com que ele está
+// no LibreNMS é desconhecida (-1), e o provisionamento o recadastra com a
+// nova em vez de adotá-lo (R8, ADR 0010).
+func (q *Queries) SetLibreNMSRevisionUnknown(ctx context.Context, arg SetLibreNMSRevisionUnknownParams) error {
+	_, err := q.db.Exec(ctx, setLibreNMSRevisionUnknown, arg.DeviceID, arg.Kind)
+	return err
 }
 
 const upsertDeviceCredential = `-- name: UpsertDeviceCredential :exec
