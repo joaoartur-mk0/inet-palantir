@@ -299,36 +299,46 @@ func (s *Service) current(ctx context.Context, t target) (Current, int, error) {
 	return cur, foundID, nil
 }
 
+// DeviceSNMP é a credencial SNMP do device com a revisão dela e a revisão
+// com que ele está cadastrado no LibreNMS (0: nenhuma registrada).
+type DeviceSNMP struct {
+	Cred             config.SNMPCredential
+	Revision         int64
+	LibreNMSRevision int64
+}
+
 // CredentialSource dá a credencial SNMP do device do cadastro ligado ao
-// device do NetBox; nil quando ele não tem (ADR 0010).
+// device do NetBox (nil quando ele não tem) e registra com qual revisão ele
+// ficou no LibreNMS (ADR 0010).
 type CredentialSource interface {
-	SNMP(ctx context.Context, netboxID int) (*config.SNMPCredential, error)
+	SNMP(ctx context.Context, netboxID int) (*DeviceSNMP, error)
+	MarkLibreNMS(ctx context.Context, netboxID int, revision int64) error
 }
 
 // snmp devolve a credencial do próprio device para o LibreNMS ou o motivo
-// de não haver uma utilizável (R7).
-func (s *Service) snmp(ctx context.Context, netboxID int, d *model.Device) (config.SNMPCredential, string, error) {
+// de não haver uma utilizável (R7), e a revisão dela.
+func (s *Service) snmp(ctx context.Context, netboxID int, d *model.Device) (config.SNMPCredential, string, *DeviceSNMP, error) {
 	if d == nil {
-		return config.SNMPCredential{}, "sem device", nil
+		return config.SNMPCredential{}, "sem device", nil, nil
 	}
 	if s.Credentials == nil {
-		return config.SNMPCredential{}, NoDeviceSNMP, nil
+		return config.SNMPCredential{}, NoDeviceSNMP, nil, nil
 	}
-	c, err := s.Credentials.SNMP(ctx, netboxID)
+	info, err := s.Credentials.SNMP(ctx, netboxID)
 	switch {
 	case err != nil:
-		return config.SNMPCredential{}, "", err
-	case c == nil || c.Community.IsZero():
-		return config.SNMPCredential{}, NoDeviceSNMP, nil
+		return config.SNMPCredential{}, "", nil, err
+	case info == nil || info.Cred.Community.IsZero():
+		return config.SNMPCredential{}, NoDeviceSNMP, nil, nil
 	}
-	p := config.CredentialProfile{SNMP: c}
+	p := config.CredentialProfile{SNMP: &info.Cred}
 	// O cadastro no LibreNMS aceita só v1 e v2c (community); v3 vira
 	// pendência, não erro repetido do job.
 	switch v := strings.ToLower(strings.TrimSpace(p.SNMP.Version)); v {
 	case "", "v1", "v2c":
-		return *p.SNMP, "", nil
+		return *p.SNMP, "", info, nil
 	default:
-		return config.SNMPCredential{}, fmt.Sprintf("com snmp %s, sem suporte no cadastro (só v1 e v2c)", v), nil
+		return config.SNMPCredential{}, fmt.Sprintf("com snmp %s, sem suporte no cadastro (só v1 e v2c)", v), nil, nil
 	}
 }
 
@@ -671,11 +681,15 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 			return Outcome{}, err
 		}
 	}
-	snmp, snmpProblem, err := s.snmp(ctx, netboxID, d)
+	snmp, snmpProblem, snmpInfo, err := s.snmp(ctx, netboxID, d)
 	if err != nil {
 		return Outcome{}, err
 	}
-	dec := Decide(Input{Device: d, Current: cur, HasSNMP: snmpProblem == "", SNMPProblem: snmpProblem})
+	// Credencial trocada depois do cadastro no LibreNMS: recadastra. Sem
+	// revisão registrada (device que já estava lá), nada muda; a revisão
+	// atual vira a referência abaixo.
+	snmpChanged := snmpInfo != nil && snmpInfo.LibreNMSRevision != 0 && snmpInfo.LibreNMSRevision != snmpInfo.Revision
+	dec := Decide(Input{Device: d, Current: cur, HasSNMP: snmpProblem == "", SNMPProblem: snmpProblem, SNMPChanged: snmpChanged})
 	if leaving && t.libreID != 0 && cur.LibreNMS == LibreNMSAbsent && t.ip.IsValid() {
 		orphan, err := s.orphanCheck(ctx, netboxID, t)
 		if err != nil {
@@ -761,6 +775,14 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		}
 	}
 
+	if snmpInfo != nil && snmpInfo.LibreNMSRevision == 0 && cur.LibreNMS == LibreNMSActive && s.Mode == model.Apply &&
+		!slices.Contains(dec.Actions, Action{LibreNMS, ActionReAdd}) {
+		// Já estava no LibreNMS antes do registro da revisão: a atual é a
+		// referência, sem recadastrar.
+		if err := s.Credentials.MarkLibreNMS(ctx, netboxID, snmpInfo.Revision); err != nil {
+			return Outcome{}, err
+		}
+	}
 	out := Outcome{ScheduleRemoval: dec.ScheduleRemoval, Recheck: ipc.pending && s.Mode == model.Apply}
 	learned := model.ExternalIDs{}
 	if d != nil && libreID != 0 && libreID != d.IDs.LibreNMS && !c.libre {
@@ -775,12 +797,28 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		detail := map[string]any{"device": t.name}
 		var err error
 		switch a {
-		case Action{LibreNMS, ActionEnsure}:
+		case Action{LibreNMS, ActionEnsure}, Action{LibreNMS, ActionReAdd}:
+			if a.Kind == ActionReAdd {
+				// Troca da credencial SNMP: a API não muda a community de
+				// um device existente, então ele sai e volta com a nova.
+				detail["librenms_id_anterior"] = libreID
+				if err = s.Monitor.Remove(ctx, libreID, s.Mode); err != nil {
+					break
+				}
+				if s.Mode == model.Apply {
+					libreAfter = LibreNMSAbsent
+				}
+			}
 			var id int
 			id, err = s.Monitor.Ensure(ctx, *d, snmp, s.Mode)
 			if err == nil && id > 0 {
 				learned.LibreNMS = id
 				detail["librenms_id"] = id
+			}
+			if err == nil && s.Mode == model.Apply && snmpInfo != nil {
+				if merr := s.Credentials.MarkLibreNMS(ctx, netboxID, snmpInfo.Revision); merr != nil {
+					errs = append(errs, merr)
+				}
 			}
 			if errors.Is(err, librenms.ErrRejected) {
 				// Recusa do LibreNMS (SNMP sem resposta, duplicado): vira
@@ -808,7 +846,7 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 			failures = append(failures, fmt.Sprintf("%s: %v", a.Target, err))
 		} else if s.Mode == model.Apply {
 			switch a.Kind {
-			case ActionEnsure, ActionEnable:
+			case ActionEnsure, ActionEnable, ActionReAdd:
 				libreAfter = LibreNMSActive
 			case ActionDisable:
 				libreAfter = LibreNMSDisabled
@@ -823,7 +861,7 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		// novo.
 		if err == nil && s.Mode == model.Apply {
 			switch a {
-			case Action{LibreNMS, ActionEnsure}:
+			case Action{LibreNMS, ActionEnsure}, Action{LibreNMS, ActionReAdd}:
 				out.Provisioned = true
 			case Action{Netdisco, ActionDiscover}:
 				first, ferr := s.Rec.FirstDiscover(ctx, netboxID)

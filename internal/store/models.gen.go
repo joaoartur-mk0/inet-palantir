@@ -11,15 +11,17 @@ import (
 )
 
 type DeviceCredential struct {
-	DeviceID   int64
-	Kind       string
-	Username   *string
-	Version    *string
-	KeyID      string
-	Nonce      []byte
-	Ciphertext []byte
-	UpdatedBy  string
-	UpdatedAt  pgtype.Timestamptz
+	DeviceID         int64
+	Kind             string
+	Username         *string
+	Version          *string
+	KeyID            string
+	Nonce            []byte
+	Ciphertext       []byte
+	Revision         int64
+	LibrenmsRevision *int64
+	UpdatedBy        string
+	UpdatedAt        pgtype.Timestamptz
 }
 
 type DeviceInventory struct {

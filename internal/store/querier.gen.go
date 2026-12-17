@@ -201,6 +201,8 @@ type Querier interface {
 	SeedSetting(ctx context.Context, arg SeedSettingParams) (int64, error)
 	// Agenda a próxima tentativa do device (provision_retry); NULL desagenda.
 	SetInventoryRetry(ctx context.Context, arg SetInventoryRetryParams) error
+	// A revisão da SNMP com que o device do NetBox ficou cadastrado no LibreNMS.
+	SetLibreNMSRevision(ctx context.Context, arg SetLibreNMSRevisionParams) (int64, error)
 	// Marca uma pendência aberta como exceção aceita. O reconcile não a fecha
 	// nem a reabre (só itens open são fechados sozinhos).
 	SetPendingException(ctx context.Context, arg SetPendingExceptionParams) (int64, error)
@@ -235,6 +237,7 @@ type Querier interface {
 	TryLockDevice(ctx context.Context, arg TryLockDeviceParams) (bool, error)
 	UnlockDevice(ctx context.Context, arg UnlockDeviceParams) error
 	UpdatePortalDevice(ctx context.Context, arg UpdatePortalDeviceParams) (PortalDevice, error)
+	// revision vem de quem grava: sobe só quando o valor muda.
 	UpsertDeviceCredential(ctx context.Context, arg UpsertDeviceCredentialParams) error
 	// Registra uma inconsistência técnica, como collect_failed (R11).
 	UpsertFinding(ctx context.Context, arg UpsertFindingParams) error

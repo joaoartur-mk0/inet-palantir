@@ -8,10 +8,11 @@ SELECT * FROM device_credentials WHERE device_id = @device_id ORDER BY kind;
 SELECT * FROM device_credentials ORDER BY device_id, kind;
 
 -- name: UpsertDeviceCredential :exec
-INSERT INTO device_credentials (device_id, kind, username, version, key_id, nonce, ciphertext, updated_by)
-VALUES (@device_id, @kind, @username, @version, @key_id, @nonce, @ciphertext, @user_name)
+-- revision vem de quem grava: sobe só quando o valor muda.
+INSERT INTO device_credentials (device_id, kind, username, version, key_id, nonce, ciphertext, revision, updated_by)
+VALUES (@device_id, @kind, @username, @version, @key_id, @nonce, @ciphertext, @revision, @user_name)
 ON CONFLICT (device_id, kind) DO UPDATE SET username = EXCLUDED.username, version = EXCLUDED.version,
-    key_id = EXCLUDED.key_id, nonce = EXCLUDED.nonce, ciphertext = EXCLUDED.ciphertext,
+    key_id = EXCLUDED.key_id, nonce = EXCLUDED.nonce, ciphertext = EXCLUDED.ciphertext, revision = EXCLUDED.revision,
     updated_by = EXCLUDED.updated_by, updated_at = now();
 
 -- name: DeleteDeviceCredential :execrows
@@ -40,3 +41,10 @@ UPDATE portal_devices SET credential_profile = NULL WHERE id = @id;
 SELECT dc.* FROM device_credentials dc
 JOIN portal_devices p ON p.id = dc.device_id
 WHERE p.netbox_id = @netbox_id AND p.deleted_at IS NULL AND p.retired_at IS NULL AND dc.kind = @kind;
+
+-- name: SetLibreNMSRevision :execrows
+-- A revisão da SNMP com que o device do NetBox ficou cadastrado no LibreNMS.
+UPDATE device_credentials dc SET librenms_revision = @revision
+FROM portal_devices p
+WHERE p.id = dc.device_id AND p.netbox_id = @netbox_id AND p.deleted_at IS NULL AND p.retired_at IS NULL
+    AND dc.kind = 'snmp' AND dc.revision = @revision;

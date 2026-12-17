@@ -12,6 +12,12 @@
 -- autenticado da cifra é "device:<id>:<tipo>": um valor copiado para outro
 -- device ou outro tipo não abre. username e version ficam em claro só para
 -- o portal mostrar o que está cadastrado sem decifrar nada.
+--
+-- revision sobe só quando o valor muda de fato (não na rotação da chave
+-- mestra); librenms_revision é a revisão da SNMP com que o device está
+-- cadastrado no LibreNMS. Revisão nova com o device já no LibreNMS faz o
+-- Palantir removê-lo e cadastrá-lo de novo com a credencial nova (a API
+-- documentada não troca a community de um device existente).
 
 -- +goose Up
 ALTER TABLE portal_devices
@@ -29,6 +35,8 @@ CREATE TABLE device_credentials (
     key_id     text        NOT NULL,
     nonce      bytea       NOT NULL,
     ciphertext bytea       NOT NULL,
+    revision   bigint      NOT NULL DEFAULT 1,
+    librenms_revision bigint,
     updated_by text        NOT NULL,
     updated_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (device_id, kind)

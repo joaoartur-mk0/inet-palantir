@@ -214,3 +214,58 @@ func TestExclusaoApagaCredenciais(t *testing.T) {
 	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM secrets_history WHERE action = 'remove' AND name LIKE 'device:%'`).Scan(&removed))
 	assert.Equal(t, 4, removed)
 }
+
+func TestRevisaoSobeSoComMudancaDeFato(t *testing.T) {
+	ctx, pool := novoBanco(t)
+	key := chave(t)
+	creds := confstore.DeviceCredentials{Pool: pool, Key: key}
+	id := novoCadastro(ctx, t, pool, "192.0.2.1", "")
+	_, err := pool.Exec(ctx, `UPDATE portal_devices SET netbox_id = 42 WHERE id = $1`, id)
+	require.NoError(t, err)
+
+	snmp := func(c string) config.CredentialProfile {
+		return config.CredentialProfile{SNMP: &config.SNMPCredential{Version: "v2c", Community: config.NewSecret(c)}}
+	}
+	rev := func() *confstore.DeviceSNMP {
+		t.Helper()
+		got, err := creds.SNMP(ctx, 42)
+		require.NoError(t, err)
+		require.NotNil(t, got)
+		return got
+	}
+	require.NoError(t, creds.Save(ctx, id, snmp(sentinela+"-1"), "chefe"))
+	assert.Equal(t, int64(1), rev().Revision)
+	assert.Zero(t, rev().LibreNMSRevision)
+
+	require.NoError(t, creds.MarkLibreNMS(ctx, 42, 1))
+	assert.Equal(t, int64(1), rev().LibreNMSRevision)
+
+	// Regravar o mesmo valor (ou em branco, que mantém) não muda a revisão.
+	require.NoError(t, creds.Save(ctx, id, snmp(sentinela+"-1"), "chefe"))
+	require.NoError(t, creds.Save(ctx, id, config.CredentialProfile{SNMP: &config.SNMPCredential{Version: "v2c"}}, "chefe"))
+	assert.Equal(t, int64(1), rev().Revision)
+
+	// Valor novo sobe; a revisão do LibreNMS fica até o recadastro.
+	require.NoError(t, creds.Save(ctx, id, snmp(sentinela+"-2"), "chefe"))
+	got := rev()
+	assert.Equal(t, int64(2), got.Revision)
+	assert.Equal(t, int64(1), got.LibreNMSRevision)
+	assert.Equal(t, sentinela+"-2", got.Cred.Community.Reveal())
+
+	// Registro de uma revisão que já não é a atual não grava.
+	require.NoError(t, creds.MarkLibreNMS(ctx, 42, 1))
+	assert.Equal(t, int64(1), rev().LibreNMSRevision)
+
+	// A rotação da chave mestra não muda a revisão.
+	next := chave(t)
+	_, err = confstore.Secrets{Pool: pool, Key: key}.Rotate(ctx, next, "chefe")
+	require.NoError(t, err)
+	got, err = confstore.DeviceCredentials{Pool: pool, Key: next}.SNMP(ctx, 42)
+	require.NoError(t, err)
+	assert.Equal(t, int64(2), got.Revision)
+
+	// Device fora do cadastro: sem credencial.
+	none, err := creds.SNMP(ctx, 99)
+	require.NoError(t, err)
+	assert.Nil(t, none)
+}

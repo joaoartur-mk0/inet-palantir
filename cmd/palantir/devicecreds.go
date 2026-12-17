@@ -12,6 +12,7 @@ import (
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
 	"github.com/joaoartur-mk0/inet-palantir/internal/confstore"
+	"github.com/joaoartur-mk0/inet-palantir/internal/provision"
 	"github.com/joaoartur-mk0/inet-palantir/internal/secretbox"
 )
 
@@ -46,11 +47,19 @@ type credSource struct {
 	warned map[int64]bool
 }
 
-func (c *credSource) SNMP(ctx context.Context, netboxID int) (*config.SNMPCredential, error) {
+func (c *credSource) SNMP(ctx context.Context, netboxID int) (*provision.DeviceSNMP, error) {
 	if err := c.copyProfiles(ctx); err != nil {
 		return nil, err
 	}
-	return c.creds.SNMP(ctx, netboxID)
+	info, err := c.creds.SNMP(ctx, netboxID)
+	if err != nil || info == nil {
+		return nil, err
+	}
+	return &provision.DeviceSNMP{Cred: info.Cred, Revision: info.Revision, LibreNMSRevision: info.LibreNMSRevision}, nil
+}
+
+func (c *credSource) MarkLibreNMS(ctx context.Context, netboxID int, revision int64) error {
+	return c.creds.MarkLibreNMS(ctx, netboxID, revision)
 }
 
 func (c *credSource) copyProfiles(ctx context.Context) error {

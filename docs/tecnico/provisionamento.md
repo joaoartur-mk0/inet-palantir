@@ -13,7 +13,7 @@ A `docs/concepcao.md` ainda não foi exportada; esta tabela foi aprovada em 2026
 | Situação no NetBox | LibreNMS | Netdisco |
 | --- | --- | --- |
 | `active` com os pré-requisitos (R7), ainda não cadastrado | cadastra (`add_device` com a credencial SNMP do próprio device no cadastro, sem `force_add`) e grava `librenms_id` | pede descoberta (job `discover`); o IP vai para o `id_map` (o custom field `netdisco_ip` não é gravado) |
-| `active` com os pré-requisitos, já cadastrado | nada; reativa se estava desativado | nada; descobre se ainda não conhece |
+| `active` com os pré-requisitos, já cadastrado | nada; reativa se estava desativado. Com a credencial SNMP trocada no cadastro depois do cadastro no LibreNMS (`revision` maior que `librenms_revision`), remove e cadastra de novo com a nova (ação `readd`; o histórico do device no LibreNMS se perde). Device que já estava lá sem revisão registrada só grava a atual como referência | nada; descobre se ainda não conhece |
 | `active` sem algum pré-requisito | nada | nada |
 | `planned`, `staged`, `inventory`, `offline`, `failed` | nada (o que já está cadastrado continua) | nada |
 | `decommissioning` | desativa na hora | nada |

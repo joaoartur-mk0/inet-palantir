@@ -58,6 +58,7 @@ Para listagens grandes, sempre usar `columns` (a documentação recomenda isso e
 | IP consultado pelo LibreNMS (troca de IP) | `GET /api/v0/devices/:id`, campo `ip` (ou o hostname, se for IP) | — | [Devices.md](Devices.md) `get_device` |
 | Cadastrar device (`Ensure`) | `POST /api/v0/devices` | `hostname` (IP primário do NetBox), `snmpver` (`v1` ou `v2c`, padrão `v2c`), `community` (da credencial SNMP do device no cadastro, `config.Secret`, R10, ADR 0010), `display_template` (nome do NetBox), `location` (site) e `override_sysLocation: true` | [Devices.md](Devices.md) `add_device` |
 | Pedir redescoberta | `GET /api/v0/devices/:hostname/discover` | — | [Devices.md](Devices.md) `discover_device` |
+| Trocar a credencial SNMP (`readd`) | `DELETE /api/v0/devices/:hostname` e `POST /api/v0/devices` | a API documentada não troca a `community` de um device existente: o Palantir remove e cadastra de novo (decisão de 2026-12-17) | [Devices.md](Devices.md) `del_device`, `add_device` |
 | Desativar (`Disable`, decommissioning) e reativar (`Enable`) | `PATCH /api/v0/devices/:hostname` | `{"field": "disabled", "data": 1}` (ou `0`) | [Devices.md](Devices.md) `update_device_field` |
 | Remover após a carência (`Remove`, R8) | `DELETE /api/v0/devices/:hostname` | — | [Devices.md](Devices.md) `del_device` |
 

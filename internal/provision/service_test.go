@@ -281,23 +281,42 @@ func (t topology) Remove(_ context.Context, ip netip.Addr, mode model.Mode) erro
 }
 
 // fakeCreds dá a mesma credencial SNMP a todo device, menos os de own,
-// que têm a sua (nil = sem credencial).
+// que têm a sua (nil = sem credencial). rev é a revisão atual de cada
+// device (padrão 1) e libre, a registrada no LibreNMS (MarkLibreNMS).
 type fakeCreds struct {
-	def *config.SNMPCredential
-	own map[int]*config.SNMPCredential
+	def   *config.SNMPCredential
+	own   map[int]*config.SNMPCredential
+	rev   map[int]int64
+	libre map[int]int64
 }
 
-func (f fakeCreds) SNMP(_ context.Context, netboxID int) (*config.SNMPCredential, error) {
-	if c, ok := f.own[netboxID]; ok {
-		return c, nil
+func (f *fakeCreds) SNMP(_ context.Context, netboxID int) (*DeviceSNMP, error) {
+	c := f.def
+	if o, ok := f.own[netboxID]; ok {
+		c = o
 	}
-	return f.def, nil
+	if c == nil {
+		return nil, nil
+	}
+	rev := f.rev[netboxID]
+	if rev == 0 {
+		rev = 1
+	}
+	return &DeviceSNMP{Cred: *c, Revision: rev, LibreNMSRevision: f.libre[netboxID]}, nil
+}
+
+func (f *fakeCreds) MarkLibreNMS(_ context.Context, netboxID int, revision int64) error {
+	if f.libre == nil {
+		f.libre = map[int]int64{}
+	}
+	f.libre[netboxID] = revision
+	return nil
 }
 
 func (w *fakeWorld) service() *Service {
 	return &Service{
 		NetBox: w, Monitor: w, Topology: topology{w}, Rec: w, Mode: w.mode,
-		Credentials: fakeCreds{def: &config.SNMPCredential{Version: "v2c", Community: config.NewSecret("comunidade-de-teste")}},
+		Credentials: &fakeCreds{def: &config.SNMPCredential{Version: "v2c", Community: config.NewSecret("comunidade-de-teste")}},
 		Log:         slog.New(slog.DiscardHandler),
 		Grace:       7 * 24 * time.Hour,
 		Now:         func() time.Time { return w.clock },
@@ -504,7 +523,7 @@ func TestSNMPv3ViraPendenciaENaoErro(t *testing.T) {
 	w := newWorld(t, model.Apply)
 	w.devices[42] = deviceOK()
 	svc := w.service()
-	svc.Credentials = fakeCreds{def: &config.SNMPCredential{Version: "v3", Community: config.NewSecret("x")}}
+	svc.Credentials = &fakeCreds{def: &config.SNMPCredential{Version: "v3", Community: config.NewSecret("x")}}
 	_, err := svc.Provision(t.Context(), 42, nil)
 	require.NoError(t, err)
 	assert.NotContains(t, w.calls, "librenms.Ensure(apply)")
@@ -589,7 +608,7 @@ func TestSNMPv3PendenciaDizOMotivo(t *testing.T) {
 	w := newWorld(t, model.Apply)
 	w.devices[42] = deviceOK()
 	svc := w.service()
-	svc.Credentials = fakeCreds{def: &config.SNMPCredential{Version: "v3", Community: config.NewSecret("x")}}
+	svc.Credentials = &fakeCreds{def: &config.SNMPCredential{Version: "v3", Community: config.NewSecret("x")}}
 	_, err := svc.Provision(t.Context(), 42, nil)
 	require.NoError(t, err)
 	detail, _ := w.pending[PendingBlocked+"|netbox-device:42"].(map[string]any)
@@ -1544,11 +1563,80 @@ func TestR7_SemCredencialDoDeviceBloqueia(t *testing.T) {
 			w := newWorld(t, model.Apply)
 			w.devices[42] = deviceOK()
 			svc := w.service()
-			svc.Credentials = fakeCreds{def: &config.SNMPCredential{Version: "v2c", Community: config.NewSecret("de-outro")}, own: map[int]*config.SNMPCredential{42: own}}
+			svc.Credentials = &fakeCreds{def: &config.SNMPCredential{Version: "v2c", Community: config.NewSecret("de-outro")}, own: map[int]*config.SNMPCredential{42: own}}
 			_, err := svc.Provision(t.Context(), 42, nil)
 			require.NoError(t, err)
 			assert.NotContains(t, w.calls, "librenms.Ensure(apply)", "sem a credencial do próprio device não cadastra no LibreNMS")
 			assert.Contains(t, w.calls, "netdisco.EnsureDiscovered(apply)", "o Netdisco usa o snmp_auth dele")
 		})
 	}
+}
+
+func TestCredencialSNMPNovaRecadastraNoLibreNMS(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	creds := svc.Credentials.(*fakeCreds)
+
+	// Primeiro cadastro: registra a revisão com que o device entrou.
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	require.Equal(t, int64(1), creds.libre[42])
+	oldID := w.devices[42].IDs.LibreNMS
+	require.NotZero(t, oldID)
+
+	// Mesma revisão: nada muda no LibreNMS.
+	w.calls = nil
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.calls, "librenms.Remove(apply)")
+	assert.NotContains(t, w.calls, "librenms.Ensure(apply)")
+
+	// Credencial trocada no Palantir: sai e volta com a nova.
+	creds.rev = map[int]int64{42: 2}
+	w.calls = nil
+	out, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"librenms.Remove(apply)", "librenms.Ensure(apply)"}, w.calls[:2])
+	assert.True(t, out.Provisioned, "o recadastro é conferido como um cadastro novo")
+	assert.Equal(t, int64(2), creds.libre[42])
+	assert.NotEqual(t, oldID, w.devices[42].IDs.LibreNMS, "o vínculo vai para o id novo")
+}
+
+func TestDeviceJaNoLibreNMSNaoRecadastraNaPrimeiraVez(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	creds := svc.Credentials.(*fakeCreds)
+
+	// Sem revisão registrada (device de antes da 0010) e credencial já na
+	// revisão 3: vira a referência, sem remover nada.
+	creds.libre = nil
+	creds.rev = map[int]int64{42: 3}
+	w.calls = nil
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.calls, "librenms.Remove(apply)")
+	assert.Equal(t, int64(3), creds.libre[42])
+}
+
+func TestR2_RecadastroEmDryRunNaoGrava(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	_, err := w.service().Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+
+	w.mode = model.DryRun
+	svc := w.service()
+	svc.Credentials = &fakeCreds{def: &config.SNMPCredential{Version: "v2c", Community: config.NewSecret("nova")},
+		rev: map[int]int64{42: 2}, libre: map[int]int64{42: 1}}
+	before := w.devices[42].IDs.LibreNMS
+	w.calls = nil
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Contains(t, w.calls, "librenms.Remove(dry-run)")
+	assert.Equal(t, before, w.devices[42].IDs.LibreNMS)
+	assert.Equal(t, int64(1), svc.Credentials.(*fakeCreds).libre[42], "em dry-run a revisão não é registrada")
 }

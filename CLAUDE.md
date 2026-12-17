@@ -112,7 +112,7 @@ Detalhes e testes de cada regra em `docs/desenvolvimento.md`, seção 7.
 - **R5** — O observado vence no NetBox (ADR 0006), exceto nos campos do portal (ADR 0010): nome, IP de gerência, platform, site, role, modelo, descrição, status e a tag `monitorar` de um device do cadastro seguem o portal, e a edição direta no NetBox é desfeita com journal. Tags só o Palantir gerencia (`porta-inativa`, `monitorar`). O que não consegue resolver vai para a planilha de divergências.
 - **R6** — Webhooks cujo `username` é o usuário de serviço do Palantir são ignorados.
 - **R7** — Só provisiona device do cadastro, ativo, com IP primário, platform, Monitorar e credencial SNMP do próprio device.
-- **R8** — Remoção no LibreNMS e no Netdisco só pela exclusão no portal (cascata imediata). Ausência em qualquer outro caso é recriada.
+- **R8** — Remoção no LibreNMS e no Netdisco só pela exclusão no portal (cascata imediata). Ausência em qualquer outro caso é recriada. Única exceção: a troca da credencial SNMP do device remove e recadastra o device no LibreNMS na mesma execução.
 - **R9** — Desempate: leitura direta > especialista (Netdisco: topologia e VLAN; LibreNMS: estado) > dado mais recente. Nenhuma divergência resolvida em silêncio.
 - **R10** — Segredos nunca em log, fixture, teste ou Git. No banco, só cifrados (AES-256-GCM) com a chave mestra guardada fora do banco, inclusive as credenciais por device; o valor nunca volta ao portal nem à API (ADR 0009 e 0010). Use `config.Secret`.
 - **R11** — Falha em um equipamento não interrompe o ciclo; vira finding `collect_failed`.

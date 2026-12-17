@@ -37,6 +37,9 @@ const (
 	ActionDisable  ActionKind = "disable"  // desativa no LibreNMS
 	ActionDiscover ActionKind = "discover" // pede descoberta ao Netdisco
 	ActionRemove   ActionKind = "remove"   // remove, só após a carência (R8)
+	// ActionReAdd remove e cadastra de novo no LibreNMS com a credencial
+	// SNMP nova do device (a API não troca a community de um device).
+	ActionReAdd ActionKind = "readd"
 
 	// Marcos de saída (target netbox), não ações nas ferramentas.
 	MarkDecommission ActionKind = "decommission" // o device passou a sair: início da carência
@@ -79,6 +82,9 @@ type Input struct {
 	HasSNMP bool
 	// SNMPProblem diz por que não há SNMP utilizável (vazio = genérico).
 	SNMPProblem string
+	// SNMPChanged: a credencial SNMP do device mudou depois do cadastro no
+	// LibreNMS (ADR 0010).
+	SNMPChanged bool
 }
 
 // Decision é o resultado da tabela 3.3.
@@ -128,6 +134,8 @@ func Decide(in Input) Decision {
 		switch {
 		case in.Current.LibreNMS == LibreNMSDisabled:
 			dec.Actions = append(dec.Actions, Action{LibreNMS, ActionEnable})
+		case in.Current.LibreNMS == LibreNMSActive && in.HasSNMP && in.SNMPChanged:
+			dec.Actions = append(dec.Actions, Action{LibreNMS, ActionReAdd})
 		case in.Current.LibreNMS == LibreNMSAbsent && in.HasSNMP:
 			dec.Actions = append(dec.Actions, Action{LibreNMS, ActionEnsure})
 		case in.Current.LibreNMS == LibreNMSAbsent:

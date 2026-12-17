@@ -48,7 +48,7 @@ func (q *Queries) DeleteDeviceCredentials(ctx context.Context, deviceID int64) (
 }
 
 const getDeviceCredentialByNetBoxID = `-- name: GetDeviceCredentialByNetBoxID :many
-SELECT dc.device_id, dc.kind, dc.username, dc.version, dc.key_id, dc.nonce, dc.ciphertext, dc.updated_by, dc.updated_at FROM device_credentials dc
+SELECT dc.device_id, dc.kind, dc.username, dc.version, dc.key_id, dc.nonce, dc.ciphertext, dc.revision, dc.librenms_revision, dc.updated_by, dc.updated_at FROM device_credentials dc
 JOIN portal_devices p ON p.id = dc.device_id
 WHERE p.netbox_id = $1 AND p.deleted_at IS NULL AND p.retired_at IS NULL AND dc.kind = $2
 `
@@ -78,6 +78,8 @@ func (q *Queries) GetDeviceCredentialByNetBoxID(ctx context.Context, arg GetDevi
 			&i.KeyID,
 			&i.Nonce,
 			&i.Ciphertext,
+			&i.Revision,
+			&i.LibrenmsRevision,
 			&i.UpdatedBy,
 			&i.UpdatedAt,
 		); err != nil {
@@ -92,7 +94,7 @@ func (q *Queries) GetDeviceCredentialByNetBoxID(ctx context.Context, arg GetDevi
 }
 
 const listAllDeviceCredentials = `-- name: ListAllDeviceCredentials :many
-SELECT device_id, kind, username, version, key_id, nonce, ciphertext, updated_by, updated_at FROM device_credentials ORDER BY device_id, kind
+SELECT device_id, kind, username, version, key_id, nonce, ciphertext, revision, librenms_revision, updated_by, updated_at FROM device_credentials ORDER BY device_id, kind
 `
 
 // Todas as credenciais cifradas, para o provisionamento e a rotação da chave.
@@ -113,6 +115,8 @@ func (q *Queries) ListAllDeviceCredentials(ctx context.Context) ([]DeviceCredent
 			&i.KeyID,
 			&i.Nonce,
 			&i.Ciphertext,
+			&i.Revision,
+			&i.LibrenmsRevision,
 			&i.UpdatedBy,
 			&i.UpdatedAt,
 		); err != nil {
@@ -127,7 +131,7 @@ func (q *Queries) ListAllDeviceCredentials(ctx context.Context) ([]DeviceCredent
 }
 
 const listDeviceCredentials = `-- name: ListDeviceCredentials :many
-SELECT device_id, kind, username, version, key_id, nonce, ciphertext, updated_by, updated_at FROM device_credentials WHERE device_id = $1 ORDER BY kind
+SELECT device_id, kind, username, version, key_id, nonce, ciphertext, revision, librenms_revision, updated_by, updated_at FROM device_credentials WHERE device_id = $1 ORDER BY kind
 `
 
 // As credenciais cifradas de um device (M4.13); só quem tem a chave mestra
@@ -149,6 +153,8 @@ func (q *Queries) ListDeviceCredentials(ctx context.Context, deviceID int64) ([]
 			&i.KeyID,
 			&i.Nonce,
 			&i.Ciphertext,
+			&i.Revision,
+			&i.LibrenmsRevision,
 			&i.UpdatedBy,
 			&i.UpdatedAt,
 		); err != nil {
@@ -204,11 +210,32 @@ func (q *Queries) LockDeviceCredentials(ctx context.Context) error {
 	return err
 }
 
+const setLibreNMSRevision = `-- name: SetLibreNMSRevision :execrows
+UPDATE device_credentials dc SET librenms_revision = $1
+FROM portal_devices p
+WHERE p.id = dc.device_id AND p.netbox_id = $2 AND p.deleted_at IS NULL AND p.retired_at IS NULL
+    AND dc.kind = 'snmp' AND dc.revision = $1
+`
+
+type SetLibreNMSRevisionParams struct {
+	Revision *int64
+	NetboxID *int32
+}
+
+// A revisão da SNMP com que o device do NetBox ficou cadastrado no LibreNMS.
+func (q *Queries) SetLibreNMSRevision(ctx context.Context, arg SetLibreNMSRevisionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setLibreNMSRevision, arg.Revision, arg.NetboxID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const upsertDeviceCredential = `-- name: UpsertDeviceCredential :exec
-INSERT INTO device_credentials (device_id, kind, username, version, key_id, nonce, ciphertext, updated_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO device_credentials (device_id, kind, username, version, key_id, nonce, ciphertext, revision, updated_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 ON CONFLICT (device_id, kind) DO UPDATE SET username = EXCLUDED.username, version = EXCLUDED.version,
-    key_id = EXCLUDED.key_id, nonce = EXCLUDED.nonce, ciphertext = EXCLUDED.ciphertext,
+    key_id = EXCLUDED.key_id, nonce = EXCLUDED.nonce, ciphertext = EXCLUDED.ciphertext, revision = EXCLUDED.revision,
     updated_by = EXCLUDED.updated_by, updated_at = now()
 `
 
@@ -220,9 +247,11 @@ type UpsertDeviceCredentialParams struct {
 	KeyID      string
 	Nonce      []byte
 	Ciphertext []byte
+	Revision   int64
 	UserName   string
 }
 
+// revision vem de quem grava: sobe só quando o valor muda.
 func (q *Queries) UpsertDeviceCredential(ctx context.Context, arg UpsertDeviceCredentialParams) error {
 	_, err := q.db.Exec(ctx, upsertDeviceCredential,
 		arg.DeviceID,
@@ -232,6 +261,7 @@ func (q *Queries) UpsertDeviceCredential(ctx context.Context, arg UpsertDeviceCr
 		arg.KeyID,
 		arg.Nonce,
 		arg.Ciphertext,
+		arg.Revision,
 		arg.UserName,
 	)
 	return err

@@ -28,6 +28,8 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   recebe a SNMP do cadastro do device, e não mais a do perfil; sem ela, o
   device fica bloqueado no LibreNMS com o motivo. A chave mestra passa a ser
   obrigatória para o `serve` (o ambiente local a gera em `.local/`).
+- Credencial SNMP trocada no cadastro recadastra o device no LibreNMS
+  (remove e cadastra de novo com a nova, só quando o valor muda de fato).
 
 ### Correções
 

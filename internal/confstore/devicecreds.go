@@ -141,7 +141,7 @@ func open(k *secretbox.Key, r store.DeviceCredential) (credWire, error) {
 }
 
 // seal cifra e grava uma linha, com o histórico (sem o valor).
-func seal(ctx context.Context, q *store.Queries, k *secretbox.Key, id int64, kind string, w credWire, user, action string) error {
+func seal(ctx context.Context, q *store.Queries, k *secretbox.Key, id int64, kind string, w credWire, revision int64, user, action string) error {
 	raw, err := json.Marshal(w) // #nosec G117 -- vai direto para a cifra (Seal), nunca para log ou API
 	if err != nil {
 		return fmt.Errorf("credencial %s do device %d: %w", kind, id, err)
@@ -153,7 +153,7 @@ func seal(ctx context.Context, q *store.Queries, k *secretbox.Key, id int64, kin
 	}
 	username, version := w.display()
 	if err := q.UpsertDeviceCredential(ctx, store.UpsertDeviceCredentialParams{DeviceID: id, Kind: kind, Username: username,
-		Version: version, KeyID: k.ID(), Nonce: nonce, Ciphertext: ct, UserName: user}); err != nil {
+		Version: version, KeyID: k.ID(), Nonce: nonce, Ciphertext: ct, Revision: revision, UserName: user}); err != nil {
 		return fmt.Errorf("gravar credencial %s do device %d: %w", kind, id, err)
 	}
 	if err := q.InsertSecretHistory(ctx, store.InsertSecretHistoryParams{Name: name, Action: action, KeyID: k.ID(), UserName: user}); err != nil {
@@ -244,18 +244,26 @@ func (d DeviceCredentials) Save(ctx context.Context, id int64, p config.Credenti
 			if !ok {
 				continue
 			}
-			if w.secretOf(kind) == "" {
-				i := slices.IndexFunc(cur, func(r store.DeviceCredential) bool { return r.Kind == kind })
-				if i < 0 {
-					return fmt.Errorf("%w: %s do device %d", ErrCredentialMissing, kind, id)
-				}
+			i := slices.IndexFunc(cur, func(r store.DeviceCredential) bool { return r.Kind == kind })
+			revision := int64(1)
+			if i >= 0 {
 				old, err := open(d.Key, cur[i])
 				if err != nil {
 					return err
 				}
-				w.setSecret(kind, old.secretOf(kind))
+				if w.secretOf(kind) == "" {
+					w.setSecret(kind, old.secretOf(kind))
+				}
+				// A revisão só sobe com mudança de fato: regravar o mesmo
+				// valor não faz o LibreNMS recadastrar o device.
+				revision = cur[i].Revision
+				if w != old {
+					revision++
+				}
+			} else if w.secretOf(kind) == "" {
+				return fmt.Errorf("%w: %s do device %d", ErrCredentialMissing, kind, id)
 			}
-			if err := seal(ctx, q, d.Key, id, kind, w, user, SecretSet); err != nil {
+			if err := seal(ctx, q, d.Key, id, kind, w, revision, user, SecretSet); err != nil {
 				return err
 			}
 		}
@@ -341,7 +349,7 @@ func (d DeviceCredentials) CopyProfiles(ctx context.Context, profiles map[string
 				if slices.ContainsFunc(cur, func(r store.DeviceCredential) bool { return r.Kind == kind }) || w.secretOf(kind) == "" {
 					continue
 				}
-				if err := seal(ctx, q, d.Key, dev.ID, kind, w, user, SecretSet); err != nil {
+				if err := seal(ctx, q, d.Key, dev.ID, kind, w, 1, user, SecretSet); err != nil {
 					return err
 				}
 				copied = true
@@ -370,17 +378,25 @@ func rotateDeviceCredentials(ctx context.Context, q *store.Queries, cur, next *s
 		if err != nil {
 			return 0, err
 		}
-		if err := seal(ctx, q, next, r.DeviceID, r.Kind, w, user, SecretRotate); err != nil {
+		if err := seal(ctx, q, next, r.DeviceID, r.Kind, w, r.Revision, user, SecretRotate); err != nil {
 			return 0, err
 		}
 	}
 	return len(rows), nil
 }
 
+// DeviceSNMP é a credencial SNMP do device com a revisão dela e a revisão
+// com que o device está no LibreNMS (0: nenhuma registrada).
+type DeviceSNMP struct {
+	Cred             config.SNMPCredential
+	Revision         int64
+	LibreNMSRevision int64
+}
+
 // SNMP devolve a credencial SNMP do device do cadastro ligado ao device
 // netboxID do NetBox, decifrada, para o provisionamento (R7). nil: o device
 // não está no cadastro ativo ou não tem SNMP.
-func (d DeviceCredentials) SNMP(ctx context.Context, netboxID int) (*config.SNMPCredential, error) {
+func (d DeviceCredentials) SNMP(ctx context.Context, netboxID int) (*DeviceSNMP, error) {
 	if netboxID < 1 || netboxID > math.MaxInt32 {
 		return nil, nil
 	}
@@ -401,5 +417,23 @@ func (d DeviceCredentials) SNMP(ctx context.Context, netboxID int) (*config.SNMP
 	}
 	var p config.CredentialProfile
 	put(&p, CredSNMP, w)
-	return p.SNMP, nil
+	out := &DeviceSNMP{Cred: *p.SNMP, Revision: rows[0].Revision}
+	if rows[0].LibrenmsRevision != nil {
+		out.LibreNMSRevision = *rows[0].LibrenmsRevision
+	}
+	return out, nil
+}
+
+// MarkLibreNMS registra que o device netboxID está no LibreNMS com a
+// revisão revision da SNMP. Se a credencial mudou nesse meio-tempo (outra
+// revisão), nada é gravado e a diferença aparece no próximo ciclo.
+func (d DeviceCredentials) MarkLibreNMS(ctx context.Context, netboxID int, revision int64) error {
+	if netboxID < 1 || netboxID > math.MaxInt32 {
+		return nil
+	}
+	id := int32(netboxID)
+	if _, err := store.New(d.Pool).SetLibreNMSRevision(ctx, store.SetLibreNMSRevisionParams{NetboxID: &id, Revision: &revision}); err != nil {
+		return fmt.Errorf("registrar a credencial do device %d no librenms: %w", netboxID, err)
+	}
+	return nil
 }
