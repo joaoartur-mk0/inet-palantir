@@ -158,7 +158,20 @@ type Service struct {
 	// OnInventory é chamado depois de cada gravação do inventário (aviso
 	// na troca de estado); nil desliga.
 	OnInventory func(ctx context.Context, inv Inventory, ch InventoryChange)
+	// DeviceAuth segura o discover até a community do device estar no
+	// device_auth do Netdisco (ADR 0011); nil desliga.
+	DeviceAuth DeviceAuthGate
 }
+
+// DeviceAuthGate diz se a entrada do device no device_auth do Netdisco já
+// vale (gravada e com o backend reiniciado depois).
+type DeviceAuthGate interface {
+	DeviceAuthReady(ctx context.Context, netboxID int) (bool, error)
+}
+
+// waitingDeviceAuth é o motivo do device cujo discover espera o
+// device_auth do Netdisco.
+const waitingDeviceAuth = "Netdisco: aguardando a community do device no device_auth (netdisco_auth)"
 
 func (s *Service) now() time.Time {
 	if s.Now != nil {
@@ -777,15 +790,33 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	}
 	// Conferência de verdade do Netdisco (M4.11): o discover é um job da
 	// fila dele, que falha em silêncio.
-	var ndJob string
+	var ndJob, ndWait string
 	var ndBlocked []string
-	if d != nil && d.Status == StatusActive && len(Prerequisites(*d)) == 0 && !cur.NetdiscoKnown {
+	if s.DeviceAuth != nil && slices.Contains(dec.Actions, Action{Netdisco, ActionDiscover}) {
+		// Sem a community no device_auth, o discover falharia por SNMP
+		// (ADR 0011): espera o netdisco_auth, e o provision_retry volta.
+		ready, err := s.DeviceAuth.DeviceAuthReady(ctx, netboxID)
+		if err != nil {
+			return Outcome{}, fmt.Errorf("conferir o device_auth do netdisco: %w", err)
+		}
+		if !ready {
+			dec.Actions = slices.DeleteFunc(dec.Actions, func(a Action) bool { return a == Action{Netdisco, ActionDiscover} })
+			ndWait = waitingDeviceAuth
+		}
+	}
+	// Esperando o device_auth, nada é pedido nesta tentativa: a sequência
+	// de discover recomeça quando a entrada valer.
+	switch {
+	case ndWait != "":
+	case d != nil && d.Status == StatusActive && len(Prerequisites(*d)) == 0 && !cur.NetdiscoKnown:
 		ndJob, ndBlocked, err = s.watchDiscover(ctx, netboxID, t, &dec)
 		if err != nil {
 			return Outcome{}, err
 		}
-	} else if err := s.Rec.ResolvePending(ctx, PendingNetdiscoNotDiscovered, pendingKey(netboxID)); err != nil {
-		return Outcome{}, err
+	default:
+		if err := s.Rec.ResolvePending(ctx, PendingNetdiscoNotDiscovered, pendingKey(netboxID)); err != nil {
+			return Outcome{}, err
+		}
 	}
 	// Verificação severa (ADR 0010): o device que o Netdisco conhece é
 	// mesmo este e tem portas.
@@ -972,6 +1003,9 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		}
 	}
 	state, reasons, retry := classify(d, libreAfter, cur.NetdiscoKnown, append(slices.Clone(dec.Blocked), ndBlocked...), failures, s.Mode)
+	if ndWait != "" && (state == StateWaiting || state == StateDryRun) {
+		reasons = append(reasons, ndWait)
+	}
 	if len(failures) == 0 && len(errs) > 0 && state != StateDeleted && state != StateLeaving {
 		// Falha do banco ou do NetBox, não das ferramentas.
 		state = StateFailed

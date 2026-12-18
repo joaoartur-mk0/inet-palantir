@@ -8,10 +8,12 @@ import (
 	"io"
 	"maps"
 	"math"
+	"net"
 	"net/url"
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -87,6 +89,92 @@ type API struct {
 type Netdisco struct {
 	Endpoint `yaml:",inline"`
 	Auth     NetdiscoAuth `yaml:"auth"`
+	// DeviceAuth é o device_auth do deployment.yml mantido pelo Palantir
+	// (M4.18, ADR 0011).
+	DeviceAuth NetdiscoDeviceAuth `yaml:"device_auth"`
+}
+
+// NetdiscoDeviceAuth liga a manutenção, pelo Palantir, do bloco do
+// device_auth no deployment.yml do Netdisco 2 (ADR 0011): uma entrada por
+// device do cadastro, com a community do próprio device. O Netdisco não tem
+// API para isso; o Palantir grava o arquivo por SSH no host do Netdisco e
+// reinicia o backend. Desligado por padrão.
+type NetdiscoDeviceAuth struct {
+	Enabled bool `yaml:"enabled"`
+	// Host é host[:porta] do SSH do servidor do Netdisco (porta 22 se
+	// omitida).
+	Host string `yaml:"host"`
+	// User é o usuário de serviço no host, só com permissão de gravar o
+	// arquivo e de reiniciar o backend (sudo restrito).
+	User string `yaml:"user"`
+	// File é o caminho absoluto do deployment.yml; FileOwner, o usuário (e
+	// grupo) do Netdisco, dono do arquivo. O usuário de serviço lê e troca o
+	// arquivo por sudo restrito a comandos fixos (ADR 0011).
+	File      string `yaml:"file"`
+	FileOwner string `yaml:"file_owner"`
+	// KeyFile é a chave privada SSH (0600, fora do banco e do Git, R10);
+	// KnownHosts fixa a chave do host (sem ela, nada conecta).
+	KeyFile    string `yaml:"key_file"`
+	KnownHosts string `yaml:"known_hosts"`
+	// Service é a unidade systemd reiniciada depois de gravar o arquivo.
+	Service string `yaml:"service"`
+	// Timeout vale para cada conexão e comando (R12).
+	Timeout time.Duration `yaml:"timeout"`
+	// RestartInterval é o menor intervalo entre dois reinícios do backend
+	// (cada reinício interrompe os jobs em curso no Netdisco).
+	RestartInterval time.Duration `yaml:"restart_interval"`
+}
+
+// MaxDeviceAuthTimeout é o maior netdisco.device_auth.timeout aceito (R12).
+const MaxDeviceAuthTimeout = maxDeviceAuthTimeout
+
+// Limites do device_auth do Netdisco (R12).
+const (
+	maxDeviceAuthTimeout  = 5 * time.Minute
+	minDeviceAuthInterval = time.Minute
+)
+
+var (
+	safeUnixPath    = regexp.MustCompile(`^/[A-Za-z0-9._/-]+$`)
+	safeUnixUser    = regexp.MustCompile(`^[a-z_][a-z0-9_-]*$`)
+	safeSystemdUnit = regexp.MustCompile(`^[A-Za-z0-9@._-]+$`)
+)
+
+// validate confere o bloco quando ligado: os caminhos entram nos comandos
+// remotos, então só aceitam caracteres sem significado para o shell.
+func (d NetdiscoDeviceAuth) validate(add func(format string, a ...any)) {
+	if !d.Enabled {
+		return
+	}
+	host, port, err := net.SplitHostPort(d.Host)
+	if err != nil {
+		host, port = d.Host, "22"
+	}
+	if host == "" || strings.ContainsAny(host, " /") {
+		add("netdisco.device_auth.host: obrigatório (host ou host:porta do SSH do Netdisco)")
+	}
+	if p, err := strconv.Atoi(port); err != nil || p < 1 || p > 65535 {
+		add("netdisco.device_auth.host: porta %q inválida", port)
+	}
+	for _, e := range []named[string]{{"user", d.User}, {"file_owner", d.FileOwner}} {
+		if !safeUnixUser.MatchString(e.v) {
+			add("netdisco.device_auth.%s: obrigatório, usuário Unix (letras minúsculas, dígitos, _ e -)", e.name)
+		}
+	}
+	for _, e := range []named[string]{{"file", d.File}, {"key_file", d.KeyFile}, {"known_hosts", d.KnownHosts}} {
+		if !safeUnixPath.MatchString(e.v) || strings.Contains(e.v, "..") {
+			add("netdisco.device_auth.%s: caminho absoluto obrigatório, sem espaço nem \"..\"", e.name)
+		}
+	}
+	if !safeSystemdUnit.MatchString(d.Service) {
+		add("netdisco.device_auth.service: unidade systemd obrigatória (ex.: netdisco-backend)")
+	}
+	if d.Timeout <= 0 || d.Timeout > maxDeviceAuthTimeout {
+		add("netdisco.device_auth.timeout: deve ser maior que zero e no máximo %s (R12)", maxDeviceAuthTimeout)
+	}
+	if d.RestartInterval < minDeviceAuthInterval {
+		add("netdisco.device_auth.restart_interval: mínimo %s", minDeviceAuthInterval)
+	}
 }
 
 // NetdiscoAuth é a forma de autenticação no Netdisco.
@@ -385,8 +473,9 @@ func Defaults() Config {
 			CollectZTE:      6 * time.Hour,
 			DailySummary:    "08:00",
 		},
-		NetBox:   NetBox{API: API{Concurrency: 4, Timeout: 30 * time.Second}},
-		Netdisco: Netdisco{Endpoint: Endpoint{API: API{Concurrency: 2, Timeout: 30 * time.Second}}, Auth: NetdiscoAuthToken},
+		NetBox: NetBox{API: API{Concurrency: 4, Timeout: 30 * time.Second}},
+		Netdisco: Netdisco{Endpoint: Endpoint{API: API{Concurrency: 2, Timeout: 30 * time.Second}}, Auth: NetdiscoAuthToken,
+			DeviceAuth: NetdiscoDeviceAuth{FileOwner: "netdisco", Service: "netdisco-backend", Timeout: 30 * time.Second, RestartInterval: 10 * time.Minute}},
 		LibreNMS: Endpoint{API: API{Concurrency: 2, Timeout: 30 * time.Second}},
 		Concurrency: Concurrency{
 			Collectors:       8,
@@ -550,6 +639,7 @@ func (c *Config) Validate() error {
 	default:
 		add("netdisco.auth: %q inválido (%s ou %s)", c.Netdisco.Auth, NetdiscoAuthToken, NetdiscoAuthLogin)
 	}
+	c.Netdisco.DeviceAuth.validate(add)
 	if c.NetBox.ServiceUsername == "" {
 		add("netbox.service_username: obrigatório (usado para ignorar os próprios webhooks, R6)")
 	}

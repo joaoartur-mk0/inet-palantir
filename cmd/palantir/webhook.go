@@ -90,6 +90,7 @@ func provisioning(live *liveConfig, pool *pgxpool.Pool, c *sourceClients, creds 
 		Inventory:   provision.StoreRecorder{Q: store.New(pool)},
 		Credentials: cs,
 		Registry:    registryGuard{q: store.New(pool)},
+		DeviceAuth:  deviceAuthGate(pool, creds),
 		Mode:        cfg.Modes.Provision,
 		Grace:       cfg.Provision.RemovalGrace,
 		Log:         log.With("component", "provision"),
@@ -121,6 +122,7 @@ func provisioning(live *liveConfig, pool *pgxpool.Pool, c *sourceClients, creds 
 		PostCheck: livePostCheck{live: live, base: pc}, PostCheckDelay: jobs.DefaultPostCheckDelay,
 		Concurrency: cfg.Provision.Concurrency, JobTimeout: cfg.Provision.JobTimeout,
 		Retry: true, RetryEvery: jobs.DefaultRetryEvery, RetryKinds: provisionPendingKinds,
+		DeviceAuth: deviceAuthJob(live, pool, creds, log),
 	}
 }
 

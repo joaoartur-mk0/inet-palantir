@@ -1,0 +1,4 @@
+device_auth:
+- tag: 'padrao'
+  community: 'comunidade-manual'
+web_plugins: []

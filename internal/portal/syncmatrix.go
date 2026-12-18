@@ -44,6 +44,15 @@ type syncPage struct {
 	Outside   []store.ListInventoryOutsideRegistryRow
 	// Diffs: mostrar só os devices com diferença.
 	Diffs bool
+	// DeviceAuth é o estado do device_auth do Netdisco (ADR 0011).
+	DeviceAuth deviceAuthBox
+}
+
+// deviceAuthBox é o quadro do device_auth na página Sincronização.
+type deviceAuthBox struct {
+	Enabled bool
+	// State é a última rodada do netdisco_auth; nil: nenhuma ainda.
+	State *store.NetdiscoAuthState
 }
 
 func (h *Handler) registerSync(g *gin.RouterGroup) {
@@ -63,9 +72,20 @@ func (h *Handler) syncMatrix(c *gin.Context) (syncPage, error) {
 	if err != nil {
 		return syncPage{}, err
 	}
+	states, err := h.Store.GetNetdiscoAuthState(ctx)
+	if err != nil {
+		return syncPage{}, err
+	}
 	p := syncPage{Outside: outside, Total: len(rows)}
+	p.DeviceAuth.Enabled = h.DeviceAuth != nil && h.DeviceAuth()
+	if len(states) > 0 {
+		p.DeviceAuth.State = &states[0]
+	}
 	for _, r := range rows {
 		row := matrixRow(r)
+		if p.DeviceAuth.Enabled {
+			withDeviceAuth(&row, r)
+		}
 		if row.Synced {
 			p.Synced++
 		}
@@ -219,6 +239,34 @@ func toolCells(r store.ListSyncMatrixRow) (libre, nd syncCell) {
 		}
 	}
 	return libre, nd
+}
+
+// deviceAuthText é a situação da entrada do device no device_auth do
+// Netdisco (coluna device_auth da matriz).
+var deviceAuthText = map[string]string{
+	"em_dia":              "credencial no device_auth em dia",
+	"aguardando_reinicio": "credencial gravada no device_auth, aguardando o reinício do Netdisco",
+	"desatualizada":       "credencial do device_auth desatualizada: o netdisco_auth regrava",
+	"ausente":             "sem entrada no device_auth: o netdisco_auth grava",
+	"sem_snmp":            "sem credencial SNMP no cadastro",
+	"snmp_v3":             "SNMP v3: fora do device_auth (só community; entrada manual)",
+}
+
+// withDeviceAuth junta à célula do Netdisco a situação da credencial do
+// device no device_auth, quando o Palantir o mantém. Só o device ativo e
+// monitorado precisa dela; a diferença tira o device de "igual".
+func withDeviceAuth(row *syncRow, r store.ListSyncMatrixRow) {
+	if r.RetiredAt.Valid || !r.Monitored || !row.NetBox.OK {
+		return
+	}
+	text := orText(deviceAuthText[r.DeviceAuth], r.DeviceAuth)
+	row.Netdisco.Text += " · " + text
+	switch r.DeviceAuth {
+	case "em_dia", "sem_snmp", "snmp_v3":
+	default:
+		row.Netdisco.OK = false
+		row.Synced = false
+	}
 }
 
 func orText(s, def string) string {

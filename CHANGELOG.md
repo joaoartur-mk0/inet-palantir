@@ -19,6 +19,13 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ### Novidades
 
+- `device_auth` do Netdisco mantido pelo Palantir (M4.18, ADR 0011): com
+  `netdisco.device_auth`, o job `netdisco_auth` grava por SSH, num bloco
+  delimitado do `deployment.yml`, a community SNMP de cada device do cadastro
+  e reinicia o backend (só quando muda, com intervalo mínimo e `Mode`); o
+  discover espera a entrada valer, e a Sincronização mostra a situação.
+  Migração 00017. Exceção da R10 para o arquivo do Netdisco (0600).
+
 - Credenciais por device (M4.13, ADR 0010): migração 00016 com a origem e a
   exclusão do cadastro e a tabela `device_credentials`, cada tipo cifrado com
   a chave mestra e o device e o tipo como dado autenticado; segredo em branco

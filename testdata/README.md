@@ -50,3 +50,7 @@ make fixtures       # depois revise o git diff de testdata/
 ```
 
 Para incluir um equipamento ou rota, colete a resposta bruta (só GET) em `deploy/docker/.local/*-raw/` e acrescente a entrada no manifesto de `tools/anonymize/main.go`, com as regras de cada campo.
+
+## `netdisco-deployment/`
+
+Arquivos `deployment.yml` do Netdisco escritos à mão para os testes do bloco do Palantir no `device_auth` (M4.18, ADR 0011): sem `device_auth`, com entradas manuais, com o bloco, lista sem recuo e os casos recusados (marcador sem par ou repetido, `device_auth` em linha, YAML inválido). As communities são fictícias. Os `*.golden.yml` são o resultado esperado; atualize com `go test ./internal/netdiscoauth -update` e revise o diff. Fica fora de `netdisco/` para o `make fixtures` não os tocar.

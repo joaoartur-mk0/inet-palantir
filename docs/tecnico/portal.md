@@ -155,6 +155,8 @@ O approver tem **Tentar agora**: põe na fila um `provision_device` do device, c
 | LibreNMS | ativo no LibreNMS; sem Monitorar ou retirado, ficar fora está certo |
 | Netdisco | conhecido pelo Netdisco; sem Monitorar ou retirado, ficar fora está certo |
 
+Com `netdisco.device_auth` ligado (M4.18, ADR 0011), a página mostra também o quadro **Credenciais no Netdisco** (modo, última conferência, gravação e reinício, última mudança e o erro, se houver), e a célula do Netdisco de cada device ativo e monitorado diz a situação da entrada dele no `device_auth`: em dia, aguardando o reinício, desatualizada ou ausente (as três últimas contam como diferença).
+
 O que falta no NetBox deixa as ferramentas como "depende do NetBox". Nas ferramentas, a célula traz o estado do inventário e os motivos (os mesmos de [Provisionamento](#provisionamento)). Os devices com diferença vêm primeiro; **só com diferença** esconde os demais. Abaixo, os devices do NetBox que nenhum cadastro liga, que o próximo ciclo completo adota. `GET /api/v1/sync-matrix` devolve o mesmo em JSON.
 
 ## Cadastro de devices

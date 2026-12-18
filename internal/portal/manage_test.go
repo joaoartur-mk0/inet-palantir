@@ -56,6 +56,8 @@ type manageEnv struct {
 	decider  *fakeDecider
 	devices  *fakeDevices
 	enqueued []int
+	// deviceAuth liga o quadro do device_auth do Netdisco.
+	deviceAuth bool
 }
 
 func newManageEnv(t *testing.T, approver bool) *manageEnv {
@@ -84,6 +86,7 @@ func newManageEnv(t *testing.T, approver bool) *manageEnv {
 	h.Decider = e.decider
 	e.devices = &fakeDevices{}
 	h.Devices = e.devices
+	h.DeviceAuth = func() bool { return e.deviceAuth }
 	h.Enqueue = func(_ context.Context, id int) (bool, error) {
 		e.enqueued = append(e.enqueued, id)
 		return len(e.enqueued) == 1, nil

@@ -56,6 +56,7 @@ type Store interface {
 	GetDeviceInventory(ctx context.Context, netboxID int32) (store.DeviceInventory, error)
 	ListSyncMatrix(ctx context.Context, maxRows int32) ([]store.ListSyncMatrixRow, error)
 	ListInventoryOutsideRegistry(ctx context.Context, maxRows int32) ([]store.ListInventoryOutsideRegistryRow, error)
+	GetNetdiscoAuthState(ctx context.Context) ([]store.NetdiscoAuthState, error)
 }
 
 // Handler serve as páginas e a API JSON do portal.
@@ -74,7 +75,10 @@ type Handler struct {
 	// Enqueue pede o provisionamento pela página Provisionamento (M4.11);
 	// nil esconde o botão "Tentar agora". Só vale com Manage (token CSRF).
 	Enqueue EnqueueProvision
-	pages   map[string]*template.Template
+	// DeviceAuth diz se o Palantir mantém o device_auth do Netdisco
+	// (netdisco.device_auth, ADR 0011); nil vale desligado.
+	DeviceAuth func() bool
+	pages      map[string]*template.Template
 
 	// Última foto da topologia já lida: o mapa e o detalhe de cada device
 	// a reusam até o id mudar, em vez de ler e decodificar o JSON a cada

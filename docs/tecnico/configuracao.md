@@ -118,6 +118,37 @@ netdisco_username: "palantir-leitura"
 netdisco_password: "..."
 ```
 
+### device_auth do Netdisco (M4.18, ADR 0011)
+
+`netdisco.device_auth` liga a manutenção, pelo Palantir, do bloco `# BEGIN palantir` / `# END palantir` no `device_auth` do `deployment.yml` do Netdisco: uma entrada por device do cadastro ativo, com Monitorar e SNMP v1/v2c, com `tag: palantir-<id do cadastro>`, `only: <IP de gerência>` e a community do device. Devices com SNMP v3 ficam fora (o log avisa). Desligado por padrão: o `device_auth` continua manual e o discover não espera nada.
+
+| Campo | Padrão | Uso |
+| --- | --- | --- |
+| `enabled` | `false` | liga o job `netdisco_auth` e a espera do discover |
+| `host` | — | `host` ou `host:porta` do SSH do servidor do Netdisco (porta 22) |
+| `user` | — | usuário de serviço no host, só com o sudo dos comandos abaixo |
+| `file` | — | caminho absoluto do `deployment.yml` |
+| `file_owner` | `netdisco` | usuário (e grupo) do Netdisco, dono do arquivo |
+| `key_file` | — | chave privada SSH (0600; recusada se legível por outros) |
+| `known_hosts` | — | chave do host fixada; sem ela, nada conecta |
+| `service` | `netdisco-backend` | unidade systemd reiniciada depois de gravar |
+| `timeout` | `30s` | prazo de cada conexão e de seus comandos (máximo 5 min, R12) |
+| `restart_interval` | `10m` | menor intervalo entre reinícios (mínimo 1 min) e entre conferências do arquivo sem mudança no cadastro |
+
+Os caminhos, usuários e a unidade entram nos comandos remotos: só aceitam letras, dígitos, `.`, `_`, `-`, `/` (e `@` na unidade), sem `..`. A gravação e o reinício seguem `modes.provision` (R2). Instalação no host do Netdisco em [deploy-lxc.md](../operacao/deploy-lxc.md#device_auth-do-netdisco-m418).
+
+```yaml
+netdisco:
+  device_auth:
+    enabled: true
+    host: "netdisco.example:22"
+    user: "palantir"
+    file: "/home/netdisco/environments/deployment.yml"
+    file_owner: "netdisco"
+    key_file: "/etc/inet-palantir/netdisco_ed25519"
+    known_hosts: "/etc/inet-palantir/netdisco_known_hosts"
+```
+
 ### Senha do banco
 
 `database_url` não pode conter senha (nem `user:senha@` nem `?password=`). A senha vem de `PGPASSWORD` ou de `~/.pgpass` do usuário `palantir`, ou não existe (autenticação `peer` pelo socket local, o caso do LXC). Assim o `config.yaml` nunca guarda segredo.

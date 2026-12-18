@@ -1,0 +1,3 @@
+device_auth:
+  - tag: 'padrao'
+   community: [quebrado

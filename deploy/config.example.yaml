@@ -22,6 +22,17 @@ netdisco:
   url: "https://netdisco.inet.local"
   concurrency: 2
   timeout: 30s
+  device_auth:                   # device_auth do deployment.yml mantido pelo Palantir (ADR 0011)
+    enabled: false               # desligado: o device_auth continua manual
+    host: "netdisco.inet.local"  # host[:porta] do SSH do servidor do Netdisco
+    user: "palantir"             # usuário de serviço: grava o arquivo e reinicia o backend (sudo restrito)
+    file: "/home/netdisco/environments/deployment.yml"
+    file_owner: "netdisco"       # dono do arquivo (usuário e grupo do Netdisco)
+    key_file: "/etc/inet-palantir/netdisco_ssh_key"        # chave privada SSH, 0600 (R10)
+    known_hosts: "/etc/inet-palantir/netdisco_known_hosts" # chave do host fixada
+    service: "netdisco-backend"  # unidade reiniciada depois de gravar
+    timeout: 30s                 # por conexão e comando (R12)
+    restart_interval: 10m        # menor intervalo entre reinícios do backend
 librenms:
   url: "https://librenms.inet.local"
   concurrency: 2

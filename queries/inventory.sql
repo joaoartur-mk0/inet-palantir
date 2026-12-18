@@ -128,9 +128,21 @@ WHERE kind = ANY (@kinds::text[]) AND status = 'exception'
 -- o último provisionamento viu dele no NetBox, no LibreNMS e no Netdisco.
 SELECT p.id AS registry_id, p.mgmt_ip, p.name AS registry_name, p.monitored, p.retired_at, p.netbox_id, p.origin,
        i.name AS netbox_name, i.primary_ip, i.netbox_status, i.state, i.reasons, i.librenms, i.librenms_id,
-       i.netdisco_known, i.netdisco_job, i.updated_at AS checked_at
+       i.netdisco_known, i.netdisco_job, i.updated_at AS checked_at,
+       -- A entrada do device no device_auth do Netdisco (ADR 0011).
+       (CASE
+           WHEN dc.device_id IS NULL THEN 'sem_snmp'
+           WHEN lower(coalesce(dc.version, '')) NOT IN ('', 'v1', 'v2c') THEN 'snmp_v3'
+           WHEN e.device_id IS NULL THEN 'ausente'
+           WHEN e.ip <> p.mgmt_ip OR e.revision <> dc.revision THEN 'desatualizada'
+           WHEN s.restarted_at IS NULL OR s.restarted_at < e.written_at THEN 'aguardando_reinicio'
+           ELSE 'em_dia'
+       END)::text AS device_auth
 FROM portal_devices p
 LEFT JOIN device_inventory i ON i.netbox_id = p.netbox_id
+LEFT JOIN device_credentials dc ON dc.device_id = p.id AND dc.kind = 'snmp'
+LEFT JOIN netdisco_auth_entries e ON e.device_id = p.id
+LEFT JOIN netdisco_auth_state s ON true
 WHERE p.deleted_at IS NULL
 ORDER BY p.retired_at IS NOT NULL, COALESCE(p.name, host(p.mgmt_ip))
 LIMIT @max_rows;

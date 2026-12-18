@@ -1,0 +1,5 @@
+device_auth:
+  # BEGIN palantir
+  - tag: 'palantir-1'
+    only: '192.0.2.1'
+    community: 'comunidade-teste'

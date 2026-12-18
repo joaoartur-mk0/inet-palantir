@@ -99,6 +99,9 @@ func (p liveProvisioner) svc(ctx context.Context) *provision.Service {
 	s.Mode = cfg.Modes.Provision
 	s.Grace = cfg.Provision.RemovalGrace
 	s.RetryMax = cfg.Provision.RetryMax
+	if !cfg.Netdisco.DeviceAuth.Enabled {
+		s.DeviceAuth = nil // device_auth manual: o discover não espera
+	}
 	return &s
 }
 

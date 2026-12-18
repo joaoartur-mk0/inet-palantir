@@ -1,0 +1,17 @@
+database:
+  name: 'netdisco'
+
+device_auth:
+  # BEGIN palantir (gerado pelo Palantir; não edite entre os marcadores)
+  - tag: 'palantir-1'
+    only: '192.0.2.1'
+    community: 'comunidade-teste-1'
+  - tag: 'palantir-3'
+    only: '2001:db8::3'
+    community: 'com''aspa'
+  - tag: 'palantir-7'
+    only: '192.0.2.7'
+    community: 'comunidade-teste-7'
+  # END palantir
+  - tag: 'padrao'
+    community: 'comunidade-manual'

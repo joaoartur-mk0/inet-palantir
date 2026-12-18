@@ -1,0 +1,8 @@
+# Configuração local do Netdisco (fixture anonimizada)
+database:
+  name: 'netdisco'
+  user: 'netdisco'
+
+schedule:
+  discoverall:
+    when: '5 7 * * *'
