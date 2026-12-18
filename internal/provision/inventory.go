@@ -130,7 +130,7 @@ func classifyState(d *model.Device, libre LibreNMSState, ndKnown bool, blocked, 
 	if miss := Prerequisites(*d); len(miss) > 0 {
 		return StateBlocked, miss
 	}
-	if libre == LibreNMSActive && ndKnown {
+	if libre == LibreNMSActive && ndKnown && len(blocked) == 0 && len(failures) == 0 {
 		return StateProvisioned, nil
 	}
 	var missing []string
@@ -244,8 +244,21 @@ func presence(libre, netdisco *model.Observation) (inLibre, inND func(model.Devi
 			}
 		}
 	}
+	if libre != nil {
+		for _, l := range libre.Listed {
+			if l.LibreNMS > 0 {
+				libreIDs[l.LibreNMS] = true
+			}
+			if l.IP.IsValid() {
+				libreIPs[l.IP] = true
+			}
+		}
+	}
 	ndIPs := map[netip.Addr]bool{}
 	if netdisco != nil {
+		for _, l := range netdisco.Listed {
+			ndIPs[l.IP] = true
+		}
 		for _, d := range netdisco.Devices {
 			if d.MgmtIP.IsValid() {
 				ndIPs[d.MgmtIP] = true

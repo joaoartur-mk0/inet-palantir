@@ -12,16 +12,19 @@ A `docs/concepcao.md` ainda não foi exportada; esta tabela foi aprovada em 2026
 
 | Situação no NetBox | LibreNMS | Netdisco |
 | --- | --- | --- |
-| `active` com os pré-requisitos (R7), ainda não cadastrado | cadastra (`add_device` com a SNMP do `credential_profile`, sem `force_add`) e grava `librenms_id` | pede descoberta (job `discover`); o IP vai para o `id_map` (o custom field `netdisco_ip` não é gravado) |
-| `active` com os pré-requisitos, já cadastrado | nada; reativa se estava desativado | nada; descobre se ainda não conhece |
+| `active` com os pré-requisitos (R7), ainda não cadastrado | cadastra (`add_device` com a credencial SNMP do próprio device no cadastro, sem `force_add`) e grava `librenms_id` | pede descoberta (job `discover`); o IP vai para o `id_map` (o custom field `netdisco_ip` não é gravado) |
+| `active` com os pré-requisitos, já cadastrado | nada; reativa se estava desativado. Com a credencial SNMP trocada no cadastro depois do cadastro no LibreNMS (`revision` maior que `librenms_revision`), remove e cadastra de novo com a nova (ação `readd`; o histórico do device no LibreNMS se perde). Device que já estava lá sem revisão registrada só grava a atual como referência | nada; descobre se ainda não conhece |
 | `active` sem algum pré-requisito | nada | nada |
 | `planned`, `staged`, `inventory`, `offline`, `failed` | nada (o que já está cadastrado continua) | nada |
 | `decommissioning` | desativa na hora | nada |
 | `decommissioning` depois da carência | remove | remove |
 | excluído do NetBox | desativa na hora; remove depois da carência | remove depois da carência |
+| excluído pelo portal (ADR 0010) | remove na hora, sem carência; depois o device é apagado do NetBox | remove na hora |
+| excluído pelo portal, ainda no NetBox (cascata em curso) | nada é cadastrado de novo | nada |
+| excluído do NetBox, mas ainda no cadastro do Palantir (não excluído pelo portal nem retirado; ADR 0010) | nada (`registry_keep`); o ciclo recria o device no NetBox | nada (`registry_keep`) |
 | autor do evento é o usuário `palantir` | ignorado (R6) | ignorado (R6) |
 
-Pré-requisitos (R7): status `active`, IP primário, platform e tag `monitorar`. Sem eles, o device vira a pendência `provision_blocked` (chave `netbox-device:<id>`, que não muda quando o device é renomeado; o nome e os motivos ficam no detalhe) e nada é chamado; a pendência fecha sozinha quando o device fica completo, deixa de ser `active` ou é excluído. Uma recusa do `add_device` (SNMP sem resposta, sem ping, device duplicado: resposta 400, 409 ou 422 com mensagem, ou 500 com uma dessas mensagens) também entra na pendência, com a mensagem do LibreNMS, e não é repetida na hora, para não sondar o device a cada tentativa; o próximo evento do device tenta de novo. Outro erro (rede, 500 sem mensagem de recusa, 502, 503) repete com o backoff do job. Sem SNMP v1 ou v2c com community no `credential_profile` do device em `secrets.yaml` (v3 não é aceito pelo cadastro), o Netdisco ainda é provisionado e o LibreNMS fica na mesma pendência.
+Pré-requisitos (R7): status `active`, IP primário, platform e tag `monitorar`. Sem eles, o device vira a pendência `provision_blocked` (chave `netbox-device:<id>`, que não muda quando o device é renomeado; o nome e os motivos ficam no detalhe) e nada é chamado; a pendência fecha sozinha quando o device fica completo, deixa de ser `active` ou é excluído. Uma recusa do `add_device` (SNMP sem resposta, sem ping, device duplicado: resposta 400, 409 ou 422 com mensagem, ou 500 com uma dessas mensagens) também entra na pendência, com a mensagem do LibreNMS, e não é repetida na hora, para não sondar o device a cada tentativa; o próximo evento do device tenta de novo. Outro erro (rede, 500 sem mensagem de recusa, 502, 503) repete com o backoff do job. Sem credencial SNMP v1 ou v2c com community no cadastro do próprio device (`device_credentials`, ADR 0010; v3 não é aceito pelo cadastro), o Netdisco ainda é provisionado (ele usa o `snmp_auth` dele) e o LibreNMS fica na mesma pendência, com o motivo `sem credencial SNMP no cadastro do device`. Enquanto o `secrets` tiver `credential_profiles`, cada leitura copia o perfil dos cadastros que ainda apontam para um (cópia única por device, sem sobrescrever o que ele já tem).
 
 ## Identidade nas ferramentas
 
@@ -95,6 +98,12 @@ Todo device cadastrado precisa chegar às duas ferramentas sem depender de um ev
 ### Conferência do Netdisco
 
 O `discover` é um job da fila do Netdisco, que falha em silêncio. Enquanto o Netdisco não conhece o device, o `provision_device` lê o último `discover` dele na fila (`GET /api/v1/queue/jobs`): na fila ou rodando, não pede outro; terminado sem o device aparecer (SNMP sem resposta, ACL, `device_auth` do Netdisco), abre a pendência `provision_netdisco_nao_descobriu` com o status e o começo do log do job, marca o device como `bloqueado` e pede de novo. Só conta como falha o `discover` que o Palantir pediu nesta sequência de tentativas (o inventário guarda `netdisco_job`: `pedido`, o status da fila ou o do último que falhou); um `discover` terminado de antes (device removido e de volta, IP que era de outro device) só faz pedir outro. Enquanto o novo `discover` de um device já bloqueado está na fila, ele continua `bloqueado`, sem trocar de estado (e de aviso) a cada tentativa. A pendência fecha quando o Netdisco passa a conhecer o device.
+
+**Verificação severa (ADR 0010, M4.12).** Além do `discover`:
+
+- **Presença pela listagem.** A sincronização confere o Netdisco e o LibreNMS pela listagem completa de cada um (`Listed` da observação: IP canônico, e no LibreNMS também o id e os desativados), não só pelos devices lidos com sucesso no ciclo. Um device cujo detalhe falhou na leitura (R11) não é tratado como ausente.
+- **Alias.** O device é procurado pelo IP canônico e, sem ele, como endereço de uma interface (`search/device?ip=`). Se o Netdisco já conhece o device por outro IP, o Palantir grava esse IP como `netdisco_ip` (NetBox e `id_map`) e não pede `discover`, que o Netdisco nunca transformaria em device novo. Se o IP canônico é de **outro** device do NetBox, o device fica `bloqueado` com a pendência `provision_netdisco_ip_de_outro_device` (IP, IP canônico e o outro device), sem `discover` nem vínculo. Um IP em mais de um device do Netdisco é erro do job (o Palantir não escolhe, R9).
+- **Portas.** Um device conhecido sem nenhuma porta (view SNMP restrita, `ifTable` vazia) fica `bloqueado` com a pendência `provision_netdisco_sem_portas`, que fecha quando as portas aparecem. Um device só é `provisionado` quando está nas duas ferramentas e nenhuma verificação o bloqueia.
 
 ### Avisos
 

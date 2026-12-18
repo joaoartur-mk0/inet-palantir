@@ -280,13 +280,46 @@ func (t topology) Remove(_ context.Context, ip netip.Addr, mode model.Mode) erro
 	return nil
 }
 
+// fakeCreds dá a mesma credencial SNMP a todo device, menos os de own,
+// que têm a sua (nil = sem credencial). rev é a revisão atual de cada
+// device (padrão 1) e libre, a registrada no LibreNMS (MarkLibreNMS).
+type fakeCreds struct {
+	def   *config.SNMPCredential
+	own   map[int]*config.SNMPCredential
+	rev   map[int]int64
+	libre map[int]int64
+}
+
+func (f *fakeCreds) SNMP(_ context.Context, netboxID int) (*DeviceSNMP, error) {
+	c := f.def
+	if o, ok := f.own[netboxID]; ok {
+		c = o
+	}
+	if c == nil {
+		return nil, nil
+	}
+	rev := f.rev[netboxID]
+	if rev == 0 {
+		rev = 1
+	}
+	return &DeviceSNMP{Cred: *c, Revision: rev, LibreNMSRevision: f.libre[netboxID]}, nil
+}
+
+func (f *fakeCreds) MarkLibreNMS(_ context.Context, netboxID int, revision int64) error {
+	if f.libre == nil {
+		f.libre = map[int]int64{}
+	}
+	f.libre[netboxID] = revision
+	return nil
+}
+
 func (w *fakeWorld) service() *Service {
 	return &Service{
 		NetBox: w, Monitor: w, Topology: topology{w}, Rec: w, Mode: w.mode,
-		Profiles: map[string]config.CredentialProfile{"padrao": {SNMP: &config.SNMPCredential{Version: "v2c", Community: config.NewSecret("comunidade-de-teste")}}},
-		Log:      slog.New(slog.DiscardHandler),
-		Grace:    7 * 24 * time.Hour,
-		Now:      func() time.Time { return w.clock },
+		Credentials: &fakeCreds{def: &config.SNMPCredential{Version: "v2c", Community: config.NewSecret("comunidade-de-teste")}},
+		Log:         slog.New(slog.DiscardHandler),
+		Grace:       7 * 24 * time.Hour,
+		Now:         func() time.Time { return w.clock },
 	}
 }
 
@@ -490,7 +523,7 @@ func TestSNMPv3ViraPendenciaENaoErro(t *testing.T) {
 	w := newWorld(t, model.Apply)
 	w.devices[42] = deviceOK()
 	svc := w.service()
-	svc.Profiles["padrao"] = config.CredentialProfile{SNMP: &config.SNMPCredential{Version: "v3", Community: config.NewSecret("x")}}
+	svc.Credentials = &fakeCreds{def: &config.SNMPCredential{Version: "v3", Community: config.NewSecret("x")}}
 	_, err := svc.Provision(t.Context(), 42, nil)
 	require.NoError(t, err)
 	assert.NotContains(t, w.calls, "librenms.Ensure(apply)")
@@ -575,11 +608,11 @@ func TestSNMPv3PendenciaDizOMotivo(t *testing.T) {
 	w := newWorld(t, model.Apply)
 	w.devices[42] = deviceOK()
 	svc := w.service()
-	svc.Profiles["padrao"] = config.CredentialProfile{SNMP: &config.SNMPCredential{Version: "v3", Community: config.NewSecret("x")}}
+	svc.Credentials = &fakeCreds{def: &config.SNMPCredential{Version: "v3", Community: config.NewSecret("x")}}
 	_, err := svc.Provision(t.Context(), 42, nil)
 	require.NoError(t, err)
 	detail, _ := w.pending[PendingBlocked+"|netbox-device:42"].(map[string]any)
-	assert.Contains(t, detail["motivos"], `librenms: credential_profile "padrao" com snmp v3, sem suporte no cadastro (só v1 e v2c)`)
+	assert.Contains(t, detail["motivos"], `librenms: com snmp v3, sem suporte no cadastro (só v1 e v2c)`)
 }
 
 func TestRemocaoNaoApagaODeviceRecriadoComOMesmoVinculo(t *testing.T) {
@@ -1519,4 +1552,176 @@ func TestTrocaDeIPNaoFechaQuandoODevicePerdeOIP(t *testing.T) {
 	_, err = svc.Provision(t.Context(), 42, nil)
 	require.NoError(t, err)
 	assert.Contains(t, w.pending, PendingIPChanged+"|netbox-device:42", "o IP antigo segue no Netdisco")
+}
+
+func TestR7_SemCredencialDoDeviceBloqueia(t *testing.T) {
+	for name, own := range map[string]*config.SNMPCredential{
+		"sem credencial":   nil,
+		"comunidade vazia": {Version: "v2c"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, model.Apply)
+			w.devices[42] = deviceOK()
+			svc := w.service()
+			svc.Credentials = &fakeCreds{def: &config.SNMPCredential{Version: "v2c", Community: config.NewSecret("de-outro")}, own: map[int]*config.SNMPCredential{42: own}}
+			_, err := svc.Provision(t.Context(), 42, nil)
+			require.NoError(t, err)
+			assert.NotContains(t, w.calls, "librenms.Ensure(apply)", "sem a credencial do próprio device não cadastra no LibreNMS")
+			assert.Contains(t, w.calls, "netdisco.EnsureDiscovered(apply)", "o Netdisco usa o snmp_auth dele")
+		})
+	}
+}
+
+func TestCredencialSNMPNovaRecadastraNoLibreNMS(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	creds := svc.Credentials.(*fakeCreds)
+
+	// Primeiro cadastro: registra a revisão com que o device entrou.
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	require.Equal(t, int64(1), creds.libre[42])
+	oldID := w.devices[42].IDs.LibreNMS
+	require.NotZero(t, oldID)
+
+	// Mesma revisão: nada muda no LibreNMS.
+	w.calls = nil
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.calls, "librenms.Remove(apply)")
+	assert.NotContains(t, w.calls, "librenms.Ensure(apply)")
+
+	// Credencial trocada no Palantir: sai e volta com a nova.
+	creds.rev = map[int]int64{42: 2}
+	w.calls = nil
+	out, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"librenms.Remove(apply)", "librenms.Ensure(apply)"}, w.calls[:2])
+	assert.True(t, out.Provisioned, "o recadastro é conferido como um cadastro novo")
+	assert.Equal(t, int64(2), creds.libre[42])
+	assert.NotEqual(t, oldID, w.devices[42].IDs.LibreNMS, "o vínculo vai para o id novo")
+}
+
+func TestDeviceJaNoLibreNMSNaoRecadastraNaPrimeiraVez(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	creds := svc.Credentials.(*fakeCreds)
+
+	// Sem revisão registrada (device de antes da 0010) e credencial já na
+	// revisão 3: vira a referência, sem remover nada.
+	creds.libre = nil
+	creds.rev = map[int]int64{42: 3}
+	w.calls = nil
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, w.calls, "librenms.Remove(apply)")
+	assert.Equal(t, int64(3), creds.libre[42])
+}
+
+func TestR2_RecadastroEmDryRunNaoGrava(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	_, err := w.service().Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+
+	w.mode = model.DryRun
+	svc := w.service()
+	svc.Credentials = &fakeCreds{def: &config.SNMPCredential{Version: "v2c", Community: config.NewSecret("nova")},
+		rev: map[int]int64{42: 2}, libre: map[int]int64{42: 1}}
+	before := w.devices[42].IDs.LibreNMS
+	w.calls = nil
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Contains(t, w.calls, "librenms.Remove(dry-run)")
+	assert.Equal(t, before, w.devices[42].IDs.LibreNMS)
+	assert.Equal(t, int64(1), svc.Credentials.(*fakeCreds).libre[42], "em dry-run a revisão não é registrada")
+}
+
+// fakeRegistry diz quais devices do NetBox (ou IPs) continuam no cadastro.
+type fakeRegistry struct {
+	ids      map[int]bool
+	ips      map[netip.Addr]bool
+	deleting map[int]bool
+}
+
+func (f fakeRegistry) Deleting(_ context.Context, id int) (bool, error) { return f.deleting[id], nil }
+
+func (f fakeRegistry) Registered(_ context.Context, id int, ip netip.Addr) (bool, error) {
+	return f.ids[id] || f.ips[ip], nil
+}
+
+func TestR8_ApagadoForaDoPortalVolta(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	libre, nd := len(w.libre), len(w.nd)
+
+	// Excluído direto no NetBox; o device continua no cadastro do Palantir.
+	delete(w.devices, 42)
+	svc.Registry = fakeRegistry{ids: map[int]bool{42: true}}
+	w.calls = nil
+	out, err := svc.Provision(t.Context(), 42, &Deleted{Name: "SW-TESTE-01", PrimaryIP: netip.MustParseAddr("192.0.2.10")})
+	require.NoError(t, err)
+	assert.False(t, out.ScheduleRemoval, "sem carência: o ciclo recria o device")
+	assert.Empty(t, w.calls, "nem desativa nem remove das ferramentas")
+
+	// Uma remoção agendada antes (ou por outro caminho) também não remove.
+	w.clock = w.clock.Add(30 * 24 * time.Hour)
+	remove(t, svc, 42, &Deleted{Name: "SW-TESTE-01", PrimaryIP: netip.MustParseAddr("192.0.2.10")})
+	assert.Empty(t, w.calls)
+	assert.Len(t, w.libre, libre)
+	assert.Len(t, w.nd, nd)
+
+	// Fora do cadastro (excluído pelo portal), a exclusão segue como antes.
+	svc.Registry = fakeRegistry{}
+	out, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.True(t, out.ScheduleRemoval)
+}
+
+func TestR4_ExclusaoPeloPortalTiraDasFerramentasNaHora(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc := w.service()
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	require.NotEmpty(t, w.libre)
+	require.NotEmpty(t, w.nd)
+
+	// Excluído pelo portal, ainda no NetBox: não volta a ser provisionado.
+	svc.Registry = fakeRegistry{deleting: map[int]bool{42: true}}
+	w.calls = nil
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Empty(t, w.calls, "a cascata o tira; o provisionamento não mexe")
+
+	// A cascata tira na hora, sem carência (R8).
+	require.NoError(t, svc.Purge(t.Context(), 42, &Deleted{Name: "SW-TESTE-01", PrimaryIP: netip.MustParseAddr("192.0.2.10")}))
+	assert.Empty(t, w.libre, "fora do LibreNMS")
+	for ip, known := range w.nd {
+		assert.False(t, known, "fora do Netdisco: %s", ip)
+	}
+	// De novo: nada a tirar, nada quebra (R3).
+	w.calls = nil
+	require.NoError(t, svc.Purge(t.Context(), 42, &Deleted{Name: "SW-TESTE-01", PrimaryIP: netip.MustParseAddr("192.0.2.10")}))
+}
+
+func TestR2_ExclusaoPeloPortalEmDryRunNaoGrava(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	_, err := w.service().Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	libre, nd := len(w.libre), len(w.nd)
+
+	w.mode = model.DryRun
+	svc := w.service()
+	require.NoError(t, svc.Purge(t.Context(), 42, nil))
+	assert.Len(t, w.libre, libre, "dry-run não remove (R2)")
+	assert.Len(t, w.nd, nd)
 }

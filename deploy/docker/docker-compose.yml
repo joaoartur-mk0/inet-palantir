@@ -46,6 +46,7 @@ services:
     volumes: &palantir-config
       - ${PALANTIR_CONFIG:-./palantir/config.yaml}:/etc/inet-palantir/config.yaml:ro,z
       - ./.local/secrets.yaml:/etc/inet-palantir/secrets.yaml:ro,z
+      - ./.local/master.key:/etc/inet-palantir/master.key:ro,z
 
   palantir:
     image: inet-palantir:dev

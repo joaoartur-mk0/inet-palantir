@@ -49,3 +49,18 @@ func (n NetdiscoRegistry) LastDiscover(ctx context.Context, ip netip.Addr) (stat
 	}
 	return string(job.Status), string(job.Log), nil
 }
+
+var (
+	_ TopologyResolver = NetdiscoRegistry{}
+	_ PortCounter      = NetdiscoRegistry{}
+)
+
+// Canonical acha o device do Netdisco pelo IP canônico ou por um alias.
+func (n NetdiscoRegistry) Canonical(ctx context.Context, ip netip.Addr) (netip.Addr, string, error) {
+	return n.C.Canonical(ctx, ip)
+}
+
+// PortCount conta as portas do device no Netdisco.
+func (n NetdiscoRegistry) PortCount(ctx context.Context, ip netip.Addr) (int, error) {
+	return n.C.PortCount(ctx, ip)
+}

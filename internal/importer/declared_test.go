@@ -72,3 +72,49 @@ func TestDeclaradoGaranteATagMonitorar(t *testing.T) {
 	assert.Equal(t, model.TagMonitor, tag[model.FieldName].To)
 	assert.Empty(t, changesOf(Build(view, nb, testRules(t)), model.KindTag, model.TagMonitor), "sem cadastro, nada muda")
 }
+
+func TestR0_DescobertoNaoCriaSozinho(t *testing.T) {
+	view, nb := scenario()
+	ip := netip.MustParseAddr("203.0.113.9") // DEV-99: só as ferramentas veem
+	res := BuildWith(view, nb, testRules(t), Options{RequireDeclared: true})
+
+	assert.Empty(t, changesOf(res, model.KindDevice, "DEV-99"), "fora do cadastro nada é criado")
+	i := slices.IndexFunc(res.Unresolved, func(u Unresolved) bool { return u.Kind == UnresolvedDiscovered && u.Key == "DEV-99" })
+	require.GreaterOrEqual(t, i, 0, "vira pendência para aprovação no portal")
+	assert.Equal(t, ip.String(), res.Unresolved[i].Attrs["ip"])
+	assert.Equal(t, model.PlatformHuaweiVRP, res.Unresolved[i].Attrs["platform"])
+	assert.False(t, hasUnresolved(res, UnresolvedNoSite, "DEV-99"), "sem cadastro, nem chega a pedir site")
+
+	// Declarado no cadastro: criado como antes.
+	res = BuildWith(view, nb, testRules(t), Options{RequireDeclared: true,
+		Declared: map[netip.Addr]Declared{ip: {Site: "pop-norte", Role: "sw", By: "chefe"}}})
+	assert.NotEmpty(t, changesOf(res, model.KindDevice, "DEV-99"))
+	assert.False(t, hasUnresolved(res, UnresolvedDiscovered, "DEV-99"))
+
+	// Device que já existe no NetBox (casa pelo IP) não é descoberto: segue
+	// atualizado pelo observado.
+	assert.False(t, hasUnresolved(res, UnresolvedDiscovered, "dev-06"))
+}
+
+func TestR5_ObservadoNaoMudaCampoDoPortal(t *testing.T) {
+	view, nb := scenario()
+	ip := netip.MustParseAddr("198.51.100.1") // dev-06, SW-NORTE-01 no NetBox
+	i := slices.IndexFunc(view.Devices, func(d model.Device) bool { return d.MgmtIP == ip })
+	require.GreaterOrEqual(t, i, 0)
+	j := slices.IndexFunc(nb.Devices, func(d model.Device) bool { return d.MgmtIP == ip })
+	require.GreaterOrEqual(t, j, 0)
+	view.Devices[i].Platform = "routeros-v7"
+	view.Devices[i].Model = "CCR2004-16G-2S+"
+	name := nb.Devices[j].Name
+
+	free := BuildWith(view, nb, testRules(t), Options{})
+	assert.Contains(t, changesOf(free, model.KindDevice, name), model.FieldPlatform, "fora do cadastro, o observado vence (R5)")
+
+	res := BuildWith(view, nb, testRules(t), Options{Owned: map[int]netip.Addr{nb.Devices[j].IDs.NetBox: ip}})
+	dev := changesOf(res, model.KindDevice, name)
+	assert.NotContains(t, dev, model.FieldPlatform, "campo do portal: o cadastro decide (ADR 0010)")
+	assert.NotContains(t, dev, model.FieldDeviceType)
+	assert.True(t, slices.ContainsFunc(res.Rows, func(r Row) bool {
+		return r.Object == name && r.Field == model.FieldPlatform && r.Reason == reasonOwned+" (observado: routeros-v7)"
+	}), "a diferença fica na planilha (R9)")
+}

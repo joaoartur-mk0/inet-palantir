@@ -25,7 +25,7 @@ output-options:
     - dcim_platforms_list
     - extras_tags_list
     - ipam_vlan_groups_list
-    # Gravação da importação (0.3, ADR 0006). Nenhuma rota de exclusão (R4).
+    # Gravação da importação (0.3, ADR 0006).
     - dcim_manufacturers_create
     - dcim_device_types_create
     - dcim_platforms_create
@@ -55,3 +55,6 @@ output-options:
     - wireless_wireless_links_list
     - wireless_wireless_links_create
     - wireless_wireless_links_partial_update
+    # Exclusão pelo portal (ADR 0010, R4): a única exclusão que o Palantir
+    # faz, do device excluído no portal, em cascata com as ferramentas.
+    - dcim_devices_destroy

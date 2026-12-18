@@ -45,31 +45,10 @@ func (f *fakeSecrets) Set(_ context.Context, key, value string) error {
 	return nil
 }
 
-type fakeProfiles struct {
-	mu   sync.Mutex
-	got  []ProfileInput
-	fail error
-}
-
-func (f *fakeProfiles) Profiles(context.Context) ([]Profile, error) {
-	return []Profile{{Name: "padrao-rb", SNMP: &ProfileBlock{Option: "v2c"}, RouterOS: &ProfileBlock{User: "palantir", Option: "api-ssl"}}}, nil
-}
-
-func (f *fakeProfiles) SetProfile(_ context.Context, in ProfileInput) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.fail != nil {
-		return f.fail
-	}
-	f.got = append(f.got, in)
-	return nil
-}
-
 type manageEnv struct {
 	r        *gin.Engine
 	m        *Manage
 	secrets  *fakeSecrets
-	profiles *fakeProfiles
 	logs     *bytes.Buffer
 	restarts chan struct{}
 	queued   bool
@@ -82,7 +61,7 @@ type manageEnv struct {
 func newManageEnv(t *testing.T, approver bool) *manageEnv {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
-	e := &manageEnv{secrets: &fakeSecrets{}, profiles: &fakeProfiles{}, logs: &bytes.Buffer{}, restarts: make(chan struct{}, 2), queued: true}
+	e := &manageEnv{secrets: &fakeSecrets{}, logs: &bytes.Buffer{}, restarts: make(chan struct{}, 2), queued: true}
 	log := slog.New(slog.NewJSONHandler(e.logs, nil))
 	h, err := New(fakeStore{}, "teste", log)
 	require.NoError(t, err)
@@ -96,10 +75,9 @@ func newManageEnv(t *testing.T, approver bool) *manageEnv {
 			e.synced++
 			return e.queued, nil
 		},
-		Secrets:  e.secrets,
-		Profiles: e.profiles,
-		Restart:  func() { e.restarts <- struct{}{} },
-		Log:      log,
+		Secrets: e.secrets,
+		Restart: func() { e.restarts <- struct{}{} },
+		Log:     log,
 	}
 	require.NoError(t, h.EnableManage(e.m))
 	e.decider = &fakeDecider{}
@@ -148,12 +126,11 @@ func (e *manageEnv) csrf(user string) map[string]string {
 func TestGerenciaSoParaApprover(t *testing.T) {
 	e := newManageEnv(t, true)
 	assert.Equal(t, http.StatusForbidden, e.do(t, http.MethodGet, "/gerencia", "fulano", nil, nil).Code)
-	for _, p := range []string{"/gerencia/testar", "/gerencia/reconcile", "/gerencia/credencial", "/gerencia/perfil", "/api/v1/run/reconcile"} {
+	for _, p := range []string{"/gerencia/testar", "/gerencia/reconcile", "/gerencia/credencial", "/api/v1/run/reconcile"} {
 		w := e.do(t, http.MethodPost, p, "fulano", url.Values{"chave": {"netbox_token"}, "valor": {"x"}}, e.csrf("fulano"))
 		assert.Equal(t, http.StatusForbidden, w.Code, p)
 	}
 	assert.Empty(t, e.secrets.set)
-	assert.Empty(t, e.profiles.got)
 
 	w := e.do(t, http.MethodGet, "/gerencia", "chefe", nil, nil)
 	require.Equal(t, http.StatusOK, w.Code)
@@ -234,73 +211,16 @@ func TestGerenciaRecusaChaveDesconhecidaEFalhaDeValidacao(t *testing.T) {
 	}
 }
 
-func TestR10_PerfilNaoVazaNoLogNemNaResposta(t *testing.T) {
+// TestSemTelaDePerfis: as credenciais são de cada device (ADR 0010); a
+// gerência não edita mais perfis.
+func TestSemTelaDePerfis(t *testing.T) {
 	e := newManageEnv(t, true)
-	e.m.RestartDelay = time.Millisecond
-	const comunidade, senha = "comunidade-secreta-77", "senha-telnet-secreta-88"
-	form := url.Values{
-		"nome": {"olt-zte"}, "snmp": {"1"}, "snmp_opcao": {"v2c"}, "snmp_comunidade": {comunidade},
-		"telnet": {"1"}, "telnet_usuario": {"leitura"}, "telnet_senha": {senha},
-		// Bloco não marcado é ignorado, mesmo com campos preenchidos.
-		"ssh_usuario": {"ignorado"}, "ssh_senha": {"ignorada"},
-	}
-	w := e.do(t, http.MethodPost, "/gerencia/perfil", "chefe", form, e.csrf("chefe"))
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	require.Len(t, e.profiles.got, 1)
-	in := e.profiles.got[0]
-	assert.Equal(t, "olt-zte", in.Name)
-	require.NotNil(t, in.SNMP)
-	assert.Equal(t, BlockInput{Option: "v2c", Secret: comunidade}, *in.SNMP)
-	require.NotNil(t, in.Telnet)
-	assert.Equal(t, BlockInput{User: "leitura", Secret: senha}, *in.Telnet)
-	assert.Nil(t, in.SSH)
-	assert.Nil(t, in.RouterOS)
-	for _, v := range []string{comunidade, senha} {
-		assert.NotContains(t, w.Body.String(), v)
-		assert.NotContains(t, e.logs.String(), v)
-	}
-	assert.Contains(t, e.logs.String(), `"perfil":"olt-zte"`, "auditoria: qual perfil")
-	assert.Contains(t, e.logs.String(), `"usuario":"chefe"`, "auditoria: quem gravou")
-	select {
-	case <-e.restarts:
-	case <-time.After(5 * time.Second):
-		t.Fatal("o serviço não pediu reinício")
-	}
-
 	page := e.do(t, http.MethodGet, "/gerencia", "chefe", nil, nil)
 	require.Equal(t, http.StatusOK, page.Code)
-	assert.Contains(t, page.Body.String(), "padrao-rb")
-	assert.Contains(t, page.Body.String(), "palantir (api-ssl)")
-}
-
-func TestPerfilRecusadoNaoReinicia(t *testing.T) {
-	e := newManageEnv(t, true)
-	e.profiles.fail = errors.New("snmp: informe a comunidade")
-	w := e.do(t, http.MethodPost, "/gerencia/perfil", "chefe", url.Values{"nome": {"x"}, "snmp": {"1"}}, e.csrf("chefe"))
-	assert.Equal(t, http.StatusBadRequest, w.Code)
-	assert.Contains(t, w.Body.String(), "nada foi gravado: snmp: informe a comunidade")
-	select {
-	case <-e.restarts:
-		t.Fatal("reinício sem perfil gravado")
-	case <-time.After(50 * time.Millisecond):
-	}
-}
-
-func TestFormularioDoPerfilVemPreenchido(t *testing.T) {
-	e := newManageEnv(t, true)
-	w := e.do(t, http.MethodGet, "/gerencia/perfil?nome=padrao-rb", "chefe", nil, nil)
-	require.Equal(t, http.StatusOK, w.Code)
-	body := w.Body.String()
-	assert.Contains(t, body, `name="snmp" value="1" checked`)
-	assert.Contains(t, body, `name="routeros" value="1" checked`)
-	assert.NotContains(t, body, `name="ssh" value="1" checked`)
-	assert.Contains(t, body, `name="routeros_usuario" placeholder="usuário" maxlength="256" value="palantir"`)
-	assert.Contains(t, body, "em branco mantém")
-
-	assert.Equal(t, http.StatusNotFound, e.do(t, http.MethodGet, "/gerencia/perfil?nome=outro", "chefe", nil, nil).Code)
-	assert.Equal(t, http.StatusForbidden, e.do(t, http.MethodGet, "/gerencia/perfil?nome=padrao-rb", "fulano", nil, nil).Code)
-	page := e.do(t, http.MethodGet, "/gerencia", "chefe", nil, nil).Body.String()
-	assert.Contains(t, page, `hx-get="/gerencia/perfil?nome=padrao-rb"`)
+	assert.NotContains(t, page.Body.String(), "Perfis de credencial")
+	assert.NotContains(t, page.Body.String(), "/gerencia/perfil")
+	assert.Equal(t, http.StatusNotFound, e.do(t, http.MethodGet, "/gerencia/perfil?nome=x", "chefe", nil, nil).Code)
+	assert.Equal(t, http.StatusNotFound, e.do(t, http.MethodPost, "/gerencia/perfil", "chefe", url.Values{"nome": {"x"}}, e.csrf("chefe")).Code)
 }
 
 func TestSincronizarSoParaApproverComCSRF(t *testing.T) {

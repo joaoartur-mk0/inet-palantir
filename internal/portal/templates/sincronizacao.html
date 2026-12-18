@@ -1,0 +1,18 @@
+{{define "content"}}{{with .Data}}
+<h2>Sincronização</h2>
+<p class="muted">Cada device do cadastro no Palantir, no NetBox, no LibreNMS e no Netdisco (R0, ADR 0010), pelo que o último provisionamento e o último reconcile viram. O ciclo corrige toda diferença; o que ele não corrige fica em <a href="/pendencias">Pendências</a> com o motivo.</p>
+<p><strong>{{.Synced}} de {{.Total}}</strong> devices iguais nos quatro sistemas.</p>
+<p class="pilulas abas"><a class="pilula" href="/sincronizacao"{{if not .Diffs}} aria-current="page"{{end}}>todos</a><a class="pilula" href="/sincronizacao?diferencas=1"{{if .Diffs}} aria-current="page"{{end}}>só com diferença ({{.Different}})</a></p>
+<div class="rolar"><table><tr><th>Device</th><th>IP de gerência</th><th>Palantir</th><th>NetBox</th><th>LibreNMS</th><th>Netdisco</th><th>Conferido</th></tr>
+{{range .Rows}}<tr><td>{{if .NetBoxID}}<a href="/equipamento?nome={{.Label}}">{{.Label}}</a>{{else}}{{.Label}}{{end}} <span class="muted">#{{.RegistryID}}</span></td><td>{{.IP}}</td>
+{{template "sync_cell" .Palantir}}{{template "sync_cell" .NetBox}}{{template "sync_cell" .LibreNMS}}{{template "sync_cell" .Netdisco}}<td>{{when .CheckedAt}}</td></tr>
+{{else}}<tr><td colspan="7" class="muted">{{if .Diffs}}nenhuma diferença: os quatro sistemas estão iguais{{else}}nenhum device no cadastro{{end}}</td></tr>{{end}}
+</table></div>
+{{if .Outside}}<h3>No NetBox, fora do cadastro</h3>
+<p class="muted">Devices do NetBox que nenhum cadastro liga: o próximo ciclo completo os adota.</p>
+<div class="rolar"><table><tr><th>Device</th><th>IP primário</th><th>Estado</th><th>Visto</th></tr>
+{{range .Outside}}<tr><td><a href="/equipamento?nome={{.Name}}">{{.Name}}</a> <span class="muted">#{{.NetboxID}}</span></td><td>{{with .PrimaryIp}}{{.}}{{else}}—{{end}}</td><td>{{.State}}</td><td>{{when .UpdatedAt}}</td></tr>{{end}}
+</table></div>{{end}}
+{{end}}{{end}}
+
+{{define "sync_cell"}}<td><span class="selo {{if .OK}}ok{{else}}erro{{end}}">{{if .OK}}ok{{else}}diferente{{end}}</span> {{.Text}}</td>{{end}}

@@ -43,20 +43,6 @@
 <p id="credencial"></p>
 <p class="muted">O valor não aparece aqui nem no log. A troca é validada com a configuração inteira antes de gravar; depois o serviço reinicia para usá-la.</p>
 {{else}}<p class="muted">troca de credenciais desligada neste serviço</p>{{end}}
-<h3>Perfis de credencial</h3>
-{{if .ProfilesOn}}{{if .ProfileErr}}<p class="erro">{{.ProfileErr}}</p>{{end}}
-{{if .Profiles}}<div class="rolar"><table><tr><th>Perfil</th><th>SNMP</th><th>SSH</th><th>Telnet</th><th>RouterOS</th><th></th></tr>
-{{range .Profiles}}<tr><td>{{.Name}}</td>
-<td>{{with .SNMP}}{{.Option}}{{else}}<span class="muted">—</span>{{end}}</td>
-<td>{{with .SSH}}{{.User}}{{else}}<span class="muted">—</span>{{end}}</td>
-<td>{{with .Telnet}}{{.User}}{{else}}<span class="muted">—</span>{{end}}</td>
-<td>{{with .RouterOS}}{{.User}} ({{.Option}}){{else}}<span class="muted">—</span>{{end}}</td>
-<td><button hx-get="/gerencia/perfil?nome={{.Name}}" hx-target="#perfil-form">Editar</button></td></tr>{{end}}
-</table></div>{{else}}<p class="muted">nenhum perfil cadastrado</p>{{end}}
-<div id="perfil-form">{{template "perfil_form" .NewProfile}}</div>
-<p id="perfil"></p>
-<p class="muted">Para editar, use o botão do perfil: o formulário vem com as formas de conexão que ele já tem. Cada forma marcada fica no perfil, a desmarcada sai dele; senha ou comunidade em branco mantém o valor atual. Nenhum segredo aparece aqui nem no log. O Telnet fica gravado para a coleta da 0.6; use um usuário só de leitura.</p>
-{{else}}<p class="muted">edição de perfis desligada neste serviço</p>{{end}}
 {{end}}{{end}}
 
 {{define "fontes"}}<div class="rolar"><table><tr><th>Fonte</th><th>Resultado</th></tr>
@@ -66,19 +52,7 @@
 {{define "aprovar"}}<form hx-post="/pendencias/{{.ID}}/approve" hx-target="#acao-{{.ID}}" hx-disabled-elt="find button" hx-confirm="Criar o device no NetBox com este site e esta role?">
 <select name="site"><option value="">site…</option>{{range .Sites}}<option value="{{.Slug}}">{{.Name}} ({{.Slug}})</option>{{end}}</select>
 <select name="role"><option value="">role…</option>{{range .Roles}}<option value="{{.Slug}}">{{.Name}} ({{.Slug}})</option>{{end}}</select>
+<input type="hidden" name="snmp" value="1"><input type="hidden" name="snmp_opcao" value="v2c">
+<input type="password" name="snmp_comunidade" placeholder="comunidade SNMP (device descoberto)" autocomplete="new-password" maxlength="256" aria-label="comunidade SNMP do device descoberto">
 <button>Aprovar e criar</button> <span class="htmx-indicator muted">gravando…</span>
-</form>{{end}}
-
-{{define "perfil_form"}}<form hx-post="/gerencia/perfil" hx-target="#perfil" hx-confirm="Gravar o perfil e reiniciar o Palantir?" autocomplete="off" class="perfil">
-<p><label>Perfil <input name="nome" required maxlength="64" pattern="[a-z0-9._\-]+" placeholder="padrao-rb" value="{{.Name}}"{{if .Name}} readonly{{end}}></label></p>
-<p><label><input type="checkbox" name="snmp" value="1"{{if .SNMP}} checked{{end}}> SNMP v2c</label> <input type="hidden" name="snmp_opcao" value="v2c">
-<input type="password" name="snmp_comunidade" placeholder="{{if .SNMP}}comunidade (em branco mantém){{else}}comunidade{{end}}" autocomplete="new-password" maxlength="4096"></p>
-<p><label><input type="checkbox" name="ssh" value="1"{{if .SSH}} checked{{end}}> SSH</label> <input name="ssh_usuario" placeholder="usuário" maxlength="256" value="{{with .SSH}}{{.User}}{{end}}">
-<input type="password" name="ssh_senha" placeholder="{{if .SSH}}senha (em branco mantém){{else}}senha{{end}}" autocomplete="new-password" maxlength="4096"></p>
-<p><label><input type="checkbox" name="telnet" value="1"{{if .Telnet}} checked{{end}}> Telnet</label> <input name="telnet_usuario" placeholder="usuário só de leitura" maxlength="256" value="{{with .Telnet}}{{.User}}{{end}}">
-<input type="password" name="telnet_senha" placeholder="{{if .Telnet}}senha (em branco mantém){{else}}senha{{end}}" autocomplete="new-password" maxlength="4096"></p>
-<p><label><input type="checkbox" name="routeros" value="1"{{if .RouterOS}} checked{{end}}> RouterOS</label> <input name="routeros_usuario" placeholder="usuário" maxlength="256" value="{{with .RouterOS}}{{.User}}{{end}}">
-<input type="password" name="routeros_senha" placeholder="{{if .RouterOS}}senha (em branco mantém){{else}}senha{{end}}" autocomplete="new-password" maxlength="4096">
-<select name="routeros_opcao"><option{{with .RouterOS}}{{if eq .Option "api-ssl"}} selected{{end}}{{end}}>api-ssl</option><option{{with .RouterOS}}{{if eq .Option "rest"}} selected{{end}}{{end}}>rest</option></select></p>
-<button>{{if .Name}}Gravar {{.Name}} e reiniciar{{else}}Criar e reiniciar{{end}}</button>{{if .Name}} <a href="/gerencia">novo perfil</a>{{end}}
 </form>{{end}}

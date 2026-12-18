@@ -28,9 +28,12 @@ func (f *fakeDecider) Choices(context.Context) ([]Choice, []Choice, error) {
 	return []Choice{{Slug: "pop-centro", Name: "POP-CENTRO"}}, []Choice{{Slug: "switch", Name: "Switch"}}, nil
 }
 
-func (f *fakeDecider) Approve(_ context.Context, _ int64, user, site, role string) (string, error) {
-	f.record("approve " + user + " " + site + " " + role)
-	if site == "" {
+func (f *fakeDecider) Approve(_ context.Context, _ int64, user string, a Approval) (string, error) {
+	f.record("approve " + user + " " + a.Site + " " + a.Role)
+	if a.Creds.SNMP != nil {
+		f.record("snmp " + a.Creds.SNMP.Option + " " + a.Creds.SNMP.Secret)
+	}
+	if a.Site == "" {
 		return "", &DecisionError{Status: http.StatusBadRequest, Msg: "escolha o site"}
 	}
 	// O nome do device vem do equipamento: a resposta precisa ser escapada.
@@ -82,11 +85,13 @@ func TestAprovarPeloPortal(t *testing.T) {
 	require.Equal(t, http.StatusOK, form.Code)
 	assert.Contains(t, form.Body.String(), `<option value="pop-centro">`)
 	assert.Contains(t, form.Body.String(), `hx-post="/pendencias/1/approve"`)
+	assert.Contains(t, form.Body.String(), `name="snmp_comunidade"`, "o descoberto entra com a credencial SNMP (R7)")
 
-	w := e.do(t, http.MethodPost, "/pendencias/1/approve", "chefe", url.Values{"site": {"pop-centro"}, "role": {"switch"}}, e.csrf("chefe"))
+	w := e.do(t, http.MethodPost, "/pendencias/1/approve", "chefe", url.Values{"site": {"pop-centro"}, "role": {"switch"},
+		"snmp": {"1"}, "snmp_opcao": {"v2c"}, "snmp_comunidade": {"comunidade-de-teste"}}, e.csrf("chefe"))
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, "device &lt;b&gt;SW-NOVO&lt;/b&gt; criado", w.Body.String(), "mensagem escapada para o htmx")
-	assert.Equal(t, []string{"approve chefe pop-centro switch"}, e.decider.calls)
+	assert.Equal(t, []string{"approve chefe pop-centro switch", "snmp v2c comunidade-de-teste"}, e.decider.calls)
 
 	w = e.do(t, http.MethodPost, "/pendencias/1/approve", "chefe", url.Values{"role": {"switch"}}, e.csrf("chefe"))
 	assert.Equal(t, http.StatusBadRequest, w.Code)
@@ -107,14 +112,15 @@ func TestDecisoesPelaAPIJSON(t *testing.T) {
 
 func TestAprovarPelaAPIComCorpoJSON(t *testing.T) {
 	e := newManageEnv(t, true)
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/pending/1/approve", strings.NewReader(`{"site":"pop-centro","role":"switch"}`))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/pending/1/approve", strings.NewReader(`{"site":"pop-centro","role":"switch","snmp_community":"comunidade-de-teste"}`))
 	req.RemoteAddr = "10.0.0.1:5000"
 	req.Header.Set("X-Forwarded-User", "chefe")
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	e.r.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.Equal(t, []string{"approve chefe pop-centro switch"}, e.decider.calls)
+	assert.Equal(t, []string{"approve chefe pop-centro switch", "snmp v2c comunidade-de-teste"}, e.decider.calls)
+	assert.NotContains(t, w.Body.String(), "comunidade-de-teste", "o segredo não volta (R10)")
 
 	req = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/pending/1/approve", strings.NewReader(`{site`))
 	req.RemoteAddr = "10.0.0.1:5000"

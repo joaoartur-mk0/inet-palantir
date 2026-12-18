@@ -42,7 +42,7 @@ type group struct {
 // Apply grava o plano no NetBox (ADR 0006). Em dry-run nada é enviado:
 // registra a intenção e devolve o plano (R2). O lote inteiro é validado
 // antes de qualquer gravação; campo protegido de objeto existente é erro
-// (R5). Os objetos são gravados em ordem de dependência (cadastro base,
+// (R5), exceto o campo do portal num device do cadastro (ADR 0010). Os objetos são gravados em ordem de dependência (cadastro base,
 // VLANs, devices, interfaces, IPs, primário, cabos); a falha de um não para
 // os outros, e o que dependia dele também falha (R11). Não há exclusão (R4).
 func (s *Store) Apply(ctx context.Context, plan model.Plan, mode model.Mode) (model.ApplyResult, error) {
@@ -199,6 +199,13 @@ func ifDepths(groups []*group) map[*group]int {
 	return depth
 }
 
+// portalOwned diz se a mudança é a de um campo do portal num device do
+// cadastro (ADR 0010): só ela muda nome, site, role e tags de um device que
+// já existe no NetBox; para o resto, a lista da R5 continua fechada.
+func portalOwned(c model.Change) bool {
+	return c.Kind == model.KindDevice && c.Op == model.OpUpdate && c.Origin == model.OriginPortal
+}
+
 // groupChanges junta as mudanças por objeto, recusa campo protegido em
 // objeto existente e mudanças conflitantes, e ordena por dependência.
 func groupChanges(changes []model.Change) ([]*group, error) {
@@ -226,7 +233,7 @@ func groupChanges(changes []model.Change) ([]*group, error) {
 			errs = append(errs, fmt.Errorf("%s %q: atualizar este tipo de objeto: %w", c.Kind, c.Key, ErrInvalidChange))
 			continue
 		}
-		if c.Op == model.OpUpdate && model.IsProtected(c.Field) {
+		if c.Op == model.OpUpdate && model.IsProtected(c.Field) && !portalOwned(c) {
 			errs = append(errs, fmt.Errorf("%s %q: %s: %w", c.Kind, c.Key, c.Field, ErrProtectedField))
 			continue
 		}
@@ -533,7 +540,11 @@ func (w *writer) setField(g *group, f, v string, b, cf map[string]any, ref func(
 		}
 		b["tags"] = ids
 	case f == model.FieldTags:
-		if g.op != model.OpCreate {
+		// Num device existente, só a mudança do portal troca a lista
+		// (ADR 0010); a lista vem inteira, com as tags que ficam.
+		if g.op != model.OpCreate && !slices.ContainsFunc(g.changes, func(c model.Change) bool {
+			return c.Field == model.FieldTags && portalOwned(c)
+		}) {
 			return ErrProtectedField
 		}
 		var slugs []string

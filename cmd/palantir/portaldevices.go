@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -16,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/config"
+	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/portal"
 	"github.com/joaoartur-mk0/inet-palantir/internal/sources/netbox"
@@ -53,9 +53,14 @@ type registry struct {
 	mode model.Mode
 	// modeFn, se não for nil, lê modes.approve_pending a cada operação
 	// (configuração no banco, M4.10).
-	modeFn   func() model.Mode
-	log      *slog.Logger
-	profiles []string // perfis de credencial carregados pelo serve
+	modeFn func() model.Mode
+	log    *slog.Logger
+	// creds são as credenciais por device (nil: sem a chave mestra, o
+	// cadastro não grava credencial).
+	creds deviceCreds
+	// enqueue põe o provisionamento do device do NetBox na fila (nil: o
+	// reconcile o leva).
+	enqueue func(ctx context.Context, netboxID int) (bool, error)
 	// catalog lê sites, roles e platforms do NetBox.
 	catalog func(ctx context.Context) (model.Catalog, error)
 	// existing devolve os devices do NetBox que já têm o IP; named, os
@@ -70,6 +75,13 @@ type registry struct {
 	// apply grava um plano no NetBox; journal registra no device.
 	apply   func(ctx context.Context, plan model.Plan, mode model.Mode) (model.ApplyResult, error)
 	journal func(ctx context.Context, deviceID int, msg string, mode model.Mode) error
+	// cascade exclui em cascata (nil: exclusão desligada, sem o
+	// provisionamento).
+	cascade *cascader
+	// lock pega a trava dos ciclos (nil: sem trava). A edição de um device
+	// já criado a segura da leitura do NetBox até a gravação: um ciclo que
+	// leu o cadastro antes dela desfaria a edição.
+	lock func(ctx context.Context) (release func(), err error)
 }
 
 var _ portal.DeviceManager = (*registry)(nil)
@@ -92,9 +104,23 @@ func (g *registry) List(ctx context.Context) ([]portal.DeviceRow, error) {
 	}
 	out := make([]portal.DeviceRow, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, deviceRow(r))
+		row, err := g.withStored(ctx, deviceRow(r))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, row)
 	}
 	return out, nil
+}
+
+// withStored põe na linha as credenciais guardadas, sem os segredos.
+func (g *registry) withStored(ctx context.Context, row portal.DeviceRow) (portal.DeviceRow, error) {
+	sum, err := g.storedCreds(ctx, row.ID)
+	if err != nil {
+		return row, err
+	}
+	row.Stored = storedProfile(sum)
+	return row, nil
 }
 
 func (g *registry) Get(ctx context.Context, id int64) (portal.DeviceRow, error) {
@@ -102,7 +128,7 @@ func (g *registry) Get(ctx context.Context, id int64) (portal.DeviceRow, error) 
 	if err != nil {
 		return portal.DeviceRow{}, err
 	}
-	return deviceRow(r), nil
+	return g.withStored(ctx, deviceRow(r))
 }
 
 func (g *registry) row(ctx context.Context, id int64) (store.PortalDevice, error) {
@@ -121,9 +147,9 @@ func deviceRow(r store.PortalDevice) portal.DeviceRow {
 	row := portal.DeviceRow{
 		ID: r.ID,
 		DeviceInput: portal.DeviceInput{IP: r.MgmtIp.String(), Name: str(r.Name), Platform: str(r.Platform), Model: str(r.Model),
-			Site: str(r.Site), Role: str(r.Role), Profile: r.CredentialProfile, Description: str(r.Description), Monitored: r.Monitored},
+			Site: str(r.Site), Role: str(r.Role), Description: str(r.Description), Monitored: r.Monitored},
 		CreatedBy: r.CreatedBy, UpdatedBy: r.UpdatedBy, RetiredBy: str(r.RetiredBy), UpdatedAt: r.UpdatedAt,
-		State: portal.DeviceStatePending,
+		State: portal.DeviceStatePending, Label: deviceLabel(r), Origin: r.Origin,
 	}
 	if r.NetboxID != nil {
 		row.NetBoxID = int(*r.NetboxID)
@@ -147,19 +173,19 @@ func (g *registry) Choices(ctx context.Context) (portal.DeviceChoices, error) {
 		}
 		return out
 	}
-	return portal.DeviceChoices{Sites: conv(cat.Sites), Roles: conv(cat.Roles), Platforms: model.KnownPlatforms(), Profiles: g.profiles}, nil
+	return portal.DeviceChoices{Sites: conv(cat.Sites), Roles: conv(cat.Roles), Platforms: model.KnownPlatforms()}, nil
 }
 
 // validated é o formulário conferido.
 type validated struct {
-	ip                                                      netip.Addr
-	name, platform, model, site, role, profile, description string
-	monitored                                               bool
+	ip                                             netip.Addr
+	name, platform, model, site, role, description string
+	monitored                                      bool
 }
 
 func (v validated) device(user string) portalsrc.Device {
 	return portalsrc.Device{IP: v.ip, Name: v.name, Platform: v.platform, Model: v.model, Site: v.site, Role: v.role,
-		Profile: v.profile, Description: v.description, By: user, Unmonitored: !v.monitored}
+		Description: v.description, By: user, Unmonitored: !v.monitored}
 }
 
 // label é o nome do device do cadastro: o informado ou o derivado do IP.
@@ -170,11 +196,11 @@ func (v validated) label() string {
 	return portalsrc.DefaultName(v.ip)
 }
 
-// validate confere o formulário: IP, perfil carregado, platform conhecida
-// e site e role que existem no NetBox.
+// validate confere o formulário: IP, platform conhecida e site e role que
+// existem no NetBox. As credenciais são conferidas em planDeviceCreds.
 func (g *registry) validate(ctx context.Context, in portal.DeviceInput) (validated, error) {
 	v := validated{name: strings.TrimSpace(in.Name), platform: strings.TrimSpace(in.Platform), model: strings.TrimSpace(in.Model),
-		site: strings.TrimSpace(in.Site), role: strings.TrimSpace(in.Role), profile: strings.TrimSpace(in.Profile),
+		site: strings.TrimSpace(in.Site), role: strings.TrimSpace(in.Role),
 		description: strings.TrimSpace(in.Description), monitored: in.Monitored}
 	ip, err := netip.ParseAddr(strings.TrimSpace(in.IP))
 	switch {
@@ -193,10 +219,6 @@ func (g *registry) validate(ctx context.Context, in portal.DeviceInput) (validat
 		return v, decisionErr(http.StatusBadRequest, "modelo com mais de %d caracteres", maxDeviceModel)
 	case utf8.RuneCountInString(v.description) > maxDeviceDesc:
 		return v, decisionErr(http.StatusBadRequest, "descrição com mais de %d caracteres", maxDeviceDesc)
-	case v.profile == "":
-		return v, decisionErr(http.StatusBadRequest, "escolha o perfil de credencial")
-	case !slices.Contains(g.profiles, v.profile):
-		return v, decisionErr(http.StatusBadRequest, "perfil de credencial %q não existe no secrets.yaml", v.profile)
 	case v.platform == "":
 		return v, decisionErr(http.StatusBadRequest, "escolha a platform: sem ela o device não é provisionado no LibreNMS e no Netdisco (R7)")
 	case !slices.Contains(model.KnownPlatforms(), v.platform):
@@ -275,6 +297,10 @@ func (g *registry) Create(ctx context.Context, in portal.DeviceInput, user strin
 	if err != nil {
 		return "", err
 	}
+	cp, err := g.planDeviceCreds(ctx, 0, in)
+	if err != nil {
+		return "", err
+	}
 	if err := g.notRegistered(ctx, v.ip, 0); err != nil {
 		return "", err
 	}
@@ -282,23 +308,29 @@ func (g *registry) Create(ctx context.Context, in portal.DeviceInput, user strin
 		return "", err
 	}
 	if g.mode != model.Apply {
-		return g.preview(ctx, v, user, fmt.Sprintf("o device %s", v.label()))
+		return g.preview(ctx, v, cp, user, fmt.Sprintf("o device %s", v.label()))
 	}
 	row, err := g.db.CreatePortalDevice(ctx, store.CreatePortalDeviceParams{MgmtIp: v.ip, Name: nonEmpty(v.name),
 		Platform: nonEmpty(v.platform), Model: nonEmpty(v.model), Site: nonEmpty(v.site), Role: nonEmpty(v.role),
-		CredentialProfile: v.profile, Description: nonEmpty(v.description), Monitored: v.monitored, UserName: user})
+		Description: nonEmpty(v.description), Monitored: v.monitored, UserName: user})
 	if uniqueViolation(err) {
 		return "", decisionErr(http.StatusConflict, "o IP %s já está em outro cadastro do portal", v.ip)
 	}
 	if err != nil {
 		return "", fmt.Errorf("gravar o cadastro de %s: %w", v.ip, err)
 	}
-	g.log.InfoContext(ctx, "device cadastrado no portal", "usuario", user, "cadastro", row.ID, "ip", v.ip.String(), "perfil", v.profile)
-	return g.materialize(ctx, row.ID, v, user, "cadastrado")
+	g.log.InfoContext(ctx, "device cadastrado no portal", "usuario", user, "cadastro", row.ID, "ip", v.ip.String())
+	// As credenciais vão antes do ciclo: o provisionamento que ele dispara
+	// já as encontra (R7).
+	if err := g.saveCreds(ctx, row.ID, cp, user); err != nil {
+		g.log.WarnContext(ctx, "credenciais do cadastro novo", "cadastro", row.ID, "erro", err.Error())
+		return "", decisionErr(http.StatusInternalServerError, "cadastro #%d gravado, mas as credenciais não (%v); edite o cadastro para gravá-las", row.ID, err)
+	}
+	return g.materialize(ctx, row.ID, v, cp, user, "cadastrado")
 }
 
 // preview roda o ciclo em dry-run com o cadastro em memória.
-func (g *registry) preview(ctx context.Context, v validated, user, what string) (string, error) {
+func (g *registry) preview(ctx context.Context, v validated, cp credPlan, user, what string) (string, error) {
 	r, err := g.cycle(ctx, v.ip.String(), []portalsrc.Device{v.device(user)}, g.mode)
 	if errors.Is(err, errCycleBusy) {
 		return "", decisionErr(http.StatusConflict, "outro ciclo de importação ou reconcile em andamento; tente de novo em instantes")
@@ -311,8 +343,8 @@ func (g *registry) preview(ctx context.Context, v validated, user, what string) 
 		return "", decisionErr(http.StatusConflict, "%s não seria criado: %s", what, f.why(r))
 	}
 	ch := changesFor(r.res.Plan.Changes, f.name)
-	return withWarnings(fmt.Sprintf("dry-run (modes.approve_pending): o device %s seria criado com site %s, role %s e perfil %s; nada foi gravado%s",
-		f.name, orDash(ch[model.FieldSite]), orDash(ch[model.FieldRole]), v.profile, monitorWarning(v.monitored)), err), nil
+	return withWarnings(fmt.Sprintf("dry-run (modes.approve_pending): o device %s seria criado com site %s, role %s e credenciais %s; nada foi gravado%s",
+		f.name, orDash(ch[model.FieldSite]), orDash(ch[model.FieldRole]), credKinds(cp), monitorWarning(v.monitored)), err), nil
 }
 
 // materialize roda o ciclo em apply depois de gravar o cadastro. O próprio
@@ -320,7 +352,7 @@ func (g *registry) preview(ctx context.Context, v validated, user, what string) 
 // (linkPortalDevices); aqui só se lê o resultado. Se o device ainda não
 // pôde ser criado, o cadastro fica pendente e os próximos ciclos o tentam
 // de novo.
-func (g *registry) materialize(ctx context.Context, id int64, v validated, user, verb string) (string, error) {
+func (g *registry) materialize(ctx context.Context, id int64, v validated, cp credPlan, user, verb string) (string, error) {
 	pending := fmt.Sprintf("cadastro #%d %s; o device %s ainda não foi criado no NetBox", id, verb, v.label())
 	r, err := g.cycle(ctx, v.ip.String(), nil, g.mode)
 	if errors.Is(err, errCycleBusy) {
@@ -340,7 +372,7 @@ func (g *registry) materialize(ctx context.Context, id int64, v validated, user,
 		return withWarnings(fmt.Sprintf("o IP %s já está no device %d do NetBox; o cadastro #%d foi vinculado a ele (R3)", v.ip, nbID, id), err), nil
 	}
 	g.log.InfoContext(ctx, "device do portal criado no netbox", "usuario", user, "cadastro", id, "device", f.name, "netbox_id", nbID)
-	return withWarnings(fmt.Sprintf("device %s criado no NetBox (id %d) com o perfil %s", f.name, nbID, v.profile)+monitorWarning(v.monitored), err), nil
+	return withWarnings(fmt.Sprintf("device %s criado no NetBox (id %d) com as credenciais %s", f.name, nbID, credKinds(cp))+monitorWarning(v.monitored), err), nil
 }
 
 func int32Of(n int) (int32, error) {
@@ -362,7 +394,7 @@ func monitorWarning(monitored bool) string {
 	if monitored {
 		return ""
 	}
-	return "; sem monitorar: não vai ao LibreNMS nem ao Netdisco (para levar, ponha a tag monitorar no NetBox)"
+	return "; sem monitorar: não vai ao LibreNMS nem ao Netdisco (para levar, marque Monitorar no cadastro)"
 }
 
 // found é o device do IP no resultado do ciclo.
@@ -443,9 +475,9 @@ func netboxIDOf(nb *model.Intended, name string) int {
 	return 0
 }
 
-// Update muda o cadastro. Pendente: grava e roda o ciclo de novo. Já
-// criado: só perfil, platform e descrição, gravados direto no device do
-// NetBox; nome, site, role, IP e modelo seguem o NetBox e o observado (R5).
+// Update muda o cadastro e as credenciais. Pendente: grava e roda o ciclo
+// de novo. Já criado: todo campo do portal vai na hora ao device do NetBox,
+// com journal (ADR 0010, R5), e o provisionamento entra na fila.
 func (g *registry) Update(ctx context.Context, id int64, in portal.DeviceInput, user string) (string, error) {
 	g = g.live()
 	// Prazo da ação inteira, da validação à gravação; ela não é cancelada
@@ -459,10 +491,11 @@ func (g *registry) Update(ctx context.Context, id int64, in portal.DeviceInput, 
 	if row.RetiredAt.Valid {
 		return "", decisionErr(http.StatusConflict, "o cadastro #%d foi retirado por %s", id, deref(row.RetiredBy))
 	}
-	if row.NetboxID != nil {
-		return g.updateCreated(ctx, row, in, user)
-	}
 	v, err := g.validate(ctx, in)
+	if err != nil {
+		return "", err
+	}
+	cp, err := g.planDeviceCreds(ctx, id, in)
 	if err != nil {
 		return "", err
 	}
@@ -471,112 +504,191 @@ func (g *registry) Update(ctx context.Context, id int64, in portal.DeviceInput, 
 			return "", err
 		}
 	}
+	if row.NetboxID != nil {
+		return g.updateCreated(ctx, row, v, cp, user)
+	}
 	if err := g.notInNetBox(ctx, v); err != nil {
 		return "", err
 	}
 	if g.mode != model.Apply {
 		return fmt.Sprintf("dry-run (modes.approve_pending): o cadastro #%d (%s) seria alterado e o ciclo rodaria de novo; nada foi gravado", id, v.label()), nil
 	}
-	_, err = g.db.UpdatePortalDevice(ctx, store.UpdatePortalDeviceParams{MgmtIp: v.ip, Name: nonEmpty(v.name),
-		Platform: nonEmpty(v.platform), Model: nonEmpty(v.model), Site: nonEmpty(v.site), Role: nonEmpty(v.role),
-		CredentialProfile: v.profile, Description: nonEmpty(v.description), Monitored: v.monitored, UserName: user, ID: id})
-	switch {
-	case uniqueViolation(err):
-		return "", decisionErr(http.StatusConflict, "o IP %s já está em outro cadastro do portal", v.ip)
-	case errors.Is(err, pgx.ErrNoRows):
-		return "", decisionErr(http.StatusConflict, "o cadastro #%d foi retirado enquanto era alterado", id)
-	case err != nil:
-		return "", fmt.Errorf("alterar o cadastro #%d: %w", id, err)
-	}
-	g.log.InfoContext(ctx, "cadastro do portal alterado", "usuario", user, "cadastro", id, "ip", v.ip.String())
-	return g.materialize(ctx, id, v, user, "alterado")
-}
-
-// updateCreated grava perfil, platform e descrição no device já criado.
-func (g *registry) updateCreated(ctx context.Context, row store.PortalDevice, in portal.DeviceInput, user string) (string, error) {
-	fixed := deviceRow(row).DeviceInput
-	var locked []string
-	if ip, err := netip.ParseAddr(strings.TrimSpace(in.IP)); err != nil || ip.Unmap() != row.MgmtIp {
-		locked = append(locked, "IP")
-	}
-	for _, c := range []struct{ label, in, cur string }{
-		{"nome", in.Name, fixed.Name}, {"site", in.Site, fixed.Site}, {"role", in.Role, fixed.Role}, {"modelo", in.Model, fixed.Model},
-	} {
-		if strings.TrimSpace(c.in) != c.cur {
-			locked = append(locked, c.label)
-		}
-	}
-	if in.Monitored != fixed.Monitored {
-		locked = append(locked, "monitorar (a tag)")
-	}
-	if len(locked) > 0 {
-		return "", decisionErr(http.StatusConflict, "o device já foi criado no NetBox: %s não muda pelo portal (R5); altere no NetBox",
-			strings.Join(locked, ", "))
-	}
-	in.IP = row.MgmtIp.String()
-	in.Site, in.Role = "", "" // sem consulta ao NetBox: não mudam
-	v, err := g.validate(ctx, in)
-	if err != nil {
+	if err := g.updateRow(ctx, id, v, user); err != nil {
 		return "", err
 	}
-	v.site, v.role = fixed.Site, fixed.Role
+	if err := g.saveCreds(ctx, id, cp, user); err != nil {
+		return "", err
+	}
+	g.log.InfoContext(ctx, "cadastro do portal alterado", "usuario", user, "cadastro", id, "ip", v.ip.String())
+	return g.materialize(ctx, id, v, cp, user, "alterado")
+}
+
+// updateRow grava o formulário conferido no cadastro.
+func (g *registry) updateRow(ctx context.Context, id int64, v validated, user string) error {
+	_, err := g.db.UpdatePortalDevice(ctx, store.UpdatePortalDeviceParams{MgmtIp: v.ip, Name: nonEmpty(v.name),
+		Platform: nonEmpty(v.platform), Model: nonEmpty(v.model), Site: nonEmpty(v.site), Role: nonEmpty(v.role),
+		Description: nonEmpty(v.description), Monitored: v.monitored, UserName: user, ID: id})
+	switch {
+	case uniqueViolation(err):
+		return decisionErr(http.StatusConflict, "o IP %s já está em outro cadastro do portal", v.ip)
+	case errors.Is(err, pgx.ErrNoRows):
+		return decisionErr(http.StatusConflict, "o cadastro #%d foi retirado ou excluído enquanto era alterado", id)
+	case err != nil:
+		return fmt.Errorf("alterar o cadastro #%d: %w", id, err)
+	}
+	return nil
+}
+
+// updateCreated altera o device já criado: grava o cadastro e as
+// credenciais e leva os campos do portal ao device do NetBox na hora, com
+// origem portal e journal (ADR 0010, R5). A troca do IP de gerência só
+// chega ao primário no próximo ciclo, que tem os IPs do device.
+func (g *registry) updateCreated(ctx context.Context, row store.PortalDevice, v validated, cp credPlan, user string) (string, error) {
 	nbID := int(*row.NetboxID)
+	if g.lock != nil && g.mode == model.Apply {
+		release, err := g.lock(ctx)
+		if errors.Is(err, errCycleBusy) {
+			return "", decisionErr(http.StatusConflict, "outro ciclo de importação ou reconcile em andamento; tente de novo em instantes")
+		}
+		if err != nil {
+			return "", err
+		}
+		defer release()
+		// Com a trava, o cadastro é o que ficou depois do ciclo.
+		if row, err = g.row(ctx, row.ID); err != nil {
+			return "", err
+		}
+		if row.NetboxID == nil || int(*row.NetboxID) != nbID {
+			return "", decisionErr(http.StatusConflict, "o cadastro #%d mudou de device no NetBox enquanto era alterado; abra-o de novo", row.ID)
+		}
+	}
 	dev, err := g.device(ctx, nbID)
 	if err != nil {
 		return "", fmt.Errorf("ler o device %d do netbox: %w", nbID, err)
 	}
 	if dev == nil {
-		return "", decisionErr(http.StatusConflict, "o device %d não existe mais no NetBox; retire o cadastro #%d", nbID, row.ID)
+		return "", decisionErr(http.StatusConflict, "o device %d não está mais no NetBox; o próximo ciclo o recria pelo cadastro #%d", nbID, row.ID)
 	}
-	plan := model.Plan{Refs: map[string]int{}}
-	add := func(field, from, to string) {
-		plan.Changes = append(plan.Changes, model.Change{Kind: model.KindDevice, Op: model.OpUpdate, Key: dev.Name, ObjectID: nbID,
-			Field: field, From: from, To: to, Origin: model.OriginPortal, Reason: "alterado por " + user + " no portal"})
+	if err := g.notOtherDevice(ctx, v, row, nbID); err != nil {
+		return "", err
 	}
-	if v.profile != dev.CredentialProfile {
-		add(model.FieldCredentialProfile, dev.CredentialProfile, v.profile)
+	cat, err := g.catalog(ctx)
+	if err != nil {
+		return "", fmt.Errorf("cadastro base do netbox: %w", err)
 	}
-	if v.platform != "" && v.platform != dev.Platform {
-		cat, err := g.catalog(ctx)
-		if err != nil {
-			return "", fmt.Errorf("cadastro base do netbox: %w", err)
+	// O cadastro alterado decide o que muda no device, como no ciclo.
+	next := row
+	next.MgmtIp, next.Name, next.Platform, next.Model = v.ip, nonEmpty(v.name), nonEmpty(v.platform), nonEmpty(v.model)
+	next.Site, next.Role, next.Description, next.Monitored = nonEmpty(v.site), nonEmpty(v.role), nonEmpty(v.description), v.monitored
+	cur := *dev
+	cur.IDs.NetBox = nbID
+	res := &importer.Result{}
+	_, unresolved := enforceRegistry([]store.PortalDevice{next}, &model.Intended{Devices: []model.Device{cur}, Catalog: cat}, res)
+	var later []string
+	for _, u := range unresolved {
+		if u.Kind == pendingOwnedRef {
+			return "", decisionErr(http.StatusConflict, "%s", u.Detail)
 		}
-		i := slices.IndexFunc(cat.Platforms, func(it model.CatalogItem) bool { return it.Slug == v.platform })
-		if i < 0 {
-			return "", decisionErr(http.StatusBadRequest, "platform %q ainda não existe no NetBox", v.platform)
-		}
-		plan.Refs[model.RefKey(model.KindPlatform, v.platform)] = cat.Platforms[i].ID
-		add(model.FieldPlatform, dev.Platform, v.platform)
+		later = append(later, "IP de gerência")
 	}
-	if v.description != fixed.Description {
-		add(model.FieldDescription, fixed.Description, v.description)
+	plan := res.Plan
+	fields := make([]string, 0, len(plan.Changes))
+	for i := range plan.Changes {
+		plan.Changes[i].Reason = "alterado por " + user + " no portal"
+		fields = append(fields, plan.Changes[i].Field)
 	}
-	if len(plan.Changes) == 0 {
+	what := slices.Concat(fields, later)
+	if !cp.empty() {
+		what = append(what, "credenciais ("+credKinds(cp)+")")
+	}
+	if len(what) == 0 && sameRow(row, next) {
 		return fmt.Sprintf("nada mudou no device %s", dev.Name), nil
 	}
-	fields := make([]string, 0, len(plan.Changes))
-	for _, c := range plan.Changes {
-		fields = append(fields, c.Field)
-	}
 	if g.mode != model.Apply {
-		return fmt.Sprintf("dry-run (modes.approve_pending): o device %s teria %s alterados; nada foi gravado", dev.Name, strings.Join(fields, ", ")), nil
+		return fmt.Sprintf("dry-run (modes.approve_pending): o device %s teria %s alterados; nada foi gravado", dev.Name, orDash(strings.Join(what, ", "))), nil
 	}
-	if _, err := g.apply(ctx, plan, g.mode); err != nil {
-		return "", fmt.Errorf("alterar o device %s no netbox: %w", dev.Name, err)
+	if err := g.updateRow(ctx, row.ID, v, user); err != nil {
+		return "", err
 	}
-	if _, err := g.db.UpdatePortalDevice(ctx, store.UpdatePortalDeviceParams{MgmtIp: row.MgmtIp, Name: row.Name,
-		Platform: nonEmpty(v.platform), Model: row.Model, Site: row.Site, Role: row.Role,
-		CredentialProfile: v.profile, Description: nonEmpty(v.description), Monitored: row.Monitored, UserName: user, ID: row.ID}); err != nil {
-		g.log.WarnContext(ctx, "registrar a alteração no cadastro", "cadastro", row.ID, "erro", err.Error())
+	if err := g.saveCreds(ctx, row.ID, cp, user); err != nil {
+		return "", err
 	}
-	msg := fmt.Sprintf("Alterado por %s no Palantir (cadastro #%d do portal): %s.", user, row.ID, strings.Join(fields, ", "))
-	out := fmt.Sprintf("device %s alterado no NetBox: %s", dev.Name, strings.Join(fields, ", "))
-	if jerr := g.journal(ctx, nbID, msg, g.mode); jerr != nil {
-		g.log.WarnContext(ctx, "journal da alteração no netbox", "device", dev.Name, "erro", jerr.Error())
-		out += "; o registro no journal falhou (veja o log)"
+	out := fmt.Sprintf("cadastro #%d alterado", row.ID)
+	if len(plan.Changes) > 0 {
+		if _, err := g.apply(ctx, plan, g.mode); err != nil {
+			g.log.WarnContext(ctx, "alterar o device do portal no netbox", "device", dev.Name, "erro", err.Error())
+			return withWarnings(fmt.Sprintf("cadastro #%d alterado, mas o NetBox recusou a mudança no device %s; o próximo ciclo tenta de novo", row.ID, dev.Name), err), nil
+		}
+		out = fmt.Sprintf("device %s alterado no NetBox: %s", dev.Name, strings.Join(fields, ", "))
+		msg := fmt.Sprintf("Alterado por %s no Palantir (cadastro #%d do portal): %s.", user, row.ID, strings.Join(fields, ", "))
+		if jerr := g.journal(ctx, nbID, msg, g.mode); jerr != nil {
+			g.log.WarnContext(ctx, "journal da alteração no netbox", "device", dev.Name, "erro", jerr.Error())
+			out += "; o registro no journal falhou (veja o log)"
+		}
 	}
-	g.log.InfoContext(ctx, "device do portal alterado", "usuario", user, "cadastro", row.ID, "device", dev.Name, "campos", strings.Join(fields, ","))
-	return out, nil
+	if !cp.empty() {
+		out += "; credenciais gravadas (" + credKinds(cp) + ")"
+	}
+	if len(later) > 0 {
+		out += fmt.Sprintf("; o IP de gerência %s vira o primário no próximo ciclo, quando o device tiver esse IP no NetBox", v.ip)
+	}
+	if g.enqueue != nil && v.monitored {
+		if _, err := g.enqueue(ctx, nbID); err != nil {
+			g.log.WarnContext(ctx, "pôr o provisionamento na fila", "device", dev.Name, "erro", err.Error())
+			out += "; o provisionamento fica para o próximo reconcile"
+		} else {
+			out += "; LibreNMS e Netdisco atualizados em instantes"
+		}
+	}
+	g.log.InfoContext(ctx, "device do portal alterado", "usuario", user, "cadastro", row.ID, "device", dev.Name, "campos", strings.Join(what, ","))
+	return out + monitorWarning(v.monitored), nil
+}
+
+// notOtherDevice: 409 se o IP ou o nome novos já são de outro device do
+// NetBox (R3).
+func (g *registry) notOtherDevice(ctx context.Context, v validated, row store.PortalDevice, self int) error {
+	other := func(ids []int) int {
+		for _, id := range ids {
+			if id != self {
+				return id
+			}
+		}
+		return 0
+	}
+	if v.ip != row.MgmtIp {
+		ids, err := g.existing(ctx, v.ip)
+		if err != nil {
+			return fmt.Errorf("procurar o IP %s no netbox: %w", v.ip, err)
+		}
+		if id := other(ids); id != 0 {
+			return decisionErr(http.StatusConflict, "o IP %s já está no device %d do NetBox", v.ip, id)
+		}
+	}
+	if v.name != "" && v.name != str(row.Name) {
+		ids, err := g.named(ctx, v.name)
+		if err != nil {
+			return fmt.Errorf("procurar o nome %s no netbox: %w", v.name, err)
+		}
+		if id := other(ids); id != 0 {
+			return decisionErr(http.StatusConflict, "o nome %s já é do device %d do NetBox; escolha outro nome", v.name, id)
+		}
+	}
+	return nil
+}
+
+// sameRow: o formulário não muda nenhum campo do cadastro.
+func sameRow(a, b store.PortalDevice) bool {
+	return a.MgmtIp == b.MgmtIp && str(a.Name) == str(b.Name) && str(a.Platform) == str(b.Platform) && str(a.Model) == str(b.Model) &&
+		str(a.Site) == str(b.Site) && str(a.Role) == str(b.Role) && str(a.Description) == str(b.Description) && a.Monitored == b.Monitored
+}
+
+// credKinds lista os tipos de credencial que o plano grava.
+func credKinds(cp credPlan) string {
+	k := cp.kinds()
+	if len(k) == 0 {
+		return "nenhuma"
+	}
+	return strings.Join(k, ", ")
 }
 
 // Retire encerra o cadastro. Device já criado passa a decommissioning no
@@ -642,12 +754,28 @@ func (g *registry) Retire(ctx context.Context, id int64, user string) (string, e
 	return out, nil
 }
 
+// Delete exclui o device pelo portal, em cascata com o LibreNMS, o
+// Netdisco e o NetBox (R4, ADR 0010). confirm é o nome do device digitado
+// pelo operador.
+func (g *registry) Delete(ctx context.Context, id int64, confirm, user string) (string, error) {
+	if g.cascade == nil {
+		return "", decisionErr(http.StatusServiceUnavailable, "exclusão indisponível: o serviço subiu sem o provisionamento")
+	}
+	// A cascata não é cancelada se o navegador fechar no meio.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), approvalTimeout)
+	defer cancel()
+	row, err := g.row(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	return g.cascade.Delete(ctx, row, deviceLabel(row), confirm, user)
+}
+
 // newRegistry monta o cadastro de devices do serve.
 func newRegistry(cfg *config.Config, db registryStore, nb *netbox.Store,
 	run func(ctx context.Context, ip string, extra []portalsrc.Device, mode model.Mode) (*cycleResult, error), log *slog.Logger) *registry {
 	return &registry{
 		db: db, mode: cfg.Modes.ApprovePending, log: log.With("component", "cadastro-portal"),
-		profiles: slices.Sorted(maps.Keys(cfg.Secrets.CredentialProfiles)),
 		catalog:  nb.Catalog,
 		existing: nb.DevicesWithIP,
 		named:    nb.DevicesNamed,

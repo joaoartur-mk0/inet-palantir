@@ -59,6 +59,8 @@ Para checagem de saúde autenticada no `/readyz` (0.2): `GET /api/v1/statistics`
 | Uso | Rota | Corpo |
 | --- | --- | --- |
 | Saber se o device é conhecido (`Known`) | `GET /api/v1/object/device/{ip}` | — (404 = não conhece) |
+| Achar o device por um alias (`Canonical`, ADR 0010) | `GET /api/v1/object/device/{ip}`; com 404, `GET /api/v1/search/device` | `ip` (o device com o IP numa interface), `fields=ip,name`. Um device: o IP canônico dele; nenhum: não conhece; mais de um: erro, o Palantir não escolhe |
+| Conferir as portas do device descoberto (`PortCount`) | `GET /api/v1/object/device/{ip}/ports` | — (lista vazia: device sem portas) |
 | Pedir descoberta de um device (`EnsureDiscovered`) | `POST /api/v1/queue/jobs` | `[{"action": "discover", "device": "<ip>"}]` |
 | Remover após a carência (`Remove`, R8) | `POST /api/v1/queue/jobs` | `[{"action": "delete", "device": "<ip>"}]` |
 | Acompanhar o job (`post_provision_check` e a conferência da remoção) | `GET /api/v1/queue/jobs` | filtros `device`, `action` (`discover`, `delete`), `limit`. O contrato não diz a ordem da lista: para saber se há um `delete` pendente, o Palantir filtra por `status` (`queued`, `running`); para o status do último `discover`, lê até 50 e usa o de maior `job` |

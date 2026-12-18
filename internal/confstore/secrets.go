@@ -136,9 +136,9 @@ func (s Secrets) put(ctx context.Context, q *store.Queries, name string, value [
 	return nil
 }
 
-// Rotate decifra todos os segredos com a chave atual e os cifra com next,
-// numa transação: ou todos passam para a chave nova, ou nenhum. Devolve
-// quantos foram recifrados.
+// Rotate decifra todos os segredos e as credenciais dos devices com a
+// chave atual e os cifra com next, numa transação: ou todos passam para a
+// chave nova, ou nenhum. Devolve quantos foram recifrados.
 func (s Secrets) Rotate(ctx context.Context, next *secretbox.Key, user string) (int, error) {
 	var n int
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
@@ -156,7 +156,14 @@ func (s Secrets) Rotate(ctx context.Context, next *secretbox.Key, user string) (
 				return err
 			}
 		}
-		n = len(cur)
+		if err := q.LockDeviceCredentials(ctx); err != nil {
+			return fmt.Errorf("travar credenciais: %w", err)
+		}
+		creds, err := rotateDeviceCredentials(ctx, q, s.Key, next, user)
+		if err != nil {
+			return err
+		}
+		n = len(cur) + creds
 		return nil
 	})
 	return n, err

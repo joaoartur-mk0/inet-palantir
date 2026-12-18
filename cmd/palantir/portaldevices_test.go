@@ -14,6 +14,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/joaoartur-mk0/inet-palantir/internal/config"
+	"github.com/joaoartur-mk0/inet-palantir/internal/confstore"
 	"github.com/joaoartur-mk0/inet-palantir/internal/importer"
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
 	"github.com/joaoartur-mk0/inet-palantir/internal/portal"
@@ -50,7 +52,7 @@ func (f *fakeRegistryDB) GetPortalDevice(_ context.Context, id int64) (store.Por
 func (f *fakeRegistryDB) CreatePortalDevice(_ context.Context, a store.CreatePortalDeviceParams) (store.PortalDevice, error) {
 	f.nextID++
 	r := store.PortalDevice{ID: f.nextID, MgmtIp: a.MgmtIp, Name: a.Name, Platform: a.Platform, Model: a.Model, Site: a.Site,
-		Role: a.Role, CredentialProfile: a.CredentialProfile, Description: a.Description, Monitored: a.Monitored, CreatedBy: a.UserName, UpdatedBy: a.UserName}
+		Role: a.Role, Description: a.Description, Monitored: a.Monitored, CreatedBy: a.UserName, UpdatedBy: a.UserName}
 	f.rows = append(f.rows, r)
 	return r, nil
 }
@@ -61,7 +63,10 @@ func (f *fakeRegistryDB) UpdatePortalDevice(_ context.Context, a store.UpdatePor
 		return store.PortalDevice{}, pgx.ErrNoRows
 	}
 	r.MgmtIp, r.Name, r.Platform, r.Model, r.Site, r.Role = a.MgmtIp, a.Name, a.Platform, a.Model, a.Site, a.Role
-	r.CredentialProfile, r.Description, r.UpdatedBy, r.Monitored = a.CredentialProfile, a.Description, a.UserName, a.Monitored
+	r.Description, r.UpdatedBy, r.Monitored = a.Description, a.UserName, a.Monitored
+	if r.NetboxID != nil && !r.OwnedAt.Valid {
+		r.OwnedAt = pgtype.Timestamptz{Valid: true}
+	}
 	return *r, nil
 }
 
@@ -81,9 +86,53 @@ func (f *fakeRegistryDB) RetirePortalDevice(_ context.Context, a store.RetirePor
 	return *r, nil
 }
 
+// fakeCreds guarda as credenciais por device em memória; nunca devolve
+// segredo ao portal, como o confstore.
+type fakeCreds struct {
+	kinds map[int64]map[string]string // id → tipo → usuário
+	saved []config.CredentialProfile
+}
+
+func (f *fakeCreds) Save(_ context.Context, id int64, p config.CredentialProfile, _ string) error {
+	if f.kinds[id] == nil {
+		f.kinds[id] = map[string]string{}
+	}
+	if p.SNMP != nil {
+		f.kinds[id][confstore.CredSNMP] = ""
+	}
+	if p.SSH != nil {
+		f.kinds[id][confstore.CredSSH] = p.SSH.User
+	}
+	if p.Telnet != nil {
+		f.kinds[id][confstore.CredTelnet] = p.Telnet.User
+	}
+	if p.RouterOS != nil {
+		f.kinds[id][confstore.CredRouterOS] = p.RouterOS.User
+	}
+	f.saved = append(f.saved, p)
+	return nil
+}
+
+func (f *fakeCreds) Remove(_ context.Context, id int64, kind, _ string) error {
+	delete(f.kinds[id], kind)
+	return nil
+}
+
+func (f *fakeCreds) Summary(_ context.Context, id int64) ([]confstore.CredentialSummary, error) {
+	var out []confstore.CredentialSummary
+	for _, k := range confstore.CredentialKinds {
+		if u, ok := f.kinds[id][k]; ok {
+			out = append(out, confstore.CredentialSummary{Kind: k, Username: u})
+		}
+	}
+	return out, nil
+}
+
 type registryEnv struct {
 	g        *registry
 	db       *fakeRegistryDB
+	creds    *fakeCreds
+	enqueued []int
 	cycles   [][]portalsrc.Device // extra de cada ciclo
 	applied  []model.Plan
 	journals []string
@@ -97,15 +146,21 @@ type registryEnv struct {
 
 func newRegistryEnv(t *testing.T, mode model.Mode) *registryEnv {
 	t.Helper()
-	e := &registryEnv{db: &fakeRegistryDB{}, nbIPs: map[netip.Addr]int{}, nbDevs: map[int]*model.Device{}, nbNames: map[string]int{}, created: true, logs: &bytes.Buffer{}}
+	e := &registryEnv{db: &fakeRegistryDB{}, creds: &fakeCreds{kinds: map[int64]map[string]string{}}, nbIPs: map[netip.Addr]int{}, nbDevs: map[int]*model.Device{}, nbNames: map[string]int{}, created: true, logs: &bytes.Buffer{}}
 	e.g = &registry{
 		db: e.db, mode: mode, log: slog.New(slog.NewJSONHandler(e.logs, nil)),
-		profiles: []string{"padrao-huawei", "padrao-mikrotik"},
+		creds: e.creds,
+		enqueue: func(_ context.Context, id int) (bool, error) {
+			e.enqueued = append(e.enqueued, id)
+			return true, nil
+		},
 		catalog: func(context.Context) (model.Catalog, error) {
 			return model.Catalog{
-				Sites:     []model.CatalogItem{{Slug: "pop-centro", Name: "POP-CENTRO"}},
-				Roles:     []model.CatalogItem{{Slug: "switch", Name: "Switch"}},
-				Platforms: []model.CatalogItem{{ID: 3, Slug: "huawei-vrp"}, {ID: 4, Slug: "routeros-v7"}},
+				Sites:       []model.CatalogItem{{ID: 1, Slug: "pop-centro", Name: "POP-CENTRO"}, {ID: 2, Slug: "pop-norte", Name: "POP-NORTE"}},
+				Roles:       []model.CatalogItem{{ID: 5, Slug: "switch", Name: "Switch"}, {ID: 6, Slug: "router", Name: "Router"}},
+				Platforms:   []model.CatalogItem{{ID: 3, Slug: "huawei-vrp"}, {ID: 4, Slug: "routeros-v7"}},
+				DeviceTypes: []model.CatalogItem{{ID: 8, Slug: "s5735", Name: "S5735"}},
+				Tags:        []model.CatalogItem{{ID: 9, Slug: model.TagMonitor}},
 			}, nil
 		},
 		existing: func(_ context.Context, ip netip.Addr) ([]int, error) {
@@ -202,7 +257,13 @@ func statusOf(t *testing.T, err error) int {
 	return de.Status
 }
 
-var novoSW = portal.DeviceInput{IP: "192.0.2.77", Profile: "padrao-huawei", Platform: "huawei-vrp", Site: "pop-centro", Role: "switch", Monitored: true}
+// snmpBlock é a credencial SNMP do formulário (valor de teste, R10).
+func snmpBlock() *portal.BlockInput {
+	return &portal.BlockInput{Option: "v2c", Secret: "comunidade-de-teste"}
+}
+
+var novoSW = portal.DeviceInput{IP: "192.0.2.77", Platform: "huawei-vrp", Site: "pop-centro", Role: "switch", Monitored: true,
+	Creds: portal.Credentials{SNMP: snmpBlock()}}
 
 func TestR2_CadastroPeloPortalEmDryRunNaoGrava(t *testing.T) {
 	e := newRegistryEnv(t, model.DryRun)
@@ -214,17 +275,22 @@ func TestR2_CadastroPeloPortalEmDryRunNaoGrava(t *testing.T) {
 	assert.Empty(t, e.db.rows, "dry-run não grava o cadastro no banco")
 	require.Len(t, e.cycles, 1)
 	require.Len(t, e.cycles[0], 1, "o ciclo recebe o cadastro em memória")
-	assert.Equal(t, "padrao-huawei", e.cycles[0][0].Profile)
+	assert.Contains(t, msg, "credenciais snmp")
+	assert.Empty(t, e.creds.saved, "dry-run não grava credencial")
 	assert.Empty(t, e.journals)
 
 	// Alterar e retirar em dry-run também não gravam nada.
-	e.db.rows = []store.PortalDevice{{ID: 1, MgmtIp: netip.MustParseAddr("192.0.2.78"), Platform: new("huawei-vrp"), CredentialProfile: "padrao-huawei",
+	e.db.rows = []store.PortalDevice{{ID: 1, MgmtIp: netip.MustParseAddr("192.0.2.78"), Platform: new("huawei-vrp"),
 		NetboxID: new(int32(9)), Monitored: true}}
-	e.nbDevs[9] = &model.Device{Name: "SW-X", Status: "active", Platform: "huawei-vrp", CredentialProfile: "padrao-huawei"}
-	msg, err = e.g.Update(t.Context(), 1, portal.DeviceInput{IP: "192.0.2.78", Platform: "huawei-vrp", Profile: "padrao-mikrotik", Monitored: true}, "chefe")
+	e.nbDevs[9] = &model.Device{Name: "SW-X", Status: "active", Platform: "huawei-vrp", Tags: []string{model.TagMonitor}}
+	msg, err = e.g.Update(t.Context(), 1, portal.DeviceInput{IP: "192.0.2.78", Name: "SW-Y", Platform: "huawei-vrp", Monitored: true,
+		Creds: portal.Credentials{SNMP: snmpBlock()}}, "chefe")
 	require.NoError(t, err)
-	assert.Contains(t, msg, "credential_profile")
-	assert.Equal(t, "padrao-huawei", e.db.rows[0].CredentialProfile)
+	assert.Contains(t, msg, "dry-run")
+	assert.Contains(t, msg, model.FieldName)
+	assert.Empty(t, str(e.db.rows[0].Name))
+	assert.Empty(t, e.creds.saved)
+	assert.Empty(t, e.enqueued)
 	msg, err = e.g.Retire(t.Context(), 1, "chefe")
 	require.NoError(t, err)
 	assert.Contains(t, msg, "decommissioning")
@@ -247,6 +313,61 @@ func TestCadastroEmApplyCriaERegistraOID(t *testing.T) {
 	row, err := e.g.Get(t.Context(), 1)
 	require.NoError(t, err)
 	assert.Equal(t, portal.DeviceStateCreated, row.State)
+	require.NotNil(t, row.Stored.SNMP, "a página mostra a credencial guardada")
+	require.Len(t, e.creds.saved, 1)
+	assert.Equal(t, "v2c", e.creds.saved[0].SNMP.Version)
+}
+
+func TestR7_MonitorarExigeCredencialSNMP(t *testing.T) {
+	e := newRegistryEnv(t, model.Apply)
+	in := novoSW
+	in.Creds = portal.Credentials{}
+	_, err := e.g.Create(t.Context(), in, "chefe")
+	assert.Equal(t, http.StatusBadRequest, statusOf(t, err))
+	assert.Contains(t, err.Error(), "R7")
+	assert.Empty(t, e.db.rows)
+
+	// Sem Monitorar, credencial é opcional.
+	in.Monitored = false
+	_, err = e.g.Create(t.Context(), in, "chefe")
+	require.NoError(t, err)
+	assert.Empty(t, e.creds.saved)
+}
+
+func TestR10_CredencialSemSegredoNaoVolta(t *testing.T) {
+	e := newRegistryEnv(t, model.Apply)
+	for name, cr := range map[string]portal.Credentials{
+		"snmp sem comunidade": {SNMP: &portal.BlockInput{Option: "v2c"}},
+		"snmp v3":             {SNMP: &portal.BlockInput{Option: "v3", Secret: "x"}},
+		"ssh sem usuário":     {SNMP: snmpBlock(), SSH: &portal.BlockInput{Secret: "x"}},
+		"ssh sem senha":       {SNMP: snmpBlock(), SSH: &portal.BlockInput{User: "leitura"}},
+		"routeros transporte": {SNMP: snmpBlock(), RouterOS: &portal.BlockInput{User: "leitura", Option: "telnet", Secret: "x"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			in := novoSW
+			in.Creds = cr
+			_, err := e.g.Create(t.Context(), in, "chefe")
+			assert.Equal(t, http.StatusBadRequest, statusOf(t, err))
+			assert.NotContains(t, err.Error(), "comunidade-de-teste")
+		})
+	}
+	assert.Empty(t, e.db.rows)
+	assert.Empty(t, e.creds.saved)
+}
+
+func TestEdicaoMantemSegredoETiraTipoDesmarcado(t *testing.T) {
+	e := newRegistryEnv(t, model.Apply)
+	createdRow(e)
+	e.creds.kinds[1] = map[string]string{confstore.CredSNMP: "", confstore.CredSSH: "leitura"}
+	in := portal.DeviceInput{IP: "192.0.2.77", Site: "pop-centro", Role: "switch", Platform: "huawei-vrp", Monitored: true,
+		Creds: portal.Credentials{SNMP: &portal.BlockInput{Option: "v2c"}}} // comunidade em branco: mantém
+	msg, err := e.g.Update(t.Context(), 1, in, "chefe")
+	require.NoError(t, err)
+	assert.Contains(t, msg, "credenciais gravadas (snmp)")
+	assert.Equal(t, map[string]string{confstore.CredSNMP: ""}, e.creds.kinds[1], "o SSH desmarcado sai do device")
+	require.Len(t, e.creds.saved, 1)
+	assert.True(t, e.creds.saved[0].SNMP.Community.IsZero(), "segredo em branco: o Save mantém o guardado")
+	assert.Equal(t, []int{77}, e.enqueued, "a credencial nova vai ao LibreNMS")
 }
 
 func TestR7_CadastroExigePlatform(t *testing.T) {
@@ -311,14 +432,12 @@ func TestR3_CadastroRepetidoNaoDuplica(t *testing.T) {
 func TestCadastroValidaFormulario(t *testing.T) {
 	e := newRegistryEnv(t, model.Apply)
 	for name, in := range map[string]portal.DeviceInput{
-		"sem IP":             {Profile: "padrao-huawei"},
-		"IP inválido":        {IP: "10.0.0.300", Profile: "padrao-huawei"},
-		"loopback":           {IP: "127.0.0.1", Profile: "padrao-huawei"},
-		"sem perfil":         {IP: "192.0.2.1"},
-		"perfil inexistente": {IP: "192.0.2.1", Profile: "nao-existe"},
-		"platform estranha":  {IP: "192.0.2.1", Profile: "padrao-huawei", Platform: "windows"},
-		"site inexistente":   {IP: "192.0.2.1", Profile: "padrao-huawei", Site: "lua"},
-		"role inexistente":   {IP: "192.0.2.1", Profile: "padrao-huawei", Role: "nave"},
+		"sem IP":            {Platform: "huawei-vrp"},
+		"IP inválido":       {IP: "10.0.0.300", Platform: "huawei-vrp"},
+		"loopback":          {IP: "127.0.0.1", Platform: "huawei-vrp"},
+		"platform estranha": {IP: "192.0.2.1", Platform: "windows"},
+		"site inexistente":  {IP: "192.0.2.1", Platform: "huawei-vrp", Site: "lua"},
+		"role inexistente":  {IP: "192.0.2.1", Platform: "huawei-vrp", Role: "nave"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := e.g.Create(t.Context(), in, "chefe")
@@ -331,58 +450,89 @@ func TestCadastroValidaFormulario(t *testing.T) {
 
 func createdRow(e *registryEnv) {
 	e.db.rows = []store.PortalDevice{{ID: 1, MgmtIp: netip.MustParseAddr("192.0.2.77"), Site: new("pop-centro"), Role: new("switch"),
-		Platform: new("huawei-vrp"), CredentialProfile: "padrao-huawei", NetboxID: new(int32(77)), CreatedBy: "chefe"}}
+		Platform: new("huawei-vrp"), NetboxID: new(int32(77)), CreatedBy: "chefe", Monitored: true}}
 	e.db.nextID = 1
-	e.nbDevs[77] = &model.Device{Name: "SW-CENTRO-07", Status: "active", Platform: "huawei-vrp", CredentialProfile: "padrao-huawei",
-		Tags: []string{"monitorar"}}
+	e.nbDevs[77] = &model.Device{Name: "SW-CENTRO-07", Status: "active", Platform: "huawei-vrp", Site: "POP-CENTRO", Role: "Switch",
+		MgmtIP: netip.MustParseAddr("192.0.2.77"), Tags: []string{model.TagMonitor}, IDs: model.ExternalIDs{NetBox: 77}}
+	e.creds.kinds[1] = map[string]string{confstore.CredSNMP: ""}
 }
 
-func TestR5_EdicaoNaoMudaNomeSiteRoleNemTags(t *testing.T) {
+// TestR5_EdicaoPeloPortalVaiAoNetBox: num device já criado, todo campo do
+// portal muda pelo cadastro e vai na hora ao NetBox, com origem portal e
+// journal (ADR 0010).
+func TestR5_EdicaoPeloPortalVaiAoNetBox(t *testing.T) {
 	e := newRegistryEnv(t, model.Apply)
 	createdRow(e)
-	base := portal.DeviceInput{IP: "192.0.2.77", Site: "pop-centro", Role: "switch", Platform: "huawei-vrp", Profile: "padrao-huawei"}
-	for name, mut := range map[string]func(*portal.DeviceInput){
-		"nome":          func(in *portal.DeviceInput) { in.Name = "SW-NOVO" },
-		"site":          func(in *portal.DeviceInput) { in.Site = "" },
-		"role":          func(in *portal.DeviceInput) { in.Role = "router" },
-		"ip":            func(in *portal.DeviceInput) { in.IP = "192.0.2.99" },
-		"modelo":        func(in *portal.DeviceInput) { in.Model = "S5735" },
-		"tag monitorar": func(in *portal.DeviceInput) { in.Monitored = true },
-	} {
-		t.Run(name, func(t *testing.T) {
-			in := base
-			mut(&in)
-			_, err := e.g.Update(t.Context(), 1, in, "chefe")
-			assert.Equal(t, http.StatusConflict, statusOf(t, err))
-		})
-	}
-	assert.Empty(t, e.applied)
-
-	in := base
-	in.Profile, in.Platform, in.Description = "padrao-mikrotik", "routeros-v7", "rack 2"
+	in := portal.DeviceInput{IP: "192.0.2.77", Name: "SW-NORTE-01", Site: "pop-norte", Role: "router", Platform: "routeros-v7",
+		Model: "S5735", Description: "rack 2", Monitored: false}
 	msg, err := e.g.Update(t.Context(), 1, in, "chefe")
 	require.NoError(t, err)
-	assert.Contains(t, msg, "SW-CENTRO-07")
+	assert.Contains(t, msg, "SW-CENTRO-07 alterado no NetBox")
 	require.Len(t, e.applied, 1)
 	fields := map[string]string{}
 	for _, c := range e.applied[0].Changes {
 		assert.Equal(t, model.OpUpdate, c.Op)
 		assert.Equal(t, 77, c.ObjectID)
-		assert.False(t, model.IsProtected(c.Field), "campo protegido %s (R5)", c.Field)
+		assert.Equal(t, model.OriginPortal, c.Origin, "o writer só aceita campo protegido com origem portal")
+		assert.Contains(t, c.Reason, "chefe")
 		fields[c.Field] = c.To
 	}
-	assert.Equal(t, map[string]string{model.FieldCredentialProfile: "padrao-mikrotik", model.FieldPlatform: "routeros-v7",
-		model.FieldDescription: "rack 2"}, fields)
+	assert.Equal(t, map[string]string{model.FieldName: "SW-NORTE-01", model.FieldSite: "pop-norte", model.FieldRole: "router",
+		model.FieldPlatform: "routeros-v7", model.FieldDeviceType: "s5735", model.FieldDescription: "rack 2", model.FieldTags: ""}, fields)
 	assert.Equal(t, 4, e.applied[0].Refs[model.RefKey(model.KindPlatform, "routeros-v7")])
-	assert.Equal(t, "padrao-mikrotik", e.db.rows[0].CredentialProfile)
+	assert.Equal(t, 2, e.applied[0].Refs[model.RefKey(model.FieldSite, "pop-norte")])
+	assert.Equal(t, "SW-NORTE-01", str(e.db.rows[0].Name))
+	assert.True(t, e.db.rows[0].OwnedAt.Valid, "o baseline do ciclo não desfaz a edição")
 	require.Len(t, e.journals, 1)
+	assert.Contains(t, e.journals[0], "chefe")
+	assert.Empty(t, e.enqueued, "sem monitorar, não vai às ferramentas")
+	assert.Contains(t, msg, "sem monitorar")
 
 	// Sem mudança: nada é gravado.
-	e.nbDevs[77].CredentialProfile, e.nbDevs[77].Platform = "padrao-mikrotik", "routeros-v7"
+	e.nbDevs[77] = &model.Device{Name: "SW-NORTE-01", Status: "active", Platform: "routeros-v7", Site: "POP-NORTE", Role: "Router",
+		Model: "S5735", Description: "rack 2", MgmtIP: netip.MustParseAddr("192.0.2.77"), IDs: model.ExternalIDs{NetBox: 77}}
+	e.creds.kinds[1] = nil
 	msg, err = e.g.Update(t.Context(), 1, in, "chefe")
 	require.NoError(t, err)
 	assert.Contains(t, msg, "nada mudou")
 	assert.Len(t, e.applied, 1)
+}
+
+func TestEdicaoDoIPFicaParaOCiclo(t *testing.T) {
+	e := newRegistryEnv(t, model.Apply)
+	createdRow(e)
+	in := portal.DeviceInput{IP: "192.0.2.99", Site: "pop-centro", Role: "switch", Platform: "huawei-vrp", Monitored: true,
+		Creds: portal.Credentials{SNMP: &portal.BlockInput{Option: "v2c"}}}
+	msg, err := e.g.Update(t.Context(), 1, in, "chefe")
+	require.NoError(t, err)
+	assert.Contains(t, msg, "próximo ciclo")
+	assert.Equal(t, netip.MustParseAddr("192.0.2.99"), e.db.rows[0].MgmtIp)
+	assert.Empty(t, e.applied, "o primário muda no ciclo, que tem os IPs do device")
+	assert.Equal(t, []int{77}, e.enqueued)
+
+	// IP ou nome de outro device do NetBox: recusado (R3).
+	e.nbIPs[netip.MustParseAddr("192.0.2.100")] = 12
+	in.IP = "192.0.2.100"
+	_, err = e.g.Update(t.Context(), 1, in, "chefe")
+	assert.Equal(t, http.StatusConflict, statusOf(t, err))
+	in.IP = "192.0.2.99"
+	e.nbNames["SW-OUTRO"] = 13
+	in.Name = "SW-OUTRO"
+	_, err = e.g.Update(t.Context(), 1, in, "chefe")
+	assert.Equal(t, http.StatusConflict, statusOf(t, err))
+	assert.Empty(t, e.applied)
+}
+
+func TestEdicaoComValorForaDoNetBoxRecusada(t *testing.T) {
+	e := newRegistryEnv(t, model.Apply)
+	createdRow(e)
+	in := portal.DeviceInput{IP: "192.0.2.77", Site: "pop-centro", Role: "switch", Platform: "huawei-vrp", Model: "modelo-que-nao-existe",
+		Monitored: true, Creds: portal.Credentials{SNMP: &portal.BlockInput{Option: "v2c"}}}
+	_, err := e.g.Update(t.Context(), 1, in, "chefe")
+	assert.Equal(t, http.StatusConflict, statusOf(t, err))
+	assert.Contains(t, err.Error(), "modelo-que-nao-existe")
+	assert.Empty(t, e.applied)
+	assert.Empty(t, str(e.db.rows[0].Model), "nada foi gravado")
 }
 
 func TestR4_RetirarDeviceNaoApaga(t *testing.T) {
@@ -464,7 +614,6 @@ func TestEscolhasDoCadastro(t *testing.T) {
 	e := newRegistryEnv(t, model.Apply)
 	ch, err := e.g.Choices(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []string{"padrao-huawei", "padrao-mikrotik"}, ch.Profiles)
 	assert.Contains(t, ch.Platforms, "huawei-vrp")
 	assert.Equal(t, "pop-centro", ch.Sites[0].Slug)
 }
@@ -494,4 +643,32 @@ func TestCadastroVinculadoADeviceExistente(t *testing.T) {
 	require.NotNil(t, e.db.rows[0].NetboxID)
 	assert.EqualValues(t, 31, *e.db.rows[0].NetboxID)
 	assert.False(t, e.db.rows[0].RetiredAt.Valid, "o cadastro fica, ligado ao device")
+}
+
+// TestR5_EdicaoEsperaOCiclo: a edição de um device já criado segura a
+// trava dos ciclos; com outro ciclo rodando, nada é gravado (um ciclo que
+// leu o cadastro antes desfaria a edição).
+func TestR5_EdicaoEsperaOCiclo(t *testing.T) {
+	e := newRegistryEnv(t, model.Apply)
+	createdRow(e)
+	in := portal.DeviceInput{IP: "192.0.2.77", Name: "SW-NORTE-01", Site: "pop-centro", Role: "switch", Platform: "huawei-vrp"}
+
+	e.g.lock = func(context.Context) (func(), error) { return nil, errCycleBusy }
+	_, err := e.g.Update(t.Context(), 1, in, "chefe")
+	var de *portal.DecisionError
+	require.ErrorAs(t, err, &de)
+	assert.Equal(t, http.StatusConflict, de.Status)
+	assert.Empty(t, e.applied)
+	assert.NotEqual(t, "SW-NORTE-01", str(e.db.rows[0].Name), "nada é gravado com o ciclo rodando")
+
+	held, released := 0, 0
+	e.g.lock = func(context.Context) (func(), error) {
+		held++
+		return func() { released++ }, nil
+	}
+	_, err = e.g.Update(t.Context(), 1, in, "chefe")
+	require.NoError(t, err)
+	assert.Equal(t, 1, held)
+	assert.Equal(t, 1, released)
+	require.Len(t, e.applied, 1)
 }

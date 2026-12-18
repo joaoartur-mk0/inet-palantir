@@ -22,7 +22,7 @@ O que a 0.5 entrega:
 - **Portal:** execuções, pendências, mudanças, consulta por equipamento e mapa físico por POP, atrás do proxy reverso do NOC, com os papéis viewer e approver ([portal.md](docs/tecnico/portal.md)).
 - **Decisões:** o approver aprova devices novos sem site ou role, marca exceções, repete provisionamentos que falharam, testa as fontes e troca credenciais pela web.
 - **Conexões:** cabos, wireless links e cable bundles cadastrados no NetBox a partir do observado; a conexão que some vai para `decommissioning` depois da carência e volta para `connected` quando reaparece.
-- **Cadastro pelo portal:** devices que nenhuma fonte vê e perfis de credencial, sem editar arquivo nem o NetBox à mão; em dry-run nada é gravado.
+- **Cadastro pelo portal:** o cadastro é a fonte dos devices (ADR 0010): criar, editar (na hora no NetBox) e excluir em cascata no NetBox, no LibreNMS e no Netdisco, com as credenciais de cada device cifradas no banco; em dry-run nada é gravado.
 - **Resumo diário** no Telegram, com as pendências novas, o provisionamento e as mudanças das últimas 24 horas.
 
 ## Versões

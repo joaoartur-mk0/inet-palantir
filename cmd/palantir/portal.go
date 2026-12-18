@@ -82,6 +82,10 @@ type portalDeps struct {
 	// live é a configuração que acompanha o banco (M4.10); nil usa a da
 	// subida.
 	live *liveConfig
+	// cascade é a exclusão em cascata pelo portal (nil: desligada).
+	cascade *cascader
+	// creds são as credenciais por device (nil: sem a chave mestra).
+	creds *confstore.DeviceCredentials
 }
 
 // registerPortal liga páginas, API interna e gerência ao roteador, atrás
@@ -118,19 +122,23 @@ func registerPortal(router *gin.Engine, cfg *config.Config, pool *pgxpool.Pool, 
 			fs.backend = dbBackend{cfgPath: d.files.config, sec: sec}
 			m.Settings = dbSettings{pool: pool, live: d.live, sec: sec}
 		}
-		m.Secrets, m.Profiles = fs, fs
+		m.Secrets = fs
 	}
 	if err := h.EnableManage(m); err != nil {
 		return fmt.Errorf("portal: %w", err)
 	}
 	db := pgImportStore{Queries: store.New(pool), pool: pool}
-	approve := func(ctx context.Context, device string, ov map[string]importer.Override, mode model.Mode) (*cycleResult, error) {
+	approve := func(ctx context.Context, device string, ov map[string]importer.Override, extra []portalsrc.Device, mode model.Mode) (*cycleResult, error) {
 		return importCycle(ctx, d.live.Current(), log.With("component", "aprovacao", "mode", string(mode)), d.clients, db, cycleOpts{
 			mode: mode, devices: []string{device}, startedAt: time.Now(), trigger: triggerApproval,
-			skipCSV: true, waitLock: approvalLockWait, overrides: ov})
+			skipCSV: true, waitLock: approvalLockWait, overrides: ov, portalExtra: extra})
 	}
 	h.Enqueue = d.jc.EnqueueProvision
-	h.Decider = newDecisions(d.live.approveMode, db, d.clients.netbox, approve, d.jc.EnqueueProvision, log)
+	var creds deviceCreds
+	if d.creds != nil {
+		creds = *d.creds
+	}
+	h.Decider = newDecisions(d.live.approveMode, db, d.clients.netbox, approve, d.jc.EnqueueProvision, creds, log)
 	register := func(ctx context.Context, ip string, extra []portalsrc.Device, mode model.Mode) (*cycleResult, error) {
 		return importCycle(ctx, d.live.Current(), log.With("component", "cadastro-portal", "mode", string(mode)), d.clients, db, cycleOpts{
 			mode: mode, devices: []string{ip}, startedAt: time.Now(), trigger: triggerPortalDevice,
@@ -138,6 +146,10 @@ func registerPortal(router *gin.Engine, cfg *config.Config, pool *pgxpool.Pool, 
 	}
 	reg := newRegistry(cfg, db, d.clients.netbox, register, log)
 	reg.modeFn = d.live.approveMode
+	reg.cascade = d.cascade
+	reg.lock = func(ctx context.Context) (func(), error) { return waitCycleLock(ctx, db, approvalLockWait, log) }
+	reg.enqueue = d.jc.EnqueueProvision
+	reg.creds = creds
 	h.Devices = reg
 	h.Register(router.Group("/", api.Authenticate(portalAuth(cfg, log))))
 	return nil

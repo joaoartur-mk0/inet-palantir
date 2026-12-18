@@ -138,8 +138,13 @@ type Service struct {
 	Monitor  MonitorRegistry
 	Topology TopologyRegistry
 	Rec      Recorder
-	Profiles map[string]config.CredentialProfile
-	Mode     model.Mode
+	// Registry diz se um device excluído do NetBox continua no cadastro do
+	// Palantir (excluído fora do portal): nil desliga a conferência.
+	Registry RegistryGuard
+	// Credentials dá a credencial SNMP de cada device do cadastro (ADR
+	// 0010, R7); nil bloqueia o cadastro no LibreNMS.
+	Credentials CredentialSource
+	Mode        model.Mode
 	// Grace é a carência entre desativar e remover (R8).
 	Grace time.Duration
 	Log   *slog.Logger
@@ -280,35 +285,88 @@ func (s *Service) current(ctx context.Context, t target) (Current, int, error) {
 		cur.LibreNMS, foundID = st, id
 	}
 	if t.netdiscoIP.IsValid() {
-		known, err := s.Topology.Known(ctx, t.netdiscoIP)
-		if err != nil {
-			return cur, 0, fmt.Errorf("ler o device no netdisco: %w", err)
+		if r, ok := s.Topology.(TopologyResolver); ok {
+			canon, _, err := r.Canonical(ctx, t.netdiscoIP)
+			if err != nil {
+				return cur, 0, fmt.Errorf("ler o device no netdisco: %w", err)
+			}
+			cur.NetdiscoKnown, cur.NetdiscoIP = canon.IsValid(), canon
+		} else {
+			known, err := s.Topology.Known(ctx, t.netdiscoIP)
+			if err != nil {
+				return cur, 0, fmt.Errorf("ler o device no netdisco: %w", err)
+			}
+			cur.NetdiscoKnown = known
 		}
-		cur.NetdiscoKnown = known
 	}
 	return cur, foundID, nil
 }
 
-// snmp devolve a credencial do cadastro no LibreNMS ou o motivo de não
-// haver uma utilizável.
-func (s *Service) snmp(d *model.Device) (config.SNMPCredential, string) {
+// DeviceSNMP é a credencial SNMP do device com a revisão dela e a revisão
+// com que ele está cadastrado no LibreNMS (0: nenhuma registrada).
+type DeviceSNMP struct {
+	Cred             config.SNMPCredential
+	Revision         int64
+	LibreNMSRevision int64
+}
+
+// RegistryGuard confere o cadastro do Palantir (ADR 0010): Registered é
+// verdadeiro quando um cadastro não excluído pelo portal tem o device
+// netboxID ou o IP ip. Esse device saiu do NetBox fora do portal: o ciclo o
+// recria e nada sai do LibreNMS nem do Netdisco (R8).
+//
+// Deleting é verdadeiro quando o device do NetBox é de um cadastro excluído
+// pelo portal cuja cascata ainda não terminou: ele não é provisionado de
+// novo enquanto sai (R4, R8).
+type RegistryGuard interface {
+	Registered(ctx context.Context, netboxID int, ip netip.Addr) (bool, error)
+	Deleting(ctx context.Context, netboxID int) (bool, error)
+}
+
+// registered aplica o RegistryGuard ao device excluído.
+func (s *Service) registered(ctx context.Context, netboxID int, t target) (bool, error) {
+	if s.Registry == nil {
+		return false, nil
+	}
+	ok, err := s.Registry.Registered(ctx, netboxID, t.ip)
+	if err != nil {
+		return false, fmt.Errorf("conferir o cadastro do device %d: %w", netboxID, err)
+	}
+	return ok, nil
+}
+
+// CredentialSource dá a credencial SNMP do device do cadastro ligado ao
+// device do NetBox (nil quando ele não tem) e registra com qual revisão ele
+// ficou no LibreNMS (ADR 0010).
+type CredentialSource interface {
+	SNMP(ctx context.Context, netboxID int) (*DeviceSNMP, error)
+	MarkLibreNMS(ctx context.Context, netboxID int, revision int64) error
+}
+
+// snmp devolve a credencial do próprio device para o LibreNMS ou o motivo
+// de não haver uma utilizável (R7), e a revisão dela.
+func (s *Service) snmp(ctx context.Context, netboxID int, d *model.Device) (config.SNMPCredential, string, *DeviceSNMP, error) {
 	if d == nil {
-		return config.SNMPCredential{}, "sem device"
+		return config.SNMPCredential{}, "sem device", nil, nil
 	}
-	p, ok := s.Profiles[d.CredentialProfile]
+	if s.Credentials == nil {
+		return config.SNMPCredential{}, NoDeviceSNMP, nil, nil
+	}
+	info, err := s.Credentials.SNMP(ctx, netboxID)
 	switch {
-	case !ok:
-		return config.SNMPCredential{}, "não existe em secrets.yaml"
-	case p.SNMP == nil || p.SNMP.Community.IsZero():
-		return config.SNMPCredential{}, "sem snmp.community em secrets.yaml"
+	case err != nil:
+		return config.SNMPCredential{}, "", nil, err
+	case info == nil || info.Cred.Community.IsZero():
+		return config.SNMPCredential{}, NoDeviceSNMP, nil, nil
 	}
+	p := config.CredentialProfile{SNMP: &info.Cred}
 	// O cadastro no LibreNMS aceita só v1 e v2c (community); v3 vira
 	// pendência, não erro repetido do job.
 	switch v := strings.ToLower(strings.TrimSpace(p.SNMP.Version)); v {
 	case "", "v1", "v2c":
-		return *p.SNMP, ""
+		return *p.SNMP, "", info, nil
 	default:
-		return config.SNMPCredential{}, fmt.Sprintf("com snmp %s, sem suporte no cadastro (só v1 e v2c)", v)
+		return config.SNMPCredential{}, fmt.Sprintf("com snmp %s, sem suporte no cadastro (só v1 e v2c)", v), nil, nil
 	}
 }
 
@@ -601,6 +659,36 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 			}
 		}
 	}
+	if d == nil {
+		reg, err := s.registered(ctx, netboxID, t)
+		if err != nil {
+			return Outcome{}, err
+		}
+		if reg {
+			// Excluído do NetBox fora do portal: o device continua no
+			// cadastro, o ciclo o recria e ele fica nas ferramentas (R8).
+			s.Log.WarnContext(ctx, "device excluído do netbox fora do portal: continua no cadastro e será recriado; nada sai das ferramentas",
+				"netbox_id", netboxID, "device", t.name)
+			e := LogEntry{NetBoxID: netboxID, Target: TargetNetBox, Action: MarkRegistryKeep, Mode: s.Mode, Result: ResultSkipped,
+				Detail: map[string]any{"device": t.name, "motivo": "excluído fora do portal; o cadastro o recria (R8)"}}
+			if err := s.Rec.LogAction(ctx, e); err != nil {
+				return Outcome{}, fmt.Errorf("gravar provisioning_log: %w", err)
+			}
+			return Outcome{}, nil
+		}
+	}
+	if d != nil && s.Registry != nil {
+		deleting, err := s.Registry.Deleting(ctx, netboxID)
+		if err != nil {
+			return Outcome{}, fmt.Errorf("conferir o cadastro do device %d: %w", netboxID, err)
+		}
+		if deleting {
+			// Excluído pelo portal, ainda no NetBox: a cascata (Purge) o
+			// tira das ferramentas; nada é cadastrado de novo.
+			s.Log.InfoContext(ctx, "device excluído pelo portal, ainda saindo: não é provisionado", "netbox_id", netboxID, "device", t.name)
+			return Outcome{}, nil
+		}
+	}
 	if d == nil && !known {
 		s.Log.InfoContext(ctx, "device excluído sem vínculo conhecido: nada a desprovisionar", "netbox_id", netboxID)
 		s.saveInventory(ctx, inventoryOf(netboxID, t.name, nil, LibreNMSAbsent, 0, false, StateDeleted, nil, s.Mode))
@@ -651,8 +739,15 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 			return Outcome{}, err
 		}
 	}
-	snmp, snmpProblem := s.snmp(d)
-	dec := Decide(Input{Device: d, Current: cur, HasSNMP: snmpProblem == "", SNMPProblem: snmpProblem})
+	snmp, snmpProblem, snmpInfo, err := s.snmp(ctx, netboxID, d)
+	if err != nil {
+		return Outcome{}, err
+	}
+	// Credencial trocada depois do cadastro no LibreNMS: recadastra. Sem
+	// revisão registrada (device que já estava lá), nada muda; a revisão
+	// atual vira a referência abaixo.
+	snmpChanged := snmpInfo != nil && snmpInfo.LibreNMSRevision != 0 && snmpInfo.LibreNMSRevision != snmpInfo.Revision
+	dec := Decide(Input{Device: d, Current: cur, HasSNMP: snmpProblem == "", SNMPProblem: snmpProblem, SNMPChanged: snmpChanged})
 	if leaving && t.libreID != 0 && cur.LibreNMS == LibreNMSAbsent && t.ip.IsValid() {
 		orphan, err := s.orphanCheck(ctx, netboxID, t)
 		if err != nil {
@@ -692,6 +787,23 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 	} else if err := s.Rec.ResolvePending(ctx, PendingNetdiscoNotDiscovered, pendingKey(netboxID)); err != nil {
 		return Outcome{}, err
 	}
+	// Verificação severa (ADR 0010): o device que o Netdisco conhece é
+	// mesmo este e tem portas.
+	var ndLearn netip.Addr
+	if d != nil && d.Status == StatusActive && len(Prerequisites(*d)) == 0 && cur.NetdiscoKnown {
+		var vb []string
+		var conflict bool
+		if vb, ndLearn, conflict, err = s.verifyNetdisco(ctx, netboxID, t, cur); err != nil {
+			return Outcome{}, err
+		}
+		ndBlocked = append(ndBlocked, vb...)
+		if conflict {
+			cur.NetdiscoKnown = false // o device conhecido é outro: este não está no Netdisco
+		}
+		if ndLearn.IsValid() {
+			t.netdiscoIP = ndLearn
+		}
+	}
 
 	// Marcos de saída: a carência conta do primeiro evento de saída, e
 	// recomeça se o device voltou e saiu de novo (R8).
@@ -721,6 +833,14 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		}
 	}
 
+	if snmpInfo != nil && snmpInfo.LibreNMSRevision == 0 && cur.LibreNMS == LibreNMSActive && s.Mode == model.Apply &&
+		!slices.Contains(dec.Actions, Action{LibreNMS, ActionReAdd}) {
+		// Já estava no LibreNMS antes do registro da revisão: a atual é a
+		// referência, sem recadastrar.
+		if err := s.Credentials.MarkLibreNMS(ctx, netboxID, snmpInfo.Revision); err != nil {
+			return Outcome{}, err
+		}
+	}
 	out := Outcome{ScheduleRemoval: dec.ScheduleRemoval, Recheck: ipc.pending && s.Mode == model.Apply}
 	learned := model.ExternalIDs{}
 	if d != nil && libreID != 0 && libreID != d.IDs.LibreNMS && !c.libre {
@@ -735,12 +855,28 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		detail := map[string]any{"device": t.name}
 		var err error
 		switch a {
-		case Action{LibreNMS, ActionEnsure}:
+		case Action{LibreNMS, ActionEnsure}, Action{LibreNMS, ActionReAdd}:
+			if a.Kind == ActionReAdd {
+				// Troca da credencial SNMP: a API não muda a community de
+				// um device existente, então ele sai e volta com a nova.
+				detail["librenms_id_anterior"] = libreID
+				if err = s.Monitor.Remove(ctx, libreID, s.Mode); err != nil {
+					break
+				}
+				if s.Mode == model.Apply {
+					libreAfter = LibreNMSAbsent
+				}
+			}
 			var id int
 			id, err = s.Monitor.Ensure(ctx, *d, snmp, s.Mode)
 			if err == nil && id > 0 {
 				learned.LibreNMS = id
 				detail["librenms_id"] = id
+			}
+			if err == nil && s.Mode == model.Apply && snmpInfo != nil {
+				if merr := s.Credentials.MarkLibreNMS(ctx, netboxID, snmpInfo.Revision); merr != nil {
+					errs = append(errs, merr)
+				}
 			}
 			if errors.Is(err, librenms.ErrRejected) {
 				// Recusa do LibreNMS (SNMP sem resposta, duplicado): vira
@@ -768,7 +904,7 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 			failures = append(failures, fmt.Sprintf("%s: %v", a.Target, err))
 		} else if s.Mode == model.Apply {
 			switch a.Kind {
-			case ActionEnsure, ActionEnable:
+			case ActionEnsure, ActionEnable, ActionReAdd:
 				libreAfter = LibreNMSActive
 			case ActionDisable:
 				libreAfter = LibreNMSDisabled
@@ -783,7 +919,7 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		// novo.
 		if err == nil && s.Mode == model.Apply {
 			switch a {
-			case Action{LibreNMS, ActionEnsure}:
+			case Action{LibreNMS, ActionEnsure}, Action{LibreNMS, ActionReAdd}:
 				out.Provisioned = true
 			case Action{Netdisco, ActionDiscover}:
 				first, ferr := s.Rec.FirstDiscover(ctx, netboxID)
@@ -808,7 +944,10 @@ func (s *Service) Provision(ctx context.Context, netboxID int, del *Deleted) (Ou
 		}
 	}
 
-	if d != nil && learned.LibreNMS != 0 {
+	if ndLearn.IsValid() && ndLearn != d.IDs.NetdiscoIP {
+		learned.NetdiscoIP = ndLearn // o IP canônico do Netdisco (alias, ADR 0010)
+	}
+	if d != nil && (learned.LibreNMS != 0 || learned.NetdiscoIP.IsValid()) {
 		if err := s.NetBox.SetDeviceIDs(ctx, netboxID, learned, s.Mode); err != nil {
 			errs = append(errs, fmt.Errorf("gravar os vínculos no netbox: %w", err))
 		}
@@ -893,6 +1032,16 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted, since 
 	t, known, err := s.identify(ctx, netboxID, d, del)
 	if err != nil {
 		return 0, err
+	}
+	if d == nil {
+		reg, err := s.registered(ctx, netboxID, t)
+		if err != nil {
+			return 0, err
+		}
+		if reg {
+			s.Log.InfoContext(ctx, "remoção cancelada: o device continua no cadastro do palantir (excluído fora do portal)", "netbox_id", netboxID, "device", t.name)
+			return 0, s.Rec.ResolvePending(ctx, PendingRemoveFailed, pendingKey(netboxID))
+		}
 	}
 	if d == nil && !known {
 		// Nada a remover que se saiba: não some em silêncio (R9).
@@ -1070,6 +1219,84 @@ func (s *Service) Remove(ctx context.Context, netboxID int, del *Deleted, since 
 		return 0, err
 	}
 	return 0, s.resolveExit(ctx, netboxID)
+}
+
+// Purge tira o device do LibreNMS e do Netdisco na hora, sem carência: é a
+// cascata da exclusão pelo portal (R4, R8, ADR 0010). del traz o último
+// estado do device no NetBox (lido antes de apagá-lo de lá). O que já é de
+// outro device do NetBox fica. Falha numa ferramenta não impede a outra;
+// o erro volta e vira pendência, e a cascata é tentada de novo no ciclo.
+// Em dry-run nada é enviado (R2).
+func (s *Service) Purge(ctx context.Context, netboxID int, del *Deleted) error {
+	d, err := s.NetBox.Device(ctx, netboxID)
+	if errors.Is(err, model.ErrUnnamedDevice) {
+		d, err = nil, nil
+	}
+	if err != nil {
+		return fmt.Errorf("ler o device %d no netbox: %w", netboxID, err)
+	}
+	t, known, err := s.identify(ctx, netboxID, d, del)
+	if err != nil {
+		return err
+	}
+	if !known {
+		s.Log.InfoContext(ctx, "exclusão pelo portal: device sem vínculo nas ferramentas", "netbox_id", netboxID, "device", t.name)
+		if s.Mode == model.Apply {
+			return s.resolveExit(ctx, netboxID)
+		}
+		return nil
+	}
+	cur, libreID, err := s.current(ctx, t)
+	if err != nil {
+		return err
+	}
+	ndIPs, err := s.netdiscoTargets(ctx, netboxID, t)
+	if err != nil {
+		return err
+	}
+	cur.NetdiscoKnown = len(ndIPs) > 0
+	acts := DecideRemoval(Input{Current: cur})
+	if len(acts) > 0 {
+		c, err := s.claimed(ctx, netboxID, t.libreID, libreID, t.ip, netip.Addr{})
+		if err != nil {
+			return err
+		}
+		if acts, err = s.keep(ctx, netboxID, t.name, acts, c); err != nil {
+			return err
+		}
+	}
+	var errs []error
+	for _, a := range acts {
+		if a.Target == LibreNMS {
+			rerr := s.Monitor.Remove(ctx, libreID, s.Mode)
+			if err := s.record(ctx, netboxID, a, map[string]any{"device": t.name, "motivo": "excluído pelo portal"}, rerr); err != nil {
+				errs = append(errs, err)
+			}
+			continue
+		}
+		for _, ip := range ndIPs {
+			rerr := s.Topology.Remove(ctx, ip, s.Mode)
+			if err := s.record(ctx, netboxID, a, map[string]any{"device": t.name, "ip": ip.String(), "motivo": "excluído pelo portal"}, rerr); err != nil {
+				errs = append(errs, err)
+			}
+		}
+	}
+	if len(errs) > 0 {
+		err := errors.Join(errs...)
+		if perr := s.Rec.OpenPending(ctx, PendingRemoveFailed, pendingKey(netboxID), map[string]any{"device": t.name, "netbox_id": netboxID,
+			"erro": err.Error(), "motivo": "a exclusão pelo portal não tirou o device de todas as ferramentas; o ciclo tenta de novo"}); perr != nil {
+			return errors.Join(err, perr)
+		}
+		return err
+	}
+	if s.Mode != model.Apply {
+		return nil
+	}
+	if err := s.mark(ctx, netboxID, t.name, MarkRemoved); err != nil {
+		return err
+	}
+	s.saveInventory(ctx, inventoryOf(netboxID, t.name, nil, LibreNMSAbsent, 0, false, StateDeleted, nil, s.Mode))
+	return s.resolveExit(ctx, netboxID)
 }
 
 // netdiscoTargets são os IPs que o Netdisco conhece do device saindo e que

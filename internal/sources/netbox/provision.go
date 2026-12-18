@@ -96,6 +96,26 @@ func (s *Store) Journal(ctx context.Context, deviceID int, kind, msg string, mod
 	return nil
 }
 
+// DeleteDevice apaga o device do NetBox (DELETE /api/dcim/devices/{id}/).
+// É a única exclusão que o Palantir faz: a do device excluído pelo portal,
+// em cascata com o LibreNMS e o Netdisco (R4, ADR 0010). O NetBox apaga
+// junto as interfaces e solta os IPs e cabos dele. Device que já não
+// existe (404) conta como apagado (R3). Em dry-run, não chama a API (R2).
+func (s *Store) DeleteDevice(ctx context.Context, deviceID int, mode model.Mode) error {
+	if mode != model.Apply {
+		return nil
+	}
+	path := fmt.Sprintf("/api/dcim/devices/%d/", deviceID)
+	status, body, err := send(s.api.DcimDevicesDestroy(ctx, int64(deviceID))) //nolint:bodyclose // send fecha o corpo
+	if err != nil {
+		return fmt.Errorf("netbox: DELETE %s: %w", path, err)
+	}
+	if status != http.StatusNoContent && status != http.StatusNotFound {
+		return statusError("DELETE "+path, status, body)
+	}
+	return nil
+}
+
 // DevicesWithIP devolve os devices com o IP numa interface
 // (GET /api/ipam/ip-addresses/?address=<ip>, qualquer máscara, todas as
 // páginas). Usado antes de desativar ou remover: o IP de um device

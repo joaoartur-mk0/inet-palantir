@@ -16,6 +16,10 @@ type Querier interface {
 	AcquireMigrationLock(ctx context.Context, key int64) error
 	// Conexões vistas de novo, ou que não existem mais no NetBox, saem.
 	ClearLinkAbsences(ctx context.Context, keys []string) (int64, error)
+	// O device do NetBox sumiu sem a exclusão pelo portal: o cadastro volta a
+	// ser declarado e o ciclo o recria (R8, ADR 0010).
+	ClearPortalDeviceNetBoxID(ctx context.Context, id int64) error
+	ClearPortalDeviceProfile(ctx context.Context, id int64) error
 	CountDeviceInventory(ctx context.Context) ([]CountDeviceInventoryRow, error)
 	// Discovers com sucesso (apply) do device no Netdisco desde o fim do último
 	// ciclo de saída (marco restore ou removed): o primeiro marca o cadastro a
@@ -24,10 +28,23 @@ type Querier interface {
 	// Pedidos de remoção (marco removed) desde o último decommission do device.
 	CountRemovedSinceExit(ctx context.Context, arg CountRemovedSinceExitParams) (int64, error)
 	CreatePortalDevice(ctx context.Context, arg CreatePortalDeviceParams) (PortalDevice, error)
+	// Cadastro que não nasce no formulário (ADR 0010): device aprovado da fila
+	// de descobertos (origin descoberto) ou adotado do NetBox (origin netbox,
+	// já com o netbox_id).
+	// O adotado já nasce com os valores do NetBox: os campos do portal valem
+	// dali em diante (owned_at).
+	CreateRegistryDevice(ctx context.Context, arg CreateRegistryDeviceParams) (PortalDevice, error)
+	DeleteDeviceCredential(ctx context.Context, arg DeleteDeviceCredentialParams) (int64, error)
+	DeleteDeviceCredentials(ctx context.Context, deviceID int64) (int64, error)
 	// Retenção: fica com as @keep execuções mais recentes de cada gatilho e com
 	// as que guardam as linhas de outra (rows_from); as linhas vão junto.
 	DeleteOldImportRuns(ctx context.Context, keep int32) (int64, error)
+	// Exclusão pelo portal (R4, ADR 0010): a linha fica, com quem excluiu; a
+	// cascata tira o device das ferramentas e do NetBox.
+	DeletePortalDevice(ctx context.Context, arg DeletePortalDeviceParams) (PortalDevice, error)
 	DeleteSecret(ctx context.Context, name string) error
+	// O tipo de credencial já foi tirado do device antes (histórico, sem valor).
+	DeviceCredentialWasRemoved(ctx context.Context, name string) (bool, error)
 	// Vínculos de devices cujo nome (chave canônica) contém o trecho.
 	DeviceIDMapsByName(ctx context.Context, name string) ([]IDMap, error)
 	// Linhas de um device numa execução: o próprio device (objeto igual à
@@ -52,6 +69,12 @@ type Querier interface {
 	// Findings de VLAN abertos de uma VLAN (M6.2, detail.vlan), os mais graves
 	// primeiro.
 	FindingsByVLAN(ctx context.Context, vlan string) ([]Finding, error)
+	// O device do excluído saiu do NetBox: a cascata terminou.
+	FinishPortalDeviceDelete(ctx context.Context, id int64) error
+	// A credencial de um tipo do device do cadastro ligado ao device do NetBox
+	// (provisionamento, M4.14). Vazia: o device não está no cadastro ou não tem
+	// esse tipo.
+	GetDeviceCredentialByNetBoxID(ctx context.Context, arg GetDeviceCredentialByNetBoxIDParams) ([]DeviceCredential, error)
 	// Vínculo de um device pelo id do NetBox, para desprovisionar um device já
 	// excluído de lá.
 	GetDeviceIDMapByNetBoxID(ctx context.Context, netboxID *int32) (IDMap, error)
@@ -60,6 +83,8 @@ type Querier interface {
 	GetImportRun(ctx context.Context, id int64) (ImportRun, error)
 	GetPendingItem(ctx context.Context, id int64) (PendingItem, error)
 	GetPortalDevice(ctx context.Context, id int64) (PortalDevice, error)
+	// O cadastro (não excluído) do device do NetBox.
+	GetPortalDeviceByNetBoxID(ctx context.Context, netboxID *int32) ([]PortalDevice, error)
 	GetVLANPath(ctx context.Context, vlanID int32) (GetVLANPathRow, error)
 	// Vale a linha mais recente de cada versão: o provider do goose apaga a linha
 	// ao reverter, mas a API antiga registra a reversão com is_applied = false.
@@ -98,20 +123,36 @@ type Querier interface {
 	LinksAbsentSince(ctx context.Context, before pgtype.Timestamptz) ([]string, error)
 	// Os cadastros entregues ao ciclo como a fonte "portal".
 	ListActivePortalDevices(ctx context.Context) ([]PortalDevice, error)
+	// Todas as credenciais cifradas, para o provisionamento e a rotação da chave.
+	ListAllDeviceCredentials(ctx context.Context) ([]DeviceCredential, error)
+	// Excluídos pelo portal ainda ligados a um device do NetBox: a cascata não
+	// terminou (o device sai do vínculo quando some do NetBox).
+	ListDeletingPortalDevices(ctx context.Context) ([]PortalDevice, error)
+	// As credenciais cifradas de um device (M4.13); só quem tem a chave mestra
+	// as abre.
+	ListDeviceCredentials(ctx context.Context, deviceID int64) ([]DeviceCredential, error)
 	// O inventário para a tela Provisionamento: primeiro o que precisa de
 	// atenção, depois por nome.
 	ListDeviceInventory(ctx context.Context, arg ListDeviceInventoryParams) ([]DeviceInventory, error)
+	// Cadastros que ainda apontam para um perfil de credenciais (antes da 0010).
+	ListDevicesWithProfile(ctx context.Context) ([]ListDevicesWithProfileRow, error)
 	ListImportOverrides(ctx context.Context) ([]ImportOverride, error)
 	// As linhas de uma execução, na ordem em que foram geradas.
 	ListImportRows(ctx context.Context, runID int64) ([]ImportRow, error)
 	// As execuções mais recentes primeiro.
 	ListImportRuns(ctx context.Context, maxRuns int32) ([]ImportRun, error)
+	// Devices do NetBox que o inventário vê e nenhum cadastro ativo liga: o
+	// próximo ciclo completo os adota (R0).
+	ListInventoryOutsideRegistry(ctx context.Context, maxRows int32) ([]ListInventoryOutsideRegistryRow, error)
+	// Cadastros ativos ou saindo, ligados a um device do NetBox.
+	ListLinkedPortalDevices(ctx context.Context) ([]PortalDevice, error)
 	// Os mais graves primeiro: os findings de VLAN, regravados a cada ciclo, não
 	// empurram um collect_failed para fora do limite.
 	ListOpenFindings(ctx context.Context, maxItems int32) ([]Finding, error)
 	// Pendências por status (vazio: todas), as vistas mais recentemente primeiro.
 	ListPendingItems(ctx context.Context, arg ListPendingItemsParams) ([]PendingItem, error)
-	// Todos os cadastros do portal, ativos primeiro.
+	// Todos os cadastros do portal, ativos primeiro; o excluído pelo portal
+	// sai da lista (a linha fica no banco, com quem excluiu).
 	ListPortalDevices(ctx context.Context) ([]PortalDevice, error)
 	// As últimas trocas de segredos, mais recentes primeiro (sem valores).
 	ListSecretHistory(ctx context.Context, maxRows int32) ([]SecretsHistory, error)
@@ -121,7 +162,12 @@ type Querier interface {
 	ListSettingHistory(ctx context.Context, maxRows int32) ([]SettingsHistory, error)
 	// Os grupos de configuração gravados no banco (M4.10).
 	ListSettings(ctx context.Context) ([]Setting, error)
+	// A matriz de sincronização (M4.17, R0): cada device do cadastro com o que
+	// o último provisionamento viu dele no NetBox, no LibreNMS e no Netdisco.
+	ListSyncMatrix(ctx context.Context, maxRows int32) ([]ListSyncMatrixRow, error)
 	ListVLANPaths(ctx context.Context) ([]ListVLANPathsRow, error)
+	// Serializa a cópia dos perfis antigos para os devices.
+	LockDeviceCredentials(ctx context.Context) error
 	// Serializa as gravações de segredos (portal, CLI e rotação de chave).
 	LockSecrets(ctx context.Context) error
 	// Devices do inventário que o ciclo completo não achou mais no NetBox
@@ -148,6 +194,12 @@ type Querier interface {
 	ProvisioningLogByDevice(ctx context.Context, arg ProvisioningLogByDeviceParams) ([]ProvisioningLog, error)
 	// Tira as linhas de conexões que não estão mais na lista acompanhada.
 	PruneLinkAbsences(ctx context.Context, keep []string) (int64, error)
+	// O device do NetBox é de um excluído pelo portal com a cascata em curso, e
+	// de nenhum cadastro vivo.
+	RegistryDeleting(ctx context.Context, netboxID int32) (bool, error)
+	// Um cadastro ativo (não excluído pelo portal nem saindo) com o device do
+	// NetBox ou o IP: o device excluído do NetBox fora do portal (R8).
+	RegistryHasDevice(ctx context.Context, arg RegistryHasDeviceParams) (bool, error)
 	// Volta uma exceção para aberta.
 	ReopenPendingItem(ctx context.Context, arg ReopenPendingItemParams) (int64, error)
 	// Foto da topologia para o mapa físico (tarefa M4.4). Fica só a mais
@@ -185,9 +237,19 @@ type Querier interface {
 	SeedSetting(ctx context.Context, arg SeedSettingParams) (int64, error)
 	// Agenda a próxima tentativa do device (provision_retry); NULL desagenda.
 	SetInventoryRetry(ctx context.Context, arg SetInventoryRetryParams) error
+	// A revisão da SNMP com que o device do NetBox ficou cadastrado no LibreNMS.
+	SetLibreNMSRevision(ctx context.Context, arg SetLibreNMSRevisionParams) (int64, error)
+	// A SNMP volta ao device depois de ter saído: a community com que ele está
+	// no LibreNMS é desconhecida (-1), e o provisionamento o recadastra com a
+	// nova em vez de adotá-lo (R8, ADR 0010).
+	SetLibreNMSRevisionUnknown(ctx context.Context, arg SetLibreNMSRevisionUnknownParams) error
 	// Marca uma pendência aberta como exceção aceita. O reconcile não a fecha
 	// nem a reabre (só itens open são fechados sozinhos).
 	SetPendingException(ctx context.Context, arg SetPendingExceptionParams) (int64, error)
+	// Ponto de partida dos campos do portal (ADR 0010): o cadastro ligado toma
+	// os valores atuais do device no NetBox uma vez; dali em diante, a edição
+	// direta no NetBox é desfeita.
+	SetPortalDeviceBaseline(ctx context.Context, arg SetPortalDeviceBaselineParams) (int64, error)
 	SetPortalDeviceNetBoxID(ctx context.Context, arg SetPortalDeviceNetBoxIDParams) error
 	// Decisões desde @since: as de pessoas (exceção, aprovação, reabertura) e
 	// as fechadas sozinhas pelo Palantir (decided_by = 'palantir').
@@ -219,6 +281,8 @@ type Querier interface {
 	TryLockDevice(ctx context.Context, arg TryLockDeviceParams) (bool, error)
 	UnlockDevice(ctx context.Context, arg UnlockDeviceParams) error
 	UpdatePortalDevice(ctx context.Context, arg UpdatePortalDeviceParams) (PortalDevice, error)
+	// revision vem de quem grava: sobe só quando o valor muda.
+	UpsertDeviceCredential(ctx context.Context, arg UpsertDeviceCredentialParams) error
 	// Registra uma inconsistência técnica, como collect_failed (R11).
 	UpsertFinding(ctx context.Context, arg UpsertFindingParams) error
 	// Grava o vínculo de um objeto entre as ferramentas. Idempotente (R3): repetir

@@ -61,6 +61,13 @@ type importStore interface {
 	// ListActivePortalDevices: os devices cadastrados pelo portal (M4.8).
 	ListActivePortalDevices(ctx context.Context) ([]store.PortalDevice, error)
 	SetPortalDeviceNetBoxID(ctx context.Context, arg store.SetPortalDeviceNetBoxIDParams) error
+	SetPortalDeviceBaseline(ctx context.Context, arg store.SetPortalDeviceBaselineParams) (int64, error)
+	ListDeletingPortalDevices(ctx context.Context) ([]store.PortalDevice, error)
+	// Cadastro como fonte (ADR 0010): adoção, religação e recriação.
+	ListLinkedPortalDevices(ctx context.Context) ([]store.PortalDevice, error)
+	CreateRegistryDevice(ctx context.Context, arg store.CreateRegistryDeviceParams) (store.PortalDevice, error)
+	ClearPortalDeviceNetBoxID(ctx context.Context, id int64) error
+	RetirePortalDevice(ctx context.Context, arg store.RetirePortalDeviceParams) (store.PortalDevice, error)
 }
 
 // cycleLockClass separa a trava dos ciclos de importação ("IMP") das
@@ -353,7 +360,13 @@ func persist(ctx context.Context, db importStore, log *slog.Logger, view *model.
 
 	seen := make([]string, 0, len(res.Unresolved))
 	for _, u := range res.Unresolved {
-		detail, _ := json.Marshal(map[string]string{"detalhe": u.Detail})
+		fields := map[string]string{"detalhe": u.Detail}
+		for k, v := range u.Attrs {
+			if v != "" {
+				fields[k] = v
+			}
+		}
+		detail, _ := json.Marshal(fields)
 		if err := db.UpsertPendingItem(ctx, store.UpsertPendingItemParams{Kind: u.Kind, ObjectKey: u.Key, ObservedValue: detail, Source: "import"}); err != nil {
 			errs = append(errs, fmt.Errorf("pendência %s %s: %w", u.Kind, u.Key, err))
 		}

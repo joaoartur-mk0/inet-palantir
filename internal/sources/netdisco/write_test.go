@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -20,6 +21,9 @@ import (
 type fakeFila struct {
 	mu    sync.Mutex
 	known map[string]bool
+	// alias: IP de interface → IPs canônicos dos devices que o têm
+	// (search/device?ip=).
+	alias map[string][]string
 	posts [][]Job
 	auths []string
 }
@@ -38,6 +42,14 @@ func (f *fakeFila) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{}`))
 	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/queue/jobs":
 		_, _ = w.Write([]byte(`[{"job":7,"action":"discover","device":"` + r.URL.Query().Get("device") + `","status":"done","log":"ok"}]`))
+	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/search/device":
+		out := []map[string]string{}
+		for _, c := range f.alias[r.URL.Query().Get("ip")] {
+			out = append(out, map[string]string{"ip": c, "name": "dev-" + c})
+		}
+		_ = json.NewEncoder(w).Encode(out)
+	case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/ports"):
+		_, _ = w.Write([]byte(`[{"port":"gei_1/1/1"},{"port":"gei_1/1/2"}]`))
 	case r.Method == http.MethodGet && len(r.URL.Path) > len("/api/v1/object/device/"):
 		ip := r.URL.Path[len("/api/v1/object/device/"):]
 		if !f.known[ip] {
@@ -105,4 +117,35 @@ func TestQueueJobRenovaAChaveDoLogin(t *testing.T) {
 	c.auth.(*loginKey).now = func() time.Time { return time.Now().Add(renewInterval) }
 	require.NoError(t, c.QueueJob(t.Context(), ActionDiscover, ip, model.Apply), "chave expirada: renova e grava")
 	assert.Equal(t, int64(2), n.logins.Load())
+}
+
+// Verificação severa (ADR 0010): um IP que o Netdisco conhece só como
+// alias de outro device devolve o IP canônico dele, para o Palantir não
+// pedir discover para sempre; IP em dois devices é erro, não escolha.
+func TestR0_CanonicalAchaPeloAlias(t *testing.T) {
+	f := &fakeFila{known: map[string]bool{"10.0.0.1": true}, alias: map[string][]string{
+		"10.9.9.9": {"10.0.0.1"}, "10.8.8.8": {"10.0.0.1", "10.0.0.2"},
+	}}
+	c := clienteFila(t, f)
+
+	canon, name, err := c.Canonical(t.Context(), netip.MustParseAddr("10.0.0.1"))
+	require.NoError(t, err)
+	assert.Equal(t, "10.0.0.1", canon.String(), "IP canônico direto")
+	assert.Empty(t, name)
+
+	canon, name, err = c.Canonical(t.Context(), netip.MustParseAddr("10.9.9.9"))
+	require.NoError(t, err)
+	assert.Equal(t, "10.0.0.1", canon.String(), "alias leva ao IP canônico")
+	assert.Equal(t, "dev-10.0.0.1", name)
+
+	canon, _, err = c.Canonical(t.Context(), netip.MustParseAddr("10.7.7.7"))
+	require.NoError(t, err)
+	assert.False(t, canon.IsValid(), "nenhum device com o IP")
+
+	_, _, err = c.Canonical(t.Context(), netip.MustParseAddr("10.8.8.8"))
+	require.Error(t, err, "IP em dois devices: o Palantir não escolhe")
+
+	n, err := c.PortCount(t.Context(), netip.MustParseAddr("10.0.0.1"))
+	require.NoError(t, err)
+	assert.Equal(t, 2, n)
 }

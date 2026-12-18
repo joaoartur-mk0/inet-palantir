@@ -63,6 +63,79 @@ func (f *fakeDB) ListActivePortalDevices(context.Context) ([]store.PortalDevice,
 	return f.portal, nil
 }
 
+func (f *fakeDB) ListLinkedPortalDevices(context.Context) ([]store.PortalDevice, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []store.PortalDevice
+	for _, r := range f.portal {
+		if r.NetboxID != nil {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeDB) CreateRegistryDevice(_ context.Context, a store.CreateRegistryDeviceParams) (store.PortalDevice, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	r := store.PortalDevice{ID: int64(len(f.portal) + 1000), MgmtIp: a.MgmtIp, Name: a.Name, Platform: a.Platform, Site: a.Site, Role: a.Role,
+		Monitored: a.Monitored, Origin: a.Origin, NetboxID: a.NetboxID, CredentialProfile: a.CredentialProfile, CreatedBy: a.UserName,
+		Model: a.Model, Description: a.Description}
+	if a.Owned {
+		r.OwnedAt = pgtype.Timestamptz{Time: time.Now(), Valid: true}
+	}
+	f.portal = append(f.portal, r)
+	return r, nil
+}
+
+func (f *fakeDB) ListDeletingPortalDevices(context.Context) ([]store.PortalDevice, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []store.PortalDevice
+	for _, r := range f.portal {
+		if r.DeletedAt.Valid && r.NetboxID != nil {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeDB) SetPortalDeviceBaseline(_ context.Context, a store.SetPortalDeviceBaselineParams) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.portal {
+		if r := &f.portal[i]; r.ID == a.ID && !r.OwnedAt.Valid {
+			r.Name, r.Platform, r.Model, r.Site, r.Role, r.Description, r.Monitored = a.Name, a.Platform, a.Model, a.Site, a.Role, a.Description, a.Monitored
+			r.OwnedAt = pgtype.Timestamptz{Time: time.Now(), Valid: true}
+			return 1, nil
+		}
+	}
+	return 0, nil
+}
+
+func (f *fakeDB) ClearPortalDeviceNetBoxID(_ context.Context, id int64) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.portal {
+		if f.portal[i].ID == id {
+			f.portal[i].NetboxID = nil
+		}
+	}
+	return nil
+}
+
+func (f *fakeDB) RetirePortalDevice(_ context.Context, a store.RetirePortalDeviceParams) (store.PortalDevice, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.portal {
+		if f.portal[i].ID == a.ID {
+			f.portal[i].RetiredAt = pgtype.Timestamptz{Time: time.Now(), Valid: true}
+			return f.portal[i], nil
+		}
+	}
+	return store.PortalDevice{}, pgx.ErrNoRows
+}
+
 func (f *fakeDB) SetPortalDeviceNetBoxID(_ context.Context, a store.SetPortalDeviceNetBoxIDParams) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -573,9 +646,9 @@ func TestDeviceDoPortalEntraNoCicloComPerfilETag(t *testing.T) {
 	env := ambienteImport(t, false)
 	env.db.portal = []store.PortalDevice{
 		// Nenhuma fonte enxerga: entra como device da fonte portal.
-		{MgmtIp: netip.MustParseAddr("192.0.2.77"), Platform: new("huawei-vrp"), CredentialProfile: "padrao-huawei", CreatedBy: "chefe", Monitored: true},
+		{MgmtIp: netip.MustParseAddr("192.0.2.77"), Platform: new("huawei-vrp"), CredentialProfile: new("padrao-huawei"), CreatedBy: "chefe", Monitored: true},
 		// Sem monitorar: criado sem a tag (M4.11).
-		{MgmtIp: netip.MustParseAddr("192.0.2.78"), Platform: new("huawei-vrp"), CredentialProfile: "padrao-huawei", CreatedBy: "chefe"},
+		{MgmtIp: netip.MustParseAddr("192.0.2.78"), Platform: new("huawei-vrp"), CredentialProfile: new("padrao-huawei"), CreatedBy: "chefe"},
 	}
 	out := t.TempDir()
 	code, _, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", out)
@@ -595,8 +668,8 @@ func TestDeviceDoPortalEntraNoCicloComPerfilETag(t *testing.T) {
 
 func TestDevicesDoPortalForaDoEscopoFicamDeFora(t *testing.T) {
 	db := &fakeDB{portal: []store.PortalDevice{
-		{MgmtIp: netip.MustParseAddr("10.0.0.1"), CredentialProfile: "p", CreatedBy: "chefe"},
-		{MgmtIp: netip.MustParseAddr("10.0.0.2"), Name: new("SW-X"), CredentialProfile: "p", CreatedBy: "chefe"},
+		{MgmtIp: netip.MustParseAddr("10.0.0.1"), CredentialProfile: new("p"), CreatedBy: "chefe"},
+		{MgmtIp: netip.MustParseAddr("10.0.0.2"), Name: new("SW-X"), CredentialProfile: new("p"), CreatedBy: "chefe"},
 	}}
 	log := slog.New(slog.DiscardHandler)
 	decl, obs, _ := portalDevices(t.Context(), db, nil, nil, sources.Scope{Devices: []string{"10.0.0.2"}}, log)
@@ -625,9 +698,9 @@ func TestDevicesDoPortalForaDoEscopoFicamDeFora(t *testing.T) {
 func TestCadastroPendenteVinculadoPorQualquerCiclo(t *testing.T) {
 	ip := func(s string) netip.Addr { return netip.MustParseAddr(s) }
 	db := &fakeDB{portal: []store.PortalDevice{
-		{ID: 1, MgmtIp: ip("192.0.2.1"), CredentialProfile: "p1", CreatedBy: "chefe"}, // criado neste ciclo
-		{ID: 2, MgmtIp: ip("192.0.2.2"), CredentialProfile: "p1", CreatedBy: "chefe"}, // já existia com o IP
-		{ID: 3, MgmtIp: ip("192.0.2.3"), CredentialProfile: "p1", CreatedBy: "chefe"}, // ainda sem device
+		{ID: 1, MgmtIp: ip("192.0.2.1"), CredentialProfile: new("p1"), CreatedBy: "chefe"}, // criado neste ciclo
+		{ID: 2, MgmtIp: ip("192.0.2.2"), CredentialProfile: new("p1"), CreatedBy: "chefe"}, // já existia com o IP
+		{ID: 3, MgmtIp: ip("192.0.2.3"), CredentialProfile: new("p1"), CreatedBy: "chefe"}, // ainda sem device
 	}}
 	r := &cycleResult{
 		view: &model.View{Devices: []model.Device{{Name: "DEV-192-0-2-1", MgmtIP: ip("192.0.2.1")}, {Name: "SW-B", MgmtIP: ip("192.0.2.2")},
@@ -658,7 +731,7 @@ func TestDeclaradoVistoSemInterfaceGanhaMgmt(t *testing.T) {
 		// As fontes enxergam o device pelo IP do SNMP, mas não o informam em
 		// nenhuma interface: o cadastro não entra como fonte, e o importer
 		// põe o IP na interface mgmt, como primário.
-		{MgmtIp: netip.MustParseAddr("198.51.100.7"), CredentialProfile: "padrao-huawei", CreatedBy: "chefe"},
+		{MgmtIp: netip.MustParseAddr("198.51.100.7"), CredentialProfile: new("padrao-huawei"), CreatedBy: "chefe"},
 	}
 	out := t.TempDir()
 	code, _, stderr := runArgs(t, "import", "--config", env.cfg, "--secrets", env.sec, "--out", out)

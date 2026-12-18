@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -215,6 +216,33 @@ func TestR5_ApplyRecusaCampoProtegido(t *testing.T) {
 	}
 }
 
+func TestR5_CampoDoPortalGravaNoDevice(t *testing.T) {
+	f := &writeNetBox{t: t}
+	portal := func(field, to string) model.Change {
+		return model.Change{Kind: model.KindDevice, Op: model.OpUpdate, Key: "SW", ObjectID: 7, Field: field, To: to,
+			Origin: model.OriginPortal, Reason: "campo do portal"}
+	}
+	plan := model.Plan{
+		Refs: map[string]int{model.RefKey(model.FieldSite, "pop-norte"): 3, model.RefKey(model.FieldRole, "switch"): 4,
+			model.RefKey(model.KindTag, model.TagMonitor): 8, model.RefKey(model.KindTag, model.TagImported): 9},
+		Changes: []model.Change{portal(model.FieldName, "SW-NORTE"), portal(model.FieldSite, "pop-norte"),
+			portal(model.FieldRole, "switch"), portal(model.FieldTags, model.TagImported+","+model.TagMonitor),
+			portal(model.FieldStatus, "active")},
+	}
+	_, err := newStore(t, f).Apply(context.Background(), plan, model.Apply)
+	require.NoError(t, err)
+	require.Len(t, f.reqs, 1)
+	assert.Equal(t, map[string]any{"name": "SW-NORTE", "site": float64(3), "role": float64(4), "status": "active",
+		"tags": []any{float64(8), float64(9)}}, f.reqs[0].body)
+
+	// A mesma mudança fora do portal continua recusada (R5).
+	f = &writeNetBox{t: t}
+	plan.Changes[0].Origin = model.OriginNetdisco
+	_, err = newStore(t, f).Apply(context.Background(), plan, model.Apply)
+	require.ErrorIs(t, err, ErrProtectedField)
+	assert.Empty(t, f.reqs)
+}
+
 func TestR11_FalhaNumDeviceNaoParaImportacao(t *testing.T) {
 	f := &writeNetBox{t: t, fail: `"name":"RB"`}
 	res, err := newStore(t, f).Apply(context.Background(), importPlan(), model.Apply)
@@ -303,14 +331,20 @@ func TestR4_ApplyNuncaApagaNemSubstitui(t *testing.T) {
 	}
 }
 
-// TestR4_ClienteSemRotaDeExclusao: o cliente gerado não tem nenhuma rota
-// de exclusão nem de substituição (filtro em nbapi/oapi-codegen.yaml).
-func TestR4_ClienteSemRotaDeExclusao(t *testing.T) {
+// TestR4_ClienteSoApagaDevice: o cliente gerado não tem rota de
+// substituição e a única de exclusão é a do device, para a exclusão pelo
+// portal (ADR 0010; filtro em nbapi/oapi-codegen.yaml).
+func TestR4_ClienteSoApagaDevice(t *testing.T) {
 	src, err := os.ReadFile("nbapi/client.gen.go")
 	require.NoError(t, err)
-	assert.NotContains(t, string(src), `"DELETE"`)
 	assert.NotContains(t, string(src), `"PUT"`)
-	assert.NotContains(t, string(src), "Destroy")
+	destroy := regexp.MustCompile(`func \(c \*Client\) (\w+Destroy)\(`).FindAllStringSubmatch(string(src), -1)
+	var routes []string
+	for _, m := range destroy {
+		routes = append(routes, m[1])
+	}
+	assert.Equal(t, []string{"DcimDevicesDestroy"}, routes)
+	assert.Equal(t, 1, strings.Count(string(src), "http.MethodDelete"), "só a requisição da exclusão do device")
 }
 
 func TestApplyRespostaSemIDEFalha(t *testing.T) {

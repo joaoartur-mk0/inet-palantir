@@ -10,10 +10,21 @@ import (
 	"net/netip"
 )
 
+const clearPortalDeviceNetBoxID = `-- name: ClearPortalDeviceNetBoxID :exec
+UPDATE portal_devices SET netbox_id = NULL WHERE id = $1 AND deleted_at IS NULL
+`
+
+// O device do NetBox sumiu sem a exclusão pelo portal: o cadastro volta a
+// ser declarado e o ciclo o recria (R8, ADR 0010).
+func (q *Queries) ClearPortalDeviceNetBoxID(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, clearPortalDeviceNetBoxID, id)
+	return err
+}
+
 const createPortalDevice = `-- name: CreatePortalDevice :one
 INSERT INTO portal_devices (mgmt_ip, name, platform, model, site, role, credential_profile, description, monitored, created_by, updated_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
-RETURNING id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored
+RETURNING id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at
 `
 
 type CreatePortalDeviceParams struct {
@@ -23,7 +34,7 @@ type CreatePortalDeviceParams struct {
 	Model             *string
 	Site              *string
 	Role              *string
-	CredentialProfile string
+	CredentialProfile *string
 	Description       *string
 	Monitored         bool
 	UserName          string
@@ -61,12 +72,140 @@ func (q *Queries) CreatePortalDevice(ctx context.Context, arg CreatePortalDevice
 		&i.RetiredBy,
 		&i.RetiredAt,
 		&i.Monitored,
+		&i.Origin,
+		&i.DeletedBy,
+		&i.DeletedAt,
+		&i.OwnedAt,
 	)
 	return i, err
 }
 
+const createRegistryDevice = `-- name: CreateRegistryDevice :one
+INSERT INTO portal_devices (mgmt_ip, name, platform, model, site, role, description, monitored, origin, netbox_id,
+    credential_profile, created_by, updated_by, owned_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+    $11, $12, $12, CASE WHEN $13::boolean THEN now() END)
+RETURNING id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at
+`
+
+type CreateRegistryDeviceParams struct {
+	MgmtIp            netip.Addr
+	Name              *string
+	Platform          *string
+	Model             *string
+	Site              *string
+	Role              *string
+	Description       *string
+	Monitored         bool
+	Origin            string
+	NetboxID          *int32
+	CredentialProfile *string
+	UserName          string
+	Owned             bool
+}
+
+// Cadastro que não nasce no formulário (ADR 0010): device aprovado da fila
+// de descobertos (origin descoberto) ou adotado do NetBox (origin netbox,
+// já com o netbox_id).
+// O adotado já nasce com os valores do NetBox: os campos do portal valem
+// dali em diante (owned_at).
+func (q *Queries) CreateRegistryDevice(ctx context.Context, arg CreateRegistryDeviceParams) (PortalDevice, error) {
+	row := q.db.QueryRow(ctx, createRegistryDevice,
+		arg.MgmtIp,
+		arg.Name,
+		arg.Platform,
+		arg.Model,
+		arg.Site,
+		arg.Role,
+		arg.Description,
+		arg.Monitored,
+		arg.Origin,
+		arg.NetboxID,
+		arg.CredentialProfile,
+		arg.UserName,
+		arg.Owned,
+	)
+	var i PortalDevice
+	err := row.Scan(
+		&i.ID,
+		&i.MgmtIp,
+		&i.Name,
+		&i.Platform,
+		&i.Model,
+		&i.Site,
+		&i.Role,
+		&i.CredentialProfile,
+		&i.Description,
+		&i.NetboxID,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+		&i.RetiredBy,
+		&i.RetiredAt,
+		&i.Monitored,
+		&i.Origin,
+		&i.DeletedBy,
+		&i.DeletedAt,
+		&i.OwnedAt,
+	)
+	return i, err
+}
+
+const deletePortalDevice = `-- name: DeletePortalDevice :one
+UPDATE portal_devices SET deleted_by = $1::text, deleted_at = now(), updated_by = $1::text, updated_at = now()
+WHERE id = $2 AND deleted_at IS NULL
+RETURNING id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at
+`
+
+type DeletePortalDeviceParams struct {
+	UserName string
+	ID       int64
+}
+
+// Exclusão pelo portal (R4, ADR 0010): a linha fica, com quem excluiu; a
+// cascata tira o device das ferramentas e do NetBox.
+func (q *Queries) DeletePortalDevice(ctx context.Context, arg DeletePortalDeviceParams) (PortalDevice, error) {
+	row := q.db.QueryRow(ctx, deletePortalDevice, arg.UserName, arg.ID)
+	var i PortalDevice
+	err := row.Scan(
+		&i.ID,
+		&i.MgmtIp,
+		&i.Name,
+		&i.Platform,
+		&i.Model,
+		&i.Site,
+		&i.Role,
+		&i.CredentialProfile,
+		&i.Description,
+		&i.NetboxID,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+		&i.RetiredBy,
+		&i.RetiredAt,
+		&i.Monitored,
+		&i.Origin,
+		&i.DeletedBy,
+		&i.DeletedAt,
+		&i.OwnedAt,
+	)
+	return i, err
+}
+
+const finishPortalDeviceDelete = `-- name: FinishPortalDeviceDelete :exec
+UPDATE portal_devices SET netbox_id = NULL WHERE id = $1 AND deleted_at IS NOT NULL
+`
+
+// O device do excluído saiu do NetBox: a cascata terminou.
+func (q *Queries) FinishPortalDeviceDelete(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, finishPortalDeviceDelete, id)
+	return err
+}
+
 const getPortalDevice = `-- name: GetPortalDevice :one
-SELECT id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored FROM portal_devices WHERE id = $1
+SELECT id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at FROM portal_devices WHERE id = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetPortalDevice(ctx context.Context, id int64) (PortalDevice, error) {
@@ -90,12 +229,63 @@ func (q *Queries) GetPortalDevice(ctx context.Context, id int64) (PortalDevice, 
 		&i.RetiredBy,
 		&i.RetiredAt,
 		&i.Monitored,
+		&i.Origin,
+		&i.DeletedBy,
+		&i.DeletedAt,
+		&i.OwnedAt,
 	)
 	return i, err
 }
 
+const getPortalDeviceByNetBoxID = `-- name: GetPortalDeviceByNetBoxID :many
+SELECT id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at FROM portal_devices WHERE netbox_id = $1 AND deleted_at IS NULL
+`
+
+// O cadastro (não excluído) do device do NetBox.
+func (q *Queries) GetPortalDeviceByNetBoxID(ctx context.Context, netboxID *int32) ([]PortalDevice, error) {
+	rows, err := q.db.Query(ctx, getPortalDeviceByNetBoxID, netboxID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PortalDevice{}
+	for rows.Next() {
+		var i PortalDevice
+		if err := rows.Scan(
+			&i.ID,
+			&i.MgmtIp,
+			&i.Name,
+			&i.Platform,
+			&i.Model,
+			&i.Site,
+			&i.Role,
+			&i.CredentialProfile,
+			&i.Description,
+			&i.NetboxID,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedBy,
+			&i.UpdatedAt,
+			&i.RetiredBy,
+			&i.RetiredAt,
+			&i.Monitored,
+			&i.Origin,
+			&i.DeletedBy,
+			&i.DeletedAt,
+			&i.OwnedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listActivePortalDevices = `-- name: ListActivePortalDevices :many
-SELECT id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored FROM portal_devices WHERE retired_at IS NULL ORDER BY mgmt_ip
+SELECT id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at FROM portal_devices WHERE retired_at IS NULL AND deleted_at IS NULL ORDER BY mgmt_ip
 `
 
 // Os cadastros entregues ao ciclo como a fonte "portal".
@@ -126,6 +316,105 @@ func (q *Queries) ListActivePortalDevices(ctx context.Context) ([]PortalDevice, 
 			&i.RetiredBy,
 			&i.RetiredAt,
 			&i.Monitored,
+			&i.Origin,
+			&i.DeletedBy,
+			&i.DeletedAt,
+			&i.OwnedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDeletingPortalDevices = `-- name: ListDeletingPortalDevices :many
+SELECT id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at FROM portal_devices WHERE deleted_at IS NOT NULL AND netbox_id IS NOT NULL ORDER BY id
+`
+
+// Excluídos pelo portal ainda ligados a um device do NetBox: a cascata não
+// terminou (o device sai do vínculo quando some do NetBox).
+func (q *Queries) ListDeletingPortalDevices(ctx context.Context) ([]PortalDevice, error) {
+	rows, err := q.db.Query(ctx, listDeletingPortalDevices)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PortalDevice{}
+	for rows.Next() {
+		var i PortalDevice
+		if err := rows.Scan(
+			&i.ID,
+			&i.MgmtIp,
+			&i.Name,
+			&i.Platform,
+			&i.Model,
+			&i.Site,
+			&i.Role,
+			&i.CredentialProfile,
+			&i.Description,
+			&i.NetboxID,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedBy,
+			&i.UpdatedAt,
+			&i.RetiredBy,
+			&i.RetiredAt,
+			&i.Monitored,
+			&i.Origin,
+			&i.DeletedBy,
+			&i.DeletedAt,
+			&i.OwnedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLinkedPortalDevices = `-- name: ListLinkedPortalDevices :many
+SELECT id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at FROM portal_devices WHERE netbox_id IS NOT NULL AND deleted_at IS NULL ORDER BY id
+`
+
+// Cadastros ativos ou saindo, ligados a um device do NetBox.
+func (q *Queries) ListLinkedPortalDevices(ctx context.Context) ([]PortalDevice, error) {
+	rows, err := q.db.Query(ctx, listLinkedPortalDevices)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PortalDevice{}
+	for rows.Next() {
+		var i PortalDevice
+		if err := rows.Scan(
+			&i.ID,
+			&i.MgmtIp,
+			&i.Name,
+			&i.Platform,
+			&i.Model,
+			&i.Site,
+			&i.Role,
+			&i.CredentialProfile,
+			&i.Description,
+			&i.NetboxID,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedBy,
+			&i.UpdatedAt,
+			&i.RetiredBy,
+			&i.RetiredAt,
+			&i.Monitored,
+			&i.Origin,
+			&i.DeletedBy,
+			&i.DeletedAt,
+			&i.OwnedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -138,10 +427,11 @@ func (q *Queries) ListActivePortalDevices(ctx context.Context) ([]PortalDevice, 
 }
 
 const listPortalDevices = `-- name: ListPortalDevices :many
-SELECT id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored FROM portal_devices ORDER BY retired_at IS NOT NULL, mgmt_ip, id
+SELECT id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at FROM portal_devices WHERE deleted_at IS NULL ORDER BY retired_at IS NOT NULL, mgmt_ip, id
 `
 
-// Todos os cadastros do portal, ativos primeiro.
+// Todos os cadastros do portal, ativos primeiro; o excluído pelo portal
+// sai da lista (a linha fica no banco, com quem excluiu).
 func (q *Queries) ListPortalDevices(ctx context.Context) ([]PortalDevice, error) {
 	rows, err := q.db.Query(ctx, listPortalDevices)
 	if err != nil {
@@ -169,6 +459,10 @@ func (q *Queries) ListPortalDevices(ctx context.Context) ([]PortalDevice, error)
 			&i.RetiredBy,
 			&i.RetiredAt,
 			&i.Monitored,
+			&i.Origin,
+			&i.DeletedBy,
+			&i.DeletedAt,
+			&i.OwnedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -180,10 +474,46 @@ func (q *Queries) ListPortalDevices(ctx context.Context) ([]PortalDevice, error)
 	return items, nil
 }
 
+const registryDeleting = `-- name: RegistryDeleting :one
+SELECT (EXISTS (SELECT 1 FROM portal_devices d WHERE d.netbox_id = $1::integer AND d.deleted_at IS NOT NULL)
+   AND NOT EXISTS (SELECT 1 FROM portal_devices a WHERE a.netbox_id = $1::integer AND a.deleted_at IS NULL))::boolean AS deleting
+`
+
+// O device do NetBox é de um excluído pelo portal com a cascata em curso, e
+// de nenhum cadastro vivo.
+func (q *Queries) RegistryDeleting(ctx context.Context, netboxID int32) (bool, error) {
+	row := q.db.QueryRow(ctx, registryDeleting, netboxID)
+	var deleting bool
+	err := row.Scan(&deleting)
+	return deleting, err
+}
+
+const registryHasDevice = `-- name: RegistryHasDevice :one
+SELECT EXISTS (
+    SELECT 1 FROM portal_devices
+    WHERE deleted_at IS NULL AND retired_at IS NULL
+      AND (netbox_id = $1 OR mgmt_ip = $2::inet)
+)
+`
+
+type RegistryHasDeviceParams struct {
+	NetboxID *int32
+	Ip       *netip.Addr
+}
+
+// Um cadastro ativo (não excluído pelo portal nem saindo) com o device do
+// NetBox ou o IP: o device excluído do NetBox fora do portal (R8).
+func (q *Queries) RegistryHasDevice(ctx context.Context, arg RegistryHasDeviceParams) (bool, error) {
+	row := q.db.QueryRow(ctx, registryHasDevice, arg.NetboxID, arg.Ip)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const retirePortalDevice = `-- name: RetirePortalDevice :one
 UPDATE portal_devices SET retired_by = $1, retired_at = now()
 WHERE id = $2 AND retired_at IS NULL
-RETURNING id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored
+RETURNING id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at
 `
 
 type RetirePortalDeviceParams struct {
@@ -212,8 +542,51 @@ func (q *Queries) RetirePortalDevice(ctx context.Context, arg RetirePortalDevice
 		&i.RetiredBy,
 		&i.RetiredAt,
 		&i.Monitored,
+		&i.Origin,
+		&i.DeletedBy,
+		&i.DeletedAt,
+		&i.OwnedAt,
 	)
 	return i, err
+}
+
+const setPortalDeviceBaseline = `-- name: SetPortalDeviceBaseline :execrows
+UPDATE portal_devices SET name = $1, platform = $2, model = $3, site = $4, role = $5,
+    description = $6, monitored = $7, owned_at = now(), updated_by = $8, updated_at = now()
+WHERE id = $9 AND owned_at IS NULL AND deleted_at IS NULL
+`
+
+type SetPortalDeviceBaselineParams struct {
+	Name        *string
+	Platform    *string
+	Model       *string
+	Site        *string
+	Role        *string
+	Description *string
+	Monitored   bool
+	UserName    string
+	ID          int64
+}
+
+// Ponto de partida dos campos do portal (ADR 0010): o cadastro ligado toma
+// os valores atuais do device no NetBox uma vez; dali em diante, a edição
+// direta no NetBox é desfeita.
+func (q *Queries) SetPortalDeviceBaseline(ctx context.Context, arg SetPortalDeviceBaselineParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setPortalDeviceBaseline,
+		arg.Name,
+		arg.Platform,
+		arg.Model,
+		arg.Site,
+		arg.Role,
+		arg.Description,
+		arg.Monitored,
+		arg.UserName,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setPortalDeviceNetBoxID = `-- name: SetPortalDeviceNetBoxID :exec
@@ -233,24 +606,26 @@ func (q *Queries) SetPortalDeviceNetBoxID(ctx context.Context, arg SetPortalDevi
 const updatePortalDevice = `-- name: UpdatePortalDevice :one
 UPDATE portal_devices
 SET mgmt_ip = $1, name = $2, platform = $3, model = $4, site = $5, role = $6,
-    credential_profile = $7, description = $8, monitored = $9,
-    updated_by = $10, updated_at = now()
-WHERE id = $11 AND retired_at IS NULL
-RETURNING id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored
+    description = $7, monitored = $8,
+    -- Alterado pelo portal, o cadastro já é o ponto de partida (ADR 0010):
+    -- o baseline do ciclo não o sobrescreve com o NetBox.
+    owned_at = COALESCE(owned_at, CASE WHEN netbox_id IS NOT NULL THEN now() END),
+    updated_by = $9, updated_at = now()
+WHERE id = $10 AND retired_at IS NULL AND deleted_at IS NULL
+RETURNING id, mgmt_ip, name, platform, model, site, role, credential_profile, description, netbox_id, created_by, created_at, updated_by, updated_at, retired_by, retired_at, monitored, origin, deleted_by, deleted_at, owned_at
 `
 
 type UpdatePortalDeviceParams struct {
-	MgmtIp            netip.Addr
-	Name              *string
-	Platform          *string
-	Model             *string
-	Site              *string
-	Role              *string
-	CredentialProfile string
-	Description       *string
-	Monitored         bool
-	UserName          string
-	ID                int64
+	MgmtIp      netip.Addr
+	Name        *string
+	Platform    *string
+	Model       *string
+	Site        *string
+	Role        *string
+	Description *string
+	Monitored   bool
+	UserName    string
+	ID          int64
 }
 
 func (q *Queries) UpdatePortalDevice(ctx context.Context, arg UpdatePortalDeviceParams) (PortalDevice, error) {
@@ -261,7 +636,6 @@ func (q *Queries) UpdatePortalDevice(ctx context.Context, arg UpdatePortalDevice
 		arg.Model,
 		arg.Site,
 		arg.Role,
-		arg.CredentialProfile,
 		arg.Description,
 		arg.Monitored,
 		arg.UserName,
@@ -286,6 +660,10 @@ func (q *Queries) UpdatePortalDevice(ctx context.Context, arg UpdatePortalDevice
 		&i.RetiredBy,
 		&i.RetiredAt,
 		&i.Monitored,
+		&i.Origin,
+		&i.DeletedBy,
+		&i.DeletedAt,
+		&i.OwnedAt,
 	)
 	return i, err
 }

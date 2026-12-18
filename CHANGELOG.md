@@ -17,6 +17,72 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ## [Não lançado]
 
+### Novidades
+
+- Credenciais por device (M4.13, ADR 0010): migração 00016 com a origem e a
+  exclusão do cadastro e a tabela `device_credentials`, cada tipo cifrado com
+  a chave mestra e o device e o tipo como dado autenticado; segredo em branco
+  mantém o guardado; cópia única dos perfis para os devices que os usam; a
+  rotação da chave mestra recifra também as credenciais.
+- Provisionamento com a credencial do próprio device (M4.14): o LibreNMS
+  recebe a SNMP do cadastro do device, e não mais a do perfil; sem ela, o
+  device fica bloqueado no LibreNMS com o motivo. A chave mestra passa a ser
+  obrigatória para o `serve` (o ambiente local a gera em `.local/`).
+- O ciclo só cria no NetBox device do cadastro do Palantir (M4.15, R0): o
+  que só o LibreNMS ou o Netdisco veem vira a pendência
+  `import_device_descoberto`, e a aprovação no portal o põe no cadastro.
+- O cadastro acompanha o NetBox a cada ciclo completo (M4.15, R0, R8):
+  device criado direto no NetBox é adotado (origem `netbox`, Monitorar pela
+  tag `monitorar`); o declarado é ligado ao device de mesmo IP; o do
+  cadastro apagado fora do portal volta a ser declarado e é recriado, sem
+  remoção no LibreNMS nem no Netdisco. Sem IP primário ou com IP de outro
+  cadastro vira pendência; uma leitura que some com muitos devices de uma
+  vez não desliga nada.
+- Campos do portal valem sobre o NetBox (M4.15, ADR 0010, R5): nome, IP de
+  gerência, platform, site, role, modelo, descrição, status e a tag
+  `monitorar` de um device do cadastro voltam ao valor do cadastro quando
+  editados direto no NetBox, com journal; o cadastro toma os valores do
+  NetBox como ponto de partida uma vez (`owned_at`), e o observado deixa de
+  trocar platform, modelo e IP primário desses devices. O snapshot do
+  NetBox passa a ler a descrição do device.
+- Exclusão de device pelo portal, em cascata (M4.16, ADR 0010, R4): com o
+  nome do device digitado, o Palantir o tira na hora do LibreNMS e do
+  Netdisco e depois o apaga do NetBox (a única exclusão que ele faz), com
+  as credenciais; o que falhar o reconcile termina, e enquanto isso o
+  device não volta a ser provisionado nem adotado.
+- Cadastro com credenciais por device e edição completa (M4.16, ADR 0010):
+  o formulário traz SNMP, SSH, Telnet e RouterOS do próprio device, no lugar
+  do perfil, e a lista mostra o que cada um tem guardado, sem segredo; com
+  Monitorar, a SNMP é obrigatória (R7). Num device já criado, todo campo do
+  portal muda pelo cadastro e vai na hora ao NetBox, com journal, e o
+  provisionamento entra na fila. A aprovação de um descoberto pede a
+  comunidade SNMP dele (portal e `snmp_community` na API).
+- Matriz de sincronização (M4.17, R0): a página `/sincronizacao` e
+  `GET /api/v1/sync-matrix` mostram cada device do cadastro no Palantir, no
+  NetBox, no LibreNMS e no Netdisco, com o motivo de cada diferença, e os
+  devices do NetBox fora do cadastro.
+- Credencial SNMP trocada no cadastro recadastra o device no LibreNMS
+  (remove e cadastra de novo com a nova, só quando o valor muda de fato).
+
+### Correções
+
+- Verificação severa do Netdisco (M4.12, ADR 0010): a presença nas
+  ferramentas vem da listagem completa, e não só dos devices lidos no ciclo;
+  um IP que o Netdisco conhece como alias grava o IP canônico como
+  `netdisco_ip` em vez de pedir `discover` sem fim; alias de outro device do
+  NetBox (`provision_netdisco_ip_de_outro_device`) e device descoberto sem
+  portas (`provision_netdisco_sem_portas`) ficam `bloqueado` com pendência.
+
+### Outros
+
+- ADR 0010: o Palantir passa a ser a gerência principal, com a regra
+  primária R0 (Palantir, NetBox, LibreNMS e Netdisco sempre sincronizados) e
+  R4, R5, R7, R8 e R10 reescritas.
+- Sai a tela de perfis de credencial da gerência (M4.16, ADR 0010): as
+  credenciais são de cada device, no cadastro. Os perfis que ainda estão no
+  `secrets.yaml` continuam sendo copiados uma vez para os devices que os
+  usam.
+
 ## [0.5.5] - 2026-12-14
 
 Configurações no banco, provisionamento garantido, Sincronizar, caminhos de

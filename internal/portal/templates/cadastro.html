@@ -1,10 +1,12 @@
 {{define "content"}}{{$approver := .Approver}}{{with .Data}}
 <h2>Cadastro de devices</h2>
-<p class="muted">Devices que nenhuma fonte enxerga entram por aqui. O cadastro vira um device do NetBox no ciclo de importação, com o perfil de credencial e, se marcado, a tag <code>monitorar</code>, que o leva ao LibreNMS e ao Netdisco (veja <a href="/provisionamento">Provisionamento</a>); depois de criado, ele segue o NetBox e o observado (nome, site, role e tags não mudam pelo portal). Retirar passa o device a <code>decommissioning</code>: nada é apagado.</p>
-<div class="rolar"><table><tr><th>#</th><th>IP</th><th>Nome</th><th>Platform</th><th>Site</th><th>Role</th><th>Perfil</th><th>Monitorar</th><th>Estado</th><th>Por</th><th>Atualizado</th>{{if $approver}}<th>Ação</th>{{end}}</tr>
-{{range .Rows}}<tr><td>{{.ID}}</td><td>{{.IP}}</td><td>{{if .Name}}{{.Name}}{{else}}<span class="muted">(pelo IP)</span>{{end}}</td><td>{{if .Platform}}{{.Platform}}{{else}}<span class="erro" title="sem platform o device não é provisionado (R7)">—</span>{{end}}</td><td>{{.Site}}</td><td>{{.Role}}</td><td>{{.Profile}}</td><td>{{if .Monitored}}sim{{else}}<span class="muted">não</span>{{end}}</td>
+<p class="muted">O cadastro é a fonte dos devices (ADR 0010): cada um tem as próprias credenciais, guardadas cifradas e nunca mostradas de volta. O cadastro vira um device do NetBox no ciclo de importação e, com <strong>Monitorar</strong>, vai ao LibreNMS e ao Netdisco (veja <a href="/provisionamento">Provisionamento</a>). Depois de criado, nome, IP de gerência, platform, site, role, modelo, descrição e Monitorar mudam por aqui e vão na hora ao NetBox; a edição direta desses campos no NetBox é desfeita no ciclo seguinte. Retirar passa o device a <code>decommissioning</code>: nada é apagado. <strong>Excluir</strong> tira o device do Palantir, do NetBox, do LibreNMS e do Netdisco na hora, com as credenciais dele; é a única exclusão que o Palantir faz, e só por aqui (R4). Excluído direto no NetBox, no LibreNMS ou no Netdisco, o device volta no ciclo seguinte.</p>
+<div class="rolar"><table><tr><th>#</th><th>IP</th><th>Nome</th><th>Platform</th><th>Site</th><th>Role</th><th>Credenciais</th><th>Monitorar</th><th>Estado</th><th>Por</th><th>Atualizado</th>{{if $approver}}<th>Ação</th>{{end}}</tr>
+{{range .Rows}}<tr><td>{{.ID}}</td><td>{{.IP}}</td><td>{{if .Name}}{{.Name}}{{else}}<span class="muted">(pelo IP)</span>{{end}}</td><td>{{if .Platform}}{{.Platform}}{{else}}<span class="erro" title="sem platform o device não é provisionado (R7)">—</span>{{end}}</td><td>{{.Site}}</td><td>{{.Role}}</td><td>{{template "cred_resumo" .Stored}}</td><td>{{if .Monitored}}sim{{else}}<span class="muted">não</span>{{end}}</td>
 <td>{{.State}}{{if .NetBoxID}} (NetBox {{.NetBoxID}}){{end}}</td><td>{{.UpdatedBy}}{{if .RetiredBy}}; retirado por {{.RetiredBy}}{{end}}</td><td>{{when .UpdatedAt}}</td>
-{{if $approver}}<td id="cadastro-{{.ID}}">{{if ne .State "retirado"}}<button hx-get="/cadastro/{{.ID}}/editar" hx-target="#cadastro-{{.ID}}">Editar</button><button hx-post="/cadastro/{{.ID}}/retirar" hx-target="#cadastro-{{.ID}}" hx-confirm="Retirar o cadastro #{{.ID}}? Um device já criado passa a decommissioning no NetBox.">Retirar</button>{{end}}</td>{{end}}</tr>
+{{if $approver}}<td id="cadastro-{{.ID}}">{{if ne .State "retirado"}}<button hx-get="/cadastro/{{.ID}}/editar" hx-target="#cadastro-{{.ID}}">Editar</button><button hx-post="/cadastro/{{.ID}}/retirar" hx-target="#cadastro-{{.ID}}" hx-confirm="Retirar o cadastro #{{.ID}}? Um device já criado passa a decommissioning no NetBox.">Retirar</button>{{end}}
+<details><summary>Excluir</summary><form hx-post="/cadastro/{{.ID}}/excluir" hx-target="#cadastro-{{.ID}}" hx-confirm="Excluir {{.Label}} do Palantir, do NetBox, do LibreNMS e do Netdisco? Não tem volta: o histórico dele no LibreNMS se perde." hx-disabled-elt="find button" autocomplete="off">
+<label>Digite <code>{{.Label}}</code> <input name="confirmar" required size="18" maxlength="64" aria-label="nome do device para confirmar"></label> <button class="perigo">Excluir de todos os sistemas</button></form></details></td>{{end}}</tr>
 {{else}}<tr><td colspan="12" class="muted">nenhum device cadastrado pelo portal</td></tr>{{end}}
 </table></div>
 {{if $approver}}<h3>Novo device</h3>
@@ -12,24 +14,32 @@
 {{with .NewForm}}{{template "cadastro_form" .}}{{end}}{{end}}
 {{end}}{{end}}
 
-{{define "cadastro_form"}}{{$r := .Row}}{{$id := .Row.ID}}
-<form {{if $id}}hx-post="/cadastro/{{$id}}" hx-target="#resultado-{{$id}}" hx-confirm="Gravar a alteração do cadastro #{{$id}}?"{{else}}hx-post="/cadastro" hx-target="#resultado-0" hx-confirm="Cadastrar o device e rodar o ciclo de importação dele?"{{end}} hx-disabled-elt="find button" autocomplete="off">
-{{$locked := and $id .Row.NetBoxID}}
-<p><label>IP de gerência <input name="ip" required maxlength="45" value="{{$r.IP}}" placeholder="10.0.0.1"{{if $locked}} readonly{{end}}></label>
-<label>Nome <input name="nome" maxlength="64" value="{{$r.Name}}" placeholder="em branco: DEV-10-0-0-1"{{if $locked}} readonly{{end}}></label></p>
-<p><label>Perfil <select name="perfil" required><option value="">perfil…</option>{{range .Choices.Profiles}}<option{{if eq . $r.Profile}} selected{{end}}>{{.}}</option>{{end}}</select></label>
-<label>Platform <select name="platform" required><option value="">platform…</option>{{range .Choices.Platforms}}<option{{if eq . $r.Platform}} selected{{end}}>{{.}}</option>{{end}}</select></label>
-<label>Modelo <input name="modelo" maxlength="100" value="{{$r.Model}}"{{if $locked}} readonly{{end}}></label></p>
-{{if $locked}}<input type="hidden" name="site" value="{{$r.Site}}"><input type="hidden" name="role" value="{{$r.Role}}">
-<p class="muted">site {{$r.Site}}, role {{$r.Role}}: num device já criado, mude no NetBox</p>
-{{else}}<p><label>Site <select name="site"><option value="">(pelas regras da importação)</option>{{range .Choices.Sites}}<option value="{{.Slug}}"{{if eq .Slug $r.Site}} selected{{end}}>{{.Name}} ({{.Slug}})</option>{{end}}</select></label>
-<label>Role <select name="role"><option value="">(pelas regras da importação)</option>{{range .Choices.Roles}}<option value="{{.Slug}}"{{if eq .Slug $r.Role}} selected{{end}}>{{.Name}} ({{.Slug}})</option>{{end}}</select></label></p>{{end}}
+{{define "cred_resumo"}}{{if or .SNMP .SSH .Telnet .RouterOS}}{{if .SNMP}}SNMP {{.SNMP.Option}} {{end}}{{with .SSH}}SSH {{.User}} {{end}}{{with .Telnet}}Telnet {{.User}} {{end}}{{with .RouterOS}}RouterOS {{.User}} ({{.Option}}){{end}}{{else}}<span class="muted">nenhuma</span>{{end}}{{end}}
+
+{{define "cadastro_form"}}{{$r := .Row}}{{$id := .Row.ID}}{{$c := .Row.Stored}}
+<form {{if $id}}hx-post="/cadastro/{{$id}}" hx-target="#resultado-{{$id}}" hx-confirm="Gravar a alteração do cadastro #{{$id}}?{{if .Row.NetBoxID}} Os campos vão na hora ao device do NetBox.{{end}}"{{else}}hx-post="/cadastro" hx-target="#resultado-0" hx-confirm="Cadastrar o device e rodar o ciclo de importação dele?"{{end}} hx-disabled-elt="find button" autocomplete="off">
+<p><label>IP de gerência <input name="ip" required maxlength="45" value="{{$r.IP}}" placeholder="10.0.0.1"></label>
+<label>Nome <input name="nome" maxlength="64" value="{{$r.Name}}" placeholder="em branco: DEV-10-0-0-1"></label></p>
+<p><label>Platform <select name="platform" required><option value="">platform…</option>{{range .Choices.Platforms}}<option{{if eq . $r.Platform}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label>Modelo <input name="modelo" maxlength="100" value="{{$r.Model}}"></label></p>
+<p><label>Site <select name="site"><option value="">(pelas regras da importação)</option>{{range .Choices.Sites}}<option value="{{.Slug}}"{{if eq .Slug $r.Site}} selected{{end}}>{{.Name}} ({{.Slug}})</option>{{end}}</select></label>
+<label>Role <select name="role"><option value="">(pelas regras da importação)</option>{{range .Choices.Roles}}<option value="{{.Slug}}"{{if eq .Slug $r.Role}} selected{{end}}>{{.Name}} ({{.Slug}})</option>{{end}}</select></label></p>
 <p><label>Descrição <input name="descricao" maxlength="200" size="60" value="{{$r.Description}}"></label></p>
-{{if $locked}}<input type="hidden" name="monitorar" value="{{if $r.Monitored}}1{{end}}">
-<p class="muted">monitorar: {{if $r.Monitored}}sim{{else}}não{{end}}; num device já criado, ponha ou tire a tag <code>monitorar</code> no NetBox</p>
-{{else}}<p><label><input type="checkbox" name="monitorar" value="1"{{if or (not $id) $r.Monitored}} checked{{end}}> Monitorar no LibreNMS e no Netdisco</label></p>{{end}}
+<p><label><input type="checkbox" name="monitorar" value="1"{{if or (not $id) $r.Monitored}} checked{{end}}> Monitorar no LibreNMS e no Netdisco</label></p>
+<fieldset><legend>Credenciais do device</legend>
+<p><label><input type="checkbox" name="snmp" value="1"{{if or (not $id) $c.SNMP}} checked{{end}}> SNMP v2c</label> <input type="hidden" name="snmp_opcao" value="v2c">
+<input type="password" name="snmp_comunidade" placeholder="{{if $c.SNMP}}comunidade (em branco mantém){{else}}comunidade{{end}}" autocomplete="new-password" maxlength="256" aria-label="comunidade SNMP"></p>
+<p><label><input type="checkbox" name="ssh" value="1"{{if $c.SSH}} checked{{end}}> SSH</label> <input name="ssh_usuario" placeholder="usuário só de leitura" maxlength="256" value="{{with $c.SSH}}{{.User}}{{end}}" aria-label="usuário SSH">
+<input type="password" name="ssh_senha" placeholder="{{if $c.SSH}}senha (em branco mantém){{else}}senha{{end}}" autocomplete="new-password" maxlength="256" aria-label="senha SSH"></p>
+<p><label><input type="checkbox" name="telnet" value="1"{{if $c.Telnet}} checked{{end}}> Telnet</label> <input name="telnet_usuario" placeholder="usuário só de leitura" maxlength="256" value="{{with $c.Telnet}}{{.User}}{{end}}" aria-label="usuário Telnet">
+<input type="password" name="telnet_senha" placeholder="{{if $c.Telnet}}senha (em branco mantém){{else}}senha{{end}}" autocomplete="new-password" maxlength="256" aria-label="senha Telnet"></p>
+<p><label><input type="checkbox" name="routeros" value="1"{{if $c.RouterOS}} checked{{end}}> RouterOS</label> <input name="routeros_usuario" placeholder="usuário só de leitura" maxlength="256" value="{{with $c.RouterOS}}{{.User}}{{end}}" aria-label="usuário RouterOS">
+<input type="password" name="routeros_senha" placeholder="{{if $c.RouterOS}}senha (em branco mantém){{else}}senha{{end}}" autocomplete="new-password" maxlength="256" aria-label="senha RouterOS">
+<select name="routeros_opcao" aria-label="transporte RouterOS"><option{{with $c.RouterOS}}{{if eq .Option "api-ssl"}} selected{{end}}{{end}}>api-ssl</option><option{{with $c.RouterOS}}{{if eq .Option "rest"}} selected{{end}}{{end}}>rest</option></select></p>
+<p class="muted">Desmarcar um tipo tira a credencial do device. Trocar a comunidade SNMP recadastra o device no LibreNMS (o histórico dele lá se perde, R8).</p>
+</fieldset>
 <button>{{if $id}}Gravar{{else}}Cadastrar{{end}}</button> <span class="htmx-indicator muted">gravando…</span>
 </form>
 <p id="resultado-{{$id}}"></p>
-<p class="muted">IP de gerência, perfil (com o SNMP) e platform são obrigatórios: são o que o LibreNMS e o Netdisco precisam (R7). Com <strong>Monitorar</strong> marcado, o device ganha a tag <code>monitorar</code> e o Palantir o leva às duas ferramentas, tentando de novo até conseguir; desmarcado, ele fica só no NetBox. O modo de gravação é o de <code>modes.approve_pending</code>: em dry-run, a resposta diz o que seria feito e nada é gravado.</p>
+<p class="muted">IP de gerência e platform são obrigatórios; com <strong>Monitorar</strong>, a credencial SNMP também: é o que o LibreNMS e o Netdisco precisam (R7). Monitorar põe a tag <code>monitorar</code> no device e o Palantir o leva às duas ferramentas, tentando de novo até conseguir; desmarcado, ele fica só no NetBox. O modo de gravação é o de <code>modes.approve_pending</code>: em dry-run, a resposta diz o que seria feito e nada é gravado.</p>
 {{end}}

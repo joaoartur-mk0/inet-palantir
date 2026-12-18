@@ -85,6 +85,9 @@ func (o *Observer) Observe(ctx context.Context, scope sources.Scope) (*model.Obs
 	for _, d := range list {
 		ip := string(d.IP)
 		addr, _ := netip.ParseAddr(ip)
+		if addr.IsValid() {
+			obs.Listed = append(obs.Listed, model.Listed{IP: addr.Unmap()})
+		}
 		if ip != "" && sources.InScope(scope, original[ip], names[ip], addr) {
 			todo = append(todo, d)
 		}

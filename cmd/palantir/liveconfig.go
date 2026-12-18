@@ -114,6 +114,11 @@ func (p liveProvisioner) Remove(ctx context.Context, netboxID int, del *provisio
 	return p.svc(ctx).Remove(ctx, netboxID, del, since)
 }
 
+// Purge é a cascata da exclusão pelo portal, no modo vigente.
+func (p liveProvisioner) Purge(ctx context.Context, netboxID int, del *provision.Deleted) error {
+	return p.svc(ctx).Purge(ctx, netboxID, del)
+}
+
 func (p liveProvisioner) RecheckIP(ctx context.Context, netboxID int) (bool, error) {
 	return p.svc(ctx).RecheckIP(ctx, netboxID)
 }
