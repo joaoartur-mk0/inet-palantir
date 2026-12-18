@@ -73,6 +73,14 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
 
 ### Correções
 
+- Formação dos enlaces e mapa da topologia (M4.4, M4.7): a porta remota vazia
+  ou com nome que o vizinho não tem é completada pelo outro lado, e os dois
+  relatos do mesmo cabo viram um enlace só (antes ficavam dois em "dúvida" e
+  nunca viravam cabo); esse lado também confirma o cabo existente, que não é
+  mais retirado por ausência; cada porta física fica com um enlace (o
+  confirmado pelos dois lados, ou divergência na planilha); cabo do NetBox
+  visto por um lado só fica `ok`; enlaces de VLAN, VPLS e túnel saem do mapa.
+
 - Verificação severa do Netdisco (M4.12, ADR 0010): a presença nas
   ferramentas vem da listagem completa, e não só dos devices lidos no ciclo;
   um IP que o Netdisco conhece como alias grava o IP canônico como

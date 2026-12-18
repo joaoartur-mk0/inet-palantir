@@ -107,6 +107,25 @@ func TestPresencaSoDeDeviceQueVeVizinhos(t *testing.T) {
 	assert.Empty(t, Build(view, nb, testRules(t)).Presence)
 }
 
+// O lado que vê o vizinho sem a porta (vazia ou com um nome que o device
+// não tem) ainda confirma o cabo daquela porta para aquele device: o cabo
+// não é dado como ausente nem retirado (R4).
+func TestR4_PortaRemotaNaoIdentificadaNaoRetiraCabo(t *testing.T) {
+	for _, port := range []string{"", "uplink para rb-b"} {
+		view, nb := conexoes()
+		view.Links = append(view.Links, model.Link{A: ifr("RB-C", "ether4"), B: ifr("RB-B", port)})
+		res := Build(view, nb, testRules(t))
+		assert.True(t, res.Presence["cable:13"], "porta remota %q", port)
+	}
+}
+
+// Porta remota identificada e diferente da do cabo não confirma o cabo.
+func TestPresencaComOutraPortaDoVizinhoNaoConfirmaCabo(t *testing.T) {
+	view, nb := conexoes()
+	view.Links = append(view.Links, model.Link{A: ifr("RB-C", "ether4"), B: ifr("RB-B", "ether5")})
+	assert.False(t, Build(view, nb, testRules(t)).Presence["cable:13"])
+}
+
 func TestR4_RetirarConexaoNaoApaga(t *testing.T) {
 	view, nb := conexoes()
 	res := Build(view, nb, testRules(t))

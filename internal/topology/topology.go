@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/joaoartur-mk0/inet-palantir/internal/model"
+	"github.com/joaoartur-mk0/inet-palantir/internal/normalize"
 )
 
 // Device é um device do NetBox no mapa.
@@ -198,11 +199,23 @@ func Build(view *model.View, nb *model.Intended, names map[string]string, applie
 		n, ok := names[view]
 		return n, ok && n != ""
 	}
+	ifTypes := map[string]string{} // InterfaceKey com o nome do NetBox -> tipo IF-MIB
+	for _, i := range view.Interfaces {
+		if n, ok := inNB(i.Device); ok {
+			ifTypes[model.InterfaceKey(n, i.Name)] = i.Type
+		}
+	}
+	virtual := func(e End) bool {
+		return normalize.VirtualInterface(ifTypes[model.InterfaceKey(e.Device, e.Interface)], e.Interface)
+	}
 	for _, o := range view.Links {
 		da, okA := inNB(o.A.Device)
 		db, okB := inNB(o.B.Device)
 		if !okA || !okB {
 			continue
+		}
+		if virtual(End{da, o.A.Interface}) || virtual(End{db, o.B.Interface}) {
+			continue // VLAN, VPLS, túnel: vizinho no domínio L2, não ligação física
 		}
 		l := add(End{da, o.A.Interface}, End{db, o.B.Interface})
 		l.Observed = true
@@ -499,10 +512,10 @@ func state(l Link, ports map[string]Port) string {
 		}
 	}
 	switch {
+	case l.Cable && l.Observed:
+		return StateOK // o cabo documentado confirma o lado que viu o vizinho
 	case l.Observed && !l.BothSides:
 		return StateDoubt
-	case l.Cable && l.Observed:
-		return StateOK
 	case l.Cable:
 		return StateNoLink
 	default:

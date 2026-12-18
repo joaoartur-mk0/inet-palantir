@@ -69,17 +69,17 @@ As listas têm limite de 500 itens e cada consulta, de 10 s. Todo texto vindo da
 
 ## Mapa físico
 
-Cada ciclo completo de importação ou reconcile (também em dry-run) grava, depois da gravação no NetBox, a foto da topologia em `observed_snapshots` (`source = topologia`, só a mais recente): devices do NetBox, cabos instalados (com os criados no próprio ciclo), enlaces observados (LLDP, CDP, MNDP) e o estado, o modo e as VLANs das portas desses enlaces. O ciclo de um device só (aprovação, `--device`) e o ciclo com uma fonte fora não substituem a foto: ela fica com a data do último ciclo completo com todas as fontes, mostrada na página. A página só lê essa foto; nada vai ao NetBox nem às ferramentas a cada acesso (R4).
+Cada ciclo completo de importação ou reconcile (também em dry-run) grava, depois da gravação no NetBox, a foto da topologia em `observed_snapshots` (`source = topologia`, só a mais recente): devices do NetBox, cabos instalados (com os criados no próprio ciclo), enlaces observados entre portas físicas (LLDP, CDP, MNDP; os de VLAN, VPLS e túnel ficam fora) e o estado, o modo e as VLANs das portas desses enlaces. O ciclo de um device só (aprovação, `--device`) e o ciclo com uma fonte fora não substituem a foto: ela fica com a data do último ciclo completo com todas as fontes, mostrada na página. A página só lê essa foto; nada vai ao NetBox nem às ferramentas a cada acesso (R4).
 
 O mapa de um POP mostra os devices dele e, esmaecidos, os de outros POPs ligados a eles. Cada enlace tem um estado:
 
 | Estado | Quando | Desenho |
 | --- | --- | --- |
-| `ok` | cabo no NetBox e enlace visto pelas duas pontas | verde |
+| `ok` | cabo no NetBox e enlace visto por pelo menos uma ponta (o cabo documentado confirma o lado que não anuncia LLDP, como as OLTs) | verde |
 | `sem-enlace` | cabo no NetBox, nenhuma fonte vê o enlace | cinza tracejado |
 | `porta-down` | uma das portas está down (estado do LibreNMS ou do Netdisco) | vermelho |
 | `sem-cabo` | enlace visto pelas duas pontas sem cabo no NetBox (por exemplo, cabo divergente ou interface que não aceita cabo) | laranja tracejado |
-| `duvida` | enlace visto por um lado só | roxo pontilhado |
+| `duvida` | enlace visto por um lado só, sem cabo no NetBox | roxo pontilhado |
 | `retirado` | conexão em `decommissioning` no NetBox (M4.7) | cinza pontilhado fino |
 
 Wireless links aparecem com traço longo, sobre a cor do estado.
