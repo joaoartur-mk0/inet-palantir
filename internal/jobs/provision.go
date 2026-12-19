@@ -51,6 +51,8 @@ type Provisioning struct {
 	Retry      bool
 	RetryEvery time.Duration
 	RetryKinds []string
+	// DeviceAuth liga o netdisco_auth (M4.18); nil desliga.
+	DeviceAuth *DeviceAuth
 }
 
 // timeout é o prazo de um job de provisionamento (0 = padrão do River).
@@ -443,6 +445,10 @@ func addProvisionWorkers(workers *river.Workers, prov *Provisioning, rec *Reconc
 	}
 	if prov.Retry {
 		river.AddWorker(workers, &provisionRetryWorker{prov: prov, pool: pool, log: log})
+		n++
+	}
+	if prov.DeviceAuth != nil {
+		river.AddWorker(workers, &netdiscoAuthWorker{da: prov.DeviceAuth})
 		n++
 	}
 	return n

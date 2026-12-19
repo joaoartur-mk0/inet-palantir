@@ -1725,3 +1725,34 @@ func TestR2_ExclusaoPeloPortalEmDryRunNaoGrava(t *testing.T) {
 	assert.Len(t, w.libre, libre, "dry-run não remove (R2)")
 	assert.Len(t, w.nd, nd)
 }
+
+// authGate é o device_auth do Netdisco nos testes.
+type authGate struct{ ready bool }
+
+func (g *authGate) DeviceAuthReady(context.Context, int) (bool, error) { return g.ready, nil }
+
+func TestDiscoverEsperaODeviceAuth(t *testing.T) {
+	w := newWorld(t, model.Apply)
+	w.devices[42] = deviceOK()
+	svc, inv := inventoried(w)
+	gate := &authGate{}
+	svc.DeviceAuth = gate
+
+	_, err := svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	for _, c := range w.calls {
+		assert.NotContains(t, c, "netdisco.EnsureDiscovered", "sem a community no device_auth, o discover falharia")
+	}
+	assert.Contains(t, w.calls, "librenms.Ensure(apply)", "o LibreNMS não espera o Netdisco")
+	row := inv.rows[42]
+	assert.Equal(t, StateWaiting, row.State)
+	assert.Contains(t, row.Reasons, waitingDeviceAuth)
+	assert.True(t, row.Retry, "o provision_retry volta ao device")
+
+	gate.ready = true
+	w.calls = nil
+	_, err = svc.Provision(t.Context(), 42, nil)
+	require.NoError(t, err)
+	assert.Contains(t, w.calls, "netdisco.EnsureDiscovered(apply)")
+	assert.NotContains(t, inv.rows[42].Reasons, waitingDeviceAuth)
+}

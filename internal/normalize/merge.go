@@ -195,7 +195,7 @@ func Merge(observations ...*model.Observation) *model.View {
 		}
 	}
 	v.Interfaces = m.interfaces(obs, idx)
-	v.Links = m.links(obs, idx)
+	v.Links = m.links(obs, idx, v.Interfaces)
 	v.VLANs = m.vlans(obs, idx)
 	v.IPs = m.ips(obs, idx)
 	v.Origins = origins(obs, idx)
@@ -820,8 +820,8 @@ func refKey(r model.IfRef) string { return r.Device + "|" + r.Interface }
 // o enlace. Se fontes diferentes discordam do vizinho de uma porta, fica o
 // vizinho da fonte vencedora (Netdisco é o especialista em topologia) e a
 // divergência é registrada.
-func (m *merger) links(obs []*model.Observation, idx *deviceIndex) []model.Link {
-	byLocal := map[string][]linkReport{}
+func (m *merger) links(obs []*model.Observation, idx *deviceIndex, ifs []model.Interface) []model.Link {
+	var reports []linkReport
 	for _, o := range obs {
 		for _, l := range o.Links {
 			at := l.LastSeen
@@ -836,8 +836,13 @@ func (m *merger) links(obs []*model.Observation, idx *deviceIndex) []model.Link 
 			if rg == nil {
 				r.remoteIDs = l.RemoteIDs
 			}
-			byLocal[refKey(r.local)] = append(byLocal[refKey(r.local)], r)
+			reports = append(reports, r)
 		}
+	}
+	completeRemotes(reports, ifs)
+	byLocal := map[string][]linkReport{}
+	for _, r := range reports {
+		byLocal[refKey(r.local)] = append(byLocal[refKey(r.local)], r)
 	}
 
 	// Um enlace descartado por perder o desempate numa ponta cai também
@@ -934,7 +939,168 @@ func (m *merger) links(obs []*model.Observation, idx *deviceIndex) []model.Link 
 	slices.SortFunc(out, func(x, y model.Link) int {
 		return cmp.Or(cmp.Compare(refKey(x.A), refKey(y.A)), cmp.Compare(refKey(x.B), refKey(y.B)))
 	})
-	return out
+	return m.onePerPort(out, ifs)
+}
+
+// onePerPort garante um enlace por porta física. Com mais de um vizinho na
+// mesma porta, fica o único enlace confirmado pelos dois lados e os outros
+// saem; sem um único confirmado (switch não gerenciado no meio, MNDP
+// atravessando a rede), todos ficam, nenhum vira cabo (só os dos dois lados
+// viram) e a porta vai para a planilha. Interface lógica (VLAN, VPLS,
+// bridge) e sem fio (rádio ponto-multiponto) veem vários vizinhos por
+// natureza e ficam fora. Nada em silêncio (R9).
+func (m *merger) onePerPort(links []model.Link, ifs []model.Interface) []model.Link {
+	types := map[string]string{}
+	for _, i := range ifs {
+		types[refKey(model.IfRef{Device: i.Device, Interface: i.Name})] = i.Type
+	}
+	byPort := map[string][]int{}
+	for i, l := range links {
+		for _, e := range []model.IfRef{l.A, l.B} {
+			t := types[refKey(e)]
+			if e.Interface == "" || VirtualInterface(t, e.Interface) || WirelessInterface(t, e.Interface) {
+				continue
+			}
+			byPort[refKey(e)] = append(byPort[refKey(e)], i)
+		}
+	}
+	ports := slices.Sorted(maps.Keys(byPort))
+	winner := map[string]int{}    // porta -> enlace confirmado que ficou
+	droppedBy := map[int]string{} // enlace -> porta que o descartou
+	for _, port := range ports {
+		idxs := byPort[port]
+		if len(idxs) < 2 {
+			continue
+		}
+		win, confirmed := -1, 0
+		for _, i := range idxs {
+			if links[i].BothSides {
+				confirmed++
+				win = i
+			}
+		}
+		if confirmed != 1 {
+			continue
+		}
+		winner[port] = win
+		for _, i := range idxs {
+			if _, done := droppedBy[i]; i != win && !done {
+				droppedBy[i] = port
+			}
+		}
+	}
+	for _, port := range ports {
+		other := func(i int) string {
+			if refKey(links[i].A) == port {
+				return refKey(links[i].B)
+			}
+			return refKey(links[i].A)
+		}
+		// Só os enlaces que ficaram ou que esta porta descartou.
+		var idxs []int
+		for _, i := range byPort[port] {
+			if by, gone := droppedBy[i]; !gone || by == port {
+				idxs = append(idxs, i)
+			}
+		}
+		if len(idxs) < 2 {
+			continue
+		}
+		d := model.Divergence{Kind: "link", Key: port, Field: "neighbors"}
+		var names []string
+		for _, i := range idxs {
+			l := links[i]
+			d.Candidates = append(d.Candidates, model.Candidate{Origin: sliceFirst(l.Origins), Value: other(i), At: l.LastSeen})
+			names = append(names, other(i))
+		}
+		if win, ok := winner[port]; ok {
+			d.Chosen = model.Candidate{Origin: sliceFirst(links[win].Origins), Value: other(win), At: links[win].LastSeen}
+			d.Reason = "visto pelos dois lados; os outros vizinhos da porta foram descartados"
+		} else {
+			d.Reason = "porta com mais de um vizinho (" + strings.Join(names, ", ") + ") sem um único confirmado pelos dois lados: nenhum vira cabo"
+		}
+		m.div = append(m.div, d)
+	}
+	if len(droppedBy) == 0 {
+		return links
+	}
+	kept := links[:0:0]
+	for i, l := range links {
+		if _, gone := droppedBy[i]; !gone {
+			kept = append(kept, l)
+		}
+	}
+	return kept
+}
+
+func sliceFirst[T any](s []T) T {
+	var zero T
+	if len(s) == 0 {
+		return zero
+	}
+	return s[0]
+}
+
+// completeRemotes preenche a porta remota que a fonte não informou (vazia)
+// ou informou com um nome que o vizinho não tem (descrição ou MAC da porta
+// no LLDP), para que os relatos dos dois lados do mesmo cabo se encontrem:
+//   - pelo que outra fonte diz da mesma porta local, quando aponta uma
+//     única porta do mesmo vizinho;
+//   - pelo relato do outro lado, quando uma única porta do vizinho aponta
+//     para esta porta local.
+//
+// Sem uma resposta única, a porta fica como veio.
+func completeRemotes(reports []linkReport, ifs []model.Interface) {
+	ports := map[string]map[string]bool{} // device -> interfaces conhecidas
+	for _, i := range ifs {
+		if ports[i.Device] == nil {
+			ports[i.Device] = map[string]bool{}
+		}
+		ports[i.Device][i.Name] = true
+	}
+	unknown := func(r model.IfRef) bool {
+		return r.Interface == "" || (len(ports[r.Device]) > 0 && !ports[r.Device][r.Interface])
+	}
+	only := func(set map[string]bool) (string, bool) {
+		if len(set) != 1 {
+			return "", false
+		}
+		for k := range set {
+			return k, true
+		}
+		return "", false
+	}
+	// Mesma porta local, mesmo vizinho, portas remotas conhecidas.
+	same := map[string]map[string]bool{}
+	// Relatos do outro lado: porta local apontada -> portas do vizinho.
+	back := map[string]map[string]bool{}
+	for _, r := range reports {
+		if !unknown(r.remote) {
+			k := refKey(r.local) + "~" + r.remote.Device
+			if same[k] == nil {
+				same[k] = map[string]bool{}
+			}
+			same[k][r.remote.Interface] = true
+		}
+		if r.local.Interface != "" && r.remote.Interface != "" {
+			k := refKey(r.remote) + "~" + r.local.Device
+			if back[k] == nil {
+				back[k] = map[string]bool{}
+			}
+			back[k][r.local.Interface] = true
+		}
+	}
+	for i := range reports {
+		r := &reports[i]
+		if !unknown(r.remote) || r.local.Interface == "" {
+			continue
+		}
+		if p, ok := only(same[refKey(r.local)+"~"+r.remote.Device]); ok {
+			r.remote.Interface = p
+		} else if p, ok := only(back[refKey(r.local)+"~"+r.remote.Device]); ok {
+			r.remote.Interface = p
+		}
+	}
 }
 
 func firstOrigin(os []model.Origin) model.Origin {

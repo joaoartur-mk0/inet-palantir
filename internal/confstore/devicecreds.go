@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/netip"
 	"slices"
 	"strconv"
 	"time"
@@ -448,4 +449,35 @@ func (d DeviceCredentials) MarkLibreNMS(ctx context.Context, netboxID int, revis
 		return fmt.Errorf("registrar a credencial do device %d no librenms: %w", netboxID, err)
 	}
 	return nil
+}
+
+// DeviceCommunity é a community SNMP de um device do cadastro, para o
+// device_auth do Netdisco (ADR 0011).
+type DeviceCommunity struct {
+	DeviceID  int64
+	IP        netip.Addr
+	Version   string
+	Community config.Secret
+	Revision  int64
+}
+
+// Communities devolve a SNMP decifrada dos devices do cadastro ativos e
+// com Monitorar, por id do cadastro. O valor só vai para o deployment.yml
+// do Netdisco (exceção da R10).
+func (d DeviceCredentials) Communities(ctx context.Context) ([]DeviceCommunity, error) {
+	rows, err := store.New(d.Pool).NetdiscoAuthDesired(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("ler as credenciais snmp do cadastro: %w", err)
+	}
+	out := make([]DeviceCommunity, 0, len(rows))
+	for _, r := range rows {
+		w, err := open(d.Key, store.DeviceCredential{DeviceID: r.DeviceID, Kind: r.Kind, Username: r.Username, Version: r.Version,
+			KeyID: r.KeyID, Nonce: r.Nonce, Ciphertext: r.Ciphertext, Revision: r.Revision})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, DeviceCommunity{DeviceID: r.DeviceID, IP: r.MgmtIp, Version: w.Version,
+			Community: config.NewSecret(w.Community), Revision: r.Revision})
+	}
+	return out, nil
 }

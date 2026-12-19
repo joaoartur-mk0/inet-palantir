@@ -92,6 +92,9 @@ func NewClient(pool *pgxpool.Pool, conc config.Concurrency, log *slog.Logger, pr
 			if prov.Retry {
 				cfg.PeriodicJobs = append(cfg.PeriodicJobs, retryPeriodic(prov))
 			}
+			if prov.DeviceAuth != nil {
+				cfg.PeriodicJobs = append(cfg.PeriodicJobs, deviceAuthPeriodic(prov.DeviceAuth))
+			}
 		}
 		if rec != nil && rec.Interval > 0 {
 			cfg.PeriodicJobs = append(cfg.PeriodicJobs, reconcilePeriodic(rec))

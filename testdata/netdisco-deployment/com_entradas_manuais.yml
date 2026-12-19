@@ -1,0 +1,13 @@
+database:
+  name: 'netdisco'
+
+device_auth:
+  - tag: 'padrao'
+    community: 'comunidade-manual'
+  - tag: 'olts'
+    only: '198.51.100.0/24'
+    community: 'comunidade-olt'
+
+schedule:
+  discoverall:
+    when: '5 7 * * *'

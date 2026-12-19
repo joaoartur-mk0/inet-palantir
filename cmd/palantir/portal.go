@@ -111,6 +111,8 @@ func registerPortal(router *gin.Engine, cfg *config.Config, pool *pgxpool.Pool, 
 	if d.live == nil {
 		d.live = newLiveConfig(cfg, nil, log)
 	}
+	live := d.live
+	h.DeviceAuth = func() bool { return d.creds != nil && live.Current().Netdisco.DeviceAuth.Enabled }
 	if d.files != nil {
 		fs := &fileSecrets{config: d.files.config, secrets: d.files.secrets}
 		if cfg.Storage == config.StorageDatabase {

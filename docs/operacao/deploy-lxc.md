@@ -173,6 +173,29 @@ Com `modes.provision: dry-run` (padrão), o `serve` decide e registra em `provis
 - **SNMP:** cada device com a tag `monitorar` precisa do custom field `credential_profile` apontando para um perfil de `secrets.yaml` com `snmp.community`.
 - Conferir em dry-run: `SELECT created_at, target, action, result, detail FROM provisioning_log ORDER BY id DESC LIMIT 20;` mostra o que seria feito; pendências `provision_blocked` mostram os devices que faltam dados.
 
+## device_auth do Netdisco (M4.18)
+
+Opcional (`netdisco.device_auth.enabled`, ADR 0011). O Palantir grava a community de cada device no `deployment.yml` do Netdisco por SSH e reinicia o backend. No host do Netdisco (manual, uma vez):
+
+1. Usuário de serviço sem senha e sem shell interativo para outra coisa: `useradd -m -s /bin/sh palantir`.
+2. No LXC do Palantir, gere a chave (`ssh-keygen -t ed25519 -N '' -f /etc/inet-palantir/netdisco_ed25519`, 0600, dono `palantir`) e ponha a pública em `~palantir/.ssh/authorized_keys` no host do Netdisco.
+3. Fixe a chave do host: `ssh-keyscan -p 22 <host> > /etc/inet-palantir/netdisco_known_hosts`, conferindo a impressão digital com a do servidor (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` lá).
+4. Sudo só com os comandos fixos (`visudo -f /etc/sudoers.d/palantir`), trocando o caminho e a unidade pelos da configuração:
+
+```text
+palantir ALL=(netdisco) NOPASSWD: /usr/bin/cat -- /home/netdisco/environments/deployment.yml
+palantir ALL=(netdisco) NOPASSWD: /usr/bin/touch -- /home/netdisco/environments/deployment.yml.palantir.tmp
+palantir ALL=(netdisco) NOPASSWD: /usr/bin/chmod 600 -- /home/netdisco/environments/deployment.yml.palantir.tmp
+palantir ALL=(netdisco) NOPASSWD: /usr/bin/dd of=/home/netdisco/environments/deployment.yml.palantir.tmp status=none
+palantir ALL=(netdisco) NOPASSWD: /usr/bin/mv -f -- /home/netdisco/environments/deployment.yml.palantir.tmp /home/netdisco/environments/deployment.yml
+palantir ALL=(root) NOPASSWD: /usr/bin/systemctl restart netdisco-backend
+```
+
+5. Deixe o `deployment.yml` com permissão 0600 do usuário do Netdisco (a community fica nele em texto puro: exceção da R10).
+6. Ligue em `config.yaml` (bloco `netdisco.device_auth`, [configuracao.md](../tecnico/configuracao.md#device_auth-do-netdisco-m418-adr-0011)) com `modes.provision: dry-run` primeiro: a página Sincronização mostra o que mudaria. Depois, `apply`.
+
+Cada reinício interrompe os jobs em curso no Netdisco; `restart_interval` (padrão 10 min) junta as mudanças. Falha vira a pendência `netdisco_device_auth_falhou`.
+
 ## Atualização (`make deploy HOST=<lxc>`)
 
 1. `make package` gera o pacote da versão atual.

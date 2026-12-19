@@ -114,6 +114,26 @@ type LinkAbsence struct {
 	LastMissing  pgtype.Timestamptz
 }
 
+type NetdiscoAuthEntry struct {
+	DeviceID  int64
+	Ip        netip.Addr
+	Revision  int64
+	WrittenAt pgtype.Timestamptz
+}
+
+type NetdiscoAuthState struct {
+	ID             bool
+	Mode           string
+	Fingerprint    string
+	CheckedAt      pgtype.Timestamptz
+	WrittenAt      pgtype.Timestamptz
+	RestartedAt    pgtype.Timestamptz
+	RestartPending bool
+	Changes        string
+	Error          string
+	UpdatedAt      pgtype.Timestamptz
+}
+
 type ObservedSnapshot struct {
 	ID          int64
 	Source      string

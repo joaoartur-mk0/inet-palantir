@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -535,4 +537,45 @@ func TestOrigensDeVLANDeclaradas(t *testing.T) {
 	c, err = carregar(t, configMinima, segredosMinimos)
 	require.NoError(t, err)
 	assert.Empty(t, c.VLANPath.Declared(), "sem origens por padrão")
+}
+
+func TestNetdiscoDeviceAuth(t *testing.T) {
+	cfg, err := carregar(t, configMinima, segredosMinimos)
+	require.NoError(t, err)
+	assert.False(t, cfg.Netdisco.DeviceAuth.Enabled, "desligado por padrão (ADR 0011)")
+
+	bloco := func(troca map[string]string) string {
+		campos := map[string]string{"host": `"netdisco.inet.local"`, "user": "palantir", "file": "/home/netdisco/environments/deployment.yml",
+			"key_file": "/etc/inet-palantir/netdisco_ssh_key", "known_hosts": "/etc/inet-palantir/netdisco_known_hosts"}
+		maps.Copy(campos, troca)
+		partes := []string{"enabled: true"}
+		for _, k := range slices.Sorted(maps.Keys(campos)) {
+			partes = append(partes, k+": "+campos[k])
+		}
+		return "netdisco: { device_auth: { " + strings.Join(partes, ", ") + " } }\n"
+	}
+	cfg, err = carregar(t, mesclar(configMinima, bloco(nil)), segredosMinimos)
+	require.NoError(t, err)
+	da := cfg.Netdisco.DeviceAuth
+	assert.Equal(t, "netdisco-backend", da.Service)
+	assert.Equal(t, "netdisco", da.FileOwner)
+	assert.Equal(t, 30*time.Second, da.Timeout)
+	assert.Equal(t, 10*time.Minute, da.RestartInterval)
+
+	for _, c := range []struct{ campo, valor, erro string }{
+		{"host", `""`, "device_auth.host"},
+		{"host", `"nd:99999"`, "porta"},
+		{"user", `"Root;rm"`, "device_auth.user"},
+		{"file_owner", `"net disco"`, "device_auth.file_owner"},
+		{"file", `"deployment.yml"`, "device_auth.file"},
+		{"file", `"/home/nd/x y.yml"`, "device_auth.file"},
+		{"file", `"/home/nd/../etc/passwd"`, "device_auth.file"},
+		{"key_file", `"/etc/$(id)"`, "device_auth.key_file"},
+		{"service", `"netdisco; reboot"`, "device_auth.service"},
+		{"timeout", "6m", "device_auth.timeout"},
+		{"restart_interval", "30s", "device_auth.restart_interval"},
+	} {
+		_, err := carregar(t, mesclar(configMinima, bloco(map[string]string{c.campo: c.valor})), segredosMinimos)
+		require.ErrorContains(t, err, c.erro, c.campo+"="+c.valor)
+	}
 }

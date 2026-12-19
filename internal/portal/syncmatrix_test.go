@@ -122,3 +122,39 @@ func TestPaginaSincronizacao(t *testing.T) {
 	assert.Equal(t, 2, out.Synced)
 	assert.Len(t, out.Devices, 5)
 }
+
+func (fakeStore) GetNetdiscoAuthState(context.Context) ([]store.NetdiscoAuthState, error) {
+	return []store.NetdiscoAuthState{{ID: true, Mode: "apply", CheckedAt: ts(), WrittenAt: ts(), RestartedAt: ts(),
+		Changes: "entram: palantir-1 (192.0.2.1)", Error: "conectar a nd:22: connection refused"}}, nil
+}
+
+func TestR0_MatrizMostraACredencialDoNetdisco(t *testing.T) {
+	rows := syncRows()
+	ok := rows[0]
+	for state, synced := range map[string]bool{"em_dia": true, "sem_snmp": true, "snmp_v3": true, "ausente": false, "aguardando_reinicio": false, "desatualizada": false} {
+		ok.DeviceAuth = state
+		row := matrixRow(ok)
+		require.True(t, row.Synced)
+		withDeviceAuth(&row, ok)
+		assert.Equal(t, synced, row.Synced, state)
+		assert.Contains(t, row.Netdisco.Text, deviceAuthText[state])
+	}
+	// Sem monitorar: fora do Netdisco, nada a conferir.
+	unmon := rows[4]
+	unmon.DeviceAuth = "ausente"
+	row := matrixRow(unmon)
+	withDeviceAuth(&row, unmon)
+	assert.NotContains(t, row.Netdisco.Text, "device_auth")
+}
+
+func TestPaginaSincronizacaoComDeviceAuth(t *testing.T) {
+	e := newManageEnv(t, false)
+	body := e.do(t, http.MethodGet, "/sincronizacao", "fulano", nil, nil).Body.String()
+	assert.NotContains(t, body, "Credenciais no Netdisco", "desligado")
+
+	e.deviceAuth = true
+	body = e.do(t, http.MethodGet, "/sincronizacao", "fulano", nil, nil).Body.String()
+	assert.Contains(t, body, "Credenciais no Netdisco")
+	assert.Contains(t, body, "entram: palantir-1 (192.0.2.1)")
+	assert.Contains(t, body, "connection refused")
+}

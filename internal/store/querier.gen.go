@@ -36,6 +36,7 @@ type Querier interface {
 	CreateRegistryDevice(ctx context.Context, arg CreateRegistryDeviceParams) (PortalDevice, error)
 	DeleteDeviceCredential(ctx context.Context, arg DeleteDeviceCredentialParams) (int64, error)
 	DeleteDeviceCredentials(ctx context.Context, deviceID int64) (int64, error)
+	DeleteNetdiscoAuthEntries(ctx context.Context) error
 	// Retenção: fica com as @keep execuções mais recentes de cada gatilho e com
 	// as que guardam as linhas de outra (rows_from); as linhas vão junto.
 	DeleteOldImportRuns(ctx context.Context, keep int32) (int64, error)
@@ -81,6 +82,7 @@ type Querier interface {
 	GetDeviceInventory(ctx context.Context, netboxID int32) (DeviceInventory, error)
 	GetIDMap(ctx context.Context, arg GetIDMapParams) (IDMap, error)
 	GetImportRun(ctx context.Context, id int64) (ImportRun, error)
+	GetNetdiscoAuthState(ctx context.Context) ([]NetdiscoAuthState, error)
 	GetPendingItem(ctx context.Context, id int64) (PendingItem, error)
 	GetPortalDevice(ctx context.Context, id int64) (PortalDevice, error)
 	// O cadastro (não excluído) do device do NetBox.
@@ -95,6 +97,7 @@ type Querier interface {
 	// Uma execução do palantir import (ADR 0007), gravada ao fim, também em
 	// dry-run: o banco do Palantir não é gravação externa (R2).
 	InsertImportRun(ctx context.Context, arg InsertImportRunParams) (int64, error)
+	InsertNetdiscoAuthEntry(ctx context.Context, arg InsertNetdiscoAuthEntryParams) error
 	// Uma ação de provisionamento no LibreNMS ou no Netdisco, inclusive em
 	// dry-run (result skipped), para auditoria.
 	InsertProvisioningLog(ctx context.Context, arg InsertProvisioningLogParams) error
@@ -146,6 +149,7 @@ type Querier interface {
 	ListInventoryOutsideRegistry(ctx context.Context, maxRows int32) ([]ListInventoryOutsideRegistryRow, error)
 	// Cadastros ativos ou saindo, ligados a um device do NetBox.
 	ListLinkedPortalDevices(ctx context.Context) ([]PortalDevice, error)
+	ListNetdiscoAuthEntries(ctx context.Context) ([]NetdiscoAuthEntry, error)
 	// Os mais graves primeiro: os findings de VLAN, regravados a cada ciclo, não
 	// empurram um collect_failed para fora do limite.
 	ListOpenFindings(ctx context.Context, maxItems int32) ([]Finding, error)
@@ -179,6 +183,15 @@ type Querier interface {
 	MarkLinksAbsent(ctx context.Context, keys []string) error
 	// Fecha uma pendência aprovada e gravada no NetBox.
 	MarkPendingApplied(ctx context.Context, arg MarkPendingAppliedParams) (int64, error)
+	// Os devices que precisam de entrada no device_auth do Netdisco (ADR 0011):
+	// do cadastro, ativos, com Monitorar e com credencial SNMP. O valor sai
+	// cifrado; só quem tem a chave mestra o abre.
+	NetdiscoAuthDesired(ctx context.Context) ([]NetdiscoAuthDesiredRow, error)
+	// O discover do device do NetBox pode ser pedido (ADR 0011): ele não tem
+	// cadastro ativo com SNMP de community (nada a esperar: a v3 não vai ao
+	// bloco), ou a entrada dele está no arquivo com o IP e a revisão atuais e o
+	// backend reiniciou depois.
+	NetdiscoAuthReady(ctx context.Context, netboxID int32) (bool, error)
 	// Estado visto pela varredura do ciclo completo (sem tentativa): só
 	// grava os devices novos no inventário e, com @overwrite, a situação que
 	// a varredura conhece sozinha (nas duas ferramentas, fora de active, sem
@@ -230,6 +243,7 @@ type Querier interface {
 	// provision_retry com o mesmo intervalo crescente); a próxima tentativa (next_attempt_at) é agendada depois,
 	// por SetInventoryRetry.
 	SaveDeviceInventory(ctx context.Context, arg SaveDeviceInventoryParams) (SaveDeviceInventoryRow, error)
+	SaveNetdiscoAuthState(ctx context.Context, arg SaveNetdiscoAuthStateParams) error
 	// Linhas de uma execução, filtradas por planilha (vazio: todas), por ação
 	// (vazio: todas) e por objeto (trecho, sem diferenciar caixa).
 	SearchImportRows(ctx context.Context, arg SearchImportRowsParams) ([]ImportRow, error)

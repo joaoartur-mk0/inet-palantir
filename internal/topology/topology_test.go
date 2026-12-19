@@ -363,3 +363,27 @@ func TestFotoAntigaSemDetalhes(t *testing.T) {
 	require.Len(t, m.Nodes, 1)
 	assert.Empty(t, m.Nodes[0].IP)
 }
+
+// Cabo do NetBox confirmado por um lado só (o outro device não anuncia
+// LLDP, como as OLTs): o enlace está ok, não em dúvida.
+func TestCaboVistoPorUmLadoEstaOK(t *testing.T) {
+	view, nb, names := cenario()
+	view.Links[0].BothSides = false
+	m := BuildMap(Build(view, nb, names, nil, time.Unix(0, 0)), "pop-centro")
+	assert.Equal(t, StateOK, estados(m)["ether1~GigabitEthernet0/0/1"])
+}
+
+// Enlace de interface lógica (VLAN, VPLS) não é ligação física e fica fora
+// do mapa.
+func TestEnlaceDeInterfaceVirtualForaDoMapa(t *testing.T) {
+	view, nb, names := cenario()
+	view.Interfaces = append(view.Interfaces, model.Interface{Device: "rb-centro-01", Name: "vpls-300", Type: "propVirtual"})
+	view.Links = append(view.Links,
+		model.Link{A: ref("rb-centro-01", "vpls-300"), B: ref("sw-centro-01", "if-1")},
+		model.Link{A: ref("rb-centro-01", "vlan-300"), B: ref("sw-centro-02", "if-1")})
+	s := Build(view, nb, names, nil, time.Unix(0, 0))
+	for _, l := range s.Links {
+		assert.NotEqual(t, "if-1", l.B.Interface, "%v", l)
+		assert.NotEqual(t, "if-1", l.A.Interface, "%v", l)
+	}
+}

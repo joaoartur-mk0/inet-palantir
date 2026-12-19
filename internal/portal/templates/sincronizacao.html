@@ -2,6 +2,12 @@
 <h2>Sincronização</h2>
 <p class="muted">Cada device do cadastro no Palantir, no NetBox, no LibreNMS e no Netdisco (R0, ADR 0010), pelo que o último provisionamento e o último reconcile viram. O ciclo corrige toda diferença; o que ele não corrige fica em <a href="/pendencias">Pendências</a> com o motivo.</p>
 <p><strong>{{.Synced}} de {{.Total}}</strong> devices iguais nos quatro sistemas.</p>
+{{with .DeviceAuth}}{{if .Enabled}}<h3>Credenciais no Netdisco</h3>
+<p class="muted">O Palantir mantém a community de cada device no <code>device_auth</code> do Netdisco (ADR 0011); o discover de um device espera a entrada dele valer.</p>
+{{with .State}}<p>Modo {{.Mode}}. Conferido {{when .CheckedAt}}; gravado {{when .WrittenAt}}; Netdisco reiniciado {{when .RestartedAt}}{{if .RestartPending}} <span class="selo erro">reinício pendente</span>{{end}}.</p>
+{{if .Changes}}<p>Última mudança: {{.Changes}}</p>{{end}}
+{{if .Error}}<p><span class="selo erro">falhou</span> {{.Error}} (veja <a href="/pendencias">Pendências</a>)</p>{{end}}
+{{else}}<p class="muted">O netdisco_auth ainda não rodou.</p>{{end}}{{end}}{{end}}
 <p class="pilulas abas"><a class="pilula" href="/sincronizacao"{{if not .Diffs}} aria-current="page"{{end}}>todos</a><a class="pilula" href="/sincronizacao?diferencas=1"{{if .Diffs}} aria-current="page"{{end}}>só com diferença ({{.Different}})</a></p>
 <div class="rolar"><table><tr><th>Device</th><th>IP de gerência</th><th>Palantir</th><th>NetBox</th><th>LibreNMS</th><th>Netdisco</th><th>Conferido</th></tr>
 {{range .Rows}}<tr><td>{{if .NetBoxID}}<a href="/equipamento?nome={{.Label}}">{{.Label}}</a>{{else}}{{.Label}}{{end}} <span class="muted">#{{.RegistryID}}</span></td><td>{{.IP}}</td>

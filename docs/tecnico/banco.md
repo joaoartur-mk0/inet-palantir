@@ -45,6 +45,9 @@ Um lock consultivo do PostgreSQL cobre as duas etapas: execuções simultâneas 
 | `secrets_history` | Cada troca de segredo (`set`, `remove`, `rotate`), com a chave mestra, quem e quando; nunca o valor | `id` | 00013 |
 | `device_inventory` | Inventário de estado do provisionamento (M4.11): uma linha por device do NetBox, com o estado (`provisionado`, `aguardando`, `dry_run`, `falhou`, `bloqueado`, `nao_monitorado`, `inativo`, `saindo`, `excluido`), os motivos, a situação no LibreNMS e no Netdisco, as tentativas seguidas e a próxima. O ciclo completo marca `excluido` só as linhas gravadas antes do começo dele. Derivada: o NetBox continua a fonte da verdade | `netbox_id` | 00014 |
 
+| `netdisco_auth_state` | Linha única do estado do `netdisco_auth` (M4.18, ADR 0011): modo, resumo sem segredo do conjunto desejado (`fingerprint`), última conferência, gravação e reinício, reinício pendente, última mudança e último erro. Nenhuma community | `id` | 00017 |
+| `netdisco_auth_entries` | O que está no `deployment.yml` por cadastro: IP e revisão da SNMP gravados e quando. A entrada vale quando o Netdisco reiniciou depois (`restarted_at >= written_at`) | `device_id` | 00017 |
+
 Índices: `observed_snapshots (source, taken_at DESC)` e `pending_items (status)`. O esquema completo, com comentários de cada coluna, está em `migrations/00001_inicial.sql`.
 
 A `00002_historico_de_itens.sql` (decisão de 2026-11-11) troca o UNIQUE de `findings` e `pending_items` por índices únicos parciais: um item resolvido que volta a acontecer vira linha nova e as ocorrências anteriores ficam como histórico; só pode haver um item aberto por `(kind, object_key)`. Uma exceção aceita (`exception`) conta como aberta. A reversão (`Down`) só funciona sem histórico (uma linha por chave).

@@ -41,11 +41,11 @@ func TestMigrateEmBancoVazioCriaTodasAsTabelas(t *testing.T) {
 	res, err := store.Migrate(ctx, pool)
 	require.NoError(t, err)
 	assert.NotEmpty(t, res.River, "migrações do river aplicadas")
-	assert.Equal(t, []int64{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}, res.Palantir)
+	assert.Equal(t, []int64{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17}, res.Palantir)
 
 	for _, tabela := range []string{
 		"observed_snapshots", "id_map", "pending_items", "vlan_paths",
-		"provisioning_log", "findings", "webhook_events", "import_runs", "import_rows", "portal_devices", "device_credentials", "river_job",
+		"provisioning_log", "findings", "webhook_events", "import_runs", "import_rows", "portal_devices", "device_credentials", "netdisco_auth_state", "netdisco_auth_entries", "river_job",
 	} {
 		var existe bool
 		err := pool.QueryRow(ctx,

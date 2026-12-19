@@ -53,6 +53,10 @@ func (p *planner) unreadable(list string) bool {
 func (p *planner) connections() {
 	observed := map[string]bool{}  // linkKey com nomes do NetBox, visto por qualquer lado
 	neighbors := map[string]bool{} // devices (nome no NetBox) que informaram algum vizinho
+	// Porta local que vê o device vizinho sem dizer qual porta dele (vazia
+	// ou com um nome que ele não tem): confirma o cabo daquela porta para
+	// aquele device, qualquer que seja a porta do outro lado (R4).
+	towards := map[string]bool{} // InterfaceKey local + "~" + device vizinho
 	for _, l := range p.view.Links {
 		da, okA := p.devName[l.A.Device]
 		db, okB := p.devName[l.B.Device]
@@ -62,9 +66,21 @@ func (p *planner) connections() {
 		if okB {
 			neighbors[db] = true
 		}
-		if okA && okB {
-			observed[linkKey(model.InterfaceKey(da, l.A.Interface), model.InterfaceKey(db, l.B.Interface))] = true
+		if !okA || !okB {
+			continue
 		}
+		a, b := model.InterfaceKey(da, l.A.Interface), model.InterfaceKey(db, l.B.Interface)
+		observed[linkKey(a, b)] = true
+		if p.unidentified(db, l.B.Interface) && !p.unidentified(da, l.A.Interface) {
+			towards[a+"~"+db] = true
+		}
+		if p.unidentified(da, l.A.Interface) && !p.unidentified(db, l.B.Interface) {
+			towards[b+"~"+da] = true
+		}
+	}
+	seen := func(l model.Link) bool {
+		a, b := model.InterfaceKey(l.A.Device, l.A.Interface), model.InterfaceKey(l.B.Device, l.B.Interface)
+		return observed[linkKey(a, b)] || towards[a+"~"+l.B.Device] || towards[b+"~"+l.A.Device]
 	}
 	read := map[string]bool{} // devices observados e lidos sem falha
 	for _, n := range p.devName {
@@ -90,10 +106,22 @@ func (p *planner) connections() {
 			if !read[a] || !read[b] || (!neighbors[a] && !neighbors[b]) {
 				continue // não dá para saber se sumiu
 			}
-			p.res.Presence[ConnectionKey(l)] = observed[k]
+			p.res.Presence[ConnectionKey(l)] = seen(l)
 		}
 	}
 	p.bundles()
+}
+
+// unidentified diz se a porta de um device não foi identificada: vazia, ou
+// com um nome que o device não tem (nem observado, nem no NetBox), como a
+// descrição da porta que alguns LLDP anunciam.
+func (p *planner) unidentified(device, iface string) bool {
+	if iface == "" {
+		return true
+	}
+	k := model.InterfaceKey(device, iface)
+	_, inNB := p.nbIfs[k]
+	return !p.ifPlan[k] && !inNB
 }
 
 // bundleCable é um cabo candidato a bundle: id 0 = criado nesta importação.

@@ -106,7 +106,7 @@ Detalhes e testes de cada regra em `docs/desenvolvimento.md`, seção 7.
 
 - **R0 (primária)** — Palantir, NetBox, LibreNMS e Netdisco sempre sincronizados (ADR 0010). O cadastro de devices do Palantir é a fonte: todo device dele, ativo e com Monitorar, existe nos três sistemas com os mesmos dados; o ciclo corrige toda diferença e o que não corrigir vira pendência com motivo. Device que só uma ferramenta vê só entra no cadastro aprovado pelo portal.
 - **R1** — Nada é escrito em equipamento de rede. Coletores só leem. SSH só com comandos da lista permitida por platform (seção 7.1).
-- **R2** — Toda gravação no NetBox, LibreNMS ou Netdisco recebe `Mode`; em `dry-run` nada é enviado.
+- **R2** — Toda gravação no NetBox, LibreNMS ou Netdisco (inclusive o `deployment.yml` e o reinício do Netdisco) recebe `Mode`; em `dry-run` nada é enviado.
 - **R3** — Tudo é idempotente; rodar de novo não duplica nem apaga.
 - **R4** — O Palantir só apaga do NetBox um device excluído pelo portal, em cascata com o LibreNMS e o Netdisco. Fora disso nada é apagado do NetBox.
 - **R5** — O observado vence no NetBox (ADR 0006), exceto nos campos do portal (ADR 0010): nome, IP de gerência, platform, site, role, modelo, descrição, status e a tag `monitorar` de um device do cadastro seguem o portal, e a edição direta no NetBox é desfeita com journal. Tags só o Palantir gerencia (`porta-inativa`, `monitorar`). O que não consegue resolver vai para a planilha de divergências.
@@ -114,7 +114,7 @@ Detalhes e testes de cada regra em `docs/desenvolvimento.md`, seção 7.
 - **R7** — Só provisiona device do cadastro, ativo, com IP primário, platform, Monitorar e credencial SNMP do próprio device.
 - **R8** — Remoção no LibreNMS e no Netdisco só pela exclusão no portal (cascata imediata). Ausência em qualquer outro caso é recriada. Única exceção: a troca da credencial SNMP do device remove e recadastra o device no LibreNMS (perde o histórico dele lá); se o recadastro for recusado, o device fica fora com pendência e o ciclo tenta de novo.
 - **R9** — Desempate: leitura direta > especialista (Netdisco: topologia e VLAN; LibreNMS: estado) > dado mais recente. Nenhuma divergência resolvida em silêncio.
-- **R10** — Segredos nunca em log, fixture, teste ou Git. No banco, só cifrados (AES-256-GCM) com a chave mestra guardada fora do banco, inclusive as credenciais por device; o valor nunca volta ao portal nem à API (ADR 0009 e 0010). Use `config.Secret`.
+- **R10** — Segredos nunca em log, fixture, teste ou Git. No banco, só cifrados (AES-256-GCM) com a chave mestra guardada fora do banco, inclusive as credenciais por device; o valor nunca volta ao portal nem à API (ADR 0009 e 0010). Única exceção: a community SNMP de cada device no bloco do Palantir no `deployment.yml` do Netdisco (0600), que o Netdisco só lê em texto puro (ADR 0011). Use `config.Secret`.
 - **R11** — Falha em um equipamento não interrompe o ciclo; vira finding `collect_failed`.
 - **R12** — Concorrência e timeout por equipamento sempre configuráveis; nada de laço sem intervalo.
 - **R13** — Coleta direta (API RouterOS ou SSH) é desligada por padrão. Só conecta se `collectors.enabled`, o método em `collectors.*` e o custom field `palantir_collect` do device estiverem habilitados. Até a 1.0 não há coletor: só SNMP, via Netdisco e LibreNMS (ADR 0008).
