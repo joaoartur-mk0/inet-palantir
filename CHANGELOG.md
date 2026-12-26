@@ -97,6 +97,11 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   credenciais são de cada device, no cadastro. Os perfis que ainda estão no
   `secrets.yaml` continuam sendo copiados uma vez para os devices que os
   usam.
+- README reescrito para quem chega ao projeto (problema, telas, decisões e
+  limites), com versão em inglês; o resumo de cada versão fica só aqui.
+  Documentação alinhada à ADR 0010: regras R0 a R13, papel do NetBox,
+  permissão `delete` em device para a exclusão pelo portal e pacotes
+  `internal/reconcile` e `internal/collectors` como reservados.
 
 ## [0.5.5] - 2026-12-14
 

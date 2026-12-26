@@ -69,7 +69,7 @@ A topologia e os caminhos de VLAN a partir do que o Netdisco e o LibreNMS coleta
 ## 1.0 · Produção
 
 - Tarefas: M6.5 retenção, backup e runbook; homologação completa no laboratório; `1.0.0-rc.N` em piloto de 1 a 2 POPs; `1.0.0`.
-- Critério: R1–R13 com teste `TestR<n>_...`; restauração de backup testada; runbook revisado pelo NOC.
+- Critério: R0–R13 com teste `TestR<n>_...`; restauração de backup testada; runbook revisado pelo NOC.
 
 ## Futuro · Coleta direta
 

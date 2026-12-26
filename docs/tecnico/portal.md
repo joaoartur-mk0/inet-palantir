@@ -140,7 +140,7 @@ Só approver, com o token CSRF. Toda decisão grava quem decidiu e quando (`deci
 
 ## Provisionamento
 
-`/provisionamento` (M4.11) mostra o inventário de estado (`device_inventory`, [provisionamento.md](provisionamento.md#inventário-de-estado)): uma linha por device do NetBox, os com problema primeiro, com IP primário, platform, estado, motivos, situação no LibreNMS (`ausente`, `ativo`, `desativado`) e no Netdisco (conhecido ou não, e o último discover), modo, tentativas seguidas, próxima tentativa automática e desde quando está no estado. Os filtros mostram quantos há em cada estado.
+`/provisionamento` (M4.11) mostra o inventário de estado (`device_inventory`, [provisionamento.md](provisionamento.md#inventário-de-estado-device_inventory-m411)): uma linha por device do NetBox, os com problema primeiro, com IP primário, platform, estado, motivos, situação no LibreNMS (`ausente`, `ativo`, `desativado`) e no Netdisco (conhecido ou não, e o último discover), modo, tentativas seguidas, próxima tentativa automática e desde quando está no estado. Os filtros mostram quantos há em cada estado.
 
 O approver tem **Tentar agora**: põe na fila um `provision_device` do device, como a nova tentativa automática, no modo `modes.provision` (R2) e com as regras R7. Não aparece para `nao_monitorado`, `inativo` e `excluido`: a mudança é no NetBox (tag `monitorar` ou status). Se já há um provisionamento do device na fila, nada muda. Exige o token CSRF; o log registra quem pediu.
 

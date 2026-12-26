@@ -13,13 +13,14 @@
 
 ## No NetBox, antes da instalação (manual)
 
-Usuário de serviço `palantir`, sem senha, com um token v2 (vai no `palantir setup`) e três permissões (Admin → Permissions), as mesmas que o ambiente local cria em `deploy/docker/seed/base.py`:
+Usuário de serviço `palantir`, sem senha, com um token v2 (vai no `palantir setup`) e estas permissões (Admin → Permissions). O ambiente local cria as três primeiras em `deploy/docker/seed/base.py`; a de exclusão não, então lá a exclusão pelo portal só pode ser testada em dry-run:
 
 | Permissão | Ações | Objetos |
 | --- | --- | --- |
 | leitura | `view` | DCIM: device, interface, cable, cable bundle, site, device role, platform, device type, manufacturer; IPAM: IP address, VLAN, VLAN group, prefix; Wireless: wireless link; Extras: custom field, tag, journal entry |
-| importação | `add`, `change` (nunca `delete`, R4) | DCIM: device, interface, cable, cable bundle, platform, device type, manufacturer; IPAM: IP address, VLAN; Wireless: wireless link; Extras: tag |
+| importação | `add`, `change` (sem `delete`, R4) | DCIM: device, interface, cable, cable bundle, platform, device type, manufacturer; IPAM: IP address, VLAN; Wireless: wireless link; Extras: tag |
 | journal (0.4) | `add` | Extras: journal entry (resultado do `post_provision_check`) |
+| exclusão (ADR 0010) | `delete` | DCIM: device, só para a exclusão pelo portal (R4) |
 
 Na atualização para a 0.5.2, acrescente **cable bundle** (DCIM) e **wireless link** (Wireless) às permissões de leitura e de importação. Sem elas, o ciclo segue, avisa no log e não cria bundles nem wireless links.
 
@@ -170,7 +171,7 @@ Com `modes.provision: dry-run` (padrão), o `serve` decide e registra em `provis
 - **LibreNMS:** o token precisa de permissão para cadastrar, alterar e remover devices (usuário administrador ou de escrita global).
 - **Netdisco:** o usuário do `serve` precisa poder pôr jobs na fila (`POST /api/v1/queue/jobs`); pode exigir `admin` ou `port_control`.
 - **PostgreSQL:** cada job de provisionamento usa uma conexão a mais, fora do pool, para a trava do device (até `provision.concurrency`); o `max_connections` padrão (100) sobra para o LXC.
-- **SNMP:** cada device com a tag `monitorar` precisa do custom field `credential_profile` apontando para um perfil de `secrets.yaml` com `snmp.community`.
+- **SNMP:** cada device com Monitorar precisa da própria credencial SNMP (v1 ou v2c) no cadastro do portal (ADR 0010). Os perfis antigos de `credential_profiles` são copiados uma vez para os devices que os usam.
 - Conferir em dry-run: `SELECT created_at, target, action, result, detail FROM provisioning_log ORDER BY id DESC LIMIT 20;` mostra o que seria feito; pendências `provision_blocked` mostram os devices que faltam dados.
 
 ## device_auth do Netdisco (M4.18)

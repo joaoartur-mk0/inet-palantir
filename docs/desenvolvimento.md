@@ -6,7 +6,7 @@ Nov 6, 2026 · @Jota
 
 ## 1. Como usar este documento
 
-Este documento transforma o [documento de concepção do INET Palantir](concepcao.md) em especificação para código. A concepção diz **o que** o sistema faz e por quê; este diz **como** construir, em marcos pequenos, cada um com critério de aceite claro para revisão.
+Este documento transforma o documento de concepção do INET Palantir (fora do repositório) em especificação para código. A concepção diz **o que** o sistema faz e por quê; este diz **como** construir, em marcos pequenos, cada um com critério de aceite claro para revisão.
 
 ### 1.1 Preparação do repositório
 
@@ -765,6 +765,6 @@ Adiadas para depois da 1.0 pela [ADR 0008](adr/0008-escopo-1.0-so-snmp.md): até
 
 ## 10. Guia do repositório (`CONTRIBUTING.md`)
 
-O guia do repositório vive em `CONTRIBUTING.md`, na raiz. Ele é curto de propósito: regras R1–R13, fluxo de trabalho, versionamento e comandos; o detalhe fica em `docs/`. Mudanças nas regras são feitas nos dois lugares no mesmo commit.
+O guia do repositório vive em `CONTRIBUTING.md`, na raiz. Ele é curto de propósito: regras R0–R13, fluxo de trabalho, versionamento e comandos; o detalhe fica em `docs/`. Mudanças nas regras são feitas nos dois lugares no mesmo commit.
 
 Cada marco concluído deve atualizar a seção correspondente deste documento, para que o `docs/desenvolvimento.md` do repositório e este documento continuem iguais.

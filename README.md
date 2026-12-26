@@ -1,87 +1,122 @@
 # INET Palantir
 
-Serviço em Go que integra o **NetBox** (fonte da verdade), o **Netdisco** (topologia L2) e o **LibreNMS** (monitoramento) na rede da INET: RBs MikroTik, switches Huawei e Datacom e OLTs ZTE. Ele importa para o NetBox o que já existe na rede, provisiona no Netdisco e no LibreNMS o que for cadastrado no NetBox, reconcilia o observado com o pretendido e publica um portal com pendências, mudanças e o mapa físico.
+**Português** · [English](README.en.md)
 
-Produção em LXC no Proxmox; Docker só para testes locais.
+**Gerência central da rede de um provedor de internet, em Go.** Mantém NetBox, Netdisco e LibreNMS sincronizados com um único cadastro, documenta sozinho o que existe na rede e mostra onde cada sistema diverge.
 
-## Versão atual: 0.5.5
+![Matriz de sincronização: cada device no Palantir, NetBox, LibreNMS e Netdisco](docs/img/sincronizacao.png)
 
-| | |
+## O problema
+
+Um provedor usa várias ferramentas para a mesma rede: o **NetBox** documenta, o **Netdisco** descobre a topologia L2 e o **LibreNMS** monitora. Sem integração, cada equipamento é cadastrado três vezes, a documentação envelhece e ninguém sabe qual sistema está certo.
+
+## O que o Palantir faz
+
+- **Um cadastro só.** O device é criado, editado ou excluído no portal, e o Palantir replica nos três sistemas. O que ele não consegue corrigir vira pendência com o motivo.
+- **Documentação automática.** Interfaces, IPs, VLANs, cabos e enlaces vistos na rede vão para o NetBox, com toda divergência entre as fontes registrada.
+- **Mapa físico e caminhos de VLAN.** Mostra enlaces sem cabo documentado, portas fora do ar, VLANs sem origem e laços, com exportação para Graphviz e draw.io.
+- **Decisões com auditoria.** O NOC aprova devices descobertos e marca exceções no portal; o resumo diário sai no Telegram.
+
+Trabalha com equipamentos MikroTik, Huawei, Datacom e ZTE, e **nunca escreve em nenhum deles**.
+
+| Mapa físico | Pendências com o motivo |
 | --- | --- |
-| Versão | **0.5.5**, reconciliação e portal, com configurações no banco e provisionamento garantido |
-| Data | 2026-12-14 |
-| Release | [v0.5.5](https://github.com/joaoartur-mk0/inet-palantir/releases/tag/v0.5.5) |
-| Mudanças | [CHANGELOG, seção 0.5.5](CHANGELOG.md#055---2026-12-14), [0.5.4](CHANGELOG.md#054---2026-12-07), [0.5.3](CHANGELOG.md#053---2026-12-07), [0.5.2](CHANGELOG.md#052---2026-12-02), [0.5.1](CHANGELOG.md#051---2026-12-02) e [0.5.0](CHANGELOG.md#050---2026-12-01) |
-| Próxima | 0.6, topologia e VLANs com dados SNMP ([roadmap](docs/roadmap.md)) |
+| ![Mapa físico de um POP](docs/img/mapa.png) | ![Pendências abertas pelo ciclo](docs/img/pendencias.png) |
 
-A 0.5.5 guarda as configurações no PostgreSQL (opcional, `config_storage: database`): os grupos sem segredo, com histórico, editados em Gerência → Configurações e válidos no ciclo seguinte, e os segredos sempre cifrados em AES-256-GCM com a chave mestra fora do banco (ADR 0009). Todo device cadastrado chega ao LibreNMS e ao Netdisco: o inventário de estado mostra em `/provisionamento` onde cada um está, o que falta é tentado de novo sozinho (5 min, 15 min, 1 h e depois `provision.retry_max`), o discover do Netdisco é conferido e a troca para falhou ou bloqueado avisa no Telegram; o cadastro exige platform e declara Monitorar. Traz também o Sincronizar, os caminhos de VLAN com findings, páginas e exportação, e a identidade visual INET no portal ([provisionamento.md](docs/tecnico/provisionamento.md#inventário-de-estado)). A 0.5.4 corrigiu o IP de gerência sem interface: o IP do SNMP é sempre o primário e, quando nenhuma fonte o informa numa interface (OLT com gerência fora de banda, IP público), vai para a interface virtual `mgmt` em vez de virar pendência. A 0.5.3 trouxe o cadastro pelo portal: o approver registra em `/cadastro` o device que nenhuma fonte enxerga (IP e perfil de credencial; nome, platform, site e role opcionais), que nasce no NetBox pelo ciclo da importação com a tag `monitorar`, e cria ou edita perfis de credencial (agora com Telnet) na gerência ([portal.md](docs/tecnico/portal.md#cadastro-de-devices)). A 0.5.2 cadastrou as conexões entre os devices no NetBox: wireless links, cable bundles por par de devices e retirada (`decommissioning`, nunca exclusão) da conexão que some por mais de `reconcile.link_absence_grace` (24 h por padrão), com devolução quando ela volta. Exige no token do Palantir as permissões de cable bundle e wireless link ([deploy-lxc.md](docs/operacao/deploy-lxc.md)). A 0.5.1 acrescentou o login próprio do portal, opcional (`portal.auth.mode: basic`), para acessar direto pelo IP sem proxy reverso ([deploy-lxc.md](docs/operacao/deploy-lxc.md#acesso-direto-pelo-ip-sem-proxy-modo-basic)); em produção completa, o modo `proxy` continua o recomendado.
+As telas são do ambiente local, com dados fictícios ou anonimizados, depois de aprovar os devices descobertos e com as gravações ligadas contra os serviços falsos.
 
-O que a 0.5 entrega:
+## Como funciona
 
-- **Reconcile:** o ciclo observado x NetBox roda a cada 2 minutos e 2 minutos depois de cada evento do NetBox, no modo `modes.reconcile` (dry-run por padrão). As divergências de cada execução ficam no PostgreSQL ([ADR 0007](docs/adr/0007-divergencias-no-postgres.md)).
-- **Portal:** execuções, pendências, mudanças, consulta por equipamento e mapa físico por POP, atrás do proxy reverso do NOC, com os papéis viewer e approver ([portal.md](docs/tecnico/portal.md)).
-- **Decisões:** o approver aprova devices novos sem site ou role, marca exceções, repete provisionamentos que falharam, testa as fontes e troca credenciais pela web.
-- **Conexões:** cabos, wireless links e cable bundles cadastrados no NetBox a partir do observado; a conexão que some vai para `decommissioning` depois da carência e volta para `connected` quando reaparece.
-- **Cadastro pelo portal:** o cadastro é a fonte dos devices (ADR 0010): criar, editar (na hora no NetBox) e excluir em cascata no NetBox, no LibreNMS e no Netdisco, com as credenciais de cada device cifradas no banco; em dry-run nada é gravado.
-- **Resumo diário** no Telegram, com as pendências novas, o provisionamento e as mudanças das últimas 24 horas.
-
-## Versões
-
-| Versão | Nome | Status |
-| --- | --- | --- |
-| 0.1 | Fundação | lançada (v0.1.0, 2026-11-09) |
-| 0.2 | Visão observada | lançada (v0.2.0, 2026-11-11) |
-| 0.3 | Importação inicial | lançada (v0.3.0, 2026-11-23) |
-| 0.4 | Provisionamento | lançada (v0.4.0, 2026-11-30) |
-| **0.5** | **Reconciliação e portal** | **lançada (v0.5.0, 2026-12-01; v0.5.1 e v0.5.2, 2026-12-02; v0.5.3 e v0.5.4, 2026-12-07; v0.5.5, 2026-12-14)** |
-| 0.6 | Topologia e VLANs (SNMP) | em andamento |
-| 1.0 | Produção | planejada |
-| Futuro | Coleta direta (API, SSH, Telnet) | depois da 1.0 ([ADR 0008](docs/adr/0008-escopo-1.0-so-snmp.md)) |
-
-Detalhes de cada versão em [docs/roadmap.md](docs/roadmap.md) e no [CHANGELOG](CHANGELOG.md).
-
-## Instalar e atualizar no LXC
-
-Primeira instalação: `make package`, copie o pacote para o LXC e rode `./install.sh` ([deploy-lxc.md](docs/operacao/deploy-lxc.md#primeira-instalação)).
-
-Atualização a partir da máquina de desenvolvimento (faça antes o backup do banco):
-
-```bash
-make deploy HOST=<lxc>
+```mermaid
+flowchart LR
+    NOC([NOC]) --> Portal
+    subgraph P[Palantir: um binário Go]
+        Portal[Portal e cadastro] --> Ciclo
+        Ciclo[Ciclo: observar, mesclar,<br/>comparar e aplicar] --> Prov[Provisionamento]
+        Ciclo --> Mapas[Mapas e caminhos de VLAN]
+        Mapas --> Portal
+    end
+    P <--> DB[(PostgreSQL:<br/>dados e fila de jobs)]
+    Ciclo <--> NetBox
+    NetBox -- webhook --> Ciclo
+    Prov --> LibreNMS
+    Prov --> Netdisco
+    LibreNMS -- observado --> Ciclo
+    Netdisco -- observado --> Ciclo
+    Rede[Equipamentos] -- SNMP --> LibreNMS
+    Rede -- SNMP --> Netdisco
 ```
 
-O deploy migra o banco, reinicia o serviço e confere o `/readyz`; se algo falhar, volta sozinho para a versão anterior. Para conferir a versão instalada:
+O ciclo roda em intervalos regulares e também depois de cada evento do NetBox. Detalhes em [arquitetura.md](docs/tecnico/arquitetura.md).
 
-```bash
-runuser -u palantir -- palantir version
-```
+## Decisões que moldaram o projeto
 
-## Desenvolvimento
+**Quem é a fonte da verdade?** Primeiro foi o NetBox. Em produção, devices apagados dele voltavam pela importação e nunca chegavam ao Netdisco. A [ADR 0010](docs/adr/0010-palantir-gerencia-principal.md) passou a fonte para o cadastro do Palantir: o que alguém apaga ou edita fora do portal é recriado ou desfeito, e a exclusão ocorre em cascata.
 
-Requisitos: Go 1.26, Docker e `make`.
+**Como automatizar gravações sem causar um acidente?** Tudo nasce em simulação ([ADR 0004](docs/adr/0004-simulacao-padrao.md)): cada função que grava fora do Palantir recebe o modo explicitamente, e em `dry-run` nada é enviado. Rodar de novo não duplica nem apaga.
 
-```bash
-make check
-```
+**E quando as fontes discordam?** Há uma ordem fixa de desempate: o Netdisco vence em topologia e VLAN, e o LibreNMS, em estado. Nada é resolvido em silêncio: cada divergência fica no banco com o valor de cada fonte e a regra aplicada ([ADR 0007](docs/adr/0007-divergencias-no-postgres.md)).
+
+As outras estão no [índice de ADRs](docs/adr/README.md).
+
+## Stack
+
+| Camada | Escolha |
+| --- | --- |
+| Serviço | Go, Gin, monólito modular em binário único |
+| Dados e fila | PostgreSQL 16, pgx, sqlc, goose e River, sem Redis |
+| Portal | `html/template`, htmx e Cytoscape.js embutidos no binário, sem build de front-end |
+| Integrações | cliente do NetBox gerado do OpenAPI; clientes próprios para Netdisco e LibreNMS |
+| Entrega | LXC no Proxmox com systemd; o deploy volta sozinho se a verificação falhar |
+
+## Qualidade e segurança
+
+- **Regras de domínio testadas:** as regras R0 a R13 têm testes com o número delas no nome (`TestR4_ExclusaoSoPeloPortal`), exceto a R1, cujo teste entra com os coletores. Veja [regras.md](docs/tecnico/regras.md).
+- **Testes com banco real**, em PostgreSQL descartável, e roteiro de ponta a ponta contra um NetBox local.
+- **CI** com lint, código gerado, build, `govulncheck`, `gosec` e `opengrep`.
+- **Segredos** cifrados no banco com AES-256-GCM e a chave mestra fora dele. A exceção está na [ADR 0011](docs/adr/0011-device-auth-do-netdisco.md).
+
+## Rodar localmente
+
+Requisitos: Docker com Compose, `make` e `curl`. O ambiente traz um NetBox local e versões falsas do Netdisco e do LibreNMS; nenhum equipamento é acessado.
 
 ```bash
 make docker-up
 ```
 
 ```bash
-make docker-test
+make docker-seed
 ```
 
-O `make check` roda gofmt, golangci-lint, govulncheck, gosec e os testes. Os outros dois sobem o ambiente local (NetBox local e Netdisco e LibreNMS falsos) e rodam o roteiro de ponta a ponta ([ambiente-local.md](docs/operacao/ambiente-local.md)). Todos os comandos estão em [comandos.md](docs/operacao/comandos.md).
+O portal fica em `http://127.0.0.1:8080` e recebe o usuário pelo cabeçalho `X-Forwarded-User`, como viria do proxy reverso; sem ele, responde `401`. Para conferir:
 
-## Segurança e regras
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-User: noc-chefe' http://127.0.0.1:8080/
+```
 
-O Palantir nunca escreve em equipamento de rede, nunca apaga objeto do NetBox e simula (dry-run) toda gravação externa até o modo `apply` ser ligado na configuração. As regras R1–R13 e os testes que as provam estão em [regras.md](docs/tecnico/regras.md).
+A primeira subida leva alguns minutos, por causa das migrações do NetBox. Como abrir no navegador e o que testar: [ambiente-local.md](docs/operacao/ambiente-local.md).
+
+Para desenvolver (Go 1.26):
+
+```bash
+make check
+```
+
+## Estado e limites
+
+Versão atual: **0.5.5** ([CHANGELOG](CHANGELOG.md)). Em andamento: 0.6, topologia e VLANs ([roadmap](docs/roadmap.md)).
+
+- O cadastro como fonte e a exclusão em cascata estão no código, mas ainda não em uma versão lançada.
+- Os dados vêm só do que o Netdisco e o LibreNMS leem por SNMP. A coleta direta nos equipamentos fica para depois da 1.0 ([ADR 0008](docs/adr/0008-escopo-1.0-so-snmp.md)).
+- Onde o SNMP não informa, como a tradução de VLAN nas OLTs, o caminho aparece como parcial, com o motivo.
 
 ## Documentação
 
-- [docs/README.md](docs/README.md): índice e ordem de leitura.
-- [docs/desenvolvimento.md](docs/desenvolvimento.md): especificação, módulos, banco, jobs, regras e tarefas.
-- [docs/tecnico/](docs/tecnico/): o sistema como está implementado (configuração, CLI, API, portal, jobs).
-- [docs/operacao/](docs/operacao/): ambiente local, deploy no LXC e runbook.
-- [CONTRIBUTING.md](CONTRIBUTING.md): como contribuir.
+| Para | Leia |
+| --- | --- |
+| Entender o sistema | [arquitetura](docs/tecnico/arquitetura.md), [módulos](docs/tecnico/modulos.md) e [regras](docs/tecnico/regras.md) |
+| Conhecer o portal | [portal.md](docs/tecnico/portal.md) |
+| Instalar e operar | [deploy no LXC](docs/operacao/deploy-lxc.md), [comandos](docs/operacao/comandos.md) e [runbook](docs/operacao/runbook.md) |
+| Contribuir | [CONTRIBUTING](CONTRIBUTING.md) e [especificação](docs/desenvolvimento.md) |
+
+Índice completo em [docs/README.md](docs/README.md).
