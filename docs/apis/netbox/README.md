@@ -2,14 +2,14 @@
 
 > Fonte: `openapi.json` desta pasta (OpenAPI 3.0.3, compactado), exportado de `GET /api/schema/?format=json` do **NetBox 4.7.4** local (`netboxcommunity/netbox:v4.7.4-5.1.1`, a mesma versão da produção) em 2026-11-09. 322 rotas e 1111 schemas, com os modelos de requisição e resposta completos. O schema é genérico: não contém dados da instância.
 
-O NetBox é a fonte da verdade (estado pretendido). O Palantir lê dele o cadastro (0.2), cria e atualiza na importação o que as fontes informam (0.3, ADR 0006), escreve no journal (0.4) e mantém tudo atualizado na reconciliação (0.5), sem tocar em nome, tags e agrupamentos. **Nunca apaga objeto** (R4).
+O NetBox é a documentação da rede e o cadastro base; a fonte dos devices é o cadastro do Palantir (ADR 0010). O Palantir lê dele o cadastro (0.2), cria e atualiza na importação o que as fontes informam (0.3, ADR 0006), escreve no journal (0.4) e mantém tudo atualizado na reconciliação (0.5), sem tocar em tags nem agrupamentos que não venham do portal (R5). **Só apaga o device excluído pelo portal** (R4).
 
 ## Autenticação
 
 - **Só tokens v2** no NetBox 4.7: `Authorization: Bearer nbt_<key>.<token>`. O formato antigo (`Authorization: Token <token>`) foi descontinuado no 4.5 e removido no 4.7, embora a descrição do `tokenAuth` no schema ainda cite os dois.
 - O token pertence ao usuário de serviço `palantir` (`netbox.service_username`); webhooks cujo `username` é esse usuário são ignorados (R6).
 - Token em `secrets.yaml` (`netbox_token`, `config.Secret`, R10). O prefixo fixo `nbt_` facilita a detecção de segredos vazados.
-- Permissões: leitura para a 0.2; escrita nos objetos da importação a partir da 0.3, sem permissão de exclusão. Lista completa em `docs/operacao/deploy-lxc.md`. O cadastro base (custom fields, choice sets, roles) é criado pelo `palantir netbox-init` com um token de administrador informado na hora, nunca pelo token de serviço.
+- Permissões: leitura para a 0.2; escrita nos objetos da importação a partir da 0.3; exclusão só de device, para a exclusão pelo portal (ADR 0010). Lista completa em `docs/operacao/deploy-lxc.md`. O cadastro base (custom fields, choice sets, roles) é criado pelo `palantir netbox-init` com um token de administrador informado na hora, nunca pelo token de serviço.
 
 ## Convenções da API
 

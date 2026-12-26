@@ -6,7 +6,7 @@ Nov 6, 2026 · @Jota
 
 ## 1. Como usar este documento
 
-Este documento transforma o [documento de concepção do INET Palantir](concepcao.md) em especificação para código. A concepção diz **o que** o sistema faz e por quê; este diz **como** construir, em marcos pequenos, cada um com critério de aceite claro para revisão.
+Este documento transforma o documento de concepção do INET Palantir (fora do repositório) em especificação para código. A concepção diz **o que** o sistema faz e por quê; este diz **como** construir, em marcos pequenos, cada um com critério de aceite claro para revisão.
 
 ### 1.1 Preparação do repositório
 
@@ -611,7 +611,7 @@ Estas regras valem para todo o código e são repetidas no guia do repositório 
 | R5 | O observado vence no NetBox, exceto nos campos do portal e nas tags (ADR 0006 e 0010) | Num device do cadastro, nome, IP de gerência, platform, site, role, modelo, descrição, status e a tag `monitorar` seguem o portal; edição direta no NetBox é desfeita com journal. Tags só o Palantir gerencia (`porta-inativa`, `monitorar`); o resto segue a visão mesclada. O que não for resolvido vai para o registro de divergências (planilhas CSV e `import_rows`, ADR 0007) |
 | R6 | Sem laço de sincronização | Webhook com `username` do Palantir é ignorado; teste de ponta a ponta com fake do NetBox |
 | R7 | Só provisiona device do cadastro, ativo, com IP primário, platform, Monitorar e credencial SNMP | Validação antes de chamar LibreNMS ou Netdisco; falha vira pendência, não erro silencioso. A credencial é a do próprio device (ADR 0010); o device bloqueado fica `bloqueado` no inventário com o motivo |
-| R8 | Remoção do LibreNMS e do Netdisco só pela exclusão no portal | Cascata imediata, sem carência. Um device do cadastro ausente numa ferramenta, ou apagado do NetBox fora do portal, é recriado pelo ciclo. Única exceção: credencial SNMP trocada no cadastro remove e recadastra o device no LibreNMS (a API não troca a community; perde o histórico dele lá; decisão de 2026-12-17); se o recadastro for recusado, o device fica fora com pendência e o ciclo tenta de novo |
+| R8 | Remoção do LibreNMS e do Netdisco só pelo portal | Exclusão: cascata imediata, sem carência. Retirada (`decommissioning`): desativa na hora e remove depois de `provision.removal_grace` (decisão de 2026-12-26). Um device do cadastro ausente numa ferramenta, ou apagado do NetBox fora do portal, é recriado pelo ciclo. Única exceção: credencial SNMP trocada no cadastro remove e recadastra o device no LibreNMS (a API não troca a community; perde o histórico dele lá; decisão de 2026-12-17); se o recadastro for recusado, o device fica fora com pendência e o ciclo tenta de novo |
 | R9 | Ordem de desempate entre observadores | Leitura direta > especialista do assunto (Netdisco: topologia e VLAN; LibreNMS: estado) > mais recente |
 | R10 | Segredos nunca em log, fixture, teste ou Git; no banco, só cifrados (ADR 0009 e 0010) | Tipo `Secret` redigido; credenciais por device em `device_credentials`, cifradas com o id do device e o tipo como dado autenticado; com `config_storage: database`, AES-256-GCM com a chave mestra fora do banco (`/etc/inet-palantir/master.key`), o nome do segredo como dado autenticado, e o valor nunca volta ao portal nem à API; exceção da ADR 0011: a community de cada device no bloco do Palantir no `deployment.yml` do Netdisco (0600), nunca em log nem diff |
 | R11 | Falha parcial não derruba o ciclo | Erro por equipamento vira finding `collect_failed`; o ciclo continua |
@@ -765,6 +765,6 @@ Adiadas para depois da 1.0 pela [ADR 0008](adr/0008-escopo-1.0-so-snmp.md): até
 
 ## 10. Guia do repositório (`CONTRIBUTING.md`)
 
-O guia do repositório vive em `CONTRIBUTING.md`, na raiz. Ele é curto de propósito: regras R1–R13, fluxo de trabalho, versionamento e comandos; o detalhe fica em `docs/`. Mudanças nas regras são feitas nos dois lugares no mesmo commit.
+O guia do repositório vive em `CONTRIBUTING.md`, na raiz. Ele é curto de propósito: regras R0–R13, fluxo de trabalho, versionamento e comandos; o detalhe fica em `docs/`. Mudanças nas regras são feitas nos dois lugares no mesmo commit.
 
 Cada marco concluído deve atualizar a seção correspondente deste documento, para que o `docs/desenvolvimento.md` do repositório e este documento continuem iguais.

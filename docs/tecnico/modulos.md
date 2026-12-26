@@ -96,17 +96,17 @@ Importação automática (ADR 0006). `Build(view, intended, rules)` é função 
 
 `CanonicalIfName`, `DeviceKey`, `Platform` e `Merge` (mescla com desempate R9 e divergências; desenvolvimento.md, 4.4 e 4.5). O vizinho de um enlace é achado pelo nome ou, se não der, por `Link.RemoteIDs` (IP de gerência ou de interface, MAC do chassi ou de interface), só quando o identificador é de um device só. A porta remota que a fonte não informou (vazia) ou informou com um nome que o vizinho não tem (descrição ou MAC da porta no LLDP) é completada pelo que outra fonte diz da mesma porta local ou pelo relato do outro lado, quando uma única porta do vizinho aponta para ela; assim os dois lados do mesmo cabo viram um enlace só. Porta vazia não conta como divergência contra a porta informada por outra fonte. Cada porta física fica com um enlace: com mais de um vizinho na porta, fica o único confirmado pelos dois lados e os outros saem; sem um único confirmado (switch não gerenciado no meio, MNDP atravessando a rede), todos ficam, nenhum vira cabo, e a porta vai para a planilha de enlaces (divergência `neighbors`, R9). Interface lógica (`VirtualInterface`: VLAN, VPLS, túnel, bridge, loopback, subinterface; LAG não) e sem fio (`WirelessInterface`: a base de um rádio ponto-multiponto vê várias estações) veem vários vizinhos por natureza e ficam fora dessa regra.
 
-## Pacotes previstos
+## Demais pacotes
 
 Os adaptadores de `internal/sources/` são escritos contra os contratos de [docs/apis/](../apis/README.md): rotas usadas, modelos de resposta e pendências de cada ferramenta.
 
 | Pacote | Responsabilidade | Versão |
 | --- | --- | --- |
-| `internal/reconcile` | Observado x NetBox, mudanças automáticas (R5) e pendências | 0.5 |
+| `internal/reconcile` | Reservado, sem código: a comparação usa `internal/importer` (`Build`) e o ciclo fica em `cmd/palantir` (`cycle.go`, `reconcilejob.go`) | — |
 | `internal/portal` | Páginas, mapas e assets embutidos; páginas de VLAN e exportação (M6.3) | 0.5 |
 | `internal/topology` | Foto da topologia (devices, cabos, enlaces entre portas físicas, estado e VLANs das portas dos enlaces) e montagem do mapa de um POP ou de todos (`*`), com as VLANs de cada enlace (M6.3) | 0.5 |
 | `internal/export` | Grafo neutro a partir do mapa ou de um caminho de VLAN e escrita em DOT (Graphviz) e `.drawio` (mxfile), em Go puro, determinística, com nomes escapados (M6.3) | 0.6 |
-| `internal/collectors` (`routeros`, `huawei`, `zte`, `sshexec`) | Coleta direta opcional (R1, R11, R12, R13) | depois da 1.0 (ADR 0008) |
+| `internal/collectors` (`routeros`, `huawei`, `zte`, `sshexec`) | Reservado, sem código: coleta direta opcional (R1, R11, R12, R13) | depois da 1.0 (ADR 0008) |
 | `internal/vlanpath` | Caminhos de VLAN a partir da visão SNMP (M6.1): origens (gateway = IP numa interface `vlanN`/`Vlanif N`/`<if>.N`, origens das fontes e `vlanpath.origins`), busca em largura pelos links que carregam a VLAN e status `complete`, `partial`, `broken`, `multi_origin` ou `no_origin`; findings de VLAN (M6.2): `vlan_not_allowed` e `vlan_native_mismatch` (warning, por enlace), `vlan_no_origin` (info, só VLAN que passa por enlace), `vlan_multi_origin` (warning; por decisão de 2026-12-08, a VLAN de gerência aparece com várias origens, porque cada switch tem IP em `Vlanif<gerência>`) e `vlan_loop` (info, normal em anel com STP). Determinístico e sem I/O | 0.6 |
 
 ## Dependências entre pacotes (0.1)

@@ -2,8 +2,8 @@
 
 ## Ordem de leitura
 
-1. [concepcao.md](concepcao.md): o que o sistema faz e por quê (pendente de exportação).
-2. [desenvolvimento.md](desenvolvimento.md): especificação para código; stack, módulos, banco, jobs, regras R1–R13 e tarefas (seção 9).
+1. [README do projeto](../README.md): o que o sistema faz e por quê. O documento de concepção (`concepcao.md`), citado em outros arquivos, não está no repositório.
+2. [desenvolvimento.md](desenvolvimento.md): especificação para código; stack, módulos, banco, jobs, regras R0–R13 e tarefas (seção 9).
 3. [roadmap.md](roadmap.md): versões 0.1 → 1.0, tarefas de cada uma e status.
 
 ## Documentação técnica (`tecnico/`)
@@ -19,11 +19,11 @@ Descreve o sistema como ele está implementado. Cada arquivo é atualizado no me
 | [jobs.md](tecnico/jobs.md) | Jobs River: disparo, fila, unicidade, retentativas |
 | [api-interna.md](tecnico/api-interna.md) | Endpoints HTTP: rota, papel, request, response e erros |
 | [webhook.md](tecnico/webhook.md) | Webhook do NetBox: assinatura, deduplicação, prevenção de laço |
-| [provisionamento.md](tecnico/provisionamento.md) | Tabela 3.3: o que cada situação do device no NetBox faz no LibreNMS e no Netdisco; carência |
+| [provisionamento.md](tecnico/provisionamento.md) | Tabela 3.3: o que cada situação do device no NetBox faz no LibreNMS e no Netdisco; exclusão e carência |
 | [portal.md](tecnico/portal.md) | Páginas, handlers e permissões do portal |
 | [cli.md](tecnico/cli.md) | Subcomandos e flags do binário `palantir` |
 | [configuracao.md](tecnico/configuracao.md) | `config.yaml` e `secrets.yaml`, campo a campo |
-| [regras.md](tecnico/regras.md) | R1–R13: onde cada regra é garantida e qual teste a prova |
+| [regras.md](tecnico/regras.md) | R0–R13: onde cada regra é garantida e qual teste a prova |
 
 ## Operação (`operacao/`)
 

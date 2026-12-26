@@ -135,7 +135,7 @@ curl -u noc -X POST -H 'Content-Type: application/json' https://palantir.example
 
 ## Provisionamento (M4.11)
 
-`GET /api/v1/provisioning?state=` devolve o inventário de estado, uma entrada por device do NetBox: `netbox_id`, `name`, `primary_ip`, `platform`, `netbox_status`, `monitored`, `state`, `reasons`, `librenms` (`ausente`, `ativo`, `desativado`), `librenms_id`, `netdisco_known`, `netdisco_job`, `mode`, `attempts`, `last_attempt_at`, `next_attempt_at` e `state_since`. `state` filtra por um estado ([provisionamento.md](provisionamento.md#inventário-de-estado)); valor desconhecido devolve todos.
+`GET /api/v1/provisioning?state=` devolve o inventário de estado, uma entrada por device do NetBox: `netbox_id`, `name`, `primary_ip`, `platform`, `netbox_status`, `monitored`, `state`, `reasons`, `librenms` (`ausente`, `ativo`, `desativado`), `librenms_id`, `netdisco_known`, `netdisco_job`, `mode`, `attempts`, `last_attempt_at`, `next_attempt_at` e `state_since`. `state` filtra por um estado ([provisionamento.md](provisionamento.md#inventário-de-estado-device_inventory-m411)); valor desconhecido devolve todos.
 
 `POST /api/v1/provisioning/{id}/retry`, só approver e com o mesmo cuidado contra CSRF do reconcile manual, põe na fila um `provision_device` do device (modo `modes.provision`, R2). Responde `{"message": "..."}`: `200` (pedido, ou já havia um na fila), `404` para device fora do inventário e `409` para `nao_monitorado`, `inativo` e `excluido`, que mudam no NetBox.
 
