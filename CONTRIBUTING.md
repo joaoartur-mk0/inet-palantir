@@ -30,8 +30,9 @@ Detalhes em docs/desenvolvimento.md, seção 7, e docs/tecnico/regras.md.
 - R6. Webhooks cujo username é o usuário de serviço do Palantir são ignorados.
 - R7. Só provisiona device do cadastro, ativo, com IP primário, platform, Monitorar e
   credencial SNMP do próprio device.
-- R8. Remoção no LibreNMS e no Netdisco só pela exclusão no portal, sem carência; ausência
-  em qualquer outro caso é recriada. A troca da credencial SNMP recadastra o device no
+- R8. Remoção no LibreNMS e no Netdisco só pelo portal: a exclusão remove na hora; a
+  retirada (decommissioning) desativa na hora e remove depois de provision.removal_grace.
+  Ausência em qualquer outro caso é recriada. A troca da credencial SNMP recadastra o device no
   LibreNMS.
 - R9. Desempate: leitura direta > especialista (Netdisco: topologia e VLAN;
   LibreNMS: estado) > dado mais recente. Nenhuma divergência é resolvida em silêncio.

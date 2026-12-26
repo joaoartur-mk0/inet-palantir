@@ -102,6 +102,9 @@ Cada entrada cita a tarefa da seção 9 de `docs/desenvolvimento.md` (ex.: `M1.4
   Documentação alinhada à ADR 0010: regras R0 a R13, papel do NetBox,
   permissão `delete` em device para a exclusão pelo portal e pacotes
   `internal/reconcile` e `internal/collectors` como reservados.
+- R8 esclarecida: o device retirado pelo portal mantém a carência
+  (`provision.removal_grace`) antes de sair do LibreNMS e do Netdisco; a
+  exclusão remove na hora. O comportamento não muda.
 
 ## [0.5.5] - 2026-12-14
 
